@@ -11,19 +11,20 @@ import (
 )
 
 // Compactor summarizes the completed model-visible history and installs a handoff.
-// BudgetTokens excludes output reservation. Context contains request-only messages.
+// BudgetTokens is the raw context window. Context contains request-only messages.
 type Compactor struct {
-	// Scope and Candidate participate only in explicit background-summary trials.
-	Scope        SummaryScope
-	Candidate    *SummaryCandidate
-	exactSummary bool
-	Model        modelapi.LanguageModel
-	BudgetBytes  int
-	BudgetTokens int64
-	// TriggerTokens optionally starts automatic compaction before BudgetTokens.
-	// Zero uses BudgetTokens as the trigger. The final replacement must fit BudgetTokens.
-	TriggerTokens int64
-	Context       []modelapi.Message
+	// Reuse Background and Scope for successive steps of the same conversation.
+	Policy          *CompactionPolicy
+	Background      *BackgroundSummary
+	Scope           SummaryScope
+	Candidate       *SummaryCandidate
+	exactSummary    bool
+	interrupted     *savedSummary
+	Model           modelapi.LanguageModel
+	BudgetBytes     int
+	BudgetTokens    int64
+	MaxOutputTokens int64
+	Context         []modelapi.Message
 	// Definitions lets the host measure only the declarations sent to the model.
 	Definitions []modelapi.ToolInfo
 	// Project applies the model's modality filtering to both budgeting and the summary request.
@@ -42,33 +43,17 @@ type Compactor struct {
 	Transcript   func([]modelapi.Message) ([]modelapi.Message, error)
 	Instructions string
 	Force        bool
+	// Start is called on the foreground path before a blocking summary or installation.
+	Start func(context.Context) error
 	// OnCompaction brackets actual compaction, including retries and failures.
 	OnCompaction func(active bool)
+	// MaxRetries overrides the summary request retry policy, including zero.
+	MaxRetries *int
 	// OnRetry reports a scheduled retry and reports attempt zero when its request starts.
 	OnRetry func(context.Context, int, *core.ProviderError, time.Duration)
 	// UsageTokens and UsageEstimate calibrate estimates for callers without ActiveContextTokens.
 	UsageTokens   int64
 	UsageEstimate int64
-}
-
-func (c Compactor) trigger() int64 {
-	if c.TriggerTokens <= 0 || c.BudgetTokens > 0 && c.TriggerTokens > c.BudgetTokens {
-		return c.BudgetTokens
-	}
-	return c.TriggerTokens
-}
-
-// Reached evaluates only established history. Pending input still counts
-// towards the hard budget for the replacement request.
-func (c Compactor) Reached(estimate Estimate) bool {
-	tokens := estimate.Tokens
-	if c.ActiveContextTokens != nil {
-		tokens = *c.ActiveContextTokens
-	} else if c.UsageEstimate > 0 && c.UsageTokens > 0 {
-		tokens = max(0, c.UsageTokens+tokens-c.UsageEstimate)
-	}
-	trigger := c.trigger()
-	return c.Force || c.BudgetBytes > 0 && estimate.Bytes > c.BudgetBytes || trigger > 0 && tokens >= trigger
 }
 
 func (c Compactor) completedPrefix(history []modelapi.Message) (int, error) {
@@ -106,21 +91,32 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 	if err != nil {
 		return nil, err
 	}
-	if !c.Force {
-		var before Estimate
-		if c.BudgetBytes > 0 || c.trigger() > 0 && c.ActiveContextTokens == nil {
-			var err error
-			before, err = measure(history[:end], nil)
-			if err != nil {
-				return nil, err
-			}
+	policy := c.policy()
+	if err := policy.Validate(); err != nil {
+		return nil, err
+	}
+	var before Estimate
+	if !c.Force && (c.BudgetBytes > 0 || c.BudgetTokens > 0 && c.ActiveContextTokens == nil) {
+		before, err = measure(history, nil)
+		if err != nil {
+			return nil, err
 		}
-		if !c.Reached(before) {
-			return nil, nil
-		}
+	}
+	blocking := c.Reached(before)
+	speculate := c.Background != nil && policy.BackgroundTokens > 0 && c.BudgetTokens > 0
+	if !speculate && c.Background != nil {
+		c.Background.discard()
+	}
+	startBackground := speculate && (c.tokens(before) > c.BackgroundThreshold() || c.interrupted != nil)
+	hasWorker := speculate && c.Background.current.Load() != nil
+	if !blocking && !startBackground && !hasWorker && c.Candidate == nil {
+		return nil, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if !slices.ContainsFunc(history[:end], summaryHistoryItem) && (!c.Force || c.PendingFrom != nil) {
+		return nil, nil
 	}
 	if end == 0 || !completeTools(history[:end]) {
 		if !c.Force {
@@ -131,57 +127,132 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 	if c.Model != nil {
 		model = c.Model
 	}
+	if speculate {
+		if c.Force {
+			c.Background.discard()
+		} else {
+			c.Candidate = c.Background.take(blocking, c.Scope, policy, end)
+		}
+	}
+	if !blocking && c.Candidate == nil {
+		if !startBackground {
+			return nil, nil
+		}
+		if s := c.interrupted; s != nil && s.End <= end && c.Background.current.Load() == nil {
+			if key, _, err := c.summarySnapshot(model, system, history[:s.End]); err == nil && key == s.Identity {
+				return nil, c.speculate(ctx, model, system, history, s.End)
+			}
+			if c.tokens(before) <= c.BackgroundThreshold() {
+				return nil, nil
+			}
+		}
+		cut := recentCut(history[:end], policy.KeepRecentTokens)
+		if cut == 0 {
+			return nil, nil
+		}
+		return nil, c.speculate(ctx, model, system, history, cut)
+	}
 	if model == nil {
 		return nil, errors.New("compaction model is required")
 	}
-	if c.OnCompaction != nil {
-		c.OnCompaction(true)
-		defer c.OnCompaction(false)
-	}
-	active := end
-	if c.PendingFrom == nil {
-		active = activeSubmission(history[:end])
-	}
+	active := min(end, activeSubmission(history))
 	if boundary, _ := core.HandoffBoundary(history[:end]); boundary != 0 && c.Candidate != nil && c.Candidate.end < boundary {
 		c.Candidate.Cancel()
 		c.Candidate = nil
 	}
 	if candidate := c.trySummary(model, system, history[:end]); candidate != nil {
-		out, err := c.fitSummary(ctx, history, min(active, candidate.end), candidate.end, candidate.summary, measure)
+		out, err := c.fitSummary(ctx, history, active, candidate.end, end, candidate.summary, measure)
 		if ctx.Err() != nil {
 			candidate.Cancel()
 			return nil, ctx.Err()
 		}
 		if err == nil && candidate.apply() {
 			candidate.Cancel()
+			if c.Start != nil {
+				if err := c.Start(ctx); err != nil {
+					return nil, err
+				}
+			}
 			return out, nil
 		}
 		candidate.Cancel()
 	}
-	transcript := history[:end]
-	if c.Transcript != nil {
-		transcript, err = c.Transcript(transcript)
-		if err != nil {
+	if !blocking {
+		return nil, nil
+	}
+	cut := recentCut(history[:end], policy.KeepRecentTokens)
+	if cut == 0 {
+		// A short window may cross the reserve before it has a usable prefix.
+		// Only a hard limit, explicit rewrite or provider rejection takes priority.
+		overBytes := c.BudgetBytes > 0 && before.Bytes > c.BudgetBytes
+		overWindow := c.BudgetTokens > 0 && c.tokens(before) > c.BudgetTokens
+		if !c.Force && !overBytes && !overWindow {
+			return nil, nil
+		}
+		cut = end
+	}
+	if handoffMessage(history[end-1]) {
+		if !c.Force {
+			return nil, nil
+		}
+		// Repeating a manual rewrite without new messages can reuse the
+		// existing handoff, including its file and task metadata.
+		if c.PendingFrom == nil && c.Instructions == "" {
+			if prior := previousHandoff(history[end-1:]); prior != "" {
+				return c.fitSummary(ctx, history, active, end, end, prior, measure)
+			}
+		}
+	}
+	if c.Start != nil {
+		if err := c.Start(ctx); err != nil {
 			return nil, err
 		}
 	}
-	summary, err := c.summarize(ctx, model, system, core.HandoffMessages(transcript))
-	if err != nil {
-		return nil, err
+	if c.OnCompaction != nil {
+		c.OnCompaction(true)
+		defer c.OnCompaction(false)
 	}
-	return c.fitSummary(ctx, history, active, end, summary, measure)
+	for {
+		transcript := history[:cut]
+		if c.Transcript != nil {
+			transcript, err = c.Transcript(transcript)
+			if err != nil {
+				return nil, err
+			}
+		}
+		summary, err := c.summarizePrefix(ctx, model, system, core.HandoffMessages(transcript), splitTurn(history, cut))
+		if err != nil {
+			return nil, err
+		}
+		out, err := c.fitSummary(ctx, history, active, cut, end, summary, measure)
+		if !errors.Is(err, errOverBudget) || cut == end {
+			return out, err
+		}
+		// A single retained tool round can exceed the entire window. Summarize
+		// it as a unit, never discard a result the summarizer has not seen.
+		cut = end
+	}
 }
 
-func (c Compactor) fitSummary(ctx context.Context, history []modelapi.Message, active, end int, summary string, measure func([]modelapi.Message, []int) (Estimate, error)) ([]modelapi.Message, error) {
-	// Generic hosts may set a small hard budget. Keep recent user text alongside
-	// the summary, active attachments and pending input.
-	remaining := retainedUserTokens
+var errOverBudget = errors.New("prompt exceeds budget after compaction")
+
+func (c Compactor) fitSummary(ctx context.Context, history []modelapi.Message, active, end, completed int, summary string, measure func([]modelapi.Message, []int) (Estimate, error)) ([]modelapi.Message, error) {
+	remaining := c.policy().KeepRecentTokens
+	if end < completed {
+		// The original recent messages already follow the handoff.
+		remaining = 0
+	}
 	script, err := core.ScriptCheckpoint(history[:end])
 	if err != nil {
 		return nil, err
 	}
+	read, modified := handoffFiles(history[:end])
+	list, brief := handoffFileList(read, modified)
+	meta := modelapi.MessageMetadata{Kind: "handoff", ScriptState: script, Subagents: core.SubagentHistory(history[:end]), ReadFiles: read, ModifiedFiles: modified}
 	for {
-		out, anchors, historicalUsed := compactedHistory(history, active, end, remaining, summary, script)
+		handoff := modelapi.NewUserMessage("Prior conversation handoff:\n" + summary + list)
+		handoff.Metadata = &meta
+		out, anchors, historicalUsed := compactedHistory(history, active, end, remaining, handoff)
 		after, err := measure(out, anchors)
 		if err != nil {
 			return nil, err
@@ -194,11 +265,15 @@ func (c Compactor) fitSummary(ctx context.Context, history []modelapi.Message, a
 		if !overBytes && !overTokens {
 			return out, nil
 		}
-		if historicalUsed == 0 {
-			return nil, errors.New("prompt exceeds budget after compaction")
+		if historicalUsed > 0 {
+			remaining = historicalUsed / 2
+			continue
 		}
-		// Only historical user text is optional under a hard budget.
-		remaining = historicalUsed / 2
+		if len(list) > len(brief) {
+			list = brief
+			continue
+		}
+		return nil, errOverBudget
 	}
 }
 

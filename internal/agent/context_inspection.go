@@ -186,7 +186,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 			return ContextInspection{}, err
 		}
 	}
-	if err := inspection.setUsageEstimates(p.project(request, refs), definitions, language); err != nil {
+	if err := inspection.setUsageEstimates(p.project(request, refs), definitions, language, modelCompactor(language, s.Settings), next); err != nil {
 		return ContextInspection{}, err
 	}
 	return inspection, nil
@@ -319,18 +319,10 @@ func (out *ContextInspection) setPromptPreviews(base string, window prompt.Windo
 	return nil
 }
 
-func (out *ContextInspection) setUsageEstimates(request []model.Message, definitions []model.ToolInfo, language model.LanguageModel) error {
-	budget := modelCompactor(language)
-	if limits, ok := language.(interface {
-		ModelLimits() (int64, int64, []string)
-	}); ok {
-		out.ContextWindow, out.OutputLimit, _ = limits.ModelLimits()
-	}
+func (out *ContextInspection) setUsageEstimates(request []model.Message, definitions []model.ToolInfo, language model.LanguageModel, budget prompt.Compactor, window prompt.Window) error {
+	out.ContextWindow, out.OutputLimit = budget.BudgetTokens, budget.MaxOutputTokens
 	out.CompactionThresholdBytes = int64(budget.BudgetBytes)
-	out.CompactionThresholdTokens = budget.TriggerTokens
-	if budget.BudgetTokens > 0 && (budget.TriggerTokens <= 0 || budget.TriggerTokens > budget.BudgetTokens) {
-		out.CompactionThresholdTokens = budget.BudgetTokens
-	}
+	out.CompactionThresholdTokens = budget.BlockingThreshold()
 	if budget.Project != nil {
 		request = budget.Project(request)
 	}
@@ -344,6 +336,8 @@ func (out *ContextInspection) setUsageEstimates(request []model.Message, definit
 	if err != nil {
 		return err
 	}
+	previous := window
+	budget.ActiveContextTokens = previous.CalibratedTokens(window.Observe(request, definitions, promptRoute(language)))
 	out.WillCompact = budget.Reached(estimate)
 
 	return nil

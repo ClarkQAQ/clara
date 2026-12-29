@@ -277,3 +277,41 @@ func TestSummaryCanceledDuringAssembly(t *testing.T) {
 		t.Fatalf("canceled candidate applied=%t calls=%d err=%v", p.Applied(), m.calls.Load(), err)
 	}
 }
+
+func TestSummaryProjectionMatchesAcrossPhases(t *testing.T) {
+	h := []model.Message{
+		model.NewUserMessage("check", model.FilePart{Filename: "shot.png", MediaType: "image/png", Data: []byte("pixels")}),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ReasoningPart{Text: "private"}}},
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ReasoningPart{Text: "private"}, model.TextPart{Text: "answer"}}},
+	}
+	c := summaryTrial()
+	c.Project = func(messages []model.Message) []model.Message {
+		if len(messages) > 1 && messages[1].Role == model.MessageRoleAssistant {
+			for _, part := range messages[0].Content {
+				if _, ok := model.AsMessagePart[model.FilePart](part); ok {
+					t.Error("summary exposed media before projection")
+				}
+			}
+		}
+		return messages
+	}
+	var calls []model.Call
+	m := recordingSummaryModel{LanguageModel: summaryModel{}, generate: func(call model.Call) (*model.Response, error) {
+		calls = append(calls, call)
+		return trialSummary("done"), nil
+	}}
+	p, err := c.StartSummary(t.Context(), m, "", h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Cancel()
+	if _, err := p.Result(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Fit(t.Context(), m, "", h, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 || !reflect.DeepEqual(calls[0].Prompt, calls[1].Prompt) || len(calls[0].Prompt) != 3 || len(calls[0].Prompt[1].Content) != 1 || !strings.Contains(windowText(calls[0].Prompt), "shot.png") || len(h[2].Content) != 2 {
+		t.Fatal("summary phases used different projections or modified history")
+	}
+}

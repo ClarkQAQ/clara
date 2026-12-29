@@ -179,7 +179,7 @@ func (w Window) Cut(original, prefix []model.Message) (Window, error) {
 	w.Snapshot = w.active()
 	w.Version, w.MessageCount, w.Fingerprint = windowVersion, len(prefix), to
 	w.RequestSignature, w.CompactedTokens = "", nil
-	w.Projection, w.changes = nil, nil
+	w.Projection, w.changes, w.Summary = nil, nil, nil
 	return w, nil
 }
 
@@ -255,7 +255,7 @@ func (w Window) Rebind(history []model.Message) (Window, error) {
 	}
 	var err error
 	w.Fingerprint, err = fingerprint(history)
-	w.RequestSignature, w.CompactedTokens, w.Projection = "", nil, nil
+	w.RequestSignature, w.CompactedTokens, w.Projection, w.Summary = "", nil, nil, nil
 	return w, err
 }
 

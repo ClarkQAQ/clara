@@ -889,7 +889,8 @@ export type ManagedModel = Message<"cloud.v1.ManagedModel"> & {
   subscriptionOnly: boolean;
 
   /**
-   * Agent image input overrides for this model.
+   * Agent image and context compaction overrides. Zero is explicit for token
+   * counts. Omit a key to inherit or send -1 for a token count to reset it.
    *
    * @generated from field: map<string, int64> limit_overrides = 18;
    */
@@ -1053,7 +1054,8 @@ export type ListManagedModelsResponse = Message<"cloud.v1.ListManagedModelsRespo
   billingCurrency: string;
 
   /**
-   * Built-in defaults for ManagedModel.limit_overrides.
+   * Inherited values for ManagedModel.limit_overrides, including deployment
+   * settings for reserve_tokens, background_tokens and keep_recent_tokens.
    *
    * @generated from field: map<string, int64> default_limits = 3;
    */

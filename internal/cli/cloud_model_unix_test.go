@@ -104,7 +104,7 @@ func TestCloudFirstRunPTY(t *testing.T) {
 	p.send(t, "/cloud login\r")
 	p.await(t, mark, "Signed in to "+cloud.URL)
 	p.send(t, "/status\r")
-	p.await(t, mark, "Cloud input window  112000")
+	p.await(t, mark, "Cloud context window  128000")
 	p.await(t, mark, "coding · clara-cloud")
 	mark = len(p.output())
 	p.send(t, "/model\r")

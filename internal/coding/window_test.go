@@ -2,7 +2,9 @@ package coding
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	session "clara/internal/store/code"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 )
 
@@ -222,5 +225,131 @@ func TestRequestWindowPrefixSurvivesTurnsRuleChangesAndResume(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSuggestionRequestPrefixAndNextTurn(t *testing.T) {
+	for _, protocol := range []string{"responses", "completions"} {
+		for _, key := range []string{"", "explicit"} {
+			t.Run(protocol+"/"+key, func(t *testing.T) {
+				type frame struct {
+					requestWindow
+					Model      string
+					Stream     bool
+					ToolChoice string `json:"tool_choice"`
+					Key        string `json:"prompt_cache_key"`
+					Reasoning  struct{ Effort string }
+					Effort     string `json:"reasoning_effort"`
+				}
+				requests := make(chan frame, 6)
+				c, _ := remoteProtocolFixture(t, protocol, nil, func(w http.ResponseWriter, r *http.Request) {
+					var f frame
+					if err := json.NewDecoder(r.Body).Decode(&f); err != nil {
+						t.Error(err)
+					}
+					if protocol == "completions" {
+						f.Input = f.Messages
+					} else {
+						f.Effort = f.Reasoning.Effort
+					}
+					requests <- f
+					if f.Stream {
+						if protocol == "responses" {
+							sendResponseTextSSE(w, "First answer.", true)
+						} else {
+							sendTextSSE(w, "First answer.", true)
+						}
+						return
+					}
+					w.Header().Set("Content-Type", "application/json")
+					if protocol == "responses" {
+						io.WriteString(w, `{"id":"prediction","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Next suggestion."}]}],"usage":{"input_tokens":125,"input_tokens_details":{"cached_tokens":100},"output_tokens":4}}`)
+					} else {
+						io.WriteString(w, `{"id":"prediction","choices":[{"message":{"role":"assistant","content":"Next suggestion."},"finish_reason":"stop"}],"usage":{"prompt_tokens":125,"prompt_tokens_details":{"cached_tokens":100},"completion_tokens":4,"total_tokens":129}}`)
+					}
+				})
+				start := func(conv *Conversation, text string) *core.Run {
+					t.Helper()
+					call := conv.Call(prompt.Execute, false)
+					if key != "" {
+						call.ProviderOptions.PromptCacheKey = &key
+					}
+					call.Prompt = text
+					conv.startMu.Lock()
+					run, err := conv.startRun(t.Context(), call, true)
+					conv.startMu.Unlock()
+					if err != nil {
+						t.Fatal(err)
+					}
+					if _, err := run.Wait(t.Context()); err != nil {
+						t.Fatal(err)
+					}
+					return run
+				}
+				if err := c.ChangeModel(t.Context(), "fixture", "high"); err != nil {
+					t.Fatal(err)
+				}
+				c.Host.now = func() time.Time { return time.Date(2026, 11, 9, 1, 2, 3, 0, time.UTC) }
+				run := start(c, "First request.")
+				before := c.Store.Meta()
+				window := c.Session.ContextState()
+				done := make(chan string, 1)
+				receive := func(_ context.Context, s string) { done <- s }
+				if !c.Suggest(run, receive) || c.Suggest(run, receive) {
+					t.Fatal("expected one suggestion request")
+				}
+				select {
+				case text := <-done:
+					if text != "Next suggestion." {
+						t.Fatalf("suggestion %q", text)
+					}
+				case <-time.After(5 * time.Second):
+					t.Fatal("missing suggestion")
+				}
+				after := c.Store.Meta()
+				if after.SuggestionCache.Requests != 1 || after.SuggestionUsage.TotalTokens != 129 || after.SuggestionUsage.CacheReadTokens != 100 || !after.SuggestionUsage.CacheReadReported {
+					t.Fatalf("prediction accounting %+v / %+v", after.SuggestionUsage, after.SuggestionCache)
+				}
+				after.SuggestionCache, after.SuggestionUsage = before.SuggestionCache, before.SuggestionUsage
+				if !reflect.DeepEqual(before, after) || !bytes.Equal(window, c.Session.ContextState()) || c.Store.TurnCount() != 1 {
+					t.Fatal("suggestion changed session state")
+				}
+				start(c, "Real follow-up.")
+				first, prediction, next := <-requests, <-requests, <-requests
+				if len(first.Tools) == 0 || first.Model != "fixture" || first.Effort != "high" || first.Key != key || prediction.ToolChoice != "none" {
+					t.Fatalf("model %q, effort %q, cache %q, tool choice %q", first.Model, first.Effort, first.Key, prediction.ToolChoice)
+				}
+				for _, candidate := range []frame{prediction, next} {
+					if candidate.Model != first.Model || candidate.Key != key || candidate.Effort != first.Effort || !bytes.Equal(first.Tools, candidate.Tools) || !bytes.Equal(first.Instructions, candidate.Instructions) {
+						t.Fatal("changed model, effort, tools or cache key")
+					}
+					if len(candidate.Input) != len(first.Input)+2 || !reflect.DeepEqual(candidate.Input[:len(first.Input)], first.Input) {
+						t.Fatalf("changed request prefix or extra input (%d -> %d)", len(first.Input), len(candidate.Input))
+					}
+				}
+				last := len(next.Input) - 1
+				if !bytes.Equal(prediction.Input[last-1], next.Input[last-1]) || !bytes.Contains(prediction.Input[last-1], []byte("First answer.")) || !bytes.Contains(prediction.Input[last], []byte("Predict")) || !bytes.Contains(next.Input[last], []byte("Real follow-up.")) {
+					t.Fatalf("prediction or next turn lost its input boundary: %s / %s", prediction.Input[last-1:], next.Input[last-1:])
+				}
+				h := c.Host
+				h.Config.TUI.PromptSuggestions = new(false)
+				store := session.New(h.Config.Home, session.Meta{Project: c.Workspace.Root, Cwd: c.Workspace.Cwd, Model: "fixture"})
+				control, err := h.Open(t.Context(), c.Workspace, store, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer control.Close()
+				if err := control.ChangeModel(t.Context(), "fixture", "high"); err != nil {
+					t.Fatal(err)
+				}
+				if control.Suggest(start(control, "First request."), receive) {
+					t.Fatal("disabled prediction ran")
+				}
+				start(control, "Real follow-up.")
+				if !reflect.DeepEqual(<-requests, first) || !reflect.DeepEqual(<-requests, next) || len(requests) != 0 {
+					t.Fatal("main requests differ when suggestions are disabled")
+				}
+			})
+		}
 	}
 }

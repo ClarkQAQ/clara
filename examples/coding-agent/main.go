@@ -32,7 +32,7 @@ func run() (err error) {
 	demoMode := flag.Bool("demo", false, "use the deterministic demo model")
 	store := flag.String("store", "", "directory for persistent sessions")
 	resume := flag.String("resume", "", "resume a saved session ID")
-	budget := flag.Int("context-bytes", 0, "serialized context budget for optional compaction")
+	compact := host.CompactionFlags(flag.CommandLine)
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -55,7 +55,7 @@ func run() (err error) {
 			return err
 		}
 	}
-	config.Compact.BudgetBytes = *budget
+	config.Compact = *compact
 	config.Questions = true
 	conversation, err := host.Open(ctx, config, *resume)
 	if err != nil {

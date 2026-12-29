@@ -284,6 +284,26 @@ func TestCompactionAndTitleRetryTiming(t *testing.T) {
 	assertModelCallLogs(t, s, 2, 2, 2)
 }
 
+func TestManualCompactionExhaustsModelRetryLimit(t *testing.T) {
+	s := testService(t)
+	chat, original := seedManualContext(t, s, false)
+	attempts := 0
+	s.Model = &compactionModel{generate: func(context.Context, model.Call) (*model.Response, error) {
+		attempts++
+		return nil, &model.ProviderError{StatusCode: http.StatusTooManyRequests, ResponseHeaders: map[string]string{"retry-after-ms": "1"}}
+	}}
+	if err := s.Compress(t.Context(), "one", chat.ID); err == nil || attempts != modelRetryLimit+1 {
+		t.Fatalf("compaction attempts %d, err %v", attempts, err)
+	}
+	saved, err := workingContext(t.Context(), s.DB.Client, chat.ID)
+	if err != nil || !slices.Equal(saved.History, original) {
+		t.Fatalf("exhausted summary retry changed history: %v", err)
+	}
+	for _, kind := range []string{ModelRetryEvent, ModelRetryEndEvent} {
+		countTest(t, modelRetryLimit, s.DB.Event.Query().Where(event.ConversationIDEQ(chat.ID), event.KindEQ(kind)))
+	}
+}
+
 func assertModelCallLogs(t *testing.T, s *Service, requestsPerCall ...int) {
 	t.Helper()
 	rows := s.DB.RequestLog.Query().Where(requestlog.KindEQ("model")).Order(requestlog.ByID()).AllX(t.Context())

@@ -110,19 +110,20 @@ type ContextPrefix struct {
 }
 
 type ContextSnapshot struct {
-	RuntimeMode         string           `json:"runtimeMode,omitempty"`
-	Model               string           `json:"model"`
-	Mode                string           `json:"mode"`
-	ContextWindow       int64            `json:"contextWindow"`
-	CompactionThreshold int64            `json:"compactionThreshold"`
-	Tokens              ContextTokens    `json:"tokens"`
-	Prompt              []ContextMessage `json:"prompt"`
-	PromptSections      []ContextPrompt  `json:"promptSections,omitempty"`
-	Injections          []ContextPrompt  `json:"injections,omitempty"`
-	LastPrefix          *ContextPrefix   `json:"lastPrefix,omitempty"`
-	History             []ContextMessage `json:"history"`
-	Tools               []ContextTool    `json:"tools"`
-	HistoryTotal        int              `json:"historyTotal"`
+	RuntimeMode                   string           `json:"runtimeMode,omitempty"`
+	Model                         string           `json:"model"`
+	Mode                          string           `json:"mode"`
+	ContextWindow                 int64            `json:"contextWindow"`
+	CompactionThreshold           int64            `json:"compactionThreshold"`
+	BackgroundCompactionThreshold *int64           `json:"backgroundCompactionThreshold,omitempty"`
+	Tokens                        ContextTokens    `json:"tokens"`
+	Prompt                        []ContextMessage `json:"prompt"`
+	PromptSections                []ContextPrompt  `json:"promptSections,omitempty"`
+	Injections                    []ContextPrompt  `json:"injections,omitempty"`
+	LastPrefix                    *ContextPrefix   `json:"lastPrefix,omitempty"`
+	History                       []ContextMessage `json:"history"`
+	Tools                         []ContextTool    `json:"tools"`
+	HistoryTotal                  int              `json:"historyTotal"`
 }
 
 type ContextTokens struct {

@@ -343,7 +343,9 @@ export const GetRuntimeSettingsResponseSchema: GenMessage<GetRuntimeSettingsResp
  */
 export type RuntimeSettingsPatch = Message<"cloud.v1.RuntimeSettingsPatch"> & {
   /**
-   * Omit a key to preserve it. Zero clears an override and restores inheritance.
+   * Omit a key to preserve it. For reserve_tokens, background_tokens and
+   * keep_recent_tokens, zero sets an explicit value and -1 restores inheritance.
+   * For all other keys, zero restores inheritance.
    *
    * @generated from field: map<string, int64> limit_overrides = 7;
    */

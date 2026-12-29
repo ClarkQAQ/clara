@@ -1363,7 +1363,8 @@ type ManagedModel struct {
 	ActiveTarget *RoutingOption `protobuf:"bytes,16,opt,name=active_target,json=activeTarget,proto3" json:"active_target,omitempty"`
 	// Require an active subscription or a default tier. Tier model restrictions still apply.
 	SubscriptionOnly bool `protobuf:"varint,17,opt,name=subscription_only,json=subscriptionOnly,proto3" json:"subscription_only,omitempty"`
-	// Agent image input overrides for this model.
+	// Agent image and context compaction overrides. Zero is explicit for token
+	// counts. Omit a key to inherit or send -1 for a token count to reset it.
 	LimitOverrides map[string]int64 `protobuf:"bytes,18,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1827,7 +1828,8 @@ type ListManagedModelsResponse struct {
 	Models []*ManagedModel `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
 	// Deployment-wide billing currency. Empty when unset.
 	BillingCurrency string `protobuf:"bytes,2,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
-	// Built-in defaults for ManagedModel.limit_overrides.
+	// Inherited values for ManagedModel.limit_overrides, including deployment
+	// settings for reserve_tokens, background_tokens and keep_recent_tokens.
 	DefaultLimits map[string]int64 `protobuf:"bytes,3,rep,name=default_limits,json=defaultLimits,proto3" json:"default_limits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

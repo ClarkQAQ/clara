@@ -325,17 +325,17 @@ func TestContextLabelUsesCompactedEstimateUntilNextResponse(t *testing.T) {
 	if err := a.conv.Compact(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if label := a.contextLabel(); !strings.HasPrefix(label, "≈") || !strings.Contains(label, "/996K (") {
+	if label := a.contextLabel(); !strings.HasPrefix(label, "≈") || !strings.Contains(label, "/1.05M (") {
 		t.Fatalf("compacted context label %q", label)
 	}
 	run("third")
-	if label := a.contextLabel(); label != "15/996K (0%)" {
+	if label := a.contextLabel(); label != "15/1.05M (0%)" {
 		t.Fatalf("provider context label %q", label)
 	}
 }
 
 func TestContextAndRightAlignedMode(t *testing.T) {
-	if got := (setting.Model{ContextWindow: 1_048_576}).EffectiveWindow(); got != 996147 {
+	if got := (setting.Model{ContextWindow: 1_048_576}).WindowTokens(); got != 1048576 {
 		t.Fatalf("window %d", got)
 	}
 	for count, expected := range map[int64]string{996147: "996K", 11300: "11.3K", 1000000: "1M", 1048576: "1.05M"} {
@@ -354,7 +354,7 @@ func TestContextAndRightAlignedMode(t *testing.T) {
 	if _, err := run.Wait(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if label := a.contextLabel(); label != "15/996K (0%)" {
+	if label := a.contextLabel(); label != "15/1.05M (0%)" {
 		t.Fatalf("context %q", label)
 	}
 	a.mode = prompt.Plan

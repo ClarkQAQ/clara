@@ -113,7 +113,7 @@ func (c Config) loadCloud(ctx context.Context, fetch bool) (Config, error) {
 			ID: item.Alias, DisplayName: item.DisplayName, Priority: i,
 			ReplayReasoning: item.ReplayReasoning,
 			ContextWindow:   item.ContextWindow, MaxOutputTokens: item.MaxOutputTokens,
-			InputModalities: append([]string{}, item.Modalities...), cloud: true,
+			cloudCompaction: item.Compaction, InputModalities: append([]string{}, item.Modalities...),
 			SupportedReasoningLevels: []model.ReasoningEffort{}, ReasoningLabels: make(map[string]string),
 		}
 		for _, level := range item.ReasoningLevels {

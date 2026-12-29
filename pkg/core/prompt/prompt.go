@@ -34,6 +34,7 @@ type Config struct {
 	Tools       []core.AgentTool
 	Overrides   map[string]string
 	Parameters  *Parameters
+	Compact     *Compactor
 }
 
 // Parameters describe the host's actual tool semantics.
@@ -241,6 +242,13 @@ func PrepareProviders(config Config, providers ...ContextProvider) core.PrepareS
 
 func prepare(config Config, current func(context.Context) (Context, error), providers []ContextProvider) core.PrepareStepFunction {
 	base := Base(config)
+	compact := Compactor{}
+	if config.Compact != nil {
+		compact = *config.Compact
+	}
+	if compact.Background == nil {
+		compact.Background = &BackgroundSummary{}
+	}
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 		currentConfig := config
 		if step.Tools != nil {
@@ -298,9 +306,12 @@ func prepare(config Config, current func(context.Context) (Context, error), prov
 		if err != nil {
 			return ctx, result, err
 		}
-		next.Observe(messages, core.ScriptDefinitions(currentConfig.Tools, !step.DisableHandoff), base)
-		result.Messages = messages
-		result.ContextState, err = next.Marshal()
+		c := compact
+		c.Definitions = core.ScriptDefinitions(currentConfig.Tools, !step.DisableHandoff)
+		prepared, err := c.Prepare(ctx, step, base, window, next, messages)
+		result.Messages, result.History, result.ContextState = prepared.Messages, prepared.History, prepared.ContextState
+		result.ContextWindow, result.MaxOutputTokens = prepared.ContextWindow, prepared.MaxOutputTokens
+		result.Compacted, result.RecordUsage = prepared.Compacted, prepared.RecordUsage
 		return ctx, result, err
 	}
 }

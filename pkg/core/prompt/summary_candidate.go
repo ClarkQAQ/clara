@@ -19,12 +19,15 @@ type SummaryScope struct {
 	Source       string
 }
 
-// SummaryCandidate is a single-use experiment. No host starts one by default.
+// SummaryCandidate is a single-use handoff for an immutable completed prefix.
 // It owns a model-visible snapshot, never a live session or mutable window.
 type SummaryCandidate struct {
 	end      int
+	scope    SummaryScope
+	policy   CompactionPolicy
 	identity string
 	ready    chan struct{}
+	finished chan struct{}
 	cancel   context.CancelFunc
 	canceled <-chan struct{}
 	consumed atomic.Bool
@@ -56,7 +59,7 @@ func (p *SummaryCandidate) apply() bool {
 	}
 }
 
-// Result waits for the experiment, never for a foreground Fit. Provider cache
+// Result waits for the summary, never for a foreground Fit. Provider cache
 // figures remain unavailable unless the provider actually reported them.
 func (p *SummaryCandidate) Result() (model.Usage, error) {
 	<-p.ready
@@ -112,15 +115,12 @@ func (c Compactor) summarySnapshot(m model.LanguageModel, system string, history
 			return "", nil, err
 		}
 	}
-	if c.Project != nil {
-		transcript = c.Project(transcript)
-	}
-	transcript = core.HandoffMessages(transcript)
+	transcript = c.summaryMessages(core.HandoffMessages(transcript))
 	projected, err := fingerprint(transcript)
 	if err != nil {
 		return "", nil, err
 	}
-	identity := projectionDigest([]any{c.Scope, m.Provider(), m.Model(), system, c.Instructions, prefix, projected})
+	identity := projectionDigest([]any{c.Scope, c.policy(), m.Provider(), m.Model(), system, c.Instructions, prefix, projected})
 	if identity == "" {
 		return "", nil, errors.New("invalid background summary identity")
 	}
@@ -130,6 +130,10 @@ func (c Compactor) summarySnapshot(m model.LanguageModel, system string, history
 // StartSummary snapshots an already completed prefix outside the session lock.
 // Pending messages and input snapshots stay with the foreground host.
 func (c Compactor) StartSummary(ctx context.Context, m model.LanguageModel, system string, history []model.Message) (*SummaryCandidate, error) {
+	return c.startSummary(ctx, m, system, history, nil)
+}
+
+func (c Compactor) startSummary(ctx context.Context, m model.LanguageModel, system string, history []model.Message, owner *BackgroundSummary) (*SummaryCandidate, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -153,12 +157,32 @@ func (c Compactor) StartSummary(ctx context.Context, m model.LanguageModel, syst
 		return nil, err
 	}
 	work, cancel := context.WithCancel(ctx)
-	p := &SummaryCandidate{end: end, identity: identity, ready: make(chan struct{}), cancel: cancel, canceled: work.Done()}
+	p := &SummaryCandidate{end: end, scope: c.Scope, policy: c.policy(), identity: identity, ready: make(chan struct{}), finished: make(chan struct{}), cancel: cancel, canceled: work.Done()}
+	if owner != nil && !owner.current.CompareAndSwap(nil, p) {
+		cancel()
+		return nil, nil
+	}
+	if owner != nil && owner.closed.Load() {
+		owner.discard()
+		close(p.ready)
+		close(p.finished)
+		return nil, context.Canceled
+	}
 	// Avoid invoking host callbacks or retrying with a shortened prefix.
 	worker := Compactor{Instructions: c.Instructions, exactSummary: true}
+	if c.MaxRetries != nil {
+		worker.MaxRetries = new(*c.MaxRetries)
+	}
+	split := splitTurn(history, end)
 	go func() {
-		defer close(p.ready)
-		p.summary, p.err = worker.summarize(work, summaryUsageModel{m, p}, system, snapshot)
+		defer close(p.finished)
+		p.summary, p.err = worker.summarizePrefix(work, summaryUsageModel{m, p}, system, snapshot, split)
+		close(p.ready)
+		if owner != nil && owner.save != nil && work.Err() == nil && p.outcome.Load() == summaryPending {
+			// A missed checkpoint remains eligible in memory and will be
+			// offered again at the next foreground boundary.
+			_ = owner.save(work, p.update)
+		}
 	}()
 	return p, nil
 }

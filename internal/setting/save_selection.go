@@ -19,11 +19,22 @@ import (
 	"github.com/pelletier/go-toml/v2/unstable"
 )
 
-// Older user files can still contain disabled_tool_groups. Preserve the original
-// TOML when editing other keys and discard the obsolete value at decode time.
-type userConfigFile struct {
-	Config
-	LegacyToolGroups string `toml:"disabled_tool_groups"`
+func decodeUserConfig(body []byte) (Config, error) {
+	var layer map[string]any
+	if err := toml.Unmarshal(body, &layer); err != nil {
+		return Config{}, err
+	}
+	if err := checkShellKeys(layer); err != nil {
+		return Config{}, err
+	}
+	discardObsoleteSettings(layer)
+	data, err := toml.Marshal(layer)
+	if err != nil {
+		return Config{}, err
+	}
+	var user Config
+	err = toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields().Decode(&user)
+	return user, err
 }
 
 func readUserConfig(home string) ([]byte, Config, error) {
@@ -31,11 +42,14 @@ func readUserConfig(home string) ([]byte, Config, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, Config{}, err
 	}
-	var user userConfigFile
-	if err := toml.NewDecoder(bytes.NewReader(body)).DisallowUnknownFields().Decode(&user); err != nil {
+	user, err := decodeUserConfig(body)
+	if errors.Is(err, errLegacyShellConfig) {
+		return nil, Config{}, fmt.Errorf("invalid user config.toml: %w", err)
+	}
+	if err != nil {
 		return nil, Config{}, errors.New("invalid user config.toml")
 	}
-	return body, user.Config, nil
+	return body, user, nil
 }
 
 // CanSaveSelection checks the user file independently of project and launch overrides.
@@ -113,8 +127,8 @@ func editUserConfig(ctx context.Context, home string, edit func(Config, []byte) 
 	if len(next) > maxConfigBytes {
 		return errors.New("user config.toml would exceed 1 MiB")
 	}
-	check := userConfigFile{Config: Config{AutoCompactContextPercent: 90}}
-	if err := toml.NewDecoder(bytes.NewReader(next)).DisallowUnknownFields().Decode(&check); err != nil {
+	check, err := decodeUserConfig(next)
+	if err != nil {
 		return errors.New("could not update user config.toml")
 	}
 	if err := check.validate(); err != nil {

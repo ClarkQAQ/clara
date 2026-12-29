@@ -105,7 +105,9 @@ message GetRuntimeSettingsResponse {
 
 // RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
 message RuntimeSettingsPatch {
-  // Omit a key to preserve it. Zero clears an override and restores inheritance.
+  // Omit a key to preserve it. For reserve_tokens, background_tokens and
+  // keep_recent_tokens, zero sets an explicit value and -1 restores inheritance.
+  // For all other keys, zero restores inheritance.
   map<string, int64> limit_overrides = 7;
   RuntimeAccountSettings account = 1;
   RuntimeAgentSettings agent = 2;

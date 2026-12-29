@@ -23,6 +23,7 @@ import (
 	"clara/internal/knowledge"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tool"
 )
 
 type capturedPromptModel struct {
@@ -858,6 +859,32 @@ func (m *promptBudgetModel) Generate(_ context.Context, call model.Call) (*model
 	return demoText("compressed handoff"), nil
 }
 
+func TestAgentReportsSurviveContextRecovery(t *testing.T) {
+	history := []model.Message{
+		model.NewUserMessage("start task"),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: "checking"}}},
+	}
+	_, initial, err := (prompt.Window{}).Prepare(history[:1], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := requestContext("agent_reports", "task manager", "", "child finished checking")
+	_, rejected, err := initial.Prepare(history, []prompt.Fragment{report})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime := &tool.Runtime{}
+	p := requestPrompt{fragments: runtime.PrepareStep(nil, history, rejected.Snapshot, true)}
+	result, err := p.prepare(t.Context(), &promptBudgetModel{window: 128000}, history, rejected, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := promptLayerText(model.Call{Prompt: result.Messages}, model.MessageRoleUser)
+	if strings.Count(user, report.Text) != 1 {
+		t.Fatalf("expected one report after recovery, got %q", user)
+	}
+}
+
 func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 	ctx := context.Background()
 	service := testService(t)
@@ -900,8 +927,12 @@ func TestAgentPromptBudgetIncludesFrameworkAndHostContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTestMemory(t, service, "")
-	// The original transcript fits on its own. The host layers trigger compaction.
-	language := &promptBudgetModel{window: 42000}
+	// The original transcript fits on its own. Account instructions alone push it past the window.
+	transcript, err := prompt.Measure("", old, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	language := &promptBudgetModel{window: transcript.Tokens + int64(len(rules))/8}
 	service.Model = language
 	submitTest(t, service, c.ID, "current input marker", "steer")
 	if err := service.run(ctx, nextJob(t, service, c.ID)); err != nil {

@@ -64,40 +64,31 @@ func TestContextRefreshAndSubmissionOrder(t *testing.T) {
 	}
 }
 
-func TestModelWindowBudgetAndCompactionPercent(t *testing.T) {
+func TestModelWindowAndCompactionThresholds(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	profile := setting.Model{ContextWindow: 100000, MaxOutputTokens: 1000}
 	budget := c.compactor(profile)
-	if budget.BudgetBytes != 0 || budget.BudgetTokens != 95000 || budget.TriggerTokens != 90000 {
-		t.Fatal("effective window/automatic trigger", budget)
+	if budget.BudgetBytes != 0 || budget.BudgetTokens != 100000 || budget.BlockingThreshold() != 83616 || budget.BackgroundThreshold() != 50848 {
+		t.Fatal("unexpected thresholds", budget)
 	}
-	c.Host.Config.AutoCompactContextPercent = 80
-	if c.compactor(profile).TriggerTokens != 80000 {
-		t.Fatal("global compaction percent ignored")
+	c.Host.Config.Compaction = setting.Compaction{ReserveTokens: new(int64(8000)), BackgroundTokens: new(int64(6000))}
+	profile.Compaction.ReserveTokens = new(int64(4000))
+	profile.MaxOutputTokens = 10000
+	budget = c.compactor(profile)
+	if budget.BlockingThreshold() != 96000 || budget.BackgroundThreshold() != 90000 {
+		t.Fatal("model override, inherited lead or raw window ignored", budget)
 	}
-	profile.AutoCompactContextPercent = new(60)
-	if c.compactor(profile).TriggerTokens != 60000 {
-		t.Fatal("model override ignored")
-	}
-	if c.compactor(setting.Model{}).BudgetBytes != 0 || c.compactor(setting.Model{}).BudgetTokens <= 0 {
+	if budget := c.compactor(setting.Model{}); budget.BudgetBytes != 0 || budget.BudgetTokens != 256<<10 {
 		t.Fatal("unknown model lost token fallback")
 	}
-	profile.AutoCompactContextPercent = new(100)
-	if c.compactor(profile).TriggerTokens != 90000 {
-		t.Fatal("trigger exceeded Codex's 90% raw-window ceiling")
+	snapshot, err := c.InspectContext(t.Context(), prompt.Execute, false)
+	if err != nil || snapshot.CompactionThreshold != (256<<10)-8000 || snapshot.BackgroundCompactionThreshold == nil || *snapshot.BackgroundCompactionThreshold != (256<<10)-14000 {
+		t.Fatalf("inspection thresholds %+v, %v", snapshot, err)
 	}
-	profile.MaxOutputTokens = 10000
-	if c.compactor(profile).TriggerTokens != 90000 {
-		t.Fatal("output allowance lowered the compaction threshold")
-	}
-	profile.EffectiveContextWindowPercent = 70
-	if c.compactor(profile).TriggerTokens != 70000 {
-		t.Fatal("trigger exceeded the effective model window")
-	}
-	profile.MaxOutputTokens = 1000
-	profile.EffectiveContextWindowPercent = 99
-	if c.compactor(profile).TriggerTokens != 90000 {
-		t.Fatal("effective window ratio changed the raw-window compaction threshold")
+	c.Host.Config.Compaction.BackgroundTokens = new(int64(0))
+	snapshot, err = c.InspectContext(t.Context(), prompt.Execute, false)
+	if err != nil || snapshot.BackgroundCompactionThreshold != nil {
+		t.Fatalf("disabled background threshold %+v, %v", snapshot, err)
 	}
 }
 
@@ -107,7 +98,7 @@ func TestActiveContextTokensCountsOnlyLocalGrowthAfterSample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	previous.RequestSignature = "model-and-tools"
+	previous.Observe(history, nil, "model-and-tools")
 	assistant := model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
 		model.TextPart{Text: strings.Repeat("response", 5000)},
 		model.ToolCallPart{ToolCallID: "id", ToolName: "read", Input: "{}"},
@@ -126,14 +117,21 @@ func TestActiveContextTokensCountsOnlyLocalGrowthAfterSample(t *testing.T) {
 	if err != nil || len(request) != 4 || local.Tokens < 3 {
 		t.Fatal("unexpected fixture layout", len(request), local, err)
 	}
-	got, err := activeContextTokens(step, session.Meta{}, previous, "model-and-tools", history, request, nil, nil)
+	next := previous
+	report := next.Observe(request, nil, "model-and-tools")
+	got, err := activeContextTokens(step, session.Meta{}, previous, report, request, nil)
 	if err != nil || got != 3000+local.Tokens {
 		t.Fatalf("active footprint = %d, want %d: %v", got, 3000+local.Tokens, err)
 	}
 	step.Steps[0].Usage = model.Usage{InputTokens: 700, CacheReadTokens: 2200, OutputTokens: 100, ReasoningTokens: 40}
-	got, err = activeContextTokens(step, session.Meta{}, previous, "model-and-tools", history, request, nil, nil)
+	got, err = activeContextTokens(step, session.Meta{}, previous, report, request, nil)
 	if err != nil || got != 3000+local.Tokens {
 		t.Fatalf("usage with separate cache/input/output = %d: %v", got, err)
+	}
+	meta := session.Meta{LastUsage: &model.Usage{TotalTokens: 3000}, ContextMessageCount: len(history)}
+	got, err = activeContextTokens(core.PrepareStepFunctionOptions{Messages: history}, meta, previous, report, request, nil)
+	if err != nil || got != 3000+local.Tokens {
+		t.Fatalf("resumed usage from session metadata = %d: %v", got, err)
 	}
 	full, err := prompt.Measure("", request, nil)
 	if err != nil {
@@ -147,7 +145,8 @@ func TestActiveContextTokensCountsOnlyLocalGrowthAfterSample(t *testing.T) {
 		{"model-and-tools", 0},
 	} {
 		step.Steps[0].Usage = model.Usage{TotalTokens: tc.tokens}
-		got, err := activeContextTokens(step, session.Meta{}, previous, tc.signature, history, request, nil, nil)
+		next := previous
+		got, err := activeContextTokens(step, session.Meta{}, previous, next.Observe(request, nil, tc.signature), request, nil)
 		if err != nil || got != full.Tokens {
 			t.Fatalf("mismatched/missing report produced %d tokens, want %d: %v", got, full.Tokens, err)
 		}

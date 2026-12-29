@@ -56,7 +56,7 @@ func TestCloudCatalogConversation(t *testing.T) {
 		switch r.URL.Path {
 		case "/api/desktop/models":
 			lists.Add(1)
-			fmt.Fprintf(w, `{"default_alias":%q,"models":[{"alias":%q,"context_window":128000,"max_output_tokens":16000,"modalities":["text"],"reasoning_levels":[{"level":"high","display_name":"High quality"}]}]}`, alias, alias)
+			fmt.Fprintf(w, `{"default_alias":%q,"models":[{"alias":%q,"context_window":128000,"max_output_tokens":16000,"compaction":{"reserve_tokens":8000,"background_tokens":0,"keep_recent_tokens":5000},"modalities":["text"],"replay_reasoning":true,"reasoning_levels":[{"level":"high","display_name":"High quality"}]}]}`, alias, alias)
 		case "/api/desktop/responses":
 			var body struct {
 				Model     string
@@ -83,9 +83,16 @@ func TestCloudCatalogConversation(t *testing.T) {
 			}
 			switch request := calls.Add(1); request {
 			case 1:
+				w.Header().Set("Content-Type", "text/event-stream")
+				responseEvent(w, "response.reasoning_summary_text.delta", map[string]any{"item_id": "rs", "delta": "Preview"})
+				responseEvent(w, "response.reasoning_text.delta", map[string]any{"item_id": "rs", "delta": "Original thought"})
 				sendCodeModeCall(w, "responses", `return await tools.grep({path:"src",query:"fixtureMarker",include:["*.go"]})`, request)
 				return
 			case 2:
+				raw := string(body.Input)
+				if pos := strings.Index(raw, "Original thought"); pos < 0 || pos > strings.Index(raw, `"type":"function_call"`) || strings.Contains(raw, "Preview") {
+					t.Error("expected inline reasoning before the tool call")
+				}
 				if strings.Count(string(body.Input), "fixture.go:1:") != 1 {
 					t.Error("expected one search result from the local workspace")
 				}
@@ -100,7 +107,7 @@ func TestCloudCatalogConversation(t *testing.T) {
 	home, project := t.TempDir(), t.TempDir()
 	cloudFixtureLogin(t, home, cloud.URL, "fixture-session")
 	writeTestFile(t, project, "src/fixture.go", "type fixtureMarker struct{}\n")
-	const settings = "model_provider='clara-cloud'\nmodel_reasoning_effort='high'\nplan_mode_reasoning_effort='xhigh'\n"
+	const settings = "model_provider='clara-cloud'\nmodel_reasoning_effort='high'\nplan_mode_reasoning_effort='xhigh'\n[compaction]\nkeep_recent_tokens = 12288\n"
 	writeTestFile(t, home, "config.toml", settings)
 	h, ws := cloudFixtureHost(t, home, project)
 	chat, err := h.Open(t.Context(), ws, session.NewDraft(home, session.Meta{Project: ws.Root, Cwd: ws.Cwd}), nil)
@@ -112,11 +119,11 @@ func TestCloudCatalogConversation(t *testing.T) {
 	if cfg.CloudWarning == "" || meta.Effort != "high" || meta.PlanEffort != "" || !meta.PlanModelDefault || chat.ModeEffort(prompt.Plan) != "" || meta.Model != alias || chat.SupportsImages() || cfg.Models[alias].ReasoningLabels["high"] != "High quality" {
 		t.Fatalf("bad initial selection %+v warning=%s", meta, cfg.CloudWarning)
 	}
-	if chat.compactor(cfg.Models[alias]).BudgetTokens != 112000 {
+	if budget := chat.compactor(cfg.Models[alias]); budget.BudgetTokens != 128000 || budget.BlockingThreshold() != 120000 || budget.Policy.BackgroundTokens != 0 || budget.Policy.KeepRecentTokens != 12288 {
 		t.Fatal("incorrect Cloud input budget")
 	}
 	child, err := chat.buildTask(t.Context(), tool.TaskSpec{Role: "explorer"}, nil)
-	if err != nil || profileOf(child.Model).EffectiveWindow() != 112000 {
+	if err != nil || chat.compactor(profileOf(child.Model)).BlockingThreshold() != 120000 {
 		t.Fatalf("child profile: %v", err)
 	}
 	finish(t, chat, prompt.Execute, "Find the marker")

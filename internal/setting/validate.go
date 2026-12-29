@@ -13,12 +13,25 @@ import (
 func (c Config) invalid(path, reason string) error {
 	return fmt.Errorf("configuration %s: %s: %s", originFor(c.Origins, path), path, reason)
 }
+func (c Config) validateCompaction(path string, policy Compaction) error {
+	for key, value := range map[string]*int64{
+		"reserve_tokens":     policy.ReserveTokens,
+		"background_tokens":  policy.BackgroundTokens,
+		"keep_recent_tokens": policy.KeepRecentTokens,
+	} {
+		if value != nil && *value < 0 {
+			return c.invalid(path+"."+key, "must be nonnegative")
+		}
+	}
+	return nil
+}
+
 func (c Config) validate() error {
 	if !core.ValidRuntime(c.RuntimeMode) {
 		return c.invalid("runtime_mode", "expected swarm, persistent or an empty string")
 	}
-	if c.AutoCompactContextPercent < 1 || c.AutoCompactContextPercent > 100 {
-		return c.invalid("auto_compact_context_percent", "must be between 1 and 100")
+	if err := c.validateCompaction("compaction", c.Compaction); err != nil {
+		return err
 	}
 	for id, p := range c.Providers {
 		path := "model_providers." + id
@@ -42,11 +55,11 @@ func (c Config) validate() error {
 		}
 		for name, m := range p.Models {
 			key := path + ".models." + name
-			if strings.TrimSpace(name) == "" || m.ContextWindow < 0 || m.MaxOutputTokens < 0 || m.EffectiveContextWindowPercent < 0 || m.EffectiveContextWindowPercent > 100 {
+			if strings.TrimSpace(name) == "" || m.ContextWindow < 0 || m.MaxOutputTokens < 0 {
 				return c.invalid(key, "invalid model name or context/output budget")
 			}
-			if m.AutoCompactContextPercent != nil && (*m.AutoCompactContextPercent < 1 || *m.AutoCompactContextPercent > 100) {
-				return c.invalid(key+".auto_compact_context_percent", "must be between 1 and 100")
+			if err := c.validateCompaction(key+".compaction", m.Compaction); err != nil {
+				return err
 			}
 			if m.Visibility != "" && m.Visibility != "list" && m.Visibility != "hidden" {
 				return c.invalid(key+".visibility", "must be list or hidden")

@@ -25,6 +25,7 @@ type Session struct {
 	sequence   uint64
 	eventBytes int
 	active     *Run
+	summary    SummaryWorker
 	closed     bool
 }
 
@@ -434,7 +435,7 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 			return err
 		}
 		if onContext != nil {
-			return onContext(slices.Clone(state))
+			return onContext(s.ContextState())
 		}
 		return nil
 	}
@@ -721,7 +722,11 @@ func (s *Session) RewritePrompt(ctx context.Context, rewrite func([]model.Messag
 	if err != nil {
 		return err
 	}
-	return s.checkpointPromptLocked(ctx, history, window)
+	if err := s.checkpointPromptLocked(ctx, history, window); err != nil {
+		return err
+	}
+	s.cancelSummaryLocked()
+	return nil
 }
 
 // PromptSnapshot returns the transcript and its prompt window at the same revision.
@@ -755,6 +760,9 @@ func (s *Session) promptStateLocked() (json.RawMessage, []InputSnapshot) {
 func (s *Session) checkpointPrompt(ctx context.Context, history []model.Message, window json.RawMessage) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.summary != nil && len(window) != 0 {
+		window = s.summary.FillReady(window)
+	}
 	return s.checkpointPromptLocked(ctx, history, window)
 }
 
@@ -804,7 +812,13 @@ func (s *Session) Close(ctx context.Context) error {
 	s.mu.Lock()
 	run := s.active
 	if !s.closed {
+		if s.summary != nil && run == nil {
+			// A completed worker can be waiting for this lock. If the store
+			// already moved on, the next open will validate the saved marker.
+			_ = s.saveSummaryLocked(ctx, s.summary.FillReady(s.state.ContextState))
+		}
 		s.closed = true
+		s.cancelSummaryLocked()
 		close(s.changed)
 		s.changed = make(chan struct{})
 	}

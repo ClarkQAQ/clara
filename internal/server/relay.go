@@ -6,7 +6,6 @@ import (
 
 	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
-	"clara/internal/runtimesettings"
 	"connectrpc.com/connect"
 )
 
@@ -253,7 +252,7 @@ func (s *Server) ListManagedModels(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	msg := &v1.ListManagedModelsResponse{DefaultLimits: runtimesettings.ModelLimits{}.Effective().Entries(), BillingCurrency: s.Relay.Config.BillingCurrency}
+	msg := &v1.ListManagedModelsResponse{DefaultLimits: s.Auth.Settings.Limits().ModelDefaults().Entries(), BillingCurrency: s.Relay.Config.BillingCurrency}
 	for _, value := range values {
 		msg.Models = append(msg.Models, asManaged(value, msg.BillingCurrency, channels))
 	}

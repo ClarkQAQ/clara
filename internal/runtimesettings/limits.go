@@ -9,8 +9,8 @@ import (
 	"clara/internal/apperror"
 )
 
-// Limits contains scalar overrides only. Zero inherits from the parent or the
-// built-in default. Keep it comparable so snapshots and transactions stay isolated.
+// Keep overrides comparable so snapshots and transactions stay isolated.
+// Token counts distinguish an explicit zero from an inherited value.
 type Limits struct {
 	PDFBytes              int64         `json:"pdf_bytes,omitzero"`
 	ImageBytes            int64         `json:"image_bytes,omitzero"`
@@ -25,6 +25,9 @@ type Limits struct {
 	AnswerBytes           int           `json:"answer_bytes,omitzero"`
 	QuoteChars            int           `json:"quote_chars,omitzero"`
 	HistoryBytes          int           `json:"history_bytes,omitzero"`
+	ReserveTokens         tokenLimit    `json:"reserve_tokens,omitzero"`
+	BackgroundTokens      tokenLimit    `json:"background_tokens,omitzero"`
+	KeepRecentTokens      tokenLimit    `json:"keep_recent_tokens,omitzero"`
 	SearchBytes           int           `json:"search_bytes,omitzero"`
 	ToolTimeout           time.Duration `json:"tool_timeout,omitzero"`
 	TaskWait              time.Duration `json:"task_wait,omitzero"`
@@ -68,17 +71,19 @@ func (l ToolLimits) Entries() map[string]int64             { return entries(l) }
 func (l *ToolLimits) Apply(changes map[string]int64) error { return applyLimits(l, changes) }
 
 type ModelLimits struct {
-	InputImages       int `json:"input_images,omitzero"`
-	ImageOutputPixels int `json:"image_output_pixels,omitzero"`
-	ImageEdge         int `json:"image_edge,omitzero"`
+	ReserveTokens     tokenLimit `json:"reserve_tokens,omitzero"`
+	BackgroundTokens  tokenLimit `json:"background_tokens,omitzero"`
+	KeepRecentTokens  tokenLimit `json:"keep_recent_tokens,omitzero"`
+	InputImages       int        `json:"input_images,omitzero"`
+	ImageOutputPixels int        `json:"image_output_pixels,omitzero"`
+	ImageEdge         int        `json:"image_edge,omitzero"`
 }
 
 func (l ModelLimits) Effective() ModelLimits {
-	return ModelLimits{
-		InputImages:       cmp.Or(l.InputImages, 32),
-		ImageOutputPixels: cmp.Or(l.ImageOutputPixels, 4000000),
-		ImageEdge:         cmp.Or(l.ImageEdge, 3072),
-	}
+	l.InputImages = cmp.Or(l.InputImages, 32)
+	l.ImageOutputPixels = cmp.Or(l.ImageOutputPixels, 4000000)
+	l.ImageEdge = cmp.Or(l.ImageEdge, 3072)
+	return l
 }
 
 func (l ModelLimits) Entries() map[string]int64             { return entries(l) }
@@ -109,6 +114,7 @@ func (s *Store) Limits() Limits {
 
 func (v Values) Limits() Limits {
 	l := v.Overrides
+	policy := l.Compaction(ModelLimits{})
 	command := cmp.Or(l.CommandTimeout, 30*time.Minute)
 	return Limits{
 		PDFBytes:              cmp.Or(l.PDFBytes, v.Storage.MaxFileBytes),
@@ -124,6 +130,9 @@ func (v Values) Limits() Limits {
 		AnswerBytes:           cmp.Or(l.AnswerBytes, 32<<10),
 		QuoteChars:            cmp.Or(l.QuoteChars, 8192),
 		HistoryBytes:          cmp.Or(l.HistoryBytes, 4<<20),
+		ReserveTokens:         tokens(policy.ReserveTokens),
+		BackgroundTokens:      tokens(policy.BackgroundTokens),
+		KeepRecentTokens:      tokens(policy.KeepRecentTokens),
 		SearchBytes:           cmp.Or(l.SearchBytes, 8192),
 		ToolTimeout:           cmp.Or(l.ToolTimeout, 10*time.Minute),
 		TaskWait:              cmp.Or(l.TaskWait, 10*time.Minute),
@@ -154,9 +163,15 @@ func entries[T limitSet](l T) map[string]int64 {
 	fields := reflect.ValueOf(l)
 	values := make(map[string]int64, fields.NumField())
 	for i := range fields.NumField() {
-		if n := fields.Field(i).Int(); n != 0 {
-			key, _, _ := strings.Cut(fields.Type().Field(i).Tag.Get("json"), ",")
-			values[key] = n
+		field := fields.Field(i)
+		if field.IsZero() {
+			continue
+		}
+		key, _, _ := strings.Cut(fields.Type().Field(i).Tag.Get("json"), ",")
+		if n, ok := field.Interface().(tokenLimit); ok {
+			values[key] = n.value
+		} else {
+			values[key] = field.Int()
 		}
 	}
 	return values
@@ -174,6 +189,15 @@ func applyLimits[T limitSet](l *T, changes map[string]int64) error {
 		key, _, _ := strings.Cut(fields.Type().Field(i).Tag.Get("json"), ",")
 		value, ok := changes[key]
 		if !ok {
+			continue
+		}
+		if count, ok := fields.Field(i).Addr().Interface().(*tokenLimit); ok && value >= -1 {
+			if value == -1 {
+				*count = tokenLimit{}
+			} else {
+				*count = tokens(value)
+			}
+			remaining--
 			continue
 		}
 		expiresInMS := key == "tick_retention" || key == "temporary_ttl"

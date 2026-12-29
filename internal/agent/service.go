@@ -89,6 +89,7 @@ type Service struct {
 	contextCancels        map[string]context.CancelFunc
 	contextWorkers        sync.WaitGroup
 	contextClosing        bool
+	summaries             map[string]*conversationSummary
 	titleConversation     string
 	titleCancel           context.CancelFunc
 }

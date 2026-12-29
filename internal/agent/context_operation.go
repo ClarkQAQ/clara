@@ -200,28 +200,40 @@ func (s *Service) compactWindow(ctx context.Context, selected *ent.Conversation,
 	if err != nil || language == nil {
 		return nil, next, ErrInvalid
 	}
-	compactor := modelCompactor(language)
+	compactor := modelCompactor(language, s.Settings)
 	compactor.Force = true
 	compactor.OnRetry = func(ctx context.Context, attempt int, cause *core.ProviderError, delay time.Duration) {
 		s.emitCompactionRetry(ctx, selected.ID, operation, attempt, cause, delay)
 	}
-	compactor.Transcript = func(history []model.Message) ([]model.Message, error) {
-		return prompt.DescribeMedia(history), nil
+	j := job{account: selected.AccountID, conversation: selected.ID, kind: string(selected.Kind)}
+	refs, err := s.modelMessageReferences(ctx, j, source)
+	if err != nil {
+		return nil, next, err
 	}
-	if window.Version != 0 {
-		compactor.AssembleCompacted = func(candidate []model.Message, anchors []int) ([]model.Message, error) {
-			next, err = window.Remap(candidate, anchors)
-			if err != nil {
-				return nil, err
-			}
-			return next.Prefix(candidate)
+	// A saved window ends at dispatch. Include the answer appended since then
+	// while replaying only the historical context visible to the summarizer.
+	prior := summaryWindow(window)
+	_, prior, err = prior.Prepare(source, prior.Snapshot)
+	if err != nil {
+		return nil, next, err
+	}
+	compactor.Transcript = func(history []model.Message) ([]model.Message, error) {
+		messages, err := prior.Prefix(history)
+		return refs.project(messages), err
+	}
+	compactor.AssembleCompacted = func(candidate []model.Message, anchors []int) ([]model.Message, error) {
+		retainMCPSelections(source, candidate)
+		if window.Version == 0 {
+			return refs.project(candidate), nil
 		}
+		var request []model.Message
+		request, next, err = (requestPrompt{}).prepareCompactedWindow(candidate, anchors, window)
+		return refs.project(request), err
 	}
 	history, err := compactor.Fit(relay.WithModelCall(ctx), language, "", source, nil)
 	if err != nil || len(history) == 0 {
 		return nil, next, ErrInvalid
 	}
-	retainMCPSelections(source, history)
 	return history, next, nil
 }
 
@@ -373,6 +385,14 @@ func (s *Service) cancelContextWork(operation string) {
 func (s *Service) closeContextWork() {
 	s.mu.Lock()
 	s.contextClosing = true
+	for _, entry := range s.summaries {
+		select {
+		case <-entry.work.Done():
+			// The release worker can still checkpoint this completed result.
+		default:
+			entry.work.Close()
+		}
+	}
 	for _, cancel := range s.contextCancels {
 		cancel()
 	}

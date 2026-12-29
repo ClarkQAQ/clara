@@ -67,6 +67,7 @@ func TestDesktopModelCatalogAndBilling(t *testing.T) {
 		account, browser := registerBackupAccount(t, app, "clara@models.test")
 		token := desktopModelLogin(t, app, browser)
 		const alias = "team/alias.v1:high"
+		const upstreamID = "deepseek-private-upstream"
 		const body = `{"model":"` + alias + `","input":"hello","reasoning":{"effort":"high"},"max_output_tokens":4000}`
 		catalog := func() appwire.CloudCatalog {
 			t.Helper()
@@ -101,23 +102,23 @@ func TestDesktopModelCatalogAndBilling(t *testing.T) {
 				Reasoning struct{ Effort string }
 				MaxOutput int `json:"max_output_tokens"`
 			}
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || r.URL.Path != "/v1/responses" || req.Model != "private-upstream" ||
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || r.URL.Path != "/v1/responses" || req.Model != upstreamID ||
 				req.Reasoning.Effort != "high" || req.MaxOutput != 1024 || r.Header.Get("Authorization") != "" {
 				t.Errorf("unexpected upstream request %s %+v, %v", r.URL.Path, req, err)
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = io.WriteString(w, `{"object":"response","status":"completed","model":"private-upstream","output":[],"usage":{"input_tokens":2,"output_tokens":3,"total_tokens":5}}`)
+			_, _ = io.WriteString(w, `{"object":"response","status":"completed","model":"`+upstreamID+`","output":[],"usage":{"input_tokens":2,"output_tokens":3,"total_tokens":5}}`)
 		}))
 		defer upstream.Close()
 		actor := audit.Actor{Identity: account.ID}
 		channel, err := app.Relay.PutChannel(ctx, actor, relay.Channel{Name: "private-upstream", Endpoint: upstream.URL, Enabled: true,
-			Protocols: []string{"responses"}, Models: []string{"private-upstream"}})
+			Protocols: []string{"responses"}, Models: []string{upstreamID}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		save := func(m relay.Model) relay.Model {
 			t.Helper()
-			m.Candidates = []relay.Candidate{{ChannelID: channel.ID, Model: "private-upstream"}}
+			m.Candidates = []relay.Candidate{{ChannelID: channel.ID, Model: upstreamID}}
 			saved, err := app.Relay.PutModel(ctx, actor, m)
 			if err != nil {
 				t.Fatal(err)
@@ -129,8 +130,12 @@ func TestDesktopModelCatalogAndBilling(t *testing.T) {
 		managed := relay.Model{ID: alias, DisplayName: "Team", InternalEnabled: true, ContextWindow: 65536, MaxOutput: 1024,
 			Modalities: []string{"text"}, ReasoningLevels: []relay.ReasoningLevel{{Level: "none"}, {Level: "high", DisplayName: "Deep"}},
 			Price: &relay.Price{Input: "1", Output: "2"}}
+		if err := json.Unmarshal([]byte(`{"reserve_tokens":4096,"background_tokens":0}`), &managed.Limits); err != nil {
+			t.Fatal(err)
+		}
 		managed = save(managed)
-		want := appwire.CloudModel{Alias: alias, DisplayName: "Team", ContextWindow: 65536, MaxOutputTokens: 1024,
+		want := appwire.CloudModel{Alias: alias, DisplayName: "Team", ReplayReasoning: true, ContextWindow: 65536, MaxOutputTokens: 1024,
+			Compaction: &appwire.CloudCompaction{ReserveTokens: 4096, BackgroundTokens: 0, KeepRecentTokens: 20000},
 			Modalities: []string{"text"}, ReasoningLevels: []appwire.ReasoningLevel{{Level: "none"}, {Level: "high", DisplayName: "Deep"}}}
 		if got := catalog(); got.DefaultAlias != alias || !reflect.DeepEqual(got.Models, []appwire.CloudModel{want}) {
 			t.Fatalf("catalog = %+v", got)

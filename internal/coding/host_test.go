@@ -450,9 +450,8 @@ func TestAutomaticCompactionKeepsVisibleTurns(t *testing.T) {
 	profile := c.Host.Config.Models["fixture"]
 	profile.ContextWindow = 2 * (estimate.Tokens + 4500)
 	reported = profile.ContextWindow / 2
-	profile.EffectiveContextWindowPercent = 100
 	profile.MaxOutputTokens = 1
-	profile.AutoCompactContextPercent = new(50)
+	profile.Compaction = setting.Compaction{ReserveTokens: new(profile.ContextWindow / 2), BackgroundTokens: new(int64(0)), KeepRecentTokens: new(int64(0))}
 	c.Host.Config.Models["fixture"] = profile
 	if err := c.ChangeModel(t.Context(), "fixture", ""); err != nil {
 		t.Fatal(err)
@@ -461,8 +460,9 @@ func TestAutomaticCompactionKeepsVisibleTurns(t *testing.T) {
 	finish(t, c, prompt.Execute, first)
 	finish(t, c, prompt.Execute, second)
 	messages := c.Session.Messages()
-	if len(messages) < 3 || session.Text(messages[len(messages)-3]) != "Prior conversation handoff:\nEarlier conversation summarized." || session.Text(messages[len(messages)-2]) != second {
-		t.Fatal("expected the handoff immediately before the new submission")
+	if n := len(messages); n < 4 || session.Text(messages[n-4]) != "Prior conversation handoff:\nEarlier conversation summarized." ||
+		session.Text(messages[n-3]) != "Short response." || session.Text(messages[n-2]) != second {
+		t.Fatal("expected the latest answer and the pending submission after the handoff")
 	}
 	turns, err := c.Store.Turns()
 	if err != nil || len(turns) != 2 || turns[0].Prompt != first || turns[1].Prompt != second {
@@ -495,10 +495,9 @@ func TestAutomaticCompactionKeepsVisibleTurns(t *testing.T) {
 	}
 }
 
-func TestPreTurnCompactionUsesPriorReportWithoutPendingInput(t *testing.T) {
+func TestPreTurnCompactionIncludesPendingInput(t *testing.T) {
 	model := fixtureModel{reply: func(modelapi.Call) (*modelapi.Response, error) {
 		response := demoText("ok")
-		// On a 95,000-token usable window this shows exactly 30% in the TUI.
 		response.Usage = modelapi.Usage{InputTokens: 36_899, OutputTokens: 1, TotalTokens: 36_900}
 		return response, nil
 	}}
@@ -506,19 +505,21 @@ func TestPreTurnCompactionUsesPriorReportWithoutPendingInput(t *testing.T) {
 	profile := c.Host.Config.Models["fixture"]
 	profile.ContextWindow = 100_000
 	profile.MaxOutputTokens = 40_000
+	profile.Compaction.KeepRecentTokens = new(int64(1))
 	c.Host.Config.Models["fixture"] = profile
 	if err := c.ChangeModel(t.Context(), "fixture", ""); err != nil {
 		t.Fatal(err)
 	}
-	// The old history alone estimates above the 90k trigger. Including the new
-	// submission on top of the report would also incorrectly trigger compaction.
-	first := strings.Repeat("a", 370_000)
+	// Neither the prior report nor this submission alone exceeds the blocking threshold.
+	first := strings.Repeat("a", 80_000)
 	second := strings.Repeat("b", 250_000)
 	finish(t, c, prompt.Execute, first)
 	finish(t, c, prompt.Execute, second)
 	messages := c.Session.Messages()
-	if len(messages) != 4 || session.Text(messages[0]) != first || session.Text(messages[2]) != second {
-		t.Fatal("last real usage was overridden by the estimated history or the pending submission")
+	if len(messages) < 3 || session.Text(messages[len(messages)-2]) != second || !slices.ContainsFunc(messages, func(message modelapi.Message) bool {
+		return message.Metadata != nil && message.Metadata.Kind == "handoff"
+	}) {
+		t.Fatal("new submission did not trigger compaction or was lost")
 	}
 }
 
@@ -548,7 +549,7 @@ func TestLocalToolOutputCrossesThresholdBeforeFollowUp(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), model)
 	profile := c.Host.Config.Models["fixture"]
 	profile.ContextWindow = 2 * threshold
-	profile.AutoCompactContextPercent = new(50)
+	profile.Compaction = setting.Compaction{ReserveTokens: new(profile.ContextWindow / 2), BackgroundTokens: new(int64(0)), KeepRecentTokens: new(int64(0))}
 	c.Host.Config.Models["fixture"] = profile
 	if err := c.ChangeModel(t.Context(), "fixture", ""); err != nil {
 		t.Fatal(err)
@@ -695,9 +696,8 @@ func TestActiveTurnCompactionContinuesWithoutReplayingTools(t *testing.T) {
 	}
 	profile := c.Host.Config.Models["fixture"]
 	profile.ContextWindow = 2 * (estimate.Tokens + 3300)
-	profile.EffectiveContextWindowPercent = 100
 	profile.MaxOutputTokens = 1
-	profile.AutoCompactContextPercent = new(50)
+	profile.Compaction = setting.Compaction{ReserveTokens: new(profile.ContextWindow / 2), BackgroundTokens: new(int64(0)), KeepRecentTokens: new(int64(0))}
 	c.Host.Config.Models["fixture"] = profile
 	if err := c.ChangeModel(t.Context(), "fixture", ""); err != nil {
 		t.Fatal(err)

@@ -39,6 +39,7 @@ import (
 )
 
 type job struct {
+	background                                    *prompt.BackgroundSummary
 	turn, conversation, account, title, kind, cwd string
 	modelAlias, effort, runtimeMode               string
 	planID                                        string
@@ -124,6 +125,11 @@ func (s *Service) run(ctx context.Context, j job) error {
 
 func (s *Service) execute(ctx context.Context, j job, stream func(context.Context, job, *checkpoint, model.LanguageModel) error, checkCompletion func(context.Context, job, *checkpoint) error) (runErr error) {
 	ctx = logging.WithRunID(ctx, j.turn)
+	if j.tick == nil {
+		worker := s.conversationSummary(j.conversation)
+		j.background = worker.work
+		defer worker.release()
+	}
 	state, err := s.begin(ctx, j)
 	if err != nil {
 		return err
@@ -881,6 +887,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 		return terminalErr
 	}
 	tools = append(tools, terminals.Tools()...)
+	if j.background == nil {
+		j.background = &prompt.BackgroundSummary{}
+		defer j.background.Close()
+	}
 	var stepUsage model.Usage
 	var currentPrompt requestPrompt
 	var nextWindow json.RawMessage
@@ -1030,9 +1040,17 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			}
 			retryAttempt := 0
 			waitingToRetry := false
+			reportChildRetry := func(ctx context.Context, attempt int, cause *core.ProviderError, delay time.Duration) {
+				var status modelRetryStatus
+				if attempt > 0 {
+					status = retryStatus(attempt, delay, cause)
+				}
+				status.Scope, status.ScopeID = "task", spec.Name
+				s.emitModelRetry(ctx, j, status)
+			}
 			childModel := runModel{LanguageModel: childLanguage, start: func(ctx context.Context) (context.Context, error) {
 				if waitingToRetry {
-					s.emitModelRetry(ctx, j, modelRetryStatus{Scope: "task", ScopeID: spec.Name})
+					reportChildRetry(ctx, 0, nil, 0)
 					waitingToRetry = false
 				}
 				return ctx, ctx.Err()
@@ -1047,6 +1065,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				}
 				return json.Marshal(input)
 			}
+			var childBackground prompt.BackgroundSummary
 			prepareChild := func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 				retryAttempt = 0
 				if len(privateTools) > 0 {
@@ -1081,8 +1100,11 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				if err := s.appendKnowledgePrompt(ctx, j, &childPrompt, access); err != nil {
 					return ctx, core.PrepareStepResult{}, err
 				}
+				childPrompt.background = prompt.SessionBackground(step, &childBackground)
+				childPrompt.pendingInputs = prompt.PendingInputCount(step)
 				childPrompt.privateImage = private
 				childPrompt.onCompaction = scope.ReportCompaction
+				childPrompt.compactionRetry = reportChildRetry
 				childPrompt.inputs = inputs
 				childPrompt.projectMedia = func(messages []model.Message) ([]model.Message, error) {
 					messages, viewed := childImages.project(ctx, childPrompt, step.StepNumber, messages)
@@ -1094,16 +1116,14 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					}
 					return messages, ctx.Err()
 				}
-				result, err := childPrompt.prepare(ctx, childLanguage, history, window, false)
+				result, err := childPrompt.prepare(ctx, childLanguage, history, window, step.RecoverContext)
 				return agentfs.WithTimezone(relay.WithModelCall(ctx), childPrompt.timezone), result, err
 			}
 			return tool.TaskSetup{Provider: childLanguage.Provider(), ModelName: childLanguage.Model(), RuntimeMode: j.runtimeMode, Effort: childEffort, Model: childModel, Tools: taskTools, MaxRetries: new(modelRetryLimit),
 				OnRetry: func(ctx context.Context, err *core.ProviderError, delay time.Duration) {
 					retryAttempt++
 					waitingToRetry = true
-					status := retryStatus(retryAttempt, delay, err)
-					status.Scope, status.ScopeID = "task", spec.Name
-					s.emitModelRetry(ctx, j, status)
+					reportChildRetry(ctx, retryAttempt, err, delay)
 				},
 				PrepareStep: prepareChild, CaptureInput: captureChild}, nil
 		}, limits.TaskConcurrency, 1)
@@ -1285,7 +1305,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			if err := s.appendKnowledgePrompt(ctx, j, &p, access); err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-			p.fragments = runtime.Step(p.fragments, history)
+			p.fragments = runtime.PrepareStep(p.fragments, history, window.Snapshot, step.RecoverContext)
 			p.privateImage = state.PrivateImage
 			p.inputs = slices.Clone(state.PendingContext)
 			for i := range p.inputs {
@@ -1308,6 +1328,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					childMemory.Store(&memory)
 				}
 			}
+			p.background = j.background
 			currentPrompt = p
 			// Tools run after the assembled window is saved. Their context rewrites
 			// must use the saved anchors rather than replaying pending changes.
@@ -1330,7 +1351,7 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				}
 				return final, err
 			}
-			result, err := p.prepare(ctx, language, history, window, false)
+			result, err := p.prepare(ctx, language, history, window, step.RecoverContext)
 			if err != nil {
 				state.ModelReplayable = new(relay.DiagnoseFailure(err).Code != "")
 				return ctx, core.PrepareStepResult{}, err
@@ -1908,27 +1929,4 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 		return recordExecutionFeedback(ctx, tx, chat, change, detail)
 	}
 	return nil
-}
-
-func modelCompactor(language model.LanguageModel) prompt.Compactor {
-	compact := prompt.Compactor{BudgetBytes: 1 << 20}
-	if language != nil {
-		compact.Model = contextCompactionModel{LanguageModel: language}
-	}
-	if limits, ok := language.(interface {
-		ModelLimits() (int64, int64, []string)
-	}); ok {
-		window, output, _ := limits.ModelLimits()
-		if window > output {
-			compact.BudgetBytes = relay.MaxRequestBodyBytes / 2
-			compact.BudgetTokens = window - output
-			compact.TriggerTokens = max(1, window-window/10)
-		}
-		if projection, ok := language.(interface {
-			Project([]model.Message) []model.Message
-		}); ok {
-			compact.Project = projection.Project
-		}
-	}
-	return compact
 }

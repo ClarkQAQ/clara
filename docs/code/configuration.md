@@ -112,7 +112,7 @@ export CLARA_CODE_API_KEY='your-key'
 clara-code
 ```
 
-`CLARA_CODE_MODEL_PROVIDER` chooses the provider. Endpoint, protocol and key overrides apply to the provider selected at this layer. `CLARA_CODE_MODEL_REASONING_EFFORT` takes precedence over `CLARA_CODE_EFFORT`. Use `CLARA_CODE_PLAN_MODE_REASONING_EFFORT` for Plan and `CLARA_CODE_AUTO_COMPACT_CONTEXT_PERCENT` for the root compaction setting. The [Go examples](core.md) use `CLARA_CORE_*`.
+`CLARA_CODE_MODEL_PROVIDER` chooses the provider. Endpoint, protocol and key overrides apply to the provider selected at this layer. `CLARA_CODE_MODEL_REASONING_EFFORT` takes precedence over `CLARA_CODE_EFFORT`. Use `CLARA_CODE_PLAN_MODE_REASONING_EFFORT` for Plan. The three [compaction settings](#context-window-and-compaction) also accept `CLARA_CODE_COMPACTION_RESERVE_TOKENS`, `CLARA_CODE_COMPACTION_BACKGROUND_TOKENS` and `CLARA_CODE_COMPACTION_KEEP_RECENT_TOKENS`. The [Go examples](core.md) use `CLARA_CORE_*`.
 
 ## Command-line overrides
 
@@ -182,11 +182,27 @@ Leave `protocol_version` empty for automatic negotiation. To pin a version for a
 
 ## Context window and compaction
 
-A Cloud model with a known window larger than its output budget reserves that budget. A 128,000-token window with 16,000 tokens reserved leaves 112,000 for input.
+Clara Code uses the raw model window from the Cloud catalog or the provider model’s `context_window`. If the window is unknown, it estimates 262,144 tokens. The model’s `max_output_tokens` controls generation separately.
 
-For a direct provider, set `context_window` to the raw limit. `effective_context_window_percent` defaults to 95%. The trigger is the smaller of this effective window and `auto_compact_context_percent` of the raw window. Set the latter globally or per model (1–100, default and effective maximum 90%). Clara estimates 256K tokens if the model omits its window.
+```toml
+[compaction]
+reserve_tokens = 16384
+background_tokens = 32768
+keep_recent_tokens = 20000
 
-The trigger uses the latest applicable provider usage plus subsequent additions. Summaries follow `max_output_tokens` or the provider default. An unsuccessful or truncated summary preserves the prior context. See [context checkpoints and compaction](prompts.md) for recovery and request assembly.
+[model_providers.gateway.models.coding.compaction]
+reserve_tokens = 32768
+```
+
+All three settings are nonnegative token counts. The first table shows the shared defaults. The second table changes one value for the direct model `gateway/coding`. Omit a model key to inherit its global value. Cloud aliases inherit the catalog’s effective compaction settings for each model unless a local `[compaction]` key overrides them. Code also accepts launch overrides such as `-c compaction.background_tokens=0`. Saved percentage settings have no effect.
+
+| Setting | Effect |
+| --- | --- |
+| `reserve_tokens` | When estimated input exceeds the window minus this reserve, finish compaction before sending the request. |
+| `background_tokens` | Start a background summary this many tokens before the blocking threshold. Set to 0 to disable background summaries. |
+| `keep_recent_tokens` | Target for keeping recent messages and complete tool exchanges intact. Active input and tool boundaries can change the exact amount. |
+
+Both thresholds use strict greater-than comparisons and stop at zero. Summary requests use the selected provider’s `request_max_retries` setting, including zero. Background summaries can continue between turns until the conversation closes. With a 128,000-token window and the shared defaults, background work can start above 78,848 tokens. The next request waits for compaction above 111,616 tokens. `/status` and `/context` show the current thresholds. See [context checkpoints and compaction](prompts.md#window-budgets-and-compaction) for request accounting and recovery.
 
 ## Rules and skills
 

@@ -48,6 +48,42 @@ func seedManualContext(t *testing.T, s *Service, clara bool) (*ent.Conversation,
 	return c, history
 }
 
+func TestManualCompactionReplaysHistoricalContext(t *testing.T) {
+	s := testService(t)
+	chat, _ := seedManualContext(t, s, false)
+	row, err := s.DB.Message.Query().Only(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := messageHeader{id: row.Key, channel: "web", event: "user"}
+	history := []model.Message{
+		model.NewUserMessage(header.prepend("old context")),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: "final answer"}}},
+	}
+	_, window, err := (prompt.Window{}).Prepare(history[:1], []prompt.Fragment{
+		requestContext("plan", "agent runtime", "", "current checklist"),
+		requestContext(memoryFragmentKind, "account", "", "private memory"),
+		liveFragment(requestContext("workspace_instructions", "workspace", "", "live rules")),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var summary string
+	s.Model = mediaCompactionModel{capture: func(call model.Call) {
+		summary = promptHistoryJSON(t, call.Prompt)
+	}}
+	compacted, next, err := s.compactWindow(t.Context(), chat, "", history, window)
+	if err != nil || !next.Matches(compacted) {
+		t.Fatalf("manual compaction failed to remap its window: %v", err)
+	}
+	requirePromptText(t, summary, "current checklist", messageReference(row), "old context", "final answer")
+	for _, omitted := range []string{"private memory", "live rules", row.Key} {
+		if strings.Contains(summary, omitted) {
+			t.Fatalf("summary included %q", omitted)
+		}
+	}
+}
+
 func TestManualClaraCompressionUsesRelayOutputLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name, protocol string

@@ -67,11 +67,13 @@ func (s *Server) desktopModels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	catalog := appwire.CloudCatalog{DefaultAlias: fallback, Models: make([]appwire.CloudModel, 0, len(models))}
+	limits := s.Auth.Settings.Limits()
 	for _, m := range models {
 		levels := m.Levels()
 		item := appwire.CloudModel{
 			Alias: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow,
 			MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities,
+			Compaction:      new(appwire.CloudCompaction(limits.Compaction(m.Limits))),
 			ReasoningLevels: make([]appwire.ReasoningLevel, 0, len(levels)),
 			ReplayReasoning: m.ReplayReasoning(),
 		}

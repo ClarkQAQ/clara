@@ -54,7 +54,7 @@ func contextPercent(used, window int64) int64 {
 
 func (a *app) contextLabel() string {
 	meta := a.conv.Store.Meta()
-	window := a.host.Config.Models[meta.Model].EffectiveWindow()
+	window := a.host.Config.Models[meta.Model].ContextWindow
 	var used int64
 	var prefix string
 	switch {
@@ -242,9 +242,15 @@ func (a *app) showStatus() {
 	if meta.RuntimeMode != "" {
 		mode += " · " + runtimeLabel(meta.RuntimeMode, "")
 	}
-	compaction := fmt.Sprintf("Auto-compaction  %d%% of raw context window (capped by effective context window)", a.host.Config.CompactionPercent(profile))
-	if profile.EffectiveWindow() <= 0 {
-		compaction += " (estimated 256K-token window; model limit unknown)"
+	policy := a.host.Config.CompactionPolicy(profile)
+	budget := prompt.Compactor{BudgetTokens: profile.WindowTokens(), Policy: &policy}
+	var background *int64
+	if policy.BackgroundTokens > 0 {
+		background = new(budget.BackgroundThreshold())
+	}
+	compaction := fmt.Sprintf("%s · keep %d recent tokens", compactionThresholds(budget.BlockingThreshold(), background), policy.KeepRecentTokens)
+	if profile.ContextWindow <= 0 {
+		compaction += " (estimated 256K-token window)"
 	}
 	lines := []string{
 		"Session  " + meta.ID, "Directory  " + a.space.Cwd, "Project  " + a.space.Root,
@@ -256,7 +262,7 @@ func (a *app) showStatus() {
 		lines = append(lines, "Model unavailable · /model")
 	} else {
 		if cloudModel {
-			lines = append(lines, fmt.Sprintf("Cloud input window  %d · raw context %d", profile.EffectiveWindow(), profile.ContextWindow))
+			lines = append(lines, fmt.Sprintf("Cloud context window  %d", profile.ContextWindow))
 		} else {
 			lines = append(lines, fmt.Sprintf("Provider authentication  configured=%t", connection.APIKey != ""))
 		}
@@ -292,4 +298,12 @@ func parallelLabel(value *bool) string {
 		return "default"
 	}
 	return fmt.Sprint(*value)
+}
+
+func compactionThresholds(blocking int64, background *int64) string {
+	stage := "off"
+	if background != nil {
+		stage = fmt.Sprintf("> %d", *background)
+	}
+	return fmt.Sprintf("Auto-compaction  background %s · blocking > %d", stage, blocking)
 }

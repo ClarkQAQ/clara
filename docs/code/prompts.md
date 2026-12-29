@@ -79,16 +79,26 @@ Window v2 reconstructs active state from ordered changes. Journal length and ser
 
 ## Window budgets and compaction
 
-Before a new submission or model continuation, Clara compares established history with the smaller of the effective window and `auto_compact_context_percent` of the raw window. The default and maximum trigger are 90%. Without a declared window, Clara estimates 256K tokens. A final answer ends the turn even at the threshold.
+Cloud, Code and the SDK check the next projected request before dispatch, including tools, anchored context, new submissions and follow-ups. Use the selected model's raw window, or 262,144 tokens when unknown. [Cloud settings](../cloud/limits.md#context-compaction) and [Code settings](configuration.md#context-window-and-compaction) allow per-model overrides.
 
-The most recent applicable provider count covers that response. Add subsequent input, tool results and steering. Without a matching count Clara estimates roughly four UTF-8 bytes per token and 1,844 tokens per standard image. Text-only models use their text projection. Byte estimates exclude local recovery data such as subagent snapshots, script state and client-only tool metadata. The status line shows measured usage or the new estimate just after compaction. Cumulative and cache metrics use provider reports.
+| Phase | Default trigger | Behavior |
+| --- | --- | --- |
+| Background | Usage exceeds the window minus 16,384 reserve tokens and 32,768 additional tokens | Prepare one summary of a completed prefix while the model continues. Zero additional tokens disables this phase. |
+| Blocking | Usage exceeds the window minus 16,384 reserve tokens | Use a valid completed summary or cancel unfinished work and summarize synchronously. A configured request byte budget can also trigger this phase. |
+
+Thresholds stop at zero. A matching provider total already covers the previous assistant response. Count only added input, tool results and steering on top of that total. When a response omits usage, keep the last measured total and count its unmetered successors, including assistant output. A changed route, catalog or message prefix requires a fresh estimate. Clara estimates roughly four visible UTF-8 bytes per token and 1,844 tokens per standard image, using the model's actual modality projection. Local recovery metadata is excluded. A final answer ends the turn without waiting for a summary.
+
+Cloud conversations and open Core sessions own their background work across turns. A request checkpoint identifies the exact prefix being summarized. A late result can fill that marker without changing the transcript, pending input or usage. After a restart the next preparation checks the marker, uses a completed result or starts a fresh summary for a matching interrupted prefix. Replacing the history, changing models or disabling the background phase invalidates incompatible work.
 
 ### Replace working history
 
-1. Finish pending tools. Send history to the same model with original roles and a final user request for a handoff. Omit tools and use the configured output limit or provider default.
-2. On input overflow, trim the oldest eligible item from a temporary copy and retry. Keep calls and their results together. Cancellation, truncation or an empty response leaves existing history intact.
-3. Keep up to 20,000 estimated tokens of recent user text in order within the host budget. Preserve active input and steering attachments. Add the handoff at user level, then append submissions waiting for dispatch.
-4. Commit the new window and history together. Earlier handoffs inform later summaries. Original attachments, transcript replay and fork points remain accessible.
+1. Walk back through completed messages to a target of 20,000 recent tokens. Pick a user or assistant boundary that keeps parallel tool calls and all corresponding results together. Even at zero, the most recent completed message or tool exchange stays together when selecting a cut. Short histories without a useful cut stay intact until manual compaction, a hard limit or provider rejection requires a rewrite.
+2. Ask the model for a handoff without callable tools. Both phases omit reasoning and substitute attachment descriptions for binary payloads. A cut inside a long task gets a separate progress summary for that task. If the blocking summary itself overflows, first abbreviate large tool results and then remove eligible older items in complete groups from the temporary request. The handoff reports the omissions. Preserve the current task and earlier handoff. Cancellation, truncation and invalid summaries leave the working history intact.
+3. Validate the candidate against its original and projected prefix, scope, model, policy and instructions. Keep active requests, steering, attachment references and every appended message. Remap the context journal and carry forward script checkpoints and subagent state. If a retained round alone prevents the replacement from fitting, retry with the completed prefix through that round. Unsent inputs stay outside the summary.
+4. Merge successful file operations from direct tools and nested Code Mode calls with the previous checkpoint. Files read or viewed and files written or edited are listed separately. A modified path appears only in the modified list. When the list would exceed the hard window, retain the paths in metadata and include counts in the handoff.
+5. Checkpoint the replacement history and window together at a safe step. Original attachments, transcript replay and fork points remain available. If history ends at an existing handoff, a repeated manual compaction with no extra instructions reuses that handoff.
+
+On a provider context rejection or an unexpectedly early length stop, [Core can retry the same step once](core.md#stream-results-and-recover-from-errors) after a forced rewrite. A normal output limit, an unsafe stream reset or a committed tool effect cannot trigger this retry. A generation that already performed blocking compaction cannot start another rewrite. Adopting a completed background handoff leaves that recovery available.
 
 ## Prefix diagnostics
 

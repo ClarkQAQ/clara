@@ -45,11 +45,12 @@ func TestCompactionPendingInputAndThresholds(t *testing.T) {
 	history := []model.Message{submission("original"), pending}
 	compactor := prompt.Compactor{BudgetBytes: 800, PendingFrom: new(1)}
 	out, err := compactor.Fit(t.Context(), nil, "", history, nil)
-	if err != nil || out != nil {
-		t.Fatal("unsent input affected the byte trigger", err)
+	if err == nil || !strings.Contains(err.Error(), "model is required") || out != nil {
+		t.Fatal("unsent input did not count toward the byte trigger", err)
 	}
 	compactor = prompt.Compactor{
-		TriggerTokens:       90,
+		BudgetTokens:        20000,
+		Policy:              &prompt.CompactionPolicy{ReserveTokens: 19911, KeepRecentTokens: 100},
 		ActiveContextTokens: new(int64(30)),
 		PendingFrom:         new(1),
 		Assemble: func([]model.Message) ([]model.Message, error) {
@@ -61,7 +62,7 @@ func TestCompactionPendingInputAndThresholds(t *testing.T) {
 		t.Fatal("re-estimated an authoritative token count", err)
 	}
 	compactor.Assemble = nil
-	compactor.ActiveContextTokens = new(int64(90))
+	compactor.ActiveContextTokens = new(int64(20001))
 	var request model.Call
 	m := summaryModel{input: &request, response: &model.Response{FinishReason: model.FinishReasonStop, Content: model.ResponseContent{model.TextContent{Text: "handoff"}}}}
 	out, err = compactor.Fit(t.Context(), m, "", history, nil)

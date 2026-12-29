@@ -52,7 +52,7 @@ func LoadWith(ctx context.Context, o LoadOptions) (Config, error) {
 }
 
 func loadWith(ctx context.Context, o LoadOptions, home string, initial map[string]any) (Config, error) {
-	merged := map[string]any{"auto_compact_context_percent": int64(90)}
+	merged := map[string]any{}
 	origins := map[string]string{}
 	var sources []string
 	apply := func(layer map[string]any, source string) {
@@ -120,12 +120,12 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 			return Config{}, fmt.Errorf("configuration %s: invalid TOML", path)
 		}
 		if _, exists := layer["context_bytes"]; exists {
-			return Config{}, fmt.Errorf("configuration %s: context_bytes was removed; use auto_compact_context_percent and model context_window", path)
+			return Config{}, fmt.Errorf("configuration %s: context_bytes was removed; use [compaction] and model context_window", path)
 		}
 		if err := checkShellKeys(layer); err != nil {
 			return Config{}, fmt.Errorf("configuration %s: %w", path, err)
 		}
-		delete(layer, "disabled_tool_groups")
+		discardObsoleteSettings(layer)
 		if path == paths[0] {
 			id, _ := layer["model_provider"].(string)
 			providers, _ := layer["model_providers"].(map[string]any)
@@ -142,14 +142,21 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 		}
 	}
 	if os.Getenv("CLARA_CODE_CONTEXT_BYTES") != "" {
-		return Config{}, errors.New("CLARA_CODE_CONTEXT_BYTES was removed; use CLARA_CODE_AUTO_COMPACT_CONTEXT_PERCENT and configure the model context_window")
+		return Config{}, errors.New("CLARA_CODE_CONTEXT_BYTES was removed; use [compaction] and model context_window")
 	}
-	if v := os.Getenv("CLARA_CODE_AUTO_COMPACT_CONTEXT_PERCENT"); v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil {
-			return Config{}, errors.New("CLARA_CODE_AUTO_COMPACT_CONTEXT_PERCENT must be an integer between 1 and 100")
+	compaction := map[string]any{}
+	for _, field := range []string{"reserve_tokens", "background_tokens", "keep_recent_tokens"} {
+		key := "CLARA_CODE_COMPACTION_" + strings.ToUpper(field)
+		if v := os.Getenv(key); v != "" {
+			n, err := strconv.ParseInt(v, 10, 64)
+			if err != nil || n < 0 {
+				return Config{}, fmt.Errorf("%s must be a nonnegative integer", key)
+			}
+			compaction[field] = n
 		}
-		env["auto_compact_context_percent"] = n
+	}
+	if len(compaction) > 0 {
+		env["compaction"] = compaction
 	}
 	selected, _ := merged["model_provider"].(string)
 	if v, ok := env["model_provider"].(string); ok {
@@ -327,4 +334,20 @@ func originFor(origins map[string]string, key string) string {
 		key = key[:i]
 	}
 	return "defaults"
+}
+
+// Ignore obsolete keys only in saved files. Launch overrides remain strict.
+func discardObsoleteSettings(layer map[string]any) {
+	delete(layer, "disabled_tool_groups")
+	delete(layer, "auto_compact_context_percent")
+	providers, _ := layer["model_providers"].(map[string]any)
+	for _, provider := range providers {
+		p, _ := provider.(map[string]any)
+		models, _ := p["models"].(map[string]any)
+		for _, model := range models {
+			m, _ := model.(map[string]any)
+			delete(m, "effective_context_window_percent")
+			delete(m, "auto_compact_context_percent")
+		}
+	}
 }

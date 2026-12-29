@@ -1,6 +1,7 @@
 package setting
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -8,45 +9,40 @@ import (
 	"time"
 
 	"clara/internal/deviceagent"
+	"clara/pkg/appwire"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool/mcp"
 )
 
 type Model struct {
+	cloudCompaction           *appwire.CloudCompaction
 	ReplayReasoning           bool                    `toml:"-"`
-	ReasoningLabels               map[string]string `toml:"-"`
-	cloud                         bool
-	ID                            string                  `toml:"id"`
-	DisplayName                   string                  `toml:"display_name"`
-	Description                   string                  `toml:"description"`
-	Priority                      int                     `toml:"priority"`
-	Visibility                    string                  `toml:"visibility"`
-	ContextWindow                 int64                   `toml:"context_window"`
-	EffectiveContextWindowPercent int                     `toml:"effective_context_window_percent"`
-	AutoCompactContextPercent     *int                    `toml:"auto_compact_context_percent"`
-	MaxOutputTokens               int64                   `toml:"max_output_tokens"`
-	InputModalities               []string                `toml:"input_modalities"`
-	DefaultReasoningLevel         model.ReasoningEffort   `toml:"default_reasoning_level"`
-	SupportedReasoningLevels      []model.ReasoningEffort `toml:"supported_reasoning_levels"`
-	DefaultReasoningSummary       string                  `toml:"default_reasoning_summary"`
-	DefaultVerbosity              model.TextVerbosity     `toml:"default_verbosity"`
-	SupportsParallelToolCalls     *bool                   `toml:"supports_parallel_tool_calls"`
-	Effort                        model.ReasoningEffort   `toml:"-"`
+	ReasoningLabels           map[string]string       `toml:"-"`
+	ID                        string                  `toml:"id"`
+	DisplayName               string                  `toml:"display_name"`
+	Description               string                  `toml:"description"`
+	Priority                  int                     `toml:"priority"`
+	Visibility                string                  `toml:"visibility"`
+	ContextWindow             int64                   `toml:"context_window"`
+	Compaction                Compaction              `toml:"compaction"`
+	MaxOutputTokens           int64                   `toml:"max_output_tokens"`
+	InputModalities           []string                `toml:"input_modalities"`
+	DefaultReasoningLevel     model.ReasoningEffort   `toml:"default_reasoning_level"`
+	SupportedReasoningLevels  []model.ReasoningEffort `toml:"supported_reasoning_levels"`
+	DefaultReasoningSummary   string                  `toml:"default_reasoning_summary"`
+	DefaultVerbosity          model.TextVerbosity     `toml:"default_verbosity"`
+	SupportsParallelToolCalls *bool                   `toml:"supports_parallel_tool_calls"`
+	Effort                    model.ReasoningEffort   `toml:"-"`
 }
 
-func (m Model) EffectiveWindow() int64 {
-	if m.cloud {
-		if m.ContextWindow > m.MaxOutputTokens {
-			return m.ContextWindow - m.MaxOutputTokens
-		}
+func (m Model) WindowTokens() int64 {
+	if m.ContextWindow > 0 {
 		return m.ContextWindow
 	}
-	percent := m.EffectiveContextWindowPercent
-	if percent == 0 {
-		percent = 95
-	}
-	return m.ContextWindow/100*int64(percent) + m.ContextWindow%100*int64(percent)/100
+	return prompt.DefaultContextWindow
 }
+
 func (m Model) Images() bool {
 	return m.InputModalities == nil || slices.Contains(m.InputModalities, "image")
 }
@@ -170,7 +166,7 @@ type Config struct {
 	PlanEffort                model.ReasoningEffort `toml:"plan_mode_reasoning_effort"`
 	DefaultPlanMode           *bool                 `toml:"default_plan_mode"`
 	DisablePlanModeOnApproval *bool                 `toml:"disable_plan_mode_on_approval"`
-	AutoCompactContextPercent int                   `toml:"auto_compact_context_percent"`
+	Compaction                Compaction            `toml:"compaction"`
 	Providers                 map[string]Provider   `toml:"model_providers"`
 	MCP                       map[string]MCP        `toml:"mcp_servers"`
 	ACP                       map[string]ACP        `toml:"acp_agents"`
@@ -188,15 +184,23 @@ type Config struct {
 	Options  LoadOptions `toml:"-"`
 }
 
-// CompactionPercent resolves a per-model override and applies Codex's 90% ceiling.
-func (c Config) CompactionPercent(m Model) int {
-	if m.AutoCompactContextPercent != nil {
-		return min(90, *m.AutoCompactContextPercent)
+// Compaction uses pointers to distinguish explicit zeroes from inherited values.
+type Compaction struct {
+	ReserveTokens    *int64 `toml:"reserve_tokens"`
+	BackgroundTokens *int64 `toml:"background_tokens"`
+	KeepRecentTokens *int64 `toml:"keep_recent_tokens"`
+}
+
+func (c Config) CompactionPolicy(m Model) prompt.CompactionPolicy {
+	policy := prompt.DefaultCompactionPolicy()
+	if m.cloudCompaction != nil {
+		policy = prompt.CompactionPolicy(*m.cloudCompaction)
 	}
-	if c.AutoCompactContextPercent != 0 {
-		return min(90, c.AutoCompactContextPercent)
+	return prompt.CompactionPolicy{
+		ReserveTokens:    *cmp.Or(m.Compaction.ReserveTokens, c.Compaction.ReserveTokens, &policy.ReserveTokens),
+		BackgroundTokens: *cmp.Or(m.Compaction.BackgroundTokens, c.Compaction.BackgroundTokens, &policy.BackgroundTokens),
+		KeepRecentTokens: *cmp.Or(m.Compaction.KeepRecentTokens, c.Compaction.KeepRecentTokens, &policy.KeepRecentTokens),
 	}
-	return 90
 }
 
 func (c Config) SelectProvider(name string) (Config, error) {

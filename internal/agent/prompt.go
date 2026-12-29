@@ -16,6 +16,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/device"
 	"clara/internal/relay"
+	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
@@ -45,6 +46,9 @@ func (r agentRole) canSelectWorkspace(plan bool) bool {
 }
 
 type requestPrompt struct {
+	settings                 *runtimesettings.Store
+	background               *prompt.BackgroundSummary
+	summaryScope             prompt.SummaryScope
 	rewrite                  *contextRewrite
 	projectMedia             func([]model.Message) ([]model.Message, error)
 	base                     string
@@ -67,20 +71,21 @@ type requestPrompt struct {
 	messageReferences        func(context.Context, []model.Message) (modelMessageReferences, error)
 }
 
-type contextCompactionModel struct {
-	model.LanguageModel
-	start func(context.Context) error
-}
-
-func (m contextCompactionModel) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
-	if m.start != nil {
-		if err := m.start(ctx); err != nil {
-			return nil, err
-		}
+func modelCompactor(language model.LanguageModel, settings *runtimesettings.Store) prompt.Compactor {
+	limits := imageModelLimits(language)
+	policy := settings.Limits().Compaction(limits.ModelLimits)
+	window := limits.window
+	if window <= 0 {
+		window = prompt.DefaultContextWindow
 	}
-	// Let the relay apply the selected model's output limit.
-	call.MaxOutputTokens = nil
-	return m.LanguageModel.Generate(ctx, call)
+	compact := prompt.Compactor{BudgetTokens: window, MaxOutputTokens: limits.output, Policy: &policy,
+		BudgetBytes: relay.MaxRequestBodyBytes / 2, MaxRetries: new(modelRetryLimit)}
+	if projection, ok := language.(interface {
+		Project([]model.Message) []model.Message
+	}); ok {
+		compact.Project = projection.Project
+	}
+	return compact
 }
 
 func developerPolicy(kind, text string) prompt.Fragment {
@@ -258,6 +263,8 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if identity != "" {
 		result.fragments = append(result.fragments, liveFragment(developerPolicy("agent_identity", identity)))
 	}
+	result.settings = s.Settings
+	result.summaryScope = prompt.SummaryScope{Conversation: j.conversation, Branch: j.account, Source: string(role)}
 	result.ssh = ssh
 	result.scope = tasks
 	result.resident = role == residentRole
@@ -538,8 +545,20 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	project := func(messages []model.Message) []model.Message {
 		return p.project(messages, refs)
 	}
-	request = project(request)
-	compact := modelCompactor(language)
+	projectRequest := func(messages []model.Message) ([]model.Message, error) {
+		messages = project(messages)
+		if p.projectMedia != nil {
+			return p.projectMedia(messages)
+		}
+		return messages, nil
+	}
+	request, err = projectRequest(request)
+	if err != nil {
+		return core.PrepareStepResult{}, err
+	}
+	compact := modelCompactor(language, p.settings)
+	compact.Background, compact.Scope = p.background, p.summaryScope
+	compact.Start = p.startCompaction
 	compact.Definitions = p.scope.PromptDefinitions(p.tools)
 	compact.Force = forceCompact
 	compact.OnCompaction = p.onCompaction
@@ -547,19 +566,19 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 	if p.pendingInputs > 0 {
 		compact.PendingFrom = new(max(0, len(history)-p.pendingInputs))
 	}
-	if p.startCompaction != nil && language != nil {
-		compact.Model = contextCompactionModel{LanguageModel: language, start: p.startCompaction}
-	}
 	compact.Transcript = func(history []model.Message) ([]model.Message, error) {
 		messages, err := summaryWindow(next).Prefix(history)
 		return prompt.DescribeMedia(project(messages)), err
 	}
-	compact.Assemble = func(prefix []model.Message) ([]model.Message, error) {
-		if len(prefix) == len(history) {
-			return slices.Clone(request), nil
+	observe := func(window *prompt.Window, messages []model.Message) prompt.PrefixReport {
+		if compact.Project != nil {
+			messages = compact.Project(messages)
 		}
-		messages, err := next.Prefix(prefix)
-		return project(p.withBase(messages)), err
+		return window.Observe(messages, compact.Definitions, promptRoute(language))
+	}
+	compact.ActiveContextTokens = window.CalibratedTokens(observe(&next, request))
+	compact.Assemble = func([]model.Message) ([]model.Message, error) {
+		return request, nil
 	}
 	var compactedRequest []model.Message
 	var compactedWindow prompt.Window
@@ -567,31 +586,27 @@ func (p requestPrompt) prepare(ctx context.Context, language model.LanguageModel
 		if p.rewrite != nil {
 			p.rewrite.Anchors = anchors
 		}
+		retainMCPSelections(history, candidate)
 		messages, window, err := p.prepareCompactedWindow(candidate, anchors, next)
-		compactedRequest, compactedWindow = project(messages), window
+		if err != nil {
+			return nil, err
+		}
+		compactedWindow = window
+		compactedRequest, err = projectRequest(messages)
 		return compactedRequest, err
 	}
-	compacted, err := compact.Fit(relay.WithModelCall(ctx), language, "", history, p.tools)
+	compact.RestoreSummary(window)
+	result, err := compact.FitStep(relay.WithModelCall(ctx), language, "", history, p.tools)
 	if err != nil {
 		return core.PrepareStepResult{}, err
 	}
-	if compacted != nil {
-		retainMCPSelections(history, compacted)
+	if result.History != nil {
 		request, next = compactedRequest, compactedWindow
+		observe(&next, request)
 	}
-	if p.projectMedia != nil {
-		request, err = p.projectMedia(request)
-		if err != nil {
-			return core.PrepareStepResult{}, err
-		}
-	}
-	projected := request
-	if compact.Project != nil {
-		projected = compact.Project(projected)
-	}
-	next.Observe(projected, compact.Definitions, promptRoute(language))
-	state, err := next.Marshal()
-	return core.PrepareStepResult{Messages: request, Tools: p.tools, History: compacted, ContextState: state}, err
+	result.Messages, result.Tools, result.RecordUsage = request, p.tools, compact.UsageRecorder(next)
+	result.ContextState, err = compact.Checkpoint(next)
+	return result, err
 }
 
 func (p requestPrompt) withBase(request []model.Message) []model.Message {

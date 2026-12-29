@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
@@ -21,6 +20,9 @@ type summaryModel struct {
 	err      error
 	input    *model.Call
 }
+
+func (summaryModel) Provider() string { return "test" }
+func (summaryModel) Model() string    { return "summary" }
 
 func (m summaryModel) Generate(_ context.Context, call model.Call) (*model.Response, error) {
 	if m.input != nil {
@@ -90,9 +92,9 @@ func TestCompactionKeepsActiveTurnAndMedia(t *testing.T) {
 		strings.TrimSpace(windowText(request.Prompt[4:])) != prompt.Default("compact") || len(request.Tools) != 0 || request.MaxOutputTokens != nil {
 		t.Fatal("incorrect compaction request")
 	}
-	for i, message := range history {
+	for i, message := range prompt.DescribeMedia(history) {
 		if got := request.Prompt[i+1]; got.Metadata != nil || got.Role != message.Role || !reflect.DeepEqual(got.Content, message.Content) {
-			t.Fatal("historical roles, content, or media were changed", i)
+			t.Fatal("summary lost a historical role, text, or attachment description", i)
 		}
 		if message.Metadata == nil {
 			t.Fatal("original metadata mutated")
@@ -199,11 +201,11 @@ func TestEarlyCompactionTriggerIsSeparateFromHardBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := summaryModel{response: &model.Response{Content: model.ResponseContent{model.TextContent{Text: "summary"}}, FinishReason: model.FinishReasonStop}}
-	out, err := (prompt.Compactor{BudgetTokens: before.Tokens + 100, TriggerTokens: 1}).Fit(t.Context(), m, "policy", history, nil)
-	if err != nil || len(out) != 3 {
+	out, err := (prompt.Compactor{BudgetTokens: before.Tokens + 100, Policy: &prompt.CompactionPolicy{ReserveTokens: 101, KeepRecentTokens: 1}}).Fit(t.Context(), m, "policy", history, nil)
+	if err != nil || len(out) != 2 {
 		t.Fatal("early trigger was incorrectly treated as the hard budget", err)
 	}
-	out, err = (prompt.Compactor{BudgetTokens: before.Tokens + 100, TriggerTokens: before.Tokens + 1}).Fit(t.Context(), m, "policy", history, nil)
+	out, err = (prompt.Compactor{BudgetTokens: before.Tokens + 100, Policy: &prompt.CompactionPolicy{ReserveTokens: 100}}).Fit(t.Context(), m, "policy", history, nil)
 	if err != nil || out != nil {
 		t.Fatal("compacted below trigger", err)
 	}
@@ -235,7 +237,7 @@ func TestLongActiveTurnCompactionKeepsInstructionsAndToolBoundaries(t *testing.T
 	m := summaryModel{input: &request, response: &model.Response{FinishReason: model.FinishReasonStop, Content: model.ResponseContent{model.TextContent{Text: "handoff one"}}}}
 	// Earlier complete exchanges are also kept intact until the whole window
 	// reaches a safe boundary.
-	compactor := prompt.Compactor{ActiveContextTokens: new(int64(200)), TriggerTokens: 200}
+	compactor := prompt.Compactor{ActiveContextTokens: new(int64(30001)), BudgetTokens: 30000}
 	out, err := compactor.Fit(t.Context(), m, "", history, nil)
 	if err != nil || out != nil || request.Prompt != nil {
 		t.Fatal("compacted before outstanding tools finished", err)
@@ -266,7 +268,7 @@ func TestLongActiveTurnCompactionKeepsInstructionsAndToolBoundaries(t *testing.T
 	}
 }
 
-func TestCompactionRetainsRecentUserTextWithinBudget(t *testing.T) {
+func TestCompactionRetainsWholeBoundaryMessage(t *testing.T) {
 	const old = "old user prompt"
 	long := "HEAD" + strings.Repeat("火", 40_000) + "TAIL"
 	history := []model.Message{submission(old), submission(long), submission("finish")}
@@ -275,9 +277,7 @@ func TestCompactionRetainsRecentUserTextWithinBudget(t *testing.T) {
 	if err != nil || len(out) != 3 {
 		t.Fatal("wrong retained user count", err)
 	}
-	text := out[0].Content[0].(model.TextPart).Text
-	if !utf8.ValidString(text) || !strings.HasPrefix(text, "HEAD") || !strings.HasSuffix(text, "TAIL") || len(text) > (20_000-2)*4 ||
-		!reflect.DeepEqual(out[1], history[2]) || out[2].Metadata.Kind != "handoff" {
-		t.Fatal("invalid retained boundary or text budget")
+	if out[0].Metadata.Kind != "handoff" || !reflect.DeepEqual(out[1:], history[1:]) {
+		t.Fatal("split a recent message to match the token target")
 	}
 }

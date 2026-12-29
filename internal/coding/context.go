@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"math"
 	"runtime"
 	"strings"
 	"time"
@@ -105,21 +104,17 @@ func migrateEnvironmentWindow(window prompt.Window) prompt.Window {
 }
 
 func (c *Conversation) compactor(profile setting.Model) prompt.Compactor {
-	rawWindow := profile.ContextWindow
-	window := max(int64(1), profile.EffectiveWindow())
-	if rawWindow <= 0 {
-		// Unknown windows retain a bounded heuristic in tokens, not a byte ceiling.
-		rawWindow, window = 256<<10, 256<<10
-	}
-	percent := int64(c.Host.Config.CompactionPercent(profile))
-	trigger := max(int64(1), min(window, rawWindow/100*percent+rawWindow%100*percent/100))
-	compactor := prompt.Compactor{BudgetTokens: window, TriggerTokens: trigger}
+	config := c.CurrentConfig()
+	policy := config.CompactionPolicy(profile)
+	connection := config.Connection()
+	compactor := prompt.Compactor{BudgetTokens: profile.WindowTokens(), MaxOutputTokens: profile.MaxOutputTokens,
+		Policy: &policy, MaxRetries: new(retryLimit(connection))}
 	if !profile.Images() {
 		compactor.Project = withoutImages
 	}
 	if c.Host.Models == nil {
 		images := compactor.Project
-		completions := c.CurrentConfig().Connection().WireAPI == "completions"
+		completions := connection.WireAPI == "completions"
 		replay := profile.ReplayReasoning || model.RequiresReasoningReplay(profile.ID)
 		compactor.Project = func(messages []model.Message) []model.Message {
 			if images != nil {
@@ -147,52 +142,20 @@ func requestSignature(model model.LanguageModel, wireAPI string, images bool, ba
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-// The provider's total includes its last assistant output. Only later local
-// messages (tool results, steering and host updates) belong on top of it.
-func activeContextTokens(step core.PrepareStepFunctionOptions, meta session.Meta, window prompt.Window, signature string, history, request []model.Message, definitions []model.ToolInfo, project func([]model.Message) []model.Message) (int64, error) {
-	var covered int
-	var baseline int64
-	if len(step.Steps) > 0 {
-		last := step.Steps[len(step.Steps)-1]
-		baseline = session.ReportedTokens(last.Usage)
-		covered = window.MessageCount
-		if len(last.Messages) > 0 && last.Messages[0].Role == model.MessageRoleAssistant {
-			covered++
-		}
-	} else {
-		covered = meta.ContextMessageCount
-		if meta.LastUsage != nil {
-			baseline = meta.LastUsage.TotalTokens
-		} else if meta.ContextTokens != nil {
-			baseline = *meta.ContextTokens
+// Older checkpoints store usage separately from the model projection.
+func activeContextTokens(step core.PrepareStepFunctionOptions, meta session.Meta, window prompt.Window, report prompt.PrefixReport, request []model.Message, definitions []model.ToolInfo) (int64, error) {
+	if window.Projection != nil && window.Projection.ReportedTokens == 0 {
+		if len(step.Steps) > 0 {
+			window.RecordUsage(step.Steps[len(step.Steps)-1].Usage)
+		} else if meta.LastUsage != nil && meta.ContextMessageCount > window.MessageCount && meta.ContextMessageCount <= len(step.Messages) {
+			window.RecordUsage(*meta.LastUsage)
 		}
 	}
-	accountedTokens := int64(0)
-	if baseline > 0 && covered > 0 && covered <= len(history) && window.MessageCount <= covered && window.RequestSignature == signature && window.Matches(history) {
-		position := 0
-		for i, message := range request {
-			// Window assembly passes durable messages through and gives each
-			// inserted context message its own metadata.
-			if message.Role != history[position].Role || message.Metadata != history[position].Metadata {
-				continue
-			}
-			position++
-			if position == covered {
-				accountedTokens = baseline
-				request = request[i+1:]
-				definitions = nil
-				break
-			}
-		}
-	}
-	if project != nil {
-		request = project(request)
+	if calibrated := window.CalibratedTokens(report); calibrated != nil {
+		return *calibrated, nil
 	}
 	estimate, err := prompt.Measure("", request, definitions)
-	if err != nil {
-		return 0, err
-	}
-	return accountedTokens + min(estimate.Tokens, math.MaxInt64-accountedTokens), nil
+	return estimate.Tokens, err
 }
 
 func (c *Conversation) fold(ctx context.Context) error {

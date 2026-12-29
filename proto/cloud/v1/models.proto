@@ -252,7 +252,8 @@ message ManagedModel {
   RoutingOption active_target = 16;
   // Require an active subscription or a default tier. Tier model restrictions still apply.
   bool subscription_only = 17;
-  // Agent image input overrides for this model.
+  // Agent image and context compaction overrides. Zero is explicit for token
+  // counts. Omit a key to inherit or send -1 for a token count to reset it.
   map<string, int64> limit_overrides = 18;
 }
 
@@ -295,7 +296,8 @@ message ListManagedModelsResponse {
   repeated ManagedModel models = 1;
   // Deployment-wide billing currency. Empty when unset.
   string billing_currency = 2;
-  // Built-in defaults for ManagedModel.limit_overrides.
+  // Inherited values for ManagedModel.limit_overrides, including deployment
+  // settings for reserve_tokens, background_tokens and keep_recent_tokens.
   map<string, int64> default_limits = 3;
 }
 

@@ -12,6 +12,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/relay"
 	"clara/pkg/core"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
 
@@ -218,6 +219,40 @@ type inspectionLimitModel struct{ Demo }
 
 func (inspectionLimitModel) ModelLimits() (int64, int64, []string) { return 1000, 200, nil }
 
+func TestContextInspectionCalibratesCompactionThreshold(t *testing.T) {
+	language := &promptBudgetModel{window: 128000}
+	budget := modelCompactor(language, nil)
+	history := []model.Message{model.NewUserMessage("previous request")}
+	var window prompt.Window
+	window.Observe(history, nil, promptRoute(language))
+	window.RecordUsage(model.Usage{TotalTokens: budget.BlockingThreshold()})
+	check := func(messages []model.Message, want bool) {
+		t.Helper()
+		var inspection ContextInspection
+		if err := inspection.setUsageEstimates(messages, nil, language, budget, window); err != nil {
+			t.Fatal(err)
+		}
+		if inspection.WillCompact != want {
+			t.Fatalf("WillCompact = %t, want %t", inspection.WillCompact, want)
+		}
+	}
+	check(history, false)
+	check(append(history, model.NewUserMessage("new request")), true)
+	check([]model.Message{model.NewUserMessage("changed prefix")}, false)
+}
+
+func TestContextInspectionUsesFallbackWindow(t *testing.T) {
+	language := &promptBudgetModel{}
+	budget := modelCompactor(language, nil)
+	var inspection ContextInspection
+	if err := inspection.setUsageEstimates(nil, nil, language, budget, prompt.Window{}); err != nil {
+		t.Fatal(err)
+	}
+	if inspection.ContextWindow != prompt.DefaultContextWindow || inspection.CompactionThresholdTokens != budget.BlockingThreshold() {
+		t.Fatalf("model without limits reported window %d and threshold %d", inspection.ContextWindow, inspection.CompactionThresholdTokens)
+	}
+}
+
 type inspectionSelectedModel struct {
 	Demo
 	alias string
@@ -271,7 +306,7 @@ func TestContextInspectionAllowsUnavailableModelAndNeverCompacts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !preview.WillCompact || preview.ContextWindow != 1000 || preview.OutputLimit != 200 || preview.CompactionThresholdTokens != 800 {
+	if !preview.WillCompact || preview.ContextWindow != 1000 || preview.OutputLimit != 200 || preview.CompactionThresholdTokens != 0 {
 		t.Fatalf("bad resolved compaction threshold: %d / %d / %d over=%t", preview.ContextWindow, preview.OutputLimit, preview.CompactionThresholdTokens, preview.WillCompact)
 	}
 	s.SelectModel = func(_ context.Context, _ *ent.Tx, _ string, _, _ string) (string, error) { return "", relay.ErrModel }

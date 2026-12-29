@@ -25,7 +25,8 @@ type Window struct {
 	CompactedTokens *int64     `json:",omitempty"`
 	Snapshot        []Fragment `json:",omitempty"`
 	Entries         []ContextEntry
-	Projection      *Projection `json:",omitempty"`
+	Summary         *savedSummary `json:",omitempty"`
+	Projection      *Projection   `json:",omitempty"`
 	changes         []Change
 }
 
@@ -139,6 +140,7 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 	inputs = upgradeToolInputs(inputs, current, refresh, codeMode)
 	w = w.refreshGuidance(current)
 	w.CompactedTokens = nil
+	w.Summary = nil
 	loaded := make(map[fragmentKey]Fragment)
 	for _, entry := range w.Entries {
 		for _, c := range entry.Changes {
@@ -248,6 +250,12 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 	if err != nil {
 		return nil, w, err
 	}
+	return w.render(history, base), w, nil
+}
+
+// render includes the final boundary, where new context can follow the last
+// tool result. Prefix deliberately excludes that boundary for summaries.
+func (w Window) render(history []model.Message, base string) []model.Message {
 	var messages []model.Message
 	if len(w.Entries) == 0 || w.Entries[0].At != 0 {
 		messages = renderChanges(nil, base)
@@ -261,7 +269,7 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 		position = entry.At
 	}
 	messages = append(messages, history[position:]...)
-	return messages, w, nil
+	return messages
 }
 
 func diff(previous, current []Fragment, loaded map[fragmentKey]Fragment) ([]Change, []Fragment, error) {

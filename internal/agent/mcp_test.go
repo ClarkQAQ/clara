@@ -364,6 +364,15 @@ func TestMCPSearchPagingAndRestoredSelection(t *testing.T) {
 	if err := json.Unmarshal(raw, &restored); err != nil {
 		t.Fatal(err)
 	}
+	window, err := prompt.LoadWindow(compacted.ContextState)
+	if err != nil || !window.Matches(restored) {
+		t.Fatalf("MCP handoff invalidated the automatic checkpoint: %v", err)
+	}
+	s.Model = &promptBudgetModel{window: 128000}
+	manual, next, err := s.compactWindow(ctx, chat, "test", restored, window)
+	if err != nil || !next.Matches(manual) || !slices.Equal(mcpSelections(manual), []string{two}) {
+		t.Fatalf("manual compaction lost the MCP selection or checkpoint: %v", err)
+	}
 	restarted := newMCPRun(s.ToolChannels, "one", catalog)
 	defer restarted.close()
 	loaded := restarted.loaded(nil, restored, residentRole)

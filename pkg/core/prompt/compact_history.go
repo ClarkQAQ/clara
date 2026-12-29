@@ -1,21 +1,15 @@
 package prompt
 
 import (
-	"slices"
-	"unicode/utf8"
-
 	"clara/pkg/core"
 	"clara/pkg/model"
 )
 
-const retainedUserTokens int64 = 20_000
-
 // compactedHistory keeps durable policy, recent user messages, and their original
 // order. The handoff closes the old window before any unsent input is appended.
-func compactedHistory(history []model.Message, active, end int, historicalTokens int64, summary string, script []byte) ([]model.Message, []int, int64) {
+func compactedHistory(history []model.Message, active, end int, remaining int64, handoff model.Message) ([]model.Message, []int, int64) {
 	var historicalUsed int64
 	retained := make([]model.Message, end)
-	remaining := retainedUserTokens
 	boundary, note := core.HandoffBoundary(history[:end])
 	if boundary != 0 {
 		retained[boundary-1] = model.NewUserMessage(note)
@@ -29,15 +23,29 @@ func compactedHistory(history []model.Message, active, end int, historicalTokens
 			if i < boundary || handoffMessage(msg) || msg.Metadata != nil && msg.Metadata.Kind == "context" {
 				continue
 			}
-			if i < active {
-				remaining = min(remaining, historicalTokens)
+			if i >= active {
+				retained[i] = msg
+				for _, part := range msg.Content {
+					if text, ok := model.AsMessagePart[model.TextPart](part); ok {
+						remaining = max(0, remaining-tokensForBytes(len(text.Text)))
+					}
+				}
+				continue
 			}
-			available := remaining
-			msg.Content, remaining = retainedUserContent(msg.Content, available, i >= active)
-			if i < active {
-				historicalUsed += available - remaining
+			var text []model.MessagePart
+			var cost int64
+			for _, part := range msg.Content {
+				if value, ok := model.AsMessagePart[model.TextPart](part); ok && value.Text != "" {
+					text = append(text, part)
+					cost += tokensForBytes(len(value.Text))
+				}
 			}
-			if len(msg.Content) > 0 {
+			if cost > remaining {
+				remaining = 0
+			} else if cost > 0 {
+				remaining -= cost
+				historicalUsed += cost
+				msg.Content = text
 				retained[i] = msg
 			}
 		}
@@ -51,8 +59,6 @@ func compactedHistory(history []model.Message, active, end int, historicalTokens
 			out = append(out, msg)
 		}
 	}
-	handoff := model.NewUserMessage("Prior conversation handoff:\n" + summary)
-	handoff.Metadata = &model.MessageMetadata{Kind: "handoff", ScriptState: script, Subagents: core.SubagentHistory(history[:end])}
 	out = append(out, handoff)
 	for i := end; i < len(history); i++ {
 		anchors[i] = len(out)
@@ -60,44 +66,4 @@ func compactedHistory(history []model.Message, active, end int, historicalTokens
 	}
 	anchors[len(history)] = len(out)
 	return out, anchors, historicalUsed
-}
-
-func retainedUserContent(parts []model.MessagePart, tokens int64, active bool) ([]model.MessagePart, int64) {
-	var kept []model.MessagePart
-	for _, part := range slices.Backward(parts) {
-		if text, ok := model.AsMessagePart[model.TextPart](part); ok {
-			if tokens <= 0 || text.Text == "" {
-				continue
-			}
-			cost := tokensForBytes(len(text.Text))
-			if cost > tokens {
-				text.Text = shortenUserText(text.Text, int(tokens)*4)
-				cost = tokens
-			}
-			tokens -= cost
-			if text.Text != "" {
-				kept = append(kept, text)
-			}
-		} else if _, ok := model.AsMessagePart[model.FilePart](part); ok && active {
-			kept = append(kept, part)
-		}
-	}
-	slices.Reverse(kept)
-	return kept, tokens
-}
-
-// Retain both ends of the boundary message, which often carries a final question
-// after a long paste. Neither half may split a UTF-8 character.
-func shortenUserText(text string, limit int) string {
-	const marker = "…"
-	available := limit - len(marker)
-	head := (available + 1) / 2
-	for head > 0 && !utf8.RuneStart(text[head]) {
-		head--
-	}
-	tail := len(text) - available/2
-	for tail < len(text) && !utf8.RuneStart(text[tail]) {
-		tail++
-	}
-	return text[:head] + marker + text[tail:]
 }

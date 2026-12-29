@@ -86,6 +86,9 @@ func renderContext(snapshot appwire.ContextSnapshot) string {
 	fmt.Fprintf(&out, "%s · %s\nEstimated input %s / %s tokens · Prompt %s · History %s · Tools %s\n",
 		snapshot.Model, snapshot.Mode, tokenCount(snapshot.Tokens.InputTokens), tokenCount(snapshot.ContextWindow),
 		tokenCount(snapshot.Tokens.PromptTokens), tokenCount(snapshot.Tokens.HistoryTokens), tokenCount(snapshot.Tokens.ToolTokens))
+	if snapshot.ContextWindow > 0 {
+		fmt.Fprintln(&out, compactionThresholds(snapshot.CompactionThreshold, snapshot.BackgroundCompactionThreshold))
+	}
 	if prefix := snapshot.LastPrefix; prefix != nil {
 		fmt.Fprintf(&out, "Last request prefix · %s · %d/%d messages · ~%d matching tokens · ~%d additional · %d changes (~%d tokens)\n",
 			prefix.Reason, prefix.MatchingMessages, prefix.PreviousMessages, prefix.MatchingTokens, prefix.AdditionalTokens,

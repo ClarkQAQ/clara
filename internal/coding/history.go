@@ -93,9 +93,12 @@ func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, rev
 	active, injections := preview.Inspect(prompt.Base(prompt.Config{Role: role}))
 	snapshot := appwire.ContextSnapshot{
 		Model: c.model.Model(), Mode: string(mode), RuntimeMode: options.runtime.Mode, ContextWindow: budget.BudgetTokens,
-		CompactionThreshold: budget.TriggerTokens, Tokens: appwire.ContextTokens(tokens),
+		CompactionThreshold: budget.BlockingThreshold(), Tokens: appwire.ContextTokens(tokens),
 		Prompt: []appwire.ContextMessage{}, History: []appwire.ContextMessage{}, Tools: []appwire.ContextTool{},
 		PromptSections: contextPrompts(active, c.Host.Config.Redact), Injections: contextPrompts(injections, c.Host.Config.Redact),
+	}
+	if budget.Policy.BackgroundTokens > 0 {
+		snapshot.BackgroundCompactionThreshold = new(budget.BackgroundThreshold())
 	}
 	snapshot.LastPrefix = (*appwire.ContextPrefix)(preview.LastPrefix())
 	for _, message := range prepared.Messages {

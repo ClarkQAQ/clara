@@ -1,6 +1,7 @@
 package coding
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -335,6 +336,28 @@ func (c *Conversation) Call(mode prompt.Mode, review bool) core.AgentStreamCall 
 	return c.call(mode, review, nil)
 }
 
+func retryLimit(connection setting.Provider) int {
+	if connection.RequestMaxRetries != nil {
+		return *connection.RequestMaxRetries
+	}
+	return core.DefaultRetryOptions().MaxRetries
+}
+
+func (c *Conversation) reportRetry(ctx context.Context, attempt, limit int, err *core.ProviderError, delay time.Duration) {
+	if attempt == 0 {
+		c.retrying.Store(nil)
+		return
+	}
+	failure := session.Failure{Kind: "connection", Message: "Connection interrupted"}
+	if err != nil {
+		failure = session.DescribeFailure(err)
+	}
+	failure.Message = c.Host.Config.Redact(failure.Message)
+	status := session.RetryStatus{Attempt: attempt, Limit: limit, DelayMS: delay.Milliseconds(), Kind: failure.Kind, Message: failure.Message}
+	c.retrying.Store(&status)
+	_ = c.Session.Emit(ctx, "model.retry", status)
+}
+
 func (c *Conversation) turnTools(tracked *planRun, runtime *toolapi.Runtime) ([]modelapi.AgentTool, *toolapi.MemoryPlan) {
 	items := c.items
 	checklist := c.plan
@@ -381,10 +404,7 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 		CaptureInput: c.captureInput(mode, role, language, items, true, options),
 		PrepareStep:  c.prepare(mode, role, language, items, checklist, true, options),
 	}
-	retries := 3
-	if n := c.CurrentConfig().Connection().RequestMaxRetries; n != nil {
-		retries = *n
-	}
+	retries := retryLimit(c.CurrentConfig().Connection())
 	call.MaxRetries = new(retries)
 	runtime.Bind(&call)
 	if runtime.Mode == core.Persistent && !runtime.Planning {
@@ -438,14 +458,7 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 	}
 	call.OnRetry = func(err *core.ProviderError, delay time.Duration) {
 		attempt++
-		failure := session.Failure{Kind: "connection", Message: "Connection interrupted"}
-		if err != nil {
-			failure = session.DescribeFailure(err)
-		}
-		failure.Message = c.Host.Config.Redact(failure.Message)
-		status := session.RetryStatus{Attempt: attempt, Limit: retries, DelayMS: delay.Milliseconds(), Kind: failure.Kind, Message: failure.Message}
-		c.retrying.Store(&status)
-		_ = c.Session.Emit(context.Background(), "model.retry", status)
+		c.reportRetry(context.Background(), attempt, retries, err, delay)
 	}
 	call.OnToolCall = c.activities.start
 	call.OnToolOutput = c.activities.output
@@ -559,6 +572,7 @@ type preparation struct {
 
 func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelapi.LanguageModel, registered []modelapi.AgentTool, plan *toolapi.MemoryPlan, foreground bool, options preparation) core.PrepareStepFunction {
 	base := prompt.Base(prompt.Config{Subagent: !foreground, Role: role})
+	var background prompt.BackgroundSummary
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 		ctx = core.WithToolLimits(ctx, c.Host.toolLimits(c.Store))
 		mode := inputMode
@@ -592,7 +606,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 				inputs[0].At = 0
 			}
 			previous = inputs[len(inputs)-1].Fragments
-		} else if window.Matches(history) && (step.StepNumber != 0 || options.compact || options.inspect && c.Store.ActiveTurn() != nil) {
+		} else if window.Matches(history) && (step.StepNumber != 0 || step.RecoverContext || options.compact || options.inspect && c.Store.ActiveTurn() != nil) {
 			previous = window.Snapshot
 		}
 		var fragments []prompt.Fragment
@@ -646,7 +660,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		if options.inspect {
 			fragments = options.runtime.WithClock(fragments)
 		} else {
-			fragments = options.runtime.Step(fragments, history)
+			fragments = options.runtime.PrepareStep(fragments, history, previous, step.RecoverContext)
 		}
 		fragments = options.withApprovedPlan(history, fragments)
 		compactor := c.compactor(profile)
@@ -663,9 +677,20 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			}
 			return ctx, core.PrepareStepResult{Model: model, Tools: items, Messages: request}, nil
 		}
-		compactor.Force = options.compact
+		compactor.Force = options.compact || step.RecoverContext
+		if pending := prompt.PendingInputCount(step); pending > 0 {
+			compactor.PendingFrom = new(len(history) - pending)
+		}
 		if foreground {
-			compactor.OnCompaction = c.compacting.Store
+			compactor.OnCompaction = func(active bool) {
+				c.compacting.Store(active)
+				if !active {
+					c.retrying.Store(nil)
+				}
+			}
+			compactor.OnRetry = func(ctx context.Context, attempt int, cause *core.ProviderError, delay time.Duration) {
+				c.reportRetry(ctx, attempt, *compactor.MaxRetries, cause, delay)
+			}
 		} else {
 			compactor.OnCompaction = options.task.ReportCompaction
 		}
@@ -694,41 +719,35 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
 		}
-		if !options.compact {
-			activeHistory, activeRequest := history, request
-			if len(step.Steps) == 0 {
-				pending := prompt.ActiveTurn(history)
-				if len(inputs) > 0 {
-					pending = min(pending, inputs[0].At)
-				}
-				compactor.PendingFrom = &pending
-				if pending == 0 {
-					compactor.Force = false
-				}
-				activeHistory = history[:pending]
-				activeRequest, err = compactor.Transcript(activeHistory)
-				if err != nil {
-					return ctx, core.PrepareStepResult{}, err
-				}
-				baseMessage := modelapi.NewDeveloperMessage(base)
-				baseMessage.Metadata = &modelapi.MessageMetadata{Kind: "context"}
-				activeRequest = append([]modelapi.Message{baseMessage}, activeRequest...)
+		observe := func() ([]modelapi.Message, prompt.PrefixReport) {
+			projected := request
+			if compactor.Project != nil {
+				projected = compactor.Project(request)
 			}
-			tokens := int64(0)
-			if len(activeHistory) > 0 {
-				var meta session.Meta
-				if foreground && len(step.Steps) == 0 {
-					meta = c.Store.Meta()
-				}
-				tokens, err = activeContextTokens(step, meta, window, signature, activeHistory, activeRequest, definitions, compactor.Project)
-				if err != nil {
-					return ctx, core.PrepareStepResult{}, err
-				}
+			return projected, nextWindow.Observe(projected, definitions, signature)
+		}
+		if !options.compact {
+			meta := c.Store.Meta()
+			compactor.Background = prompt.SessionBackground(step, &background)
+			compactor.Scope = prompt.SummaryScope{Conversation: meta.ID, Branch: meta.ID, Source: signature}
+			if options.assignment != nil {
+				compactor.Scope.Branch = cmp.Or(options.assignment.Scope, meta.ID)
+			}
+			compactor.RestoreSummary(window)
+			// A child can have a different history even when the model matches.
+			if !foreground {
+				meta = session.Meta{}
+			}
+			projected, report := observe()
+			tokens, err := activeContextTokens(step, meta, window, report, projected, definitions)
+			if err != nil {
+				return ctx, core.PrepareStepResult{}, err
 			}
 			compactor.ActiveContextTokens = &tokens
 		}
 		started := time.Now()
-		compacted, err := compactor.Fit(ctx, model, base, history, items)
+		result, err := compactor.FitStep(ctx, model, base, history, items)
+		compacted := result.History
 		elapsed := time.Since(started)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
@@ -738,12 +757,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
 			}
-		}
-		projected := request
-		if compactor.Project != nil {
-			projected = compactor.Project(request)
-		}
-		if compacted != nil {
+			projected, _ := observe()
 			estimate, err := prompt.Measure("", projected, definitions)
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
@@ -751,15 +765,16 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			nextWindow.CompactedTokens = new(estimate.Tokens)
 		}
 		nextWindow.RequestSignature = signature
-		nextWindow.Observe(projected, definitions, signature)
-		checkpoint, err := nextWindow.Marshal()
+		checkpoint, err := compactor.Checkpoint(nextWindow)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
 		}
 		if compacted != nil && options.compaction != nil {
 			options.compaction.DurationMS = new(elapsed.Milliseconds())
 		}
-		return ctx, core.PrepareStepResult{Model: model, Tools: items, Messages: request, History: compacted, ContextState: checkpoint}, nil
+		result.Model, result.Tools, result.Messages = model, items, request
+		result.ContextState, result.RecordUsage = checkpoint, compactor.UsageRecorder(nextWindow)
+		return ctx, result, nil
 	}
 }
 

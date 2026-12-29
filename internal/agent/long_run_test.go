@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"clara/ent/cloud/run"
+	"clara/internal/runtimesettings"
 	"clara/pkg/model"
 )
 
@@ -21,6 +22,15 @@ type longRunFixture struct {
 
 func (m *longRunFixture) ModelLimits() (int64, int64, []string) {
 	return 44_000, 100, []string{"text"}
+}
+
+// Exercise cancellation at the blocking checkpoint deterministically.
+func (m *longRunFixture) ImageLimits() runtimesettings.ModelLimits {
+	var limits runtimesettings.ModelLimits
+	if err := limits.Apply(map[string]int64{"background_tokens": 0}); err != nil {
+		panic(err)
+	}
+	return limits
 }
 
 func (m *longRunFixture) Generate(context.Context, model.Call) (*model.Response, error) {

@@ -2,9 +2,11 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"slices"
 	"strings"
 
@@ -29,6 +31,19 @@ type Config struct {
 	Compact      prompt.Compactor
 }
 
+// CompactionFlags shares the same token policy across both example hosts.
+func CompactionFlags(flags *flag.FlagSet) *prompt.Compactor {
+	policy := prompt.DefaultCompactionPolicy()
+	compact := &prompt.Compactor{Policy: &policy}
+	flags.Int64Var(&compact.BudgetTokens, "context-window", 0, "model context window in tokens (0 uses the model or SDK default)")
+	flags.Int64Var(&compact.MaxOutputTokens, "max-output-tokens", 0, "intended model output limit for early truncation detection")
+	flags.Int64Var(&policy.ReserveTokens, "reserve-tokens", policy.ReserveTokens, "tokens reserved for blocking compaction")
+	flags.Int64Var(&policy.BackgroundTokens, "background-tokens", policy.BackgroundTokens, "extra tokens for starting a background summary (0 disables)")
+	flags.Int64Var(&policy.KeepRecentTokens, "keep-recent-tokens", policy.KeepRecentTokens, "target tokens of recent history to preserve")
+	flags.IntVar(&compact.BudgetBytes, "context-bytes", 0, "optional serialized context budget in bytes")
+	return compact
+}
+
 type Conversation struct {
 	Session   *core.Session
 	Goal      *tool.Goal
@@ -45,6 +60,14 @@ type Conversation struct {
 func Open(ctx context.Context, config Config, id string) (*Conversation, error) {
 	if config.Model == nil || config.FS == nil {
 		return nil, errors.New("host needs a model and filesystem")
+	}
+	if config.Compact.BudgetTokens < 0 || config.Compact.BudgetBytes < 0 || config.Compact.MaxOutputTokens < 0 {
+		return nil, errors.New("model context and output limits must be non-negative")
+	}
+	if config.Compact.Policy != nil {
+		if err := config.Compact.Policy.Validate(); err != nil {
+			return nil, err
+		}
 	}
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	host := &Conversation{config: config, storage: config.FS, Goal: &tool.Goal{}, plan: &tool.MemoryPlan{}, cancel: cancel}
@@ -172,6 +195,7 @@ func (h *Conversation) Close(ctx context.Context) error {
 
 func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []core.AgentTool, plan *tool.MemoryPlan, goal *tool.Goal, scope *tool.TaskScope) core.PrepareStepFunction {
 	base := prompt.Base(prompt.Config{Role: role, Subagent: role != ""})
+	var background prompt.BackgroundSummary
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
 		items := append([]core.AgentTool{}, registered...)
 		if role == "" && h.config.DynamicTools != nil {
@@ -231,7 +255,7 @@ func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []
 		}
 		fragments := append(prompt.Policy(config), state.Fragments()...)
 		if role == "" {
-			fragments = h.runtime.Step(fragments, step.Messages)
+			fragments = h.runtime.PrepareStep(fragments, step.Messages, window.Snapshot, step.RecoverContext)
 		}
 		request, next, err := window.PrepareWithBase(step.Messages, fragments, base)
 		if err != nil {
@@ -239,28 +263,13 @@ func (h *Conversation) prepare(inputMode prompt.Mode, role string, registered []
 		}
 		compactor := h.config.Compact
 		compactor.Definitions = scope.PromptDefinitions(items)
-		if !compactor.Force && step.StepNumber == 0 && len(step.Messages) > 0 {
-			compactor.PendingFrom = new(prompt.ActiveTurn(step.Messages))
+		compactor.Background = &background
+		compactor.Scope = prompt.SummaryScope{
+			Conversation: h.Session.ID(), Branch: cmp.Or(role, "main"), Source: string(mode),
 		}
-		compactor.Transcript = next.Prefix
-		compactor.Assemble = func(history []modelapi.Message) ([]modelapi.Message, error) {
-			messages, _, err := window.Prepare(history, fragments)
-			return messages, err
-		}
-		history, err := compactor.Fit(ctx, step.Model, base, step.Messages, items)
-		if err != nil {
-			return ctx, core.PrepareStepResult{}, err
-		}
-		replacement := history
-		if history != nil {
-			request, next, err = (prompt.Window{}).PrepareWithBase(history, fragments, base)
-			if err != nil {
-				return ctx, core.PrepareStepResult{}, err
-			}
-		}
-		next.Observe(request, compactor.Definitions, base)
-		checkpoint, err := next.Marshal()
-		return ctx, core.PrepareStepResult{Tools: items, History: replacement, Messages: request, ContextState: checkpoint}, err
+		result, err := compactor.Prepare(ctx, step, base, window, next, request)
+		result.Tools = items
+		return ctx, result, err
 	}
 }
 

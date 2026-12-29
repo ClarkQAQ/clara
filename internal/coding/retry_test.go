@@ -98,6 +98,67 @@ func TestRetryEventsRetainReasonAndRecover(t *testing.T) {
 	}
 }
 
+func TestCompactionUsesProviderRetryLimit(t *testing.T) {
+	for _, retries := range []int{0, 1} {
+		t.Run(fmt.Sprintf("retries=%d", retries), func(t *testing.T) {
+			var steps, summaries atomic.Int32
+			c, _ := remoteProtocolFixture(t, "responses", &retries, func(w http.ResponseWriter, r *http.Request) {
+				var request struct{ Stream bool }
+				if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+					t.Error(err)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				if request.Stream {
+					if steps.Add(1) == 2 {
+						w.WriteHeader(http.StatusBadRequest)
+						fmt.Fprint(w, `{"error":{"code":"context_length_exceeded","message":"context too long"}}`)
+						return
+					}
+					sendResponseText(w)
+					return
+				}
+				if summaries.Add(1) == 1 {
+					w.Header().Set("Retry-After-Ms", "1")
+					w.WriteHeader(http.StatusServiceUnavailable)
+					fmt.Fprint(w, `{"error":{"type":"server_error","message":"unavailable"}}`)
+					return
+				}
+				fmt.Fprint(w, `{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Earlier context."}]}]}`)
+			})
+			finish(t, c, prompt.Execute, "first question")
+			run, err := c.Start(t.Context(), prompt.Execute, "second question", false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = run.Wait(t.Context())
+			if (err != nil) != (retries == 0) || int(summaries.Load()) != retries+1 || int(steps.Load()) != retries+2 {
+				t.Fatalf("steps=%d summaries=%d error=%v", steps.Load(), summaries.Load(), err)
+			}
+			if c.compacting.Load() || c.retrying.Load() != nil {
+				t.Fatal("compaction activity survived completion")
+			}
+			state, err := c.Store.Load(t.Context(), c.Session.ID())
+			if err != nil {
+				t.Fatal(err)
+			}
+			count := 0
+			for _, event := range state.Events {
+				if event.Kind == "model.retry" {
+					var status session.RetryStatus
+					if json.Unmarshal(event.Data, &status) != nil || status.Attempt != 1 || status.Limit != retries || status.Kind != "server" {
+						t.Fatalf("unexpected compaction retry %s", event.Data)
+					}
+					count++
+				}
+			}
+			if count != retries {
+				t.Fatalf("compaction retries %d, want %d", count, retries)
+			}
+		})
+	}
+}
+
 func TestAuthenticationFailureAndInterruptedStream(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {

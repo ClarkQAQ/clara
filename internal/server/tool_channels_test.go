@@ -192,6 +192,29 @@ func TestProcessingLimitEditors(t *testing.T) {
 		if tools.Msg.DefaultLimits["speech_bytes"] != 16000 || models.Msg.DefaultLimits["input_images"] != 32 || runtime.Msg.Settings.DefaultLimits["image_pixels"] != 32000000 {
 			t.Fatal("missing editor defaults")
 		}
+		for key, value := range map[string]int64{"reserve_tokens": 16384, "background_tokens": 32768, "keep_recent_tokens": 20000} {
+			if runtime.Msg.Settings.DefaultLimits[key] != value || models.Msg.DefaultLimits[key] != value {
+				t.Fatalf("missing compaction default %s", key)
+			}
+		}
+		updated, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
+			Revision: runtime.Msg.Settings.Revision,
+			Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{
+				LimitOverrides: map[string]int64{"background_tokens": 0},
+			}},
+		}, admin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		models, err = app.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, values := range []map[string]int64{updated.Msg.Settings.LimitOverrides, updated.Msg.Settings.EffectiveLimits, models.Msg.DefaultLimits} {
+			if n, ok := values["background_tokens"]; !ok || n != 0 {
+				t.Fatalf("missing explicit zero: %v", values)
+			}
+		}
 		for _, key := range []string{"input_images", "image_output_pixels", "image_edge", "web_results", "web_query_runes", "ocr_pages", "ocr_timeout", "speech_bytes", "asr_bytes", "asr_seconds", "question_count", "question_options"} {
 			if _, ok := runtime.Msg.Settings.DefaultLimits[key]; ok {
 				t.Fatalf("still a deployment setting: %q", key)
@@ -233,6 +256,17 @@ func TestProcessingLimitEditors(t *testing.T) {
 				t.Fatalf("model image count %d: %+v %v", n, created, err)
 			}
 			model = created.Msg.Model
+		}
+		for _, n := range []int64{24000, 0, -1} {
+			model.LimitOverrides = map[string]int64{"keep_recent_tokens": n}
+			created, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin))
+			if err != nil {
+				t.Fatal(err)
+			}
+			model = created.Msg.Model
+			if value, ok := model.LimitOverrides["keep_recent_tokens"]; ok != (n >= 0) || ok && value != n {
+				t.Fatalf("model retention %d: %v", n, model.LimitOverrides)
+			}
 		}
 	})
 }

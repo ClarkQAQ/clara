@@ -32,7 +32,7 @@ func (DemoModel) Generate(ctx context.Context, call model.Call) (*model.Response
 			last = text
 		}
 	}
-	if last == prompt.Default("compact") {
+	if strings.HasPrefix(last, prompt.Default("compact")) {
 		return demoText("Earlier conversation summarized."), nil
 	}
 	if strings.Contains(last, "CANCEL_SLOW_TURN") {

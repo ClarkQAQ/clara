@@ -38,3 +38,14 @@ func TestContextReportFollowsHistoryIndexes(t *testing.T) {
 		t.Fatal("context without sections lost legacy prompt")
 	}
 }
+
+func TestContextReportDistinguishesDisabledBackgroundFromZeroThreshold(t *testing.T) {
+	snapshot := appwire.ContextSnapshot{ContextWindow: 10000, CompactionThreshold: 5000}
+	if report := renderContext(snapshot); !strings.Contains(report, "background off · blocking > 5000") {
+		t.Fatal(report)
+	}
+	snapshot.BackgroundCompactionThreshold = new(int64)
+	if report := renderContext(snapshot); !strings.Contains(report, "background > 0 · blocking > 5000") {
+		t.Fatal(report)
+	}
+}

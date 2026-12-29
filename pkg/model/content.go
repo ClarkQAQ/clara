@@ -75,9 +75,13 @@ type MessageMetadata struct {
 	TaskRevision int64 `json:"-"`
 	// LoadedTools retains on-demand tool selections across a compaction handoff.
 	LoadedTools []string `json:"loaded_tools,omitempty"`
-	QuestionID  string   `json:"question_id,omitempty"`
-	Kind        string   `json:"kind,omitempty"`
-	TurnID      string   `json:"turn_id,omitempty"`
+	// Successful file operations survive later handoffs even when the request
+	// has room only for a count of the affected files.
+	ReadFiles     []string `json:"read_files,omitempty"`
+	ModifiedFiles []string `json:"modified_files,omitempty"`
+	QuestionID    string   `json:"question_id,omitempty"`
+	Kind          string   `json:"kind,omitempty"`
+	TurnID        string   `json:"turn_id,omitempty"`
 	// PlanMode follows queued child-task input until delivery within the running session.
 	PlanMode *bool `json:"-"`
 }

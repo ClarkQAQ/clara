@@ -13647,7 +13647,7 @@
             "type": "string",
             "format": "int64"
           },
-          "description": "Built-in defaults for ManagedModel.limit_overrides."
+          "description": "Inherited values for ManagedModel.limit_overrides, including deployment\nsettings for reserve_tokens, background_tokens and keep_recent_tokens."
         }
       },
       "description": "ListManagedModelsResponse returns managed models and the deployment's billing currency."
@@ -14400,7 +14400,7 @@
             "type": "string",
             "format": "int64"
           },
-          "description": "Agent image input overrides for this model."
+          "description": "Agent image and context compaction overrides. Zero is explicit for token\ncounts. Omit a key to inherit or send -1 for a token count to reset it."
         }
       },
       "description": "ManagedModel describes an administrator-configured model, routing candidates, and pricing."
@@ -16466,7 +16466,7 @@
             "type": "string",
             "format": "int64"
           },
-          "description": "Omit a key to preserve it. Zero clears an override and restores inheritance."
+          "description": "Omit a key to preserve it. For reserve_tokens, background_tokens and\nkeep_recent_tokens, zero sets an explicit value and -1 restores inheritance.\nFor all other keys, zero restores inheritance."
         },
         "account": {
           "$ref": "#/definitions/v1RuntimeAccountSettings"

@@ -518,7 +518,7 @@ func demoSummaryRequest(call model.Call) bool {
 		return false
 	}
 	instructions, ok := model.AsMessagePart[model.TextPart](last.Content[0])
-	return ok && instructions.Text == prompt.Default("compact")
+	return ok && strings.HasPrefix(instructions.Text, prompt.Default("compact"))
 }
 
 func demoSummary(ctx context.Context, history []model.Message) (*model.Response, error) {

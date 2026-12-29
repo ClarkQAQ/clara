@@ -23,6 +23,9 @@ type subagentModel struct {
 	stream func(context.Context, model.Call) (model.StreamResponse, error)
 }
 
+func (subagentModel) Provider() string { return "test" }
+func (subagentModel) Model() string    { return "subagent" }
+
 func (m subagentModel) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
 	return m.stream(ctx, call)
 }

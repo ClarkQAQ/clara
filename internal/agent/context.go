@@ -123,7 +123,7 @@ func (e *contextEditor) tools(language model.LanguageModel) []tool.Tool {
 			} else if e.compress != nil {
 				rewrite.History, err = e.compress(ctx, &rewrite, e.observed)
 			} else {
-				compact := modelCompactor(language)
+				compact := modelCompactor(language, nil)
 				compact.Force = true
 				rewrite.History, err = compact.Fit(relay.WithModelCall(ctx), language, "", e.observed, nil)
 			}

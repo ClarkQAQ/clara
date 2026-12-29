@@ -155,11 +155,20 @@ fragments := append(prompt.Policy(config), environment.Fragments()...)
 messages, next, err := window.Prepare(history, fragments)
 ```
 
-`prompt.Compactor.Fit` accepts a hard token or serialized-byte budget, an optional early `TriggerTokens`, and `Force` for manual compaction. An optional `ActiveContextTokens` supplies measured usage plus local additions. Set `PendingFrom` to the index of a new submission to exclude it from summarization and append it after the handoff. Token triggers fire at the threshold. The returned history must fit the hard budget. The bundled hosts illustrate byte budgets and the Clara application uses token windows. See [Prompt and Context Architecture](prompts.md).
+`prompt.Prepare` and `prompt.PrepareProviders` enable [two-stage compaction](prompts.md#window-budgets-and-compaction) for the conversation. They use the model's declared window or 262,144 tokens. Create a prepare hook per conversation. Start with the shared policy to change one field.
 
-Hosts can supply `Compactor.Transcript` with `Window.Prefix` to project anchored historical context into the summary request. `Assemble` and `AssembleCompacted` measure the rendered request and remap old message boundaries when validating a replacement. Return the resulting history and its new window together in `PrepareStepResult` to checkpoint them atomically in a Core session.
+```go
+policy := prompt.DefaultCompactionPolicy()
+policy.KeepRecentTokens = 24000
+config.Compact = &prompt.Compactor{BudgetTokens: 128000, Policy: &policy}
+prepare := prompt.Prepare(config, nil)
+```
 
-Use `-context-bytes` in the terminal and web examples. For protocol mapping, replay and journal migration see [how Clara builds requests](prompts.md).
+A custom host can call `Compactor.Prepare` with its assembled request, old window and prepared window. For lower-level control, `Compactor.FitStep` returns the replacement history, model limits and blocking compaction flag. Use `Compactor.Fit` for standalone rewrites. Both accept the raw token window, an optional serialized-byte budget and `Force` for manual compaction or recovery. Set `ActiveContextTokens` for a calibrated count. Set `PendingFrom` to the first unsent message. Its suffix counts toward the trigger and stays outside the summary.
+
+Use `Compactor.Transcript` with `Window.Prefix` to restore historical context. `Assemble` and `AssembleCompacted` measure the rendered request and remap message boundaries. Return replacement history and context state together in `PrepareStepResult`. Use `Compactor.Checkpoint(next)` before dispatch and pass `Compactor.UsageRecorder(next)` as `RecordUsage`. Call `RestoreSummary(window)` on the next preparation to reuse work across turns. `prompt.Prepare` inherits the step retry count for summary requests unless `Compactor.MaxRetries` overrides it. Zero disables transport retries.
+
+The [terminal](../../examples/coding-agent/main.go) and [web](../../examples/web/main.go) examples share the same [host](../../examples/internal/host/host.go) policy for foreground and child agents. Set `-context-window` to the raw model window in tokens (262144 when unknown). Use `-reserve-tokens`, `-background-tokens` and `-keep-recent-tokens` to override the SDK defaults. `-max-output-tokens` supplies the intended model limit for early truncation detection (zero when unknown). It leaves the provider's request parameters unchanged. `-context-bytes` optionally triggers blocking compaction on serialized request size. Zero disables this additional byte budget. See [how Clara builds requests](prompts.md).
 
 ## Stream results and recover from errors
 
@@ -384,8 +393,10 @@ Replace standalone `clara-code/pkg/...` imports with `clara/pkg/...`. For Clara 
 
 ## Evaluate background summaries
 
-Cloud and Code keep synchronous compaction by default. The shared `prompt.Compactor` exposes an opt-in offline experiment. Capture the history and window together with `Session.PromptSnapshotWithInputs`. Outside the session lock, set the compactor’s `Scope` to a `prompt.SummaryScope` and call `StartSummary` for the completed prefix. Scope the trial to the conversation, branch generation and source revision. Change the generation on a rollback, even when the resulting text is unchanged. Cancel unused candidates. The trial isolates projection callbacks from the live transcript and checks cancellation again before applying a fitted candidate.
+With `core.Session`, the standard prepare hooks share one background worker per session. The worker may finish after the foreground run returns. It can fill only the matching summary marker in the saved window. The next preparation validates the prefix before using it. Call `Session.Close` when done with the conversation. A reopened session can reuse the result or restart an interrupted summary from its saved boundary.
 
-For the next preparation, set `Candidate` and the current scope on the compactor. `Fit` never waits for the trial. It checks both raw and projected history, model identity, instructions and source. A completed candidate must still fit the current budget after remapping the window and retaining every appended message and attachment. The host commits the replacement history and window together through the existing checkpoint path. A stale, incomplete, canceled, still-running or oversized candidate falls back to synchronous generation.
+Custom hosts can use `prompt.SessionBackground` inside a prepare hook or own a `prompt.ConversationBackground` per branch. Serialize the save callback with other window writers and call `Close` when retiring the branch. A zero-value `BackgroundSummary` follows the caller's context. Set `Compactor.Scope` to identify the conversation, branch generation and source revision. Change the generation on rollback. Foreground preparation checks a finished summary at the next safe boundary and never waits for speculative work. A stale, failed or oversized candidate leaves the existing request intact until blocking compaction is necessary.
 
-Run `go test ./pkg/core/prompt -run TestSummaryCandidate -bench BenchmarkSummaryCandidate -benchtime=30x` to compare foreground preparation and generated call counts. The fixture measures local processing and checks a known decision. It has no network latency, production billing or real cache data. Evaluate total calls, billed tokens, first-token latency, discarded candidates and decision accuracy with the actual provider before enabling speculation. Use `SummaryCandidate.Result` to obtain background usage. An unreported cache count is unknown.
+For explicit scheduling, capture history and window together with `Session.PromptSnapshotWithInputs`. Call `StartSummary` outside the session lock, offer the result once through `Compactor.Candidate` and cancel unused candidates. Use `SummaryCandidate.Result` to inspect background usage.
+
+Run `go test ./pkg/core/prompt -run TestSummaryCandidate -bench BenchmarkSummaryCandidate -benchtime=30x` to compare foreground preparation and generated call counts. The fixture measures local processing and checks a known decision. It has no network latency, production billing or real cache data. Evaluate total calls, billed tokens, first-token latency, discarded candidates and decision accuracy with the actual provider when tuning the background threshold. An unreported cache count is unknown.

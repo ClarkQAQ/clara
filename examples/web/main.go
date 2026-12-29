@@ -44,7 +44,7 @@ func run() (err error) {
 	root := flag.String("root", ".", "workspace directory")
 	store := flag.String("store", "", "directory for persistent sessions")
 	demoMode := flag.Bool("demo", false, "use a deterministic model")
-	budget := flag.Int("context-bytes", 0, "serialized context budget for optional compaction")
+	compact := host.CompactionFlags(flag.CommandLine)
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -68,7 +68,7 @@ func run() (err error) {
 	} else {
 		config.Store = core.NewMemoryStore()
 	}
-	config.Compact.BudgetBytes = *budget
+	config.Compact = *compact
 	app := web{ctx: ctx, config: config, rooms: map[string]*room{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", page)

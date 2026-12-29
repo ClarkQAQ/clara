@@ -710,7 +710,9 @@ func (x *GetRuntimeSettingsResponse) GetSettings() *RuntimeSettings {
 // RuntimeSettingsPatch saves multiple settings groups in one operation. Each supplied group contains the group's complete settings.
 type RuntimeSettingsPatch struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Omit a key to preserve it. Zero clears an override and restores inheritance.
+	// Omit a key to preserve it. For reserve_tokens, background_tokens and
+	// keep_recent_tokens, zero sets an explicit value and -1 restores inheritance.
+	// For all other keys, zero restores inheritance.
 	LimitOverrides map[string]int64        `protobuf:"bytes,7,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	Account        *RuntimeAccountSettings `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
 	Agent          *RuntimeAgentSettings   `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`

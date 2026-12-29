@@ -7,7 +7,8 @@ Use the narrowest setting that covers the operation you want to change. [Standal
 | General file size, initially 128 MiB | **System → Runtime settings → Files and storage** |
 | A specific file type, command deadline or archive budget | **System → Processing limits** (`/admin/limits`) |
 | Requests to a particular provider instance | **Manage tools →** the channel's **Processing limits** |
-| Image inputs to a managed model | **Manage models →** the model's **Processing limits** |
+| Context compaction for all built-in Agents | **System → Processing limits → Context compaction** |
+| Image inputs or compaction for a managed model | **Manage models →** the model's **Processing limits** |
 
 A blank field inherits the value shown as a placeholder. Enter a value to override it, even if it equals the parent today. Clear it to follow the parent again. Focus a setting name for its scope. Save each page separately. The two System pages share a revision. On conflict, reload the saved revision and reapply the change. Returning focus refreshes client settings. Running tools keep their original deadlines.
 
@@ -24,6 +25,9 @@ Cloud counts file sizes and UTF-8 text in bytes. KiB and MiB use powers of two. 
 | `message_bytes`, `answer_bytes` | 512 KiB, 32 KiB | Message body and draft individually, or one answer |
 | `quote_chars`, `history_bytes` | 8,192 characters, 4 MiB | Quote summary and recent history supplied to the model |
 | `search_bytes` | 8 KiB | Search query text |
+| `reserve_tokens` | 16,384 tokens | Headroom for a model response. When the remaining window drops below this count, compaction blocks the next request. |
+| `background_tokens` | 32,768 tokens | Start a background summary this many tokens ahead of the blocking threshold. Zero disables background work. |
+| `keep_recent_tokens` | 20,000 tokens | Target amount of recent history to carry forward verbatim, preserving complete tool calls and results. |
 | `tool_timeout`, `task_wait` | 10 min each | Ordinary tool deadline and one wait for a delegated task |
 | `task_concurrency`, `parallel_tools` | 500, 5 | Concurrent child tasks per turn and parallel read-only tools |
 | `output_bytes` | 512 KiB | Tool output page budget |
@@ -33,6 +37,14 @@ Cloud counts file sizes and UTF-8 text in bytes. KiB and MiB use powers of two. 
 | `mail_bytes`, `inbox_bytes` | 1 MiB, 512 KiB | Mail processing and HTTP inbox payload |
 | `tick_timeout`, `tick_retention`, `temporary_ttl` | 30 min, 7 days, 24 hours | Heartbeat execution, retained activity and temporary chat inactivity |
 
+### Context compaction
+
+The three token settings use the selected model's context window. Each managed model inherits the system values independently, including explicit zeroes. Clear a model field to follow the deployment setting again. Clear a system field to restore the built-in value. Child tasks use their own model's settings.
+
+For a 128,000-token window with the initial settings, the Agent can prepare a summary once the projected request exceeds 78,848 tokens. It can use the summary at the next safe boundary if the summarized prefix still matches. Above 111,616 tokens, the Agent checks for a usable summary and compacts before proceeding. Recent messages, pending input and intact tool exchanges can change the exact number of retained tokens. Compaction updates the model context and leaves the conversation record available.
+
+A background summary can finish after the reply. Cloud saves it only if the conversation still has the matching checkpoint. At the next preparation, an interrupted summary can restart at its recorded boundary. See [retention and recovery](../code/prompts.md#window-budgets-and-compaction).
+
 ### Archive processing
 
 Budget compressed traffic, uncompressed space and directory entries independently in **System → Processing limits → Archive processing**. Clear a value for unlimited processing in that dimension. Actual bytes and entries determine success. An overrun fails the job before publication. File-type and destination account quotas still apply.
@@ -41,7 +53,7 @@ ZIP64 supports large offsets and counts. Each entry's versioned user metadata oc
 
 ## Channel and model limits
 
-The account's assigned channel determines the provider limits. Two channels using the same provider can differ. Each child task uses the limits of its own model. Entries start with built-in defaults.
+The account's assigned channel determines the provider limits. Two channels using the same provider can differ. Each child task uses the limits of its own model. Entries start with built-in defaults except for [context compaction](#context-compaction), which inherits system values.
 
 | Editor | Keys | Initial value | Scope |
 | --- | --- | --- | --- |
