@@ -10,7 +10,7 @@ import (
 	"syscall"
 
 	"clara/internal/cli"
-	"clara/pkg/tool"
+	"clara/pkg/tool/terminal"
 )
 
 //go:generate go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -manifest clara-code.exe.manifest
@@ -19,7 +19,7 @@ import (
 var version = "dev"
 
 func main() {
-	if tool.RunTerminalHost() {
+	if terminal.RunHost() {
 		return
 	}
 	signals := []os.Signal{os.Interrupt, syscall.SIGTERM}

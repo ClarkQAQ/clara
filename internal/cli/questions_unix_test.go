@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"clara/pkg/tool/question"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,8 +11,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	"clara/pkg/tool"
 )
 
 func TestQuotedQuestionGroupPTY(t *testing.T) {
@@ -20,7 +19,7 @@ func TestQuotedQuestionGroupPTY(t *testing.T) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		switch calls.Add(1) {
 		case 1:
-			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask","type":"function","function":{"name":"codemode","arguments":"{\"code\":\"return await tools.request_user_input({\\\"questions\\\":[{\\\"id\\\":\\\"a\\\",\\\"question\\\":\\\"Pick a color\\\",\\\"options\\\":[\\\"Blue\\\",\\\"Green\\\"]},{\\\"id\\\":\\\"b\\\",\\\"text\\\":\\\"Pick a shape\\\"},{\\\"id\\\":\\\"c\\\",\\\"text\\\":\\\"Why?\\\"}]})\"}"}}]},"finish_reason":null}]}`+"\n\n")
+			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask","type":"function","function":{"name":"codemode","arguments":"{\"code\":\"return await tools.clara__question__ask({\\\"questions\\\":[{\\\"id\\\":\\\"a\\\",\\\"question\\\":\\\"Pick a color\\\",\\\"options\\\":[\\\"Blue\\\",\\\"Green\\\"]},{\\\"id\\\":\\\"b\\\",\\\"text\\\":\\\"Pick a shape\\\"},{\\\"id\\\":\\\"c\\\",\\\"text\\\":\\\"Why?\\\"}]})\"}"}}]},"finish_reason":null}]}`+"\n\n")
 			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`+"\n\n")
 		default:
 			var request struct {
@@ -33,14 +32,14 @@ func TestQuotedQuestionGroupPTY(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			var replies tool.QuestionReplies
+			var replies question.Replies
 			for _, m := range request.Messages {
 				if m.Role != "user" {
 					continue
 				}
 				var text string
 				if json.Unmarshal(m.Content, &text) == nil {
-					replies = append(replies, tool.ParseQuestionReplies(text)...)
+					replies = append(replies, question.ParseReplies(text)...)
 				}
 			}
 			if len(replies) != 2 || replies[0].Question != "Pick a color" || replies[0].Answer != "Green" || replies[1].Question != "Why?" || replies[1].Answer != "Custom reason" || !strings.HasSuffix(replies[1].QuestionItemID, ",2]") {

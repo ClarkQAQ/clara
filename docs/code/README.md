@@ -9,7 +9,7 @@ Clara Code brings Clara into your terminal or [editor](acp.md). Describe a featu
 3. Choose **Configure a model provider** to enter a URL, protocol, model ID and any required key. Alternatively, choose **Sign in with Clara Cloud** and approve the login in a browser.
 4. Ask a concrete question such as *“Where does this project validate incoming requests? Show the relevant tests.”* Press Enter to send it.
 
-New conversations start in Plan mode by default. Review the proposal before approving changes. After implementation, type `/diff` to inspect the patch or `/review` for a read-only review. The terminal keeps completed output in its normal scrollback.
+New conversations start in Plan mode by default. Review the proposal before approving changes. Ask Clara to inspect the changed files or run the relevant checks. The terminal keeps completed output in its normal scrollback.
 
 ![Clara Code looking up a Go function to explain why a queue accepts duplicate jobs](images/demo.png)
 
@@ -20,7 +20,7 @@ New conversations start in Plan mode by default. Review the proposal before appr
 | Reopen a project conversation | [Resume, fork or rewind](usage.md#sessions-and-input-history) |
 | Work in the same shell as Clara | [Shared terminal windows](terminals.md) |
 | Combine tools in JavaScript or resume a script | [Code Mode and handoff](core.md#code-mode-and-handoff) |
-| Change the model, reasoning level or shortcuts | [Configuration](configuration.md) |
+| Edit global or project preferences | [`/config`](configuration.md#edit-saved-preferences) |
 | Work in an editor | [Run an ACP agent](acp.md) |
 | Let a Cloud agent use files and commands on this computer | [Start the device connector](../device-agent/README.md) |
 | Build or extend Clara Code | [Development](development.md) · [Go packages](core.md) · [Prompt assembly](prompts.md) |

@@ -5,10 +5,16 @@ Start at [the CLI entry point](../../cmd/clara-code) and follow the layer you ne
 | Responsibility | Source |
 | --- | --- |
 | Parse commands and start a host | [CLI](../../internal/cli) · [Coding host](../../internal/coding) |
-| Render input and output, load settings | [Terminal](../../internal/terminal) · [Settings](../../internal/setting) |
+| Render conversations and load settings | [Terminal host](../../internal/terminal) · [Settings](../../internal/setting) |
+| Decode keys, wrap text, render Markdown and paginate scrollback | [TUI](../../pkg/tui) |
+| Start an ACP child, scope forms and translate MCP connections | [ACP transport](../../pkg/core/acptransport) |
 | Store and resume conversations | [Code store](../../internal/store/code) · [Ent schema](../../ent/code/schema) |
-| Connect a device and exchange messages | [Device agent](../../internal/deviceagent) · [Wire types](../../pkg/appwire) |
-| Reuse the agent loop, providers and tools | [Go packages](core.md) · [Prompt lifecycle](prompts.md) · [Examples](../../examples) |
+| Connect a device and exchange messages | [Device agent](../../internal/deviceagent) · [Wire types](../../pkg/appwire) · [Desktop protocol](../../pkg/appwire/desktop) |
+| Reuse the agent loop, providers and tools | [Go packages](core.md) · [Package boundaries](package-boundaries.md) · [Prompt lifecycle](prompts.md) · [Examples](../../examples) |
+
+The terminal host freezes the transcript for **Ctrl+O** and handles key bindings, saved output and draft restoration. `tui.NewPager` indexes the wrapped rows of each block. Use `GoTo` for one-based navigation and `Reflow` after changing the rendering width. `tui.Screen` paints the live frame on the primary screen. The host decides when a long page needs native scrollback.
+
+The ACP host owns session storage, authentication and extension methods. `acptransport.SessionOutput` copies the configured metadata key into the standard form session field. `acptransport.MCPServers` converts stdio and Streamable HTTP connections for the session.
 
 ## Build and verify
 
@@ -20,7 +26,7 @@ go build -o clara-code ./cmd/clara-code
 ./clara-code --demo
 ```
 
-For CLI and shared Go changes run `sh scripts/check-code.sh`. It covers unit and race tests, vet, lint and builds for the CLI and examples. See the [repository guidelines](../../AGENTS.md) for targeted checks. Example hosts use the separate `CLARA_CORE_*` settings.
+For CLI and shared Go changes run `sh scripts/check-code.sh`. It covers unit and race tests, vet and lint for the CLI, shared packages and examples, then builds the CLI and examples. See the [repository guidelines](../../AGENTS.md) for targeted checks. Example hosts use the separate `CLARA_CORE_*` settings.
 
 - **Terminal changes.** Run the platform PTY or tmux tests for resize, cursor placement, paste, attachments, rewind and native scrollback. Check IME composition and real clipboard behavior in VS Code and a native terminal. The automated clipboard checks use mock adapters and a private named macOS pasteboard.
 - **Session changes.** Use a temporary `CLARA_CODE_HOME`. The database is `sessions.sqlite3`. Edit the schema, then use `go generate ./ent` to regenerate the independent Code and Cloud clients.
@@ -36,15 +42,15 @@ Run `go test ./internal/store/code -run '^$' -bench '^BenchmarkHistoryUpgrade$' 
 
 ## Cloud integration
 
-The device agent owns authorization, shared credentials in `cloud/state.json` and the login and connector locks. Only the [device connector](../device-agent/README.md) opens the reverse WebSocket. The `device` command and Windows File Explorer launch share the same lock and installation ID.
+The device agent owns authorization, the shared `cloud.json` session and the login and connector locks under `cloud/`. Only the [device connector](../device-agent/README.md) opens the reverse WebSocket. The `device` command and Windows File Explorer launch share the same lock and installation ID.
 
 Settings resolve the virtual catalog through `GET /api/desktop/models`. The Responses adapter posts to `/api/desktop/responses`. Files, commands, attachments, compaction and session state stay on the Code host. [Connection protocol](../cloud/api.md#clara-code-sign-in)
 
 ## Publishing
 
-A push to `master` or a manual run on that branch starts **Publish Clara Code and Cloud**. Re-run the original jobs to retry a commit. Full Git history supplies the version `r<commit count>.g<12-character commit hash>`. To set a local build's reported version use `go build -o clara-code -ldflags '-X main.version=VERSION' ./cmd/clara-code`.
+A push to `master` or a manual run on that branch starts **Publish Clara Code, Container and Cloud**. Re-run the original jobs to retry a commit. Full Git history supplies the version `r<commit count>.g<12-character commit hash>`. To set a local build's reported version use `go build -o clara-code -ldflags '-X main.version=VERSION' ./cmd/clara-code`.
 
-[GitHub](../../.github/workflows/release.yml) builds six archives in parallel. [Forgejo](../../.forgejo/README.md) builds them on one runner. Both use [build-code.sh](../../scripts/release/build-code.sh) and publish `SHA256SUMS`.
+[GitHub](../../.github/workflows/release.yml) builds archives for six host platforms in parallel. [Forgejo](../../.forgejo/README.md) builds them on one runner. Both use [build-code.sh](../../scripts/release/build-code.sh) and publish `SHA256SUMS`. The [release guide](../../scripts/release/README.md) covers the Clara Code archives and the separate Cloud and Container Docker images.
 
 The tray ships in the same executable on Windows, macOS and Linux. To cross-compile, set `CGO_ENABLED=0`, `GOOS` and `GOARCH`, for example `CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -o clara-code.exe ./cmd/clara-code`. Keep the Windows console subsystem for terminal use. After editing the [Windows manifest](../../cmd/clara-code/clara-code.exe.manifest), run `go generate ./cmd/clara-code` to refresh the embedded resources for both architectures.
 

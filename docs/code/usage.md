@@ -5,15 +5,15 @@ Start [Clara Code](README.md#quick-start) in the repository you want to change. 
 1. Ask *“Which code paths would need to change to add a new export format?”* in Plan mode.
 2. Answer any questions and review the **Proposed Plan**. Approve it in the current conversation or start a fresh one for the work.
 3. Run `/plan checklist` to see progress. Send an instruction with Enter to steer work in progress, or use `/queue follow TEXT` to queue it.
-4. Inspect `/diff` and ask for a read-only `/review`. Return later with `clara-code resume`.
+4. Inspect the changes in your editor or ask Clara to check them. Return later with `clara-code resume`.
 
-[Shortcuts](#commands-and-shortcuts) · [Models](#model-and-reasoning-selection) · [Sessions](#sessions-and-input-history) · [Files](#files-and-git) · [Background commands](#background-commands)
+[Shortcuts](#commands-and-shortcuts) · [Models](#model-and-reasoning-selection) · [Sessions](#sessions-and-input-history) · [Files](#files) · [Background commands](#background-commands)
 
 ## Commands and shortcuts
 
 Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confirm with Enter. Esc dismisses the menu without losing your draft.
 
-Opening, switching or resuming a conversation selects one example for the empty input. It stays fixed until you leave the conversation. The example cannot be accepted or sent.
+Each time you enter a conversation, the empty input shows a tip about a command, shortcut or feature, such as `/queue` for pending messages. Shortcut tips use your configured keys and skip unbound actions. The tip stays the same until you leave and cannot be accepted or sent.
 
 After a successful reply, the empty input shows *Predicting…* while Clara prepares a suggestion. You can type immediately or press Esc to cancel. The indicator stays still with `tui.animations = false`.
 
@@ -36,6 +36,7 @@ To view the execution checklist, type `/pl`, press Tab, type `ch` and press Tab 
 | Clear the terminal and start a new conversation | `/clear`. The old session remains resumable. |
 | Find a saved message and read later corrections | `/search TEXT`, Enter, then ←/→ |
 | View usage and configuration | `/status` |
+| [Edit saved preferences](configuration.md#edit-saved-preferences) | `/config`, then Tab to switch between Global and Project |
 | Select a provider, model and reasoning effort | `/model` or `/model set [--provider ID] MODEL [EFFORT]` |
 | Toggle Swarm or Persistent reasoning | `/model swarm` or `/model persistent` |
 | Switch between Agent and Plan | Shift+Tab, or `/plan off` and `/plan` |
@@ -45,7 +46,7 @@ To view the execution checklist, type `/pl`, press Tab, type `ch` and press Tab 
 | Interrupt a turn | Esc or `/run cancel` |
 | Resume unfinished Persistent work | `/run continue` |
 | Reopen pending questions | `/run answer` |
-| Expand or collapse reasoning, scripts and tool output across the conversation | Ctrl+O |
+| Browse a read-only snapshot of the conversation and full tool output | Ctrl+O to open, native scrolling within a page, ←/→ to turn pages, Home/End to jump, Esc or Ctrl+O to return |
 | Fold or reopen a section or script | `/run steps` |
 | Follow a command or copy a saved command or script result | [`/run output`](terminals.md#single-commands-and-execution-steps) |
 | Queue follow-up instructions | `/queue follow TEXT` |
@@ -53,8 +54,6 @@ To view the execution checklist, type `/pl`, press Tab, type `ch` and press Tab 
 | Return a pending message to the editor | `/queue edit NUMBER` |
 | Inspect, compact, or fold model context | `/context`, `/compact`, or `/fold` |
 | View the working directory | `/pwd` |
-| View changes | `/diff`. Use Tab to switch staged, unstaged, and untracked views, and n/p to change pages. |
-| Review current Git changes without writing | `/review [TEXT]` |
 | List terminal windows, including during a turn | `/terminal` or `/terminal list` |
 | Attach to a window or start a shell | `/terminal attach WINDOW` or `/terminal open` |
 | Detach or close a window | Ctrl+] to detach, `/terminal close WINDOW` to terminate |
@@ -85,7 +84,7 @@ The mode, proposal and execution state survive a restart. A fork inherits the tr
 
 ## Interactive questions
 
-A group containing `request_user_input` ends the turn and pauses approved work with its checklist intact. With only `request_user_input_async`, work continues while you answer. Pending questions survive restarts.
+A group containing `clara__question__ask` ends the turn and pauses approved work with its checklist intact. With only `clara__question__ask_async`, work continues while you answer. Pending questions survive restarts.
 
 | To | Use |
 | --- | --- |
@@ -157,13 +156,13 @@ The project resume list puts plan approvals and blocking question groups first, 
 - **Sessions.** The first submission creates a record in `sessions.sqlite3`. Code upgrades that database in place and leaves legacy `sessions/` and `turns/` JSON files untouched. Each session has its own lock. Different processes can open different sessions in one project. Closing a session ends its children and shell processes. The context meter tracks model input. Code saves checkpoints, rewind snapshots, turn transcripts and session metadata independently of that meter. Their size and the number of sessions in a project depend on available storage and database capacity.
 - **Original messages.** SQLite stores new submissions, accepted steering and follow-ups, form answers, visible assistant responses, questions and proposed plans alongside their turn. Each submitted message in a batch keeps its own position. Supplied history stays out of the submission. A plan approval records the action. The injected plan, private reasoning, tool arguments and discarded retries stay out of message search. Images retain their references. Forks share earlier turns, including late input. Deleting a turn removes its saved messages.
 - **Recall.** `history.jsonl` keeps input history across sessions without evicting older entries by count or file size. Records include `session_id`, RFC3339 `ts`, text, kind and optional attachment references. Code expands command abbreviations, collapses adjacent duplicates and omits `/clear`. Writers append under a process lock. A read reports malformed entries and retains valid ones. If the final record lacks a newline, the next write atomically replaces the file with the valid records and the new entry.
-- **Search.** Ctrl+R prefers consecutive matches and then recent entries. Enter recalls a draft with available images and skills. A second Enter submits it. Esc or Ctrl+C returns to the original draft. Remap `history_search` under `[tui.keymap.composer]`.
+- **Search.** Ctrl+R prefers consecutive matches and then recent entries. Enter recalls a draft with available images and skills. A second Enter submits it. Esc or Ctrl+C returns to the original draft. Remap `history_search` under `composer` in `keybindings.json`.
 
 ## Conversation search and context
 
 Use `/search TEXT` for a case-sensitive literal search of saved user and assistant messages in this project. Choose a match and press Enter. Use ←/→ to read adjacent messages in that branch, including corrections that omit the search term. Use ↑/↓ to scroll, n/p for more pages of the same message and Esc to return to the selected result. Select **Next page** or repeat `/search` to advance through matches.
 
-The agent can use `message_search` in the current session or with `scope: "project"`, then `message_read` to retrieve originals. These tools can read beyond the terminal's display excerpts. To keep individual results manageable, Code returns up to 20 hits or 8,192 Unicode code points per page. Follow the returned positions for more. See [search positions and coverage](acp.md#conversation-search-and-context).
+The agent can use `clara__context__list` in the current session or with `scope: "project"`, then `clara__context__read` to retrieve originals. These tools can read beyond the terminal's display excerpts. A search page contains up to 20 hits. Follow the returned positions for more. Call `clara__context__read({limit: 5})` for the five latest visible messages, or set exclusive `after_seq` and `before_seq` bounds using sequence numbers in a single session. Set `sessionId` for a session in the same project. Range reads default to 20 messages per page and return the newest page in chronological order. Pass `next_before_seq` as `before_seq` to read older pages. Each message includes up to 8,192 Unicode code points to bound the size of its text fragment. Pass its `continue` position as `anchor` alone to read the next fragment. See [search positions and coverage](acp.md#conversation-search-and-context).
 
 **Partial** marks a published fragment from an unfinished response. Earlier versions may have kept only a display excerpt. Code identifies a known cut as **truncated** and unverifiable completeness as **unknown**. An incomplete history can omit a match. Missing image files retain their names and references and appear as unavailable.
 
@@ -173,7 +172,7 @@ While `/compact` runs, you can keep typing, select skills and attach images. Ent
 
 ## Skills
 
-Type `$` at a word boundary, filter by name or description and press Enter or Tab to insert a skill. Shell variables such as `$HOME` stay literal. Arrow keys and Delete treat a mention as a unit. With color enabled, skill mentions and inline image markers stay highlighted in queued and sent messages. The agent reads the selected definition with `read_skill` and supporting files with `read_skill_resource`.
+Type `$` at a word boundary, filter by name or description and press Enter or Tab to insert a skill. Shell variables such as `$HOME` stay literal. Arrow keys and Delete treat a mention as a unit. With color enabled, skill mentions and inline image markers stay highlighted in queued and sent messages. The agent opens the selected definition and supporting files with `read`.
 
 Use **Enable/Disable Skills** in `/skills` to toggle entries with Space or Enter. Code saves the choice by canonical file path in `skills-state.json`. The nearest definition wins even when disabled. The next request refreshes discovery for the main agent, children and ACP. Toggling a definition leaves file access and previous messages unchanged. [Skill locations](configuration.md#rules-and-skills)
 
@@ -193,25 +192,19 @@ Clipboard reads run in the background with a four-second timeout and fall back t
 
 ### Image budgets and recovery
 
-Under `[images]`, `max_source_bytes` applies per input file, including [ACP uploads](acp.md#image-input). It defaults to 16 MiB and can be set up to 64 MiB. The decoder accepts up to 64 million source pixels. Clara resizes the model copy to fit `max_pixels` and `max_dimension`, which default to 64 million pixels and a 2048-pixel longest side.
+The selected model determines the [image and request budgets](configuration.md#image-input). Cloud models use the catalog values. Configure direct providers under `images` in `settings.json`. These settings also apply to [ACP uploads](acp.md#image-input).
 
-Set a positive `max_attachments` or `max_total_bytes` to limit the count or combined normalized bytes per submission. Omit either setting or use `0` or `-1` to disable that limit. The composer counts stored sizes as you add images. On submission, steering or follow-up, Clara verifies the files and applies the current settings. It reuses compatible images byte for byte, including JPEGs. Lowering the input limits leaves previously saved images available for recovery and replay. The separate 16 MiB threshold for media in conversation history triggers context compaction.
+The composer counts stored sizes as you add images. On submission, steering or follow-up, Clara verifies the files and applies the current settings. It reuses compatible images byte for byte, including JPEGs. Lowering the input limits leaves previously saved images available for recovery and replay. History compaction follows the selected model's context and request budgets.
 
-A model without image support rejects new attachments and blocks submissions with images in the draft. You can still switch to that model with images in your history. Its requests replace historical images, including file and MCP tool images, with an omission notice. Switching back to an image-capable model restores image input from the original history. On a vision model, call `view` directly with `{"path":"shot.png"}` or run `image(await tools.view({path:"shot.png"}))` in Code Mode. Each call opens one image. Alternate `text()` and `image()` to [compare several images](../../pkg/codemode/README.md#compare-images) with individual labels. Resuming the session preserves that order. `read` only returns text and directs image requests to `view`. The same policy applies to main agents, subagents, Plan, Review, and ACP.
+A model without image support rejects new attachments and blocks submissions with images in the draft. You can still switch to that model with images in your history. Its requests replace historical images, including file and MCP tool images, with an omission notice. Switching back to an image-capable model restores image input from the original history. On a vision model, call `view` directly with `{"path":"shot.png"}` or run `image(await tools.view({path:"shot.png"}))` in Code Mode. Each call opens one image. Alternate `text()` and `image()` to [compare several images](../../pkg/codemode/README.md#compare-images) with individual labels. Resuming the session preserves that order. `read` only returns text and directs image requests to `view`. The same policy applies to main agents, subagents, Plan and ACP.
 
 Clara stores normalized images by content hash under `attachments/` in the application data directory. SQLite checkpoints and transcripts store attachment references. Recovery, forks, and prompt rewind use the stored copies. Missing or corrupt blobs produce explicit errors. Clara reconstructs standard model media parts for requests. Public Go packages use these media parts independently of the storage layout. Compaction uses image descriptions and findings while retaining original transcript attachments for replay and branching. For a file-copy backup, exit all Clara processes first, then copy `sessions.sqlite3` and `attachments/` together.
 
-## Files and Git
+## Files
 
-Paths resolve from the current directory. `..` reaches the parent, `/` is the system root and `~/` expands to your home. Reads, edits and overwrites follow symlinks. Moves and deletes act on the link. Use `edit` to replace unique text and `write` to create or fully overwrite a file. In a [batch edit](core.md#read-and-edit-files), every `oldText` must identify a separate region of the same original file. If any match is ambiguous or missing, the whole file stays unchanged.
+Paths resolve from the selected working directory. `..` reaches the parent, `/` is the system root and `~/` expands to your home. For lists, file searches and directory operations use `shell`. A command's `cwd` applies only to that invocation.
 
-Code Mode exposes directory and transfer tools under `files`. Use `await tools.mkdir({path: "build/out", parents: true})` to create missing directories. With `tools.copy({from, to})` and `tools.move({from, to})`, supply the exact destination path. An existing destination fails the call unless you pass `overwrite: true`. This replaces the entire destination of the same kind, including any directory entries absent from the source.
-
-`/diff`, `/review` and the branch indicator use go-git. Each Git section returns up to 24 KiB per page to keep individual previews small. Use n/p in `/diff` or follow the byte offsets from `review_changes` until the last page. There is no cumulative byte, worktree entry or ignore rule count limit.
-
-Individual files still show a notice when a staged or unstaged patch involves a file over 1 MiB or an untracked file exceeds 128 KiB. Open the file directly to read its content.
-
-Search includes ignored files and nested worktrees. Recursive walks skip `.git` entries unless targeted directly. `include_ignored` is accepted for compatibility. Use `*.go`, `**/*.go`, `?` or character classes for glob filters. For example, `grep` with `{"path":"internal","query":"cursorPosition","include":["*.go"]}` looks for a literal string in Go files. Check diagnostics for incomplete searches. `fs_instructions` finds project rules.
+Use `read` to inspect files, including applicable `AGENTS.md` or `AGENTS.override.md` instructions before creating a file. Use `edit` to replace unique text and `write` to create or fully overwrite a file. These tools follow symlinks. In a [batch edit](core.md#read-and-edit-files), every `oldText` must identify a separate region of the same original file. If any match is ambiguous or missing, the whole file stays unchanged.
 
 ## Background commands
 
@@ -239,13 +232,13 @@ On Windows, the local command tool looks for PowerShell 7 on PATH, then Windows 
 
 ## MCP connections
 
-Watch the startup line for the server name and attempt count. An optional failure produces a warning. Failure of a `required = true` server prevents the session from opening. Use `/mcp` to inspect connection results and tool counts. [Configure MCP](configuration.md#mcp-servers)
+Watch the startup line for the server name and attempt count. An optional failure produces a warning. Failure of a `"required": true` server prevents the session from opening. Use `/mcp` to inspect connection results and tool counts. [Configure MCP](configuration.md#mcp-servers)
 
 In [Code Mode](../../pkg/codemode/README.md), use `return await api()` to find server namespaces. Grant a child a specific service with a selector such as `tools: ["mcp__repo"]`. A script sees a fixed catalog. The next model request picks up changes advertised by the server.
 
 ## Web search and fetch
 
-[Configure a search provider](configuration.md#web-search-and-fetch) to give the agent `web_search`. Enable `web_fetch` separately to open an individual result.
+[Configure a search provider](configuration.md#web-search-and-fetch) to give the agent `clara__web__search`. Enable `clara__web__fetch` separately to open an individual result.
 
 ## Delegated tasks
 
@@ -255,23 +248,17 @@ Code Mode exposes `clara__subagent` in both clients. Use `return await api("clar
 
 A child inherits the applicable role permissions. Select direct tools or namespaces with `tools`, use `["codemode"]` for messaging and discovery, or `[]` for an answer-only task. `context: "fork"` copies the conversation before the current turn. `location.folder` selects a working directory in the host workspace. Use `null` on update to restore inherited settings.
 
-For local tasks, set `reasoning` on `tools.clara__subagent__spawn` to a level supported by the child's model. Use `tools.clara__subagent__update` to change the level for the next request or set `reasoning: null` to restore the ordinary selection.
+For local tasks, set `reasoning` on `tools.clara__subagent__spawn` to a level supported by the child's model. Use `tools.clara__subagent__configure` to change the level for the next request or set `reasoning: null` to restore the ordinary selection.
 
 Without an explicit level, general tasks use the saved ordinary Agent or Plan level for the current mode. Selecting a model explicitly uses its configured default for general tasks. Explorers and reviewers use the saved Plan level when supported, otherwise the selected model's default.
 
-Clara delegates only when authorized by the user or applicable instructions. For [external ACP roles](acp.md#use-an-external-acp-agent), scripts use the `agents` namespace. Task names in that backend allow up to 100 lowercase ASCII letters, digits, or underscores, as in `repo_survey`. Each task needs a role and a complete brief. Children start with an empty conversation unless a history fork is requested. In Agent mode, `general` can implement changes and run commands. `explorer` and `reviewer` inspect files read-only without Shell. Plan mode authorizes investigative delegation. All three roles inherit the current mode on assignment and follow-up and can use Shell and SSH during planning. `/review` stays read-only. External ACP agents receive the mode instructions as text and enforce their own tool permissions.
+Clara delegates only when authorized by the user or applicable instructions. In Agent mode, `general` can implement changes and run commands. Explorers and reviewers inspect files and can run shell diagnostics. Plan mode authorizes investigative delegation. [External ACP agents](acp.md#use-an-external-acp-agent) receive the mode instructions as text and enforce their own tool permissions.
 
-For task controls available through `return await api("agents")`, the optional `display_name` labels a task in the activity log. Local agents have paths such as `/root/backend`. Send findings to `parent`, address a running sibling by path, or omit the target of `tools.wait_agent` to collect the next local message or completion.
-
-`tools.spawn_agent` returns a task ID for subsequent controls. `tools.subagent_task` waits for one result and keeps the child open. Set `timeout_ms` in milliseconds. After a timeout the child keeps running, so use `tools.list_agents` to check its state and wait again. Use `tools.send_message` to steer running work, `tools.followup_task` to continue finished work, and `tools.interrupt_agent` to interrupt work while keeping the session. Read and verify the result before calling `tools.close_agent`, which ends the task and its descendants. Filesystem changes remain shared.
-
-Assignments can cite a source message with its `turnId:sequence` in the current session. Source kinds separate proposals, user decisions, corrections and questions. A revision goes to the selected task. Task status includes received and consumed revisions. A queued external ACP instruction waits for a subsequent prompt. If the preceding prompt fails, unconsumed revisions remain visible. Reconcile them explicitly before a follow-up. Previously unconfirmed revisions are retained separately.
-
-For an assignment with acceptance criteria, inspect its versioned report. Retrieve long results with `read_output`. Check the files, formats, tests and latest user instructions, then use `tools.wait_agent` with `review` to record evidence in criterion order. A missing check stays unverified. A `needs_work` report can be referenced once as `rework` on the original child's `tools.followup_task`. Inspect the new result separately. Local tasks and external ACP connections are process-scoped. After interruption, inspect recorded activity and files before continuing.
+Use `tools.clara__model__list({})` to inspect the current provider's aliases, default model and supported reasoning levels. Model lists use 10 entries per page by default and up to 30 per response to keep the result compact. Follow `next_cursor` with `cursor` for subsequent pages.
 
 ## Terminal behavior
 
-Clara keeps output on the main terminal screen. On a resize it reflows messages, questions, menus and drafts. If a change reaches into scrollback, Clara clears the screen and replays the conversation. The terminal controls how much scrollback it retains. A narrow Markdown table switches to labeled records if a column would have fewer than eight cells. Use `markdown = false` under `[tui]` for raw markup.
+Clara keeps output on the main terminal screen. On a resize it reflows messages, questions, menus and drafts. If a change reaches into scrollback, Clara clears the screen and replays the conversation. The terminal controls how much scrollback it retains. A narrow Markdown table switches to labeled records if a column would have fewer than eight cells. Use `"markdown": false` under `tui` in `settings.json` for raw markup.
 
 Clara requests the Kitty keyboard protocol. For Shift+Enter in tmux, use `set -s extended-keys on` in a terminal that reports extended keys. The native cursor follows edits and IME composition, including wide characters and emoji. The terminal title shows the project, activity and `Action Required` when waiting for input. For VS Code tabs, set `terminal.integrated.tabs.title` to `${sequence}`.
 
@@ -283,13 +270,15 @@ While a tool runs, the interrupt shortcut appears next to its elapsed time when 
 
 An approved plan accumulates execution time across runs, including verification. Pauses, timed sleeps and time between runs are excluded. Clara saves the total at each checkpoint, so continuing a plan after reopening the session resumes the saved count. The completion line shows the total in parentheses and keeps it in history. Older completions without a recorded total omit the time.
 
-While reasoning streams, a single animated line above the composer follows the newest text. Press **Ctrl+O** to show saved reasoning and expand [tool executions](terminals.md#single-commands-and-execution-steps) across the conversation. Press it again to hide past reasoning and return to compact tool previews. Code Mode previews use up to four lines. Green indicates success and red indicates failure. Shell records show nonzero exit codes.
+While reasoning streams, a single animated line above the composer follows the newest text. Code Mode previews use up to four lines. Green indicates success and red indicates failure. Shell records show nonzero exit codes.
+
+Press **Ctrl+O** to read a snapshot of the conversation with saved reasoning and expanded [tool executions](terminals.md#single-commands-and-execution-steps). It opens on the last page and hides the composer. Scroll within each page using the terminal. Use **←/→** or **Page Up/Page Down** to turn pages and **Home/End** to jump to the first or last page. Set **Transcript page lines** in [`/config`](configuration.md#terminal-ui) to change the default of 1,000 rows. The footer shows the shortcuts and page number. Work continues in the background. Press **Esc** or **Ctrl+O** to return to your draft and see new output.
 
 If a stream ends early, Clara shows the retry count, delay and redacted reason. A retry replaces only the interrupted step's partial reply. Earlier steps and tool results remain. If retries run out, the partial reply stays visible and Clara restores the failed prompt to an empty composer.
 
 ## Local time and timestamps
 
-The UI formats local date-times using `time.DateTime` (`YYYY-MM-DD HH:mm:ss`) and dates as `YYYY-MM-DD`. `/status` shows the local time and time zone, as determined by the process's system settings and `TZ`. If the region name is unavailable, the UI shows the UTC offset. Main agents, subagents, Plan, Review, and ACP receive the local date and time zone in a compact environment block. Clara checks them every step and sends updates when they change. The model uses the latest values for relative dates. Elapsed seconds and precise per-message send times are absent from the model context. The environment stays in the model-window checkpoint, separate from raw conversation and terminal replay. Compaction preserves the original meaning of historical dates and time zones.
+The UI formats local date-times using `time.DateTime` (`YYYY-MM-DD HH:mm:ss`) and dates as `YYYY-MM-DD`. `/status` shows the local time and time zone, as determined by the process's system settings and `TZ`. If the region name is unavailable, the UI shows the UTC offset. Main agents, subagents, Plan and ACP receive the local date and time zone in a compact environment block. Clara checks them every step and sends updates when they change. The model uses the latest values for relative dates. Elapsed seconds and precise per-message send times are absent from the model context. The environment stays in the model-window checkpoint, separate from raw conversation and terminal replay. Compaction preserves the original meaning of historical dates and time zones.
 
 Session, event, and background-terminal metadata use RFC3339 JSON timestamps with `Z` or an explicit offset and retain fractional precision. Clara preserves older records and session and terminal IDs. The time fragments in those IDs are identifiers. `stat.modified` uses RFC3339Nano. ACP logs include time zones and go only to standard error. Elapsed times and timeouts use durations. Formats such as PDF retain their own date specifications.
 

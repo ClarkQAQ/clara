@@ -31,7 +31,7 @@ func TestCloudEntrypoints(t *testing.T) {
 		t.Fatalf("build: %v\n%s", err, output)
 	}
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte("invalid = ["), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte("invalid = ["), 0600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)

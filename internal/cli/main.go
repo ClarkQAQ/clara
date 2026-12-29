@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"clara/pkg/core/acptransport"
 	"clara/pkg/model"
 
 	"clara/internal/coding"
@@ -101,7 +102,7 @@ func parse(args []string, stderr io.Writer) (arguments, error) {
 // Run starts the CLI with process-owned streams and a build version.
 func Run(ctx context.Context, args []string, input, output, stderr *os.File, version string) error {
 	if len(args) > 0 && args[0] == "__acp_exec" {
-		return coding.ExecACP(ctx, args[1:])
+		return acptransport.Exec(ctx, args[1:])
 	}
 	options, err := parse(args, stderr)
 	if err != nil {
@@ -171,6 +172,11 @@ func runCloud(ctx context.Context, options arguments, output, stderr io.Writer) 
 	if err != nil {
 		return err
 	}
+	timeouts, err := setting.UserTimeouts(home, options.overrides)
+	if err != nil {
+		return err
+	}
+	ctx = timeouts.Context(ctx)
 	if options.command == "device" {
 		return runDevice(ctx, home, stderr)
 	}

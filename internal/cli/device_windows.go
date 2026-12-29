@@ -13,7 +13,11 @@ func RunDeviceTray(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return runDevice(ctx, home, nil)
+	timeouts, err := setting.UserTimeouts(home, nil)
+	if err != nil {
+		return err
+	}
+	return runDevice(timeouts.Context(ctx), home, nil)
 }
 
 func hasDesktop(context.Context) bool {

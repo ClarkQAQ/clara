@@ -57,14 +57,26 @@ func TestInlineToolActivityAndRetry(t *testing.T) {
 	live := p.output()[mark:]
 	_, shell, found := strings.Cut(live, "Shell(printf")
 	heading, _, _ := strings.Cut(shell, "\r")
-	if !found || !strings.Contains(heading, "(esc to interrupt)") || strings.Contains(live, "Running Shell") {
+	if !found || !strings.Contains(heading, "(esc to interrupt)") || strings.Contains(live, "Running Shell") || strings.Contains(live, "Ctrl+O") {
 		t.Fatalf("unexpected Shell activity: %q", live)
 	}
+	mark = len(p.output())
 	p.send(t, "\x0f")
+	p.await(t, mark, "\x1b[?25l")
+	p.await(t, mark, "Page 1/1")
+	mark = len(p.output())
 	if err := pty.Setsize(p.file, &pty.Winsize{Rows: 18, Cols: 77}); err != nil {
 		t.Fatal(err)
 	}
 	_ = p.cmd.Process.Signal(syscall.SIGWINCH)
+	p.await(t, mark, "└ tool preview")
+	p.await(t, mark, "Page 1/1")
+	if frozen := p.output()[mark:]; strings.Contains(frozen, "────") || strings.Contains(frozen, "to interrupt") {
+		t.Fatalf("live controls in resized transcript: %q", frozen)
+	}
+	mark = len(p.output())
+	p.send(t, "\x0f")
+	p.await(t, mark, "\x1b[?25h")
 	p.await(t, mark, "exit 7")
 	p.await(t, mark, "└ tool preview")
 	p.await(t, mark, "The command exited with code 7.")
@@ -72,7 +84,5 @@ func TestInlineToolActivityAndRetry(t *testing.T) {
 	if requests.Load() != 3 {
 		t.Fatalf("unexpected requests %d", requests.Load())
 	}
-	if strings.Contains(p.output(), "\x1b[?1049") {
-		t.Fatal("activity switched to the alternate screen")
-	}
+	assertMainScreen(t, p.output())
 }

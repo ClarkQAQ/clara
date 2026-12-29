@@ -62,7 +62,7 @@ func TestInputHistoryJSONLSurvivesRestart(t *testing.T) {
 
 func TestAgentAndPlanEffortsInTmux(t *testing.T) {
 	home, cwd := t.TempDir(), t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte("plan_mode_reasoning_effort=\"high\"\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"plan_mode_reasoning_effort":"high"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	call := startTmux(t, home, "--demo", "--cwd", cwd)

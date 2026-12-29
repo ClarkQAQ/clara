@@ -30,7 +30,7 @@ func TestChecklistPTY(t *testing.T) {
 			fmt.Fprintf(w, "data: "+`{"id":"fixture","choices":[{"index":0,"delta":{"content":%q},"finish_reason":"stop"}]}`+"\n\n", content)
 		}
 		update := func(id, args string) {
-			fmt.Fprintf(w, "data: "+`{"id":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":%q,"type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\n", id, scriptArguments("return await tools.update_plan("+args+")"))
+			fmt.Fprintf(w, "data: "+`{"id":"fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":%q,"type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\n", id, scriptArguments("return await tools.clara__plan__update("+args+")"))
 		}
 		switch {
 		case strings.Contains(body, "fixture_checklist_v2"):
@@ -123,7 +123,7 @@ func TestChecklistPTY(t *testing.T) {
 	if strings.Contains(replay, activity) || strings.Contains(replay, "Implement this plan?") {
 		t.Fatal("resuming a completed plan reopened approval or showed an active plan")
 	}
-	if strings.Count(replay, "Verify changes") != 2 || strings.Contains(replay, "update_plan") {
+	if strings.Count(replay, "Verify changes") != 2 || strings.Contains(replay, "clara__plan__update") {
 		t.Fatal("resuming duplicated the checklist in tool previews")
 	}
 	press("/plan checklist\r", latest)

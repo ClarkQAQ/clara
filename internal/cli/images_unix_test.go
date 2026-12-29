@@ -13,7 +13,7 @@ import (
 
 func TestSubmittedHighlightsAndPathPastePTY(t *testing.T) {
 	home, cwd := t.TempDir(), t.TempDir()
-	skill := filepath.Join(cwd, ".agents", "skills", "git-commit")
+	skill := filepath.Join(cwd, ".clara", "skills", "git-commit")
 	if err := os.MkdirAll(skill, 0700); err != nil {
 		t.Fatal(err)
 	}

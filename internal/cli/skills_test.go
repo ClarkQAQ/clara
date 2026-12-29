@@ -13,7 +13,7 @@ import (
 
 func TestSkillsMentionAndManagementInTmux(t *testing.T) {
 	home, cwd := t.TempDir(), t.TempDir()
-	path := filepath.Join(cwd, ".agents", "skills", "review_example")
+	path := filepath.Join(cwd, ".clara", "skills", "review_example")
 	if err := os.MkdirAll(path, 0700); err != nil {
 		t.Fatal(err)
 	}

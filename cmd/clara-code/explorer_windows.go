@@ -9,7 +9,7 @@ import (
 	"unsafe"
 
 	"clara/internal/cli"
-	"clara/internal/filelock"
+	"clara/pkg/util/filelock"
 	"golang.org/x/sys/windows"
 )
 

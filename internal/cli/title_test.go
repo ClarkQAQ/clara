@@ -26,7 +26,7 @@ func TestTerminalTitleTracksRunAndQuestion(t *testing.T) {
 			case <-r.Context().Done():
 				return
 			}
-			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask","type":"function","function":{"name":"codemode","arguments":"{\"code\":\"return await tools.request_user_input({\\\"questions\\\":[{\\\"id\\\":\\\"pick\\\",\\\"question\\\":\\\"Pick an option\\\",\\\"options\\\":[\\\"First\\\",\\\"Second\\\"]}]})\"}"}}]},"finish_reason":null}]}`+"\n\n")
+			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"ask","type":"function","function":{"name":"codemode","arguments":"{\"code\":\"return await tools.clara__question__ask({\\\"questions\\\":[{\\\"id\\\":\\\"pick\\\",\\\"question\\\":\\\"Pick an option\\\",\\\"options\\\":[\\\"First\\\",\\\"Second\\\"]}]})\"}"}}]},"finish_reason":null}]}`+"\n\n")
 			fmt.Fprint(w, "data: "+`{"id":"question","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`+"\n\n")
 		default:
 			select {

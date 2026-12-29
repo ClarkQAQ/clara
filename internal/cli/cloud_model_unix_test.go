@@ -18,7 +18,6 @@ import (
 
 	"clara/internal/deviceagent"
 	"clara/pkg/appwire"
-	"github.com/pelletier/go-toml/v2"
 )
 
 func cloudPTYHome(t *testing.T) (string, string) {
@@ -42,6 +41,7 @@ func TestCloudFirstRunPTY(t *testing.T) {
 		tokens.Add(1)
 		io.WriteString(w, `{"account_id":"a","token":"cloud-fixture"}`)
 	})
+	mux.HandleFunc("GET /api/desktop/tools", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, `{}`) })
 	mux.HandleFunc("GET /api/desktop/models", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer cloud-fixture" {
 			t.Error("missing Cloud authorization")
@@ -116,7 +116,7 @@ func TestCloudFirstRunPTY(t *testing.T) {
 	if tokens.Load() != 1 || reads.Load() != 3 || logouts.Load() != 1 || strings.Contains(p.output(), "cloud-fixture") {
 		t.Fatalf("unexpected login flow: tokens=%d, catalogs=%d, sign-outs=%d", tokens.Load(), reads.Load(), logouts.Load())
 	}
-	if _, err := os.Stat(filepath.Join(home, "config.toml")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, "settings.json")); !os.IsNotExist(err) {
 		t.Fatal("sign-in created a local model provider")
 	}
 }
@@ -125,6 +125,10 @@ func TestCloudModelSelectionPTY(t *testing.T) {
 	home, cwd := cloudPTYHome(t)
 	var catalogs atomic.Int32
 	cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/desktop/tools" {
+			io.WriteString(w, `{}`)
+			return
+		}
 		if r.URL.Path != "/api/desktop/models" || r.Header.Get("Authorization") != "Bearer shared-token" {
 			t.Errorf("unexpected Cloud request to %s", r.URL)
 		}
@@ -136,22 +140,14 @@ func TestCloudModelSelectionPTY(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(home, "cloud"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "cloud.json"), login, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "cloud", "state.json"), login, 0600); err != nil {
+	const initial = `{"model_provider":"clara-cloud","model":"test/model:v1"}`
+	if err := os.WriteFile(filepath.Join(home, "models.json"), []byte(`{"providers":{"clara-cloud":{"name":"Local","base_url":"http://127.0.0.1:1234/v1","models":{"test/model:v1":{"id":"deployment"}}}}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	const initial = `# user settings
-model_provider = 'clara-cloud'
-model = 'test/model:v1'
-[model_providers.clara-cloud]
-name = "Local"
-base_url = "http://127.0.0.1:1234/v1"
-[model_providers.clara-cloud.models.'test/model:v1']
-id = "deployment"
-`
-	path := filepath.Join(home, "config.toml")
+	path := filepath.Join(home, "settings.json")
 	if err := os.WriteFile(path, []byte(initial), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +183,7 @@ id = "deployment"
 		t.Fatal(err)
 	}
 	var saved map[string]any
-	if err := toml.Unmarshal(raw, &saved); err != nil || saved["model_provider"] != "@clara-cloud" || saved["model"] != "test/model:v1" || saved["plan_mode_reasoning_effort"] != "high" || strings.Contains(string(raw), "shared-token") {
+	if err := json.Unmarshal(raw, &saved); err != nil || saved["model_provider"] != "@clara-cloud" || saved["model"] != "test/model:v1" || saved["plan_mode_reasoning_effort"] != "high" || strings.Contains(string(raw), "shared-token") {
 		t.Fatalf("unexpected defaults: %s, %v", raw, err)
 	}
 	if catalogs.Load() != 4 {
@@ -197,24 +193,19 @@ id = "deployment"
 
 func TestModelSelectionScopePTY(t *testing.T) {
 	home, cwd := cloudPTYHome(t)
-	path := filepath.Join(home, "config.toml")
-	const user = `model_provider = "gateway"
-model = "one"
-[model_providers.gateway]
-base_url = "http://127.0.0.1:1234/v1"
-[model_providers.gateway.models.one]
-id = "first"
-[model_providers.gateway.models.two]
-id = "second"
-`
+	if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{"model_provider":"gateway","model":"one"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, "models.json")
+	const user = `{"providers":{"gateway":{"base_url":"http://127.0.0.1:1234/v1","models":{"one":{"id":"first"},"two":{"id":"second"}}}}}`
 	if err := os.WriteFile(path, []byte(user), 0600); err != nil {
 		t.Fatal(err)
 	}
-	project := filepath.Join(cwd, ".agents", "clara-code.toml")
+	project := filepath.Join(cwd, ".clara", "models.json")
 	if err := os.Mkdir(filepath.Dir(project), 0700); err != nil {
 		t.Fatal(err)
 	}
-	const override = "[model_providers.gateway.models.one]\nid = 'override'\n"
+	const override = `{"providers":{"gateway":{"models":{"one":{"id":"override"}}}}}`
 	if err := os.WriteFile(project, []byte(override), 0600); err != nil {
 		t.Fatal(err)
 	}

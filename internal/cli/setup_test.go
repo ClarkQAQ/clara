@@ -35,7 +35,7 @@ func TestFirstRunSetup(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	home, cwd := t.TempDir(), t.TempDir()
-	path := filepath.Join(home, "config.toml")
+	path := filepath.Join(home, "settings.json")
 	cancelled := startConfiguredPTY(t, home, "--cwd", cwd)
 	cancelled.await(t, 0, "Sign in with Clara Cloud")
 	cancelled.send(t, "\x03")

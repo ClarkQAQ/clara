@@ -16,6 +16,8 @@ import (
 	"clara/pkg/model"
 	toolapi "clara/pkg/tool"
 	"clara/pkg/tool/mcp"
+	"clara/pkg/tool/subagent"
+	"clara/pkg/tool/terminal"
 	sdk "github.com/coder/acp-go-sdk"
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -25,7 +27,7 @@ import (
 const childEnv = "CLARA_CODE_TEST_CHILD"
 
 func TestMain(m *testing.M) {
-	if toolapi.RunTerminalHost() {
+	if terminal.RunHost() {
 		return
 	}
 	if os.Getenv(childEnv) == "1" {
@@ -89,14 +91,26 @@ func TestInterleavedFlags(t *testing.T) {
 	}
 }
 
+func TestConfigIsNotAStandaloneCommand(t *testing.T) {
+	for _, args := range [][]string{{"config"}, {"config", "list"}, {"--project"}} {
+		if _, err := parse(args, io.Discard); err == nil {
+			t.Errorf("accepted %q", args)
+		}
+	}
+}
+
 func TestACPDelegateProcess(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	backend := toolapi.NewACPTaskBackend(map[string]core.ACPExternalConfig{
+	backend := subagent.NewACPBackend(map[string]core.ACPExternalConfig{
 		"helper": {Command: os.Args[0], Args: []string{"__acp_exec", os.Args[0], "acp", "--demo"},
 			Cwd: t.TempDir(), Env: map[string]string{childEnv: "1", "CLARA_CODE_HOME": t.TempDir()}},
 	}, 1)
-	spawn := toolapi.SpawnAgent(backend)
+	tools := map[string]toolapi.Tool{}
+	for _, item := range subagent.ToolsWithACP(nil, backend, backend) {
+		tools[strings.TrimPrefix(item.Info().Name, "clara__subagent__")] = item
+	}
+	spawn := tools["spawn"]
 	runTool := func(item toolapi.Tool, args any) string {
 		t.Helper()
 		raw, err := json.Marshal(args)
@@ -109,8 +123,10 @@ func TestACPDelegateProcess(t *testing.T) {
 		}
 		return result.Content
 	}
-	var task toolapi.TaskInfo
-	if err := json.Unmarshal([]byte(runTool(spawn, toolapi.TaskSpec{Role: "helper", Name: "probe", Message: "delegated work"})), &task); err != nil {
+	var task struct {
+		ID string `json:"conversation"`
+	}
+	if err := json.Unmarshal([]byte(runTool(spawn, map[string]string{"role": "helper", "name": "probe", "task": "delegated work"})), &task); err != nil {
 		t.Fatal(err)
 	}
 	result, err := backend.Wait(ctx, task.ID, 7*time.Second)
@@ -120,7 +136,7 @@ func TestACPDelegateProcess(t *testing.T) {
 	if err := backend.CloseTask(ctx, task.ID); err != nil {
 		t.Fatal(err)
 	}
-	list := toolapi.ListACPSessions(backend)
+	list := tools["list"]
 	var page sdk.ListSessionsResponse
 	if err := json.Unmarshal([]byte(runTool(list, map[string]string{"role": "helper"})), &page); err != nil {
 		t.Fatal(err)
@@ -129,11 +145,17 @@ func TestACPDelegateProcess(t *testing.T) {
 		t.Fatalf("expected one persisted delegated session, got %+v", page)
 	}
 	persisted := string(page.Sessions[0].SessionId)
-	_, err = spawn.Run(ctx, model.ToolCall{Input: `{"role":"helper","task_name":"missing","message":"resume","resume_session_id":"session_missing"}`})
+	_, err = spawn.Run(ctx, model.ToolCall{Input: `{"role":"helper","name":"missing","task":"resume","resume_session_id":"session_missing"}`})
 	requireACPCode(t, err, -32002)
-	var resumed toolapi.TaskInfo
-	spec := toolapi.TaskSpec{Role: "helper", Name: "continued", Message: "continued work", ResumeSessionID: persisted}
-	if err := json.Unmarshal([]byte(runTool(toolapi.RunTask(backend), spec)), &resumed); err != nil {
+	var resumed struct {
+		ID string `json:"conversation"`
+	}
+	spec := map[string]string{"role": "helper", "name": "continued", "task": "continued work", "resume_session_id": persisted}
+	if err := json.Unmarshal([]byte(runTool(spawn, spec)), &resumed); err != nil {
+		t.Fatal(err)
+	}
+	result, err = backend.Wait(ctx, resumed.ID, 7*time.Second)
+	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
@@ -141,10 +163,10 @@ func TestACPDelegateProcess(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if resumed.ID == task.ID || resumed.Result != "Demo response: continued work" {
+	if resumed.ID == task.ID || result.Result != "Demo response: continued work" {
 		t.Fatalf("resumed task %+v", resumed)
 	}
-	runTool(toolapi.FollowupTask(backend), map[string]string{"target": resumed.ID, "message": "follow-up"})
+	runTool(tools["send"], map[string]string{"to": resumed.ID, "message": "follow-up"})
 	result, err = backend.Wait(ctx, resumed.ID, 7*time.Second)
 	if err != nil || result.Result != "Demo response: follow-up" {
 		t.Fatalf("follow-up result %+v, %v", result, err)
@@ -206,11 +228,11 @@ func isolateTerminalHosts(t *testing.T) {
 		t.Fatal("terminal cache is not isolated")
 	}
 	t.Cleanup(func() {
-		backend := toolapi.LocalTerminals(dir)
+		backend := terminal.Local(dir)
 		entries, _ := os.ReadDir(filepath.Join(root, "clara", "terminals"))
 		for _, item := range entries {
 			if strings.HasPrefix(item.Name(), "term_") {
-				_, _ = backend(context.Background(), toolapi.TerminalRequest{Op: "close", ID: item.Name()})
+				_, _ = backend(context.Background(), terminal.Request{Op: "close", ID: item.Name()})
 			}
 		}
 	})
