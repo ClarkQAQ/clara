@@ -2,7 +2,6 @@ package agent
 
 import (
 	"context"
-	"strings"
 
 	ent "clara/ent/cloud"
 	"clara/internal/agentfs"
@@ -57,13 +56,4 @@ func (s *Service) conversationWorkspaceFiles(ctx context.Context, tx *ent.Tx, j 
 
 func (s *Service) workspaceNamespace(j job) agentfs.Namespace {
 	return agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: workspaceRoot(j.project), WorkspaceOptions: s.workspaceOptions(j)}
-}
-
-func sensitiveWorkspacePath(name string) bool {
-	for _, root := range [...]string{agentfs.SharedRoot} {
-		if name == root || strings.HasPrefix(name, root+"/") {
-			return true
-		}
-	}
-	return false
 }

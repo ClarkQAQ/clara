@@ -85,7 +85,7 @@ func (l *activityLog) complete(result model.ToolResultContent) error {
 	if err := l.publish(activity); err != nil {
 		return err
 	}
-	if activity.Name == "bash" && activity.OutputRef != "" && l.store != nil {
+	if activity.Shell() && activity.OutputRef != "" && l.store != nil {
 		l.store.FinishCommandOutput(key)
 	}
 	delete(l.calls, key)
@@ -136,7 +136,7 @@ func (l *activityLog) finish(err error) {
 		activity.DurationMS = max(0, activity.Finished.Sub(activity.Started).Milliseconds())
 		activity.Status = "failed"
 		activity.Error = "Execution ended before a result was recorded"
-		activity.OutputIncomplete = activity.Name == "bash"
+		activity.OutputIncomplete = activity.Shell()
 		if errors.Is(err, context.Canceled) {
 			activity.Status = "cancelled"
 			activity.Error = "Interrupted"

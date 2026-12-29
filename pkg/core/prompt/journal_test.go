@@ -402,6 +402,48 @@ func TestAddingToolsPreservesToolFreeContext(t *testing.T) {
 	}
 }
 
+func TestShellGuidanceUpgradePreservesHistory(t *testing.T) {
+	current := prompt.Policy(prompt.Config{Tools: []core.AgentTool{namedTool("shell")}})
+	old := slices.Clone(current)
+	for i := range old {
+		if old[i].Kind == "codemode" || old[i].Kind == "commands" {
+			old[i].Text = strings.ReplaceAll(old[i].Text, "shell", "bash")
+		}
+	}
+	rule := prompt.Fragment{Role: model.MessageRoleUser, Source: "AGENTS.md", Kind: "workspace_instructions", Text: "Document the tools.bash example."}
+	history := []model.Message{
+		submission("What did bash print?"),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "one", ToolName: "bash", Input: `{"command":"echo hello"}`}}},
+		{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: "one", Output: model.ToolResultOutputContentText{Text: "hello"}}}},
+	}
+	_, previous, err := (prompt.Window{}).Prepare(history, append(old, rule))
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued := []prompt.InputSnapshot{{At: len(history), Fragments: old}}
+	messages, next, err := restored(t, previous).PrepareInputs(history, append(current, rule), "", queued)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := windowText(messages)
+	for _, want := range []string{rule.Text, "tools.shell returns", "Use shell for one-shot commands."} {
+		if strings.Count(text, want) != 1 {
+			t.Fatalf("missing or repeated %q: %s", want, text)
+		}
+	}
+	if strings.Contains(text, "tools.bash returns") || strings.Contains(text, "Use bash for one-shot commands.") {
+		t.Fatal("obsolete shell guidance survived")
+	}
+	start := slices.IndexFunc(messages, func(m model.Message) bool { return reflect.DeepEqual(m, history[0]) })
+	if start < 0 || len(messages)-start < len(history) || !reflect.DeepEqual(messages[start:start+len(history)], history) {
+		t.Fatal("historical user input, command or output changed")
+	}
+	again, _, err := restored(t, next).Prepare(history, append(current, rule))
+	if err != nil || !reflect.DeepEqual(messages, again) {
+		t.Fatalf("shell policy changed on replay: %v", err)
+	}
+}
+
 func TestCompactPolicyReplacesGeneratedContextOnce(t *testing.T) {
 	cfg := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("read")}}
 	const oldText = "<codemode>\nUse codemode to batch independent calls with Promise.allSettled, chain dependent calls and filter large results.\n</codemode>"

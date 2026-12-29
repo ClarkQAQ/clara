@@ -423,7 +423,7 @@ func TestProviderRoutingAndModeSpecificEffort(t *testing.T) {
 		t.Fatal("mode-specific efforts not applied", requests)
 	}
 }
-func TestConfiguredToolTimeoutAndBashDefaults(t *testing.T) {
+func TestConfiguredToolTimeoutAndShellDefaults(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	slow := model.NewAgentTool("slow", "wait", func(ctx context.Context, _ struct{}, _ model.ToolCall) (model.ToolResponse, error) {
 		<-ctx.Done()
@@ -434,22 +434,22 @@ func TestConfiguredToolTimeoutAndBashDefaults(t *testing.T) {
 		t.Fatal("tool timeout did not execute")
 	}
 	var input string
-	capture := model.NewAgentTool("bash", "capture", func(_ context.Context, args map[string]any, _ model.ToolCall) (model.ToolResponse, error) {
+	capture := model.NewAgentTool("shell", "capture", func(_ context.Context, args map[string]any, _ model.ToolCall) (model.ToolResponse, error) {
 		bytes, _ := json.Marshal(args)
 		input = string(bytes)
 		return model.NewTextResponse("ok"), nil
 	})
-	c.Host.Config.Tools.Bash = setting.Bash{TimeoutSeconds: new(10)}
+	c.Host.Config.Tools.Shell = setting.Shell{TimeoutSeconds: new(10)}
 	c.Host.Config.Tools.DefaultTimeoutSeconds = 20
 	c.Host.Config.Tools.Timeouts = map[string]int{"exec_command": 5}
 	tools := c.configureTools([]model.AgentTool{capture}, setting.Model{})
 	if deadline := tools[0].Info().Timeout; deadline != 20*time.Second {
-		t.Fatalf("unexpected default bash deadline: %v", deadline)
+		t.Fatalf("unexpected default shell deadline: %v", deadline)
 	}
-	c.Host.Config.Tools.Timeouts["bash"] = 15
+	c.Host.Config.Tools.Timeouts["shell"] = 15
 	tools = c.configureTools([]model.AgentTool{capture}, setting.Model{})
 	if deadline := tools[0].Info().Timeout; deadline != 15*time.Second {
-		t.Fatalf("unexpected named bash deadline: %v", deadline)
+		t.Fatalf("unexpected named shell deadline: %v", deadline)
 	}
 	for _, tc := range []struct{ input, expected string }{
 		{`{"command":"test"}`, `{"command":"test","timeout":10}`},
@@ -514,10 +514,10 @@ func TestSameModelAcrossProvidersAndRequestCapabilities(t *testing.T) {
 	}
 }
 
-func TestBashDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
+func TestShellDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	before := core.CodeModeDefinitions(c.configureTools(c.items, setting.Model{}))
-	c.Host.Config.Tools.Bash = setting.Bash{TimeoutSeconds: new(15)}
+	c.Host.Config.Tools.Shell = setting.Shell{TimeoutSeconds: new(15)}
 	after := core.CodeModeDefinitions(c.configureTools(c.items, setting.Model{}))
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("host command defaults changed the wire declaration")

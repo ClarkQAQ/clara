@@ -77,6 +77,9 @@ func (t *taskTrace) begin(kind, text string) error {
 }
 
 func (t *taskTrace) prepare(step core.PrepareStepFunctionOptions) error {
+	if step.RecoverContext {
+		return nil
+	}
 	// FollowUp queues a new round on the same run. Start it only on delivery.
 	if step.StepNumber > 0 {
 		var follow []string
@@ -232,7 +235,7 @@ func (s *TaskScope) observe(call *core.AgentStreamCall) {
 		}
 		call.OnToolOutput = func(id string, offset int64, text string) error {
 			e := t.identity
-			e.Kind, e.Text, e.Tool, e.CallID, e.Step, e.Offset = "tool.output", text, "bash", id, t.step, offset
+			e.Kind, e.Text, e.Tool, e.CallID, e.Step, e.Offset = "tool.output", text, "shell", id, t.step, offset
 			return t.emit(e)
 		}
 		call.OnToolResult = func(r core.ToolResultContent) error {
@@ -245,7 +248,7 @@ func (s *TaskScope) observe(call *core.AgentStreamCall) {
 			}
 			e := t.identity
 			e.Kind, e.Text, e.Tool, e.CallID, e.Step = kind, text, r.ToolName, r.ToolCallID, t.step
-			e.BashOutput = BashOutputDetails(r.ClientMetadata)
+			e.ShellOutput = ShellOutputDetails(r.ClientMetadata)
 			return t.emit(e)
 		}
 	}

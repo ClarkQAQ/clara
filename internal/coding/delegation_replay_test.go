@@ -91,7 +91,7 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 		step := len(outputs)
 		read := func(path string) *model.Response { return toolReply("read", map[string]string{"path": path}, step+1) }
 		shell := func(command string) *model.Response {
-			return toolReply("bash", map[string]string{"command": command}, step+1)
+			return toolReply("shell", map[string]string{"command": command}, step+1)
 		}
 		switch scenario {
 		case "lookup":

@@ -49,7 +49,6 @@ func TestASRToolSharesRecognitionWithChild(t *testing.T) {
 	}))
 	defer upstream.Close()
 	s := testService(t)
-	s.FFmpegEnabled = false
 	j := job{kind: "ordinary", account: "one"}
 	if _, _, err := s.prepareTools(ctx, &j); err != nil || j.asr != nil {
 		t.Fatalf("unexpected unconfigured ASR: %v, %v", j.asr, err)
@@ -73,9 +72,7 @@ func TestASRToolSharesRecognitionWithChild(t *testing.T) {
 				if item.GetName() == asrToolName {
 					description := item.(model.FunctionTool).Description
 					requirePromptText(t, description, "16-bit PCM WAV", "Ogg Opus", "40000 bytes", "2 seconds", "duration_ms", "billed")
-					if strings.Contains(description, "ffmpeg") || strings.Contains(description, "ffprobe") {
-						t.Error("speech recognition advertised disabled media commands")
-					}
+
 				}
 			}
 			return knowledgeFixtureCall(t, asrToolName, map[string]any{"path": name}), nil

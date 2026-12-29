@@ -79,9 +79,9 @@ func (c *Conversation) SupportsImages() bool {
 
 type configuredTool struct {
 	model.AgentTool
-	timeout     time.Duration
-	parallel    bool
-	bashTimeout *int
+	timeout      time.Duration
+	parallel     bool
+	shellTimeout *int
 }
 
 func (t configuredTool) Info() model.ToolInfo {
@@ -100,10 +100,10 @@ func (t configuredTool) Run(ctx context.Context, call model.ToolCall) (model.Too
 		ctx, cancel = context.WithTimeout(ctx, t.timeout)
 		defer cancel()
 	}
-	if t.bashTimeout != nil && t.Info().Name == "bash" {
+	if t.shellTimeout != nil && t.Info().Name == "shell" {
 		var args map[string]json.RawMessage
 		if json.Unmarshal([]byte(call.Input), &args) == nil && args != nil && args["timeout"] == nil {
-			args["timeout"], _ = json.Marshal(*t.bashTimeout)
+			args["timeout"], _ = json.Marshal(*t.shellTimeout)
 			data, err := json.Marshal(args)
 			if err != nil {
 				return model.ToolResponse{}, err
@@ -132,7 +132,7 @@ func (c *Conversation) configureTools(items []model.AgentTool, profile setting.M
 			}
 		}
 		out = append(out, configuredTool{AgentTool: item, timeout: time.Duration(n) * time.Second,
-			parallel: parallel, bashTimeout: settings.Bash.TimeoutSeconds})
+			parallel: parallel, shellTimeout: settings.Shell.TimeoutSeconds})
 	}
 	return out
 }

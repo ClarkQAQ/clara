@@ -105,7 +105,7 @@ func TestPlanImplementationPTY(t *testing.T) {
 			p.await(t, 0, "Plan mode (Shift+Tab to cycle)")
 			p.send(t, "Original planning context\r")
 			planRequest := nextRequest()
-			for _, name := range []string{"bash", "read", "codemode", "handoff"} {
+			for _, name := range []string{"shell", "read", "codemode", "handoff"} {
 				if !strings.Contains(planRequest, `"name":"`+name+`"`) {
 					t.Errorf("Plan mode omitted %s", name)
 				}

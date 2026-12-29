@@ -52,8 +52,8 @@ func TestSessionOutputsAndManualFolds(t *testing.T) {
 	v := &a.view
 	a.onToolActivity(session.ToolActivity{ID: "first", CallID: "one", Name: "read", Title: "Read", Status: "succeeded", Output: "first result\n2\n3\n4\n5\nsixth result"})
 	a.view.message("assistant", "After inspecting the file.")
-	parent := session.ToolActivity{ID: "second", CallID: "two", Name: "codemode", Title: "Code Mode", Arguments: `{"code":"return await tools.bash({command:'pwd'})"}`, CallCount: 1, ScriptID: "script", Status: "running"}
-	child := session.ToolActivity{ID: "child", CallID: "three", Name: "bash", Title: "Bash", ParentToolCallID: "two", ScriptID: "script", Status: "running", Output: "marker"}
+	parent := session.ToolActivity{ID: "second", CallID: "two", Name: "codemode", Title: "Code Mode", Arguments: `{"code":"return await tools.shell({command:'pwd'})"}`, CallCount: 1, ScriptID: "script", Status: "running"}
+	child := session.ToolActivity{ID: "child", CallID: "three", Name: "shell", Title: "Shell", ParentToolCallID: "two", ScriptID: "script", Status: "running", Output: "marker"}
 	a.onToolActivity(parent)
 	a.onToolActivity(child)
 	if v.folded("second") || v.folded(scriptKey(parent)) || !strings.Contains(strings.Join(a.pane().rows, "\n"), "marker") {
@@ -66,12 +66,12 @@ func TestSessionOutputsAndManualFolds(t *testing.T) {
 		t.Helper()
 		v.rebuild()
 		screen := stripStyles(v.buf.String())
-		for _, want := range []string{"first result", "After inspecting", "● Tools(return await tools.bash({command:'pwd'})) · 1 call", "tools.bash", "  └ short result"} {
+		for _, want := range []string{"first result", "After inspecting", "● Tools(return await tools.shell({command:'pwd'})) · 1 call", "tools.shell", "  └ short result"} {
 			if strings.Count(screen, want) != 1 {
 				t.Fatalf("missing or duplicated %q in %q", want, screen)
 			}
 		}
-		if v.outputsExpanded != expanded || strings.Contains(screen, "    bash") != expanded ||
+		if v.outputsExpanded != expanded || strings.Contains(screen, "    shell") != expanded ||
 			strings.Contains(screen, "marker") != expanded || strings.Contains(screen, "sixth result") != expanded {
 			t.Fatalf("expanded=%v: %q", expanded, screen)
 		}
@@ -105,8 +105,8 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 		a.onRunEvent(runEvent{event: core.Event{At: start.Add(time.Duration(i) * time.Millisecond), Kind: "reasoning_end", Data: data}})
 	}
 	parent := session.ToolActivity{CallID: "script", ScriptID: "s", Name: "codemode", Title: "Code Mode", CallCount: 1, Started: start, Status: "running"}
-	child := session.ToolActivity{CallID: "nested", ScriptID: "s", ParentToolCallID: "script", Name: "bash", Started: start, Status: "running", Output: "nested text"}
-	direct := session.ToolActivity{CallID: "cmd", Name: "bash", Started: start, Status: "running"}
+	child := session.ToolActivity{CallID: "nested", ScriptID: "s", ParentToolCallID: "script", Name: "shell", Started: start, Status: "running", Output: "nested text"}
+	direct := session.ToolActivity{CallID: "cmd", Name: "shell", Started: start, Status: "running"}
 	a.onToolActivity(parent)
 	a.onToolActivity(child)
 	a.onToolActivity(direct)
@@ -118,7 +118,7 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 	a.onToolActivity(child)
 	a.onToolActivity(parent)
 	screen := stripStyles(strings.Join(a.pane().rows, "\n"))
-	if strings.Contains(screen, "nested text") || !strings.Contains(screen, "● Tools() · 1 call") || !strings.Contains(screen, "└ bash · failed") {
+	if strings.Contains(screen, "nested text") || !strings.Contains(screen, "● Tools() · 1 call") || !strings.Contains(screen, "└ shell · failed") {
 		t.Fatalf("completed sibling did not retain its call: %q", screen)
 	}
 	direct.Status, direct.Finished = "failed", start.Add(3*time.Second)
@@ -126,7 +126,7 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 	a.view.message("user", "Delivered steering")
 	a.view.rebuild()
 	screen = stripStyles(a.view.buf.String())
-	if strings.Contains(screen, "Checking files") || strings.Count(screen, "Tools") != 1 || !strings.Contains(screen, "└ bash · failed") || !strings.Contains(screen, "Delivered steering") {
+	if strings.Contains(screen, "Checking files") || strings.Count(screen, "Tools") != 1 || !strings.Contains(screen, "└ shell · failed") || !strings.Contains(screen, "Delivered steering") {
 		t.Fatalf("settled steps: %q", screen)
 	}
 	a.chooseSteps()
@@ -141,7 +141,7 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 		strings.Count(screen, "▸") != 1 || strings.Contains(screen, "nested text") || !strings.Contains(screen, "Delivered steering") {
 		t.Fatalf("manual fold: %q", screen)
 	}
-	a.onToolActivity(session.ToolActivity{CallID: "next", Name: "bash", Status: "running"})
+	a.onToolActivity(session.ToolActivity{CallID: "next", Name: "shell", Status: "running"})
 	if a.view.folded("next") || !a.view.folded("cmd") {
 		t.Fatal("new tool reopened the previous section")
 	}
@@ -150,7 +150,7 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 func TestOutputViewerFollowsActiveCallUntilScrolled(t *testing.T) {
 	a := testApp(t)
 	a.view.height = 9
-	activity := session.ToolActivity{ID: "live", CallID: "command", Name: "bash", Status: "running"}
+	activity := session.ToolActivity{ID: "live", CallID: "command", Name: "shell", Status: "running"}
 	activity.AppendOutput(0, strings.Repeat("initial\n", 20)+"tick 1\n")
 	a.openOutput(&picker{kind: "outputs", items: []choice{{id: "live"}}, outputs: []session.ToolActivity{activity}})
 	if !strings.Contains(strings.Join(a.previewRows(), "\n"), "tick 1") {
@@ -180,14 +180,14 @@ func TestOutputViewerFollowsActiveCallUntilScrolled(t *testing.T) {
 	}
 }
 
-func TestBashOutputTailAndCopy(t *testing.T) {
+func TestShellOutputTailAndCopy(t *testing.T) {
 	a := testApp(t)
 	for _, n := range []int{1, 2, 3, 14} {
 		var body strings.Builder
 		for i := 1; i <= n; i++ {
 			fmt.Fprintf(&body, "entry%02d\n", i)
 		}
-		tool := session.ToolActivity{ID: "command", CallID: "cmd", Name: "bash", Status: "running", Output: body.String(), OutputBytes: int64(body.Len())}
+		tool := session.ToolActivity{ID: "command", CallID: "cmd", Name: "shell", Status: "running", Output: body.String(), OutputBytes: int64(body.Len())}
 		rows := strings.Join(a.view.toolRows(tool, time.Now()), "\n")
 		if strings.Count(rows, "entry") != min(2, n) || !strings.Contains(rows, fmt.Sprintf("entry%02d", n)) || strings.Contains(rows, "entry01") != (n <= 2) || strings.Contains(rows, fmt.Sprintf("%d more line", n-2)) != (n > 2) {
 			t.Fatalf("tail %d: %s", n, rows)
@@ -234,7 +234,7 @@ func TestRunningOutputSpillsToNativeHistoryOnce(t *testing.T) {
 	a.view.height = 12
 	a.editor.replace("unsent")
 	a.handle(key{code: "ctrl-o"})
-	cmd := session.ToolActivity{CallID: "cmd", Name: "bash", Status: "running", Output: "start\n" + strings.Repeat("line\n", 40) + "tail"}
+	cmd := session.ToolActivity{CallID: "cmd", Name: "shell", Status: "running", Output: "start\n" + strings.Repeat("line\n", 40) + "tail"}
 	draw := func() {
 		t.Helper()
 		if err := a.draw(); err != nil {

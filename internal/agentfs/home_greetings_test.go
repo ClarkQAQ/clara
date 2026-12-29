@@ -3,11 +3,11 @@ package agentfs
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"slices"
 	"testing"
 
 	"clara/internal/blob"
+	corefs "clara/pkg/tool/fs"
 )
 
 func TestHomeGreetingsMount(t *testing.T) {
@@ -26,14 +26,13 @@ func TestHomeGreetingsMount(t *testing.T) {
 		t.Fatal("missing greetings appeared in the mount listing")
 	}
 
-	home := BashFS{Namespace: resident, Context: ctx}
-	command := BashTool(resident, nil, func() string { return DefaultCwd }, CommandOptions{})
-	result := invoke(t, command, map[string]string{"command": "printf 'Hello\\n' > " + HomeGreetingsPath + " && cat " + HomeGreetingsPath})
-	if result.IsError || result.Content != "Exit 0\nHello\n" {
-		t.Fatalf("shell write and read failed: %+v", result)
+	files := Files{Store: store, Account: resident.Account, WorkspaceOptions: resident.WorkspaceOptions}.Tools()
+	result := invoke(t, files.Write(), map[string]string{"path": HomeGreetingsPath, "content": "Hello\n"})
+	if result.IsError {
+		t.Fatal(result.Content)
 	}
 	if !containsGreetings(resident) {
-		t.Fatal("shell-created greeting file is missing from the mount listing")
+		t.Fatal("new greeting file is missing from the mount listing")
 	}
 	for _, namespace := range []Namespace{
 		{Store: store, Account: "one"},
@@ -47,21 +46,17 @@ func TestHomeGreetingsMount(t *testing.T) {
 		}
 	}
 
-	handle, err := home.OpenFile(HomeGreetingsPath, os.O_WRONLY|os.O_TRUNC, 0600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := handle.Write([]byte("Stale greeting\n")); err != nil {
-		t.Fatal(err)
+	body, revision, err := resident.readVersion(ctx, HomeGreetingsPath)
+	if err != nil || string(body) != "Hello\n" {
+		t.Fatalf("greeting read: %q, %v", body, err)
 	}
 	if err := resident.Write(ctx, HomeGreetingsPath, []byte("Current greeting\n"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := handle.Close(); !errors.Is(err, blob.ErrVersionConflict) {
-		t.Fatalf("shell overwrote a newer greeting: %v", err)
+	if err := resident.write(ctx, HomeGreetingsPath, []byte("Stale greeting\n"), nil, corefs.WriteOptions{Mode: 0600, Overwrite: true}, revision); !errors.Is(err, blob.ErrVersionConflict) {
+		t.Fatalf("stale write replaced a newer greeting: %v", err)
 	}
 
-	files := Files{Store: store, Account: resident.Account, WorkspaceOptions: resident.WorkspaceOptions}.Tools()
 	result = invoke(t, files.Remove(), map[string]string{"path": "local://" + HomeGreetingsPath})
 	if result.IsError || containsGreetings(resident) {
 		t.Fatalf("file tool could not delete the greeting mount: %+v", result)

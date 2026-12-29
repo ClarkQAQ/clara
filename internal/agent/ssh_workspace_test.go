@@ -28,7 +28,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-func setupAgentSSHWorkspace(t *testing.T, onConnect func()) (*Service, string, string) {
+func setupAgentSSHWorkspace(t testing.TB, onConnect func()) (*Service, string, string) {
 	t.Helper()
 	ctx := t.Context()
 	s := testService(t)
@@ -170,11 +170,13 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 					t.Fatalf("unexpected remote file body: %q, %v", body, err)
 				}
 			}
-			check("bash", map[string]any{"command": "echo fixture"}, "fixture SSH exec")
+			check("shell", map[string]any{"command": "echo fixture"}, "fixture SSH exec")
 			local := agentfs.ProjectPath(workspaceRoot(j.project))
 			locationURI := "local://" + local
 			check("pwd", map[string]any{"path": locationURI}, local)
-			check("bash", map[string]any{"command": "cat workspace.txt"}, test.localText)
+			if result, err := invoke("shell", map[string]any{"command": "cat workspace.txt"}); err == nil && !result.IsError {
+				t.Fatalf("local shell unexpectedly ran: %+v", result)
+			}
 			check("pwd", map[string]any{"path": location}, location)
 			if !test.resident && !test.plan {
 				destination := locationURI + "/copied-" + test.name + ".txt"
@@ -194,7 +196,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 				{"pwd", map[string]any{}},
 				{"pwd", map[string]any{"path": location}},
 				{"read", map[string]any{"path": "workspace.txt"}},
-				{"bash", map[string]any{"command": "cat workspace.txt"}},
+				{"shell", map[string]any{"command": "cat workspace.txt"}},
 			} {
 				result, err := invoke(blocked.name, blocked.input)
 				if err == nil && !result.IsError {
@@ -209,7 +211,9 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			}
 			check("pwd", map[string]any{"path": locationURI}, locationURI)
 			check("read", map[string]any{"path": "workspace.txt"}, test.localText)
-			check("bash", map[string]any{"command": "cat workspace.txt"}, test.localText)
+			if result, err := invoke("shell", map[string]any{"command": "cat workspace.txt"}); err == nil && !result.IsError {
+				t.Fatalf("local shell unexpectedly ran: %+v", result)
+			}
 		})
 	}
 	t.Run("delegated-exploration-in-plan", func(t *testing.T) {
@@ -238,13 +242,13 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 				requirePromptText(t, promptLayerText(call, model.MessageRoleUser), "<cwd>"+location+"</cwd>")
 				return knowledgeFixtureCall(t, "read", map[string]any{"path": "workspace.txt"}), nil
 			case 5:
-				return knowledgeFixtureCall(t, "bash", map[string]any{"command": "echo fixture"}), nil
+				return knowledgeFixtureCall(t, "shell", map[string]any{"command": "echo fixture"}), nil
 			case 6:
 				return knowledgeFixtureCall(t, "pwd", map[string]any{"path": "local:///mnt"}), nil
 			case 7:
 				return residentTextStream("Research finished."), nil
 			case 8:
-				return knowledgeFixtureCall(t, "bash", map[string]any{"command": "echo fixture"}), nil
+				return knowledgeFixtureCall(t, "shell", map[string]any{"command": "echo fixture"}), nil
 			case 9:
 				return knowledgeFixtureCall(t, "write", map[string]any{"path": "blocked.txt", "content": "blocked"}), nil
 			case 10:
@@ -265,10 +269,10 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 			t.Fatalf("model received %d calls, want 10", len(capture.calls))
 		}
 		requirePromptText(t, memoryToolResult(t, capture.calls[4], "read"), "remote agent fixture")
-		requirePromptText(t, memoryToolResult(t, capture.calls[5], "bash"), "fixture SSH exec")
+		requirePromptText(t, memoryToolResult(t, capture.calls[5], "shell"), "fixture SSH exec")
 		requirePromptText(t, memoryToolResult(t, capture.calls[6], "pwd"), "local:///mnt")
 		requirePromptText(t, memoryToolResult(t, capture.calls[7], "subagent_task"), "Research finished.")
-		requirePromptText(t, memoryToolResult(t, capture.calls[8], "bash"), "fixture SSH exec")
+		requirePromptText(t, memoryToolResult(t, capture.calls[8], "shell"), "fixture SSH exec")
 		saved, err := s.Get(ctx, "one", chat.ID)
 		if err != nil || saved.Cwd != location {
 			t.Fatalf("delegation lost the parent's persistent working directory: %+v, %v", saved, err)
@@ -342,7 +346,7 @@ func TestTopLevelAgentSSHWorkspace(t *testing.T) {
 	})
 }
 
-func startAgentSSHFixture(t *testing.T, clientFingerprint string, onConnect func()) (address, fingerprint string) {
+func startAgentSSHFixture(t testing.TB, clientFingerprint string, onConnect func()) (address, fingerprint string) {
 	t.Helper()
 	_, private, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -409,7 +413,11 @@ func serveAgentSSHFixture(conn net.Conn, config *ssh.ServerConfig) {
 					return
 				case "exec":
 					_ = req.Reply(true, nil)
-					_, _ = channel.Write([]byte("fixture SSH exec\n"))
+					if bytes.Contains(req.Payload, []byte("fixture-large.txt")) {
+						_, _ = channel.Write(bytes.Repeat([]byte("x"), 1<<20))
+					} else {
+						_, _ = channel.Write([]byte("fixture SSH exec\n"))
+					}
 					_, _ = channel.SendRequest("exit-status", false, binary.BigEndian.AppendUint32(nil, 0))
 					return
 				default:

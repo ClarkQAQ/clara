@@ -316,17 +316,12 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 	for _, test := range []struct {
 		name, tool, input, output, state, reason, contents string
 	}{
-		{name: "read shell", tool: "bash", input: `{"command":"cat /mnt/heartbeat.txt"}`, output: "original",
-			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "temporary shell file", tool: "bash", input: `{"command":"printf scratch > /tmp/heartbeat.txt"}`, output: "Exit 0",
-			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "unchanged durable file", tool: "bash", input: `{"command":"printf original > /mnt/heartbeat.txt"}`, output: "Exit 0",
-			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "failed shell", tool: "bash", input: `{"command":"exit 1"}`, output: "Exit 1",
-			state: "discarded", reason: "no_update", contents: "original"},
+		{name: "read file", tool: "read", input: `{"path":"/mnt/heartbeat.txt"}`, output: "original", state: "discarded", reason: "no_update", contents: "original"},
+		{name: "unchanged durable file", tool: "write", input: `{"path":"/mnt/heartbeat.txt","content":"original"}`, output: "Successfully wrote", state: "discarded", reason: "no_update", contents: "original"},
+		{name: "failed read", tool: "read", input: `{"path":"/mnt/missing.txt"}`, output: "not_found", state: "discarded", reason: "no_update", contents: "original"},
 		{name: "brief expression", tool: faceExpressionToolName, input: `{"expression":"gentle"}`, output: `"emitted"`,
 			state: "discarded", reason: "no_update", contents: "original"},
-		{name: "durable shell write", tool: "bash", input: `{"command":"printf updated > /mnt/heartbeat.txt"}`, output: "Exit 0",
+		{name: "durable file write", tool: "write", input: `{"path":"/mnt/heartbeat.txt","content":"updated"}`, output: "Successfully wrote",
 			state: "committed", reason: "organization_completed", contents: "updated"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -342,10 +337,10 @@ func TestTickResidentUsesCommittedChangesForRunStatus(t *testing.T) {
 				case 1:
 					return webFixtureCall(test.tool, test.input), nil
 				case 2:
-					if test.name == "failed shell" {
+					if test.name == "failed read" {
 						value, ok := questionTestResults(call)[test.tool+"-fixture"].(model.ToolResultOutputContentError)
 						if !ok || !strings.Contains(value.Error.Error(), test.output) {
-							t.Errorf("failed shell result %+v", value)
+							t.Errorf("failed read result %+v", value)
 						}
 					} else {
 						requirePromptText(t, memoryToolResult(t, call, test.tool), test.output)

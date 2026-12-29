@@ -392,8 +392,8 @@ func TestSSHOneShotClosesInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := tool.NewCommands(runner).Bash().Run(t.Context(), model.ToolCall{Input: `{"command":"cat","timeout":2}`})
-	value, ok := result.ScriptValue.(tool.BashOutput)
+	result, err := tool.NewCommands(runner).Shell().Run(t.Context(), model.ToolCall{Input: `{"command":"cat","timeout":2}`})
+	value, ok := result.ScriptValue.(tool.ShellOutput)
 	if err != nil || !ok || value.Output != "saw EOF" || value.ExitCode != 6 {
 		t.Fatalf("SSH one-shot: %+v, %v", result, err)
 	}
@@ -413,7 +413,7 @@ func TestSSHOneShotTimeoutPreservesPartialOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := tool.NewCommands(runner).Bash().Run(t.Context(), model.ToolCall{Input: `{"command":"sleep 5","timeout":0.5}`})
+	result, err := tool.NewCommands(runner).Shell().Run(t.Context(), model.ToolCall{Input: `{"command":"sleep 5","timeout":0.5}`})
 	if err != nil || !result.IsError || result.ScriptValue != nil || !strings.Contains(result.Content, "Command timed out after 0.5 seconds.") || !strings.Contains(result.Content, "partial") {
 		t.Fatalf("SSH timeout: %+v, %v", result, err)
 	}

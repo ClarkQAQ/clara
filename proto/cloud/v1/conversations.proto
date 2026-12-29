@@ -1410,6 +1410,6 @@ message TerminalActionRequest {
 
 // TerminalActionResponse returns a window, its output range, or the list of windows.
 message TerminalActionResponse {
-  // Terminal result using the same contract as the Code ACP extension.
+  // Terminal result following the Code ACP contract. Cloud window lists also include the current workspace URI in cwd.
   string result_json = 1;
 }

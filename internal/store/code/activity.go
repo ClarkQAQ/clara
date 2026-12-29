@@ -75,8 +75,8 @@ func NewToolActivity(call model.ToolCallContent, now time.Time) ToolActivity {
 	}
 	_ = json.Unmarshal([]byte(call.Input), &args)
 	switch call.ToolName {
-	case "exec_command", "bash":
-		activity.Title, activity.Detail = "Bash", args.Command
+	case "exec_command", "shell", "bash":
+		activity.Title, activity.Detail = "Shell", args.Command
 	case "codemode":
 		activity.Title = "Code Mode"
 	case "clara__terminal__open", "clara__terminal__read", "clara__terminal__send", "clara__terminal__capture", "clara__terminal__close", "clara__terminal__list":
@@ -137,6 +137,11 @@ func (t ToolActivity) Active() bool {
 	return t.Status == "running"
 }
 
+// Shell reports a current or recorded one-shot command, including legacy history.
+func (t ToolActivity) Shell() bool {
+	return t.Name == "shell" || t.Name == "bash"
+}
+
 func (t ToolActivity) Background() bool {
 	return t.Status == "background"
 }
@@ -185,7 +190,7 @@ func (t ToolActivity) WithResult(result model.ToolResultContent, now time.Time) 
 			t.Error = excerpt(failure.Error.Error(), 1000)
 		}
 	}
-	if detail := tool.BashOutputDetails(result.ClientMetadata); detail != nil {
+	if detail := tool.ShellOutputDetails(result.ClientMetadata); detail != nil {
 		t.OutputRef, t.OutputBytes, t.OutputKnown = detail.Ref, detail.Bytes, true
 		t.OutputIncomplete, t.OutputSaveError = detail.Incomplete, detail.SaveError
 		t.OutputStreamError = detail.StreamError

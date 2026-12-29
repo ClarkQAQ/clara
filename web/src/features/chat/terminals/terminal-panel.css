@@ -47,6 +47,7 @@
   padding-block: 8px;
 }
 .terminal-session { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.terminal-target { width: min(100%, 340px); margin: auto; }
 .terminal-windows {
   width: clamp(180px, 25%, 260px);
   overflow: auto;

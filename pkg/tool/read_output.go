@@ -13,7 +13,7 @@ func ReadOutput() Tool {
 		OutputSchema: TextSchema(),
 		Effects:      []Effect{EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, in struct {
-		Ref    string `json:"ref" description:"Exact saved output reference, e.g. fullOutputPath from bash."`
+		Ref    string `json:"ref" description:"Exact saved output reference, e.g. fullOutputPath from shell."`
 		Offset int    `json:"offset,omitempty" minimum:"0" description:"Zero-based UTF-8 byte position. Omit to start over."`
 	}) (Result, error) {
 		limits := core.ToolLimitsFrom(ctx)

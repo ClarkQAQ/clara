@@ -199,7 +199,6 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	agents.Knowledge = pages
 	agents.AutomationSecrets = credentials
 	agents.ImageReferenceSecrets = credentials
-	agents.FFmpegEnabled = cfg.FFmpegEnabled
 	channels, err := channel.New(database, objects, agents.Clara, cfg, logger)
 	if err != nil {
 		return err

@@ -1,20 +1,12 @@
-{{define "tool-bash"}}
-Run one bash script in the active workspace. Set the directory with pwd({path}) before bash, not a cwd argument. Optional timeout in seconds. Check Exit N. Nonzero exits return the command result in scripts. Timeouts can include partial output.
-Local go-bash is a fresh BusyBox-style sandbox without host binaries or network. Check which NAME or NAME --help. Git, Go, Python, Node, package managers and sqlite3 are unavailable. Local scripts allow {{.LocalCommandLimit}} commands and {{.LocalTimeout}} per call. Background jobs run synchronously. Variables and cd last one call.
-Use /mnt paths in scripts, local:///mnt in file tools and /outputs/report.txt for new chat attachments. {{.RuntimeDirs}} are temporary shell mounts. Save files elsewhere.
+{{define "tool-shell"}}
+Run one command in the selected host's native shell. Cloud local workspaces support file tools only. Select a listed host with pwd({path:"device://ID/path"}) for a desktop ({{.DesktopTimeout}} timeout){{if .SSH}} or sftp://DEVICE/path for SSH ({{.SSHTimeout}} timeout){{end}}. Use the host's path syntax in commands. Optional timeout in seconds. Check Exit N. Nonzero exits return the command result in scripts. Timeouts can include partial output.
 Direct previews keep the last {{.OutputBytes}} bytes. Follow fullOutputPath for saved output without repeating a command.
-{{- if .Remote}}
-Use pwd({path:"device://ID/path"}) before bash for the native desktop shell ({{.DesktopTimeout}} timeout){{if .SSH}} or sftp://DEVICE/path for SSH ({{.SSHTimeout}} timeout){{end}}. Keep the original device and directory on disconnect. device_not_dispatched means unsent. Verify effects after device_outcome_unknown before retrying.
-{{- end}}
-{{end}}
-
-{{define "local-commands"}}
-Local go-bash commands include ls, cat, find, rg, grep, sed, awk, jq, {{if .}}ffmpeg, ffprobe, {{end}}tar, and gzip.
+Keep the original device and directory on disconnect. device_not_dispatched means unsent. Verify effects after device_outcome_unknown before retrying.
 {{end}}
 
 {{define "tool-pwd"}}
 Inspect the active workspace and working directory. Pass {"path":"local:///mnt/directory"} to set it for later calls. The path must be an
-existing directory. A cd inside bash affects only that script.
+existing directory.
 {{if .Remote}}
 Use {"path":"device://ID/path"}{{if .SSH}} or {"path":"sftp://DEVICE/path"}{{end}} to switch to an enabled device directory and
 {"path":"local:///mnt"} to switch back to the local workspace.

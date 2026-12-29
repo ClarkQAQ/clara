@@ -67,7 +67,7 @@ func (a Assignment) Prompt() string {
 
 type TaskCheck struct {
 	Kind      string `json:"kind,omitempty" enum:"content,file,format,test" description:"Use content for a semantic judgment. Passing file, format and test checks require an observed call_id."`
-	CallID    string `json:"call_id,omitempty" description:"Cite a successful read or bash call from the reported work or your own verification."`
+	CallID    string `json:"call_id,omitempty" description:"Cite a successful read or shell call from the reported work or your own verification."`
 	Criterion string `json:"criterion" description:"Exact assigned acceptance criterion."`
 	Outcome   string `json:"outcome" enum:"passed,failed,unverified"`
 	Evidence  string `json:"evidence" description:"Observed file, format or test result, or concrete reason it could not be checked."`

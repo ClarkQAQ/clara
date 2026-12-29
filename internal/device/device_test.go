@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	agenttools "clara/internal/agent/tools"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/config"
@@ -142,13 +143,12 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	}{
 		{name: "active SSH", account: "one", cwd: remoteWorkdir, remote: true, want: root + "' || exit\necho device"},
 		{name: "active SFTP routes the shell", account: "one", cwd: remoteDirectory, remote: true, want: root + "' || exit\necho device"},
-		{name: "local stays local", account: "one", cwd: "local:///", remote: true, want: "Exit 0\ndevice\n"},
+		{name: "local files have no shell", account: "one", cwd: "local:///", remote: true},
 		{name: "ordinary agent cannot use SSH", account: "one", cwd: remoteWorkdir},
 		{name: "other account cannot use SSH", account: "two", cwd: remoteWorkdir, remote: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			namespace := agentfs.Namespace{Store: store, Account: test.account}
-			shell := agentfs.BashTool(namespace, devices, func() string { return test.cwd }, agentfs.CommandOptions{Remote: test.remote})
+			shell := agenttools.Shell(agentfs.Files{Store: store, Devices: devices, Account: test.account, CwdSource: func() string { return test.cwd }, RemoteAllowed: test.remote})
 			output, err := runTool(shell, map[string]string{"command": "echo device"})
 			if test.want == "" {
 				if err == nil && !output.IsError {
@@ -156,8 +156,8 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 				}
 			} else if err != nil || output.IsError || !strings.Contains(output.Content, test.want) {
 				t.Fatalf("command output %+v: %v", output, err)
-			} else if value, ok := output.ScriptValue.(tool.BashOutput); !ok || value.ExitCode != 0 || output.Content != "Exit 0\n"+value.Output {
-				t.Fatalf("unexpected bash script result %+v", output.ScriptValue)
+			} else if value, ok := output.ScriptValue.(tool.ShellOutput); !ok || value.ExitCode != 0 || output.Content != "Exit 0\n"+value.Output {
+				t.Fatalf("unexpected shell script result %+v", output.ScriptValue)
 			}
 		})
 	}

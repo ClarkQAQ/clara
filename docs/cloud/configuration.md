@@ -233,10 +233,6 @@ The worker uses `DATA_ROOT/archives/<job-id>` for uploaded parts, source referen
 
 The worker requeues interrupted jobs at startup. Completed results, failed jobs, and inactive uploads expire after `BLOB_GRACE` (24 hours by default). Cancelled jobs are eligible immediately. Cleanup runs at minute intervals between jobs and retries later on failure. An open download, an active worker, or a pending conflict decision keeps the relevant data available. Reissue a download ticket from the job while the result is cached.
 
-## Local media commands
-
-`FFMPEG_ENABLED=false` removes `ffmpeg` and `ffprobe` from Cloud's local Bash after restart. Existing conversations receive the updated catalog on their next request. The embedded module, standalone go-bash, Code, SSH and speech recognition are unaffected. [Media examples](usage.md#audio-and-video-in-local-bash)
-
 ## Request and audit logs
 
 Request history defaults to 30 days and 100,000 completed records. Audit history defaults to 90 days. Filter by date or export JSONL. Administrators can clear completed requests for a selected range.

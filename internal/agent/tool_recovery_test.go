@@ -34,8 +34,8 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 		model.ToolCallPart{ToolCallID: "wiki", ToolName: "write", Input: `{"content":"private-wiki-arguments"}`},
 		model.ToolCallPart{ToolCallID: "saved", ToolName: "read", Input: "{}"},
 		model.ToolCallPart{ToolCallID: "lost", ToolName: "read", Input: "{}"},
-		model.ToolCallPart{ToolCallID: "not-started", ToolName: "bash", Input: "{}"},
-		model.ToolCallPart{ToolCallID: "unknown", ToolName: "bash", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "not-started", ToolName: "shell", Input: "{}"},
+		model.ToolCallPart{ToolCallID: "unknown", ToolName: "shell", Input: "{}"},
 		model.ToolCallPart{ToolCallID: "provider", ToolName: "web_search", ProviderExecuted: true},
 		model.ToolResultPart{ToolCallID: "provider", ProviderExecuted: true},
 		model.ToolResultPart{ToolCallID: "orphan-provider", ProviderExecuted: true},
@@ -109,9 +109,10 @@ func TestStoppedToolResultsReachNextModelCall(t *testing.T) {
 }
 
 func TestPlanCommandCheckpointsBeforeDispatch(t *testing.T) {
-	s := testService(t)
+	s, root, _ := setupAgentSSHWorkspace(t, nil)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
+	s.DB.Conversation.UpdateOneID(chat.ID).SetCwd("sftp://fixture" + root).ExecX(ctx)
 	if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestPlanCommandCheckpointsBeforeDispatch(t *testing.T) {
 	work, cancel := context.WithCancel(ctx)
 	defer cancel()
 	tools, cwd := s.assembleTools(j)
-	shell := knowledgeFixtureTool(t, tools, "bash")
+	shell := knowledgeFixtureTool(t, tools, "shell")
 	interrupted := callTool{Tool: shell, invoke: func(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 		result, err := shell.Run(ctx, call)
 		if err != nil || !strings.Contains(result.Content, "Exit 0") || !strings.Contains(result.Content, "fixture") {
@@ -140,7 +141,7 @@ func TestPlanCommandCheckpointsBeforeDispatch(t *testing.T) {
 		if step > 1 {
 			return nil, errors.New("plan shell never started")
 		}
-		return knowledgeFixtureCall(t, "bash", map[string]any{"command": "printf fixture"}), nil
+		return knowledgeFixtureCall(t, "shell", map[string]any{"command": "printf fixture"}), nil
 	}}
 	if err := s.streamModel(work, j, state, language, []tool.Tool{interrupted}, cwd, codingRole); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected interruption before saving the result: %v", err)
@@ -149,7 +150,7 @@ func TestPlanCommandCheckpointsBeforeDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !recovered.Effects["bash-fixture"] || !recovered.recoverPending() {
+	if !recovered.Effects["shell-fixture"] || !recovered.recoverPending() {
 		t.Fatal("lost plan command outcome was treated as an undispatched tool")
 	}
 }
@@ -263,7 +264,7 @@ func TestStoppedToolRecoveryKeepsLargeExchangeAndPromptWindow(t *testing.T) {
 	if _, err := s.receive(ctx, j, state); err != nil {
 		t.Fatal(err)
 	}
-	call := model.ToolCallPart{ToolCallID: "oversize", ToolName: "bash", Input: `{"command":"` + strings.Repeat("x", 48<<20) + `"}`}
+	call := model.ToolCallPart{ToolCallID: "oversize", ToolName: "shell", Input: `{"command":"` + strings.Repeat("x", 48<<20) + `"}`}
 	state.PromptWindow = []byte(`{"Version":2,"Entries":[],"RequestSignature":"` + strings.Repeat("y", 8<<20) + `"}`)
 	state.Staged = []model.Message{{Role: model.MessageRoleAssistant, Content: []model.MessagePart{call}}}
 	state.Effects = map[string]bool{call.ToolCallID: true}

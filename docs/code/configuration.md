@@ -151,13 +151,13 @@ Add `directory` or `git_branch` to the list or use `[]` to hide the left fields.
 | `tools.parallel` | Concurrent independent reads |
 | `tools.task_concurrency` and `tools.task_wait_seconds` | Number of child tasks and one wait interval. Children continue after a wait expires. |
 | `tools.output_bytes` | Output page size. Use `read_output` for the rest, even after reopening the session. |
-| `tools.bash.timeout_seconds` | Default command deadline in seconds, from 1 to 86400. The `bash` argument `timeout` overrides it. Omit for no separate command deadline. |
-| `tools.bash.buffer_bytes` | Bytes of already-read process output retained after polling. Zero or omission retains 1 MiB. Unread output remains available. |
+| `tools.shell.timeout_seconds` | Default command deadline in seconds, from 1 to 86400. The `shell` argument `timeout` overrides it. Omit for no separate command deadline. |
+| `tools.shell.buffer_bytes` | Bytes of already-read process output retained after polling. Zero or omission retains 1 MiB. Unread output remains available. |
 | `tui.input_bytes` | Local submission size. Rejected drafts remain editable. |
 
-`tools.timeouts.bash` overrides `tools.default_timeout_seconds` for the entire tool call. The earlier of the tool and command deadlines applies. [Interactive terminals](usage.md#background-commands) run separately.
+`tools.timeouts.shell` overrides `tools.default_timeout_seconds` for the entire tool call. The earlier of the tool and command deadlines applies. [Interactive terminals](usage.md#background-commands) run separately.
 
-When upgrading, move `timeout_seconds` and `buffer_bytes` from `[tools.exec_command]` to `[tools.bash]`. Remove `yield_seconds` and rename `tools.timeouts.exec_command` to `tools.timeouts.bash`. The old section and the yield setting fail configuration validation. Use the current MCP identifier for each named timeout.
+When upgrading, rename `[tools.bash]` to `[tools.shell]` and `tools.timeouts.bash` to `tools.timeouts.shell`. Apply the same changes to older `exec_command` settings and remove `yield_seconds`. Legacy keys fail validation in user and project files and in `-c` overrides. Clara also checks the user file before saving a selection. Use the current MCP identifier for each named timeout.
 
 ## Web search and fetch
 

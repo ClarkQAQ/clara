@@ -22,7 +22,7 @@ func ToolGroup(name string) string {
 	switch name {
 	case "codemode":
 		return "codemode"
-	case "read", "view", "edit", "write", "bash", "glob", "grep", "list", "stat", "move", "remove", "copy", "mkdir", "set_meta", "pwd", "read_output":
+	case "read", "view", "edit", "write", "shell", "glob", "grep", "list", "stat", "move", "remove", "copy", "mkdir", "set_meta", "pwd", "read_output":
 		return "coding"
 	case "message_search", "message_read", "conversation_search", "fold_context", "compress_context", "handoff":
 		return "context"

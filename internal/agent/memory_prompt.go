@@ -123,11 +123,14 @@ func (p requestPrompt) inputSnapshots() []prompt.InputSnapshot {
 }
 
 func (p requestPrompt) pruneWindow(window prompt.Window) prompt.Window {
-	var currentFS, currentRole string
+	var currentFS, currentRole, currentShell string
 	var face, global bool
 	for _, f := range p.fragments {
 		if f.Kind == "environment" && f.Source == "filesystem" {
 			currentFS = f.Text
+		}
+		if f.Kind == "environment" && f.Source == "shell" {
+			currentShell = f.Text
 		}
 		if f.Kind == "agent_role" && f.Source == "clara-cloud" {
 			currentRole = f.Text
@@ -146,6 +149,8 @@ func (p requestPrompt) pruneWindow(window prompt.Window) prompt.Window {
 			return true
 		}
 		switch f.Kind {
+		case "local_commands":
+			return f.Source == "clara-cloud" && f.Role == model.MessageRoleDeveloper
 		case "agent_role":
 			return f.Source == "clara-cloud" && f.Role == model.MessageRoleDeveloper && f.Text != currentRole
 		case memoryFragmentKind, "account_memory", "memory_updates":
@@ -159,6 +164,9 @@ func (p requestPrompt) pruneWindow(window prompt.Window) prompt.Window {
 		case "workspace_instructions":
 			return global && f.Source == "local://"+agentfs.InstructionsPath
 		case "environment":
+			if f.Source == "shell" {
+				return f.Text != currentShell
+			}
 			if f.Source == "filesystem" && f.Text != currentFS {
 				for _, root := range strings.Split(f.Text, "<root>")[1:] {
 					value, _, _ := strings.Cut(root, "</root>")

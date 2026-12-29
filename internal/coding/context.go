@@ -25,7 +25,7 @@ func (c *Conversation) hostPolicies(role string, readOnly bool, has map[string]b
 	if role != "" {
 		agent = "Current role: " + role + "."
 	}
-	if has["read"] || has["view"] || has["write"] || has["edit"] || has["bash"] || has["list"] || has["clara__terminal__open"] {
+	if has["read"] || has["view"] || has["write"] || has["edit"] || has["shell"] || has["list"] || has["clara__terminal__open"] {
 		permissions = "Native host paths resolve from cwd. ~/ expands to home."
 		if runtime.GOOS == "windows" {
 			permissions += " / is the root of the current drive or UNC share."
@@ -33,10 +33,10 @@ func (c *Conversation) hostPolicies(role string, readOnly bool, has map[string]b
 	}
 	if readOnly {
 		permissions += " Shell and mutation tools are unavailable."
-	} else if has["bash"] {
-		permissions += " Bash runs as the current user. Use host SSH for remote access."
-		if timeout := c.Host.Config.Tools.Bash.TimeoutSeconds; timeout != nil {
-			permissions += fmt.Sprintf(" The bash timeout defaults to %d seconds when omitted.", *timeout)
+	} else if has["shell"] {
+		permissions += " Shell runs as the current user. Use host SSH for remote access."
+		if timeout := c.Host.Config.Tools.Shell.TimeoutSeconds; timeout != nil {
+			permissions += fmt.Sprintf(" The shell timeout defaults to %d seconds when omitted.", *timeout)
 		}
 	}
 	if has["fs_instructions"] {
@@ -75,13 +75,13 @@ func (c *Conversation) inputClock() []prompt.Fragment {
 
 func (w Workspace) environment(readOnly bool, has map[string]bool) []prompt.Fragment {
 	env := prompt.Environment{Cwd: w.Cwd, WorkspaceRoots: []string{w.Root}}
-	if has == nil || has["bash"] || has["clara__terminal__open"] {
+	if has == nil || has["shell"] || has["clara__terminal__open"] {
 		env.Shell = tool.LocalShellName()
 	}
 	switch {
 	case readOnly:
 		env.FileSystemAccess = "read_only"
-	case env.Shell != "" || has["write"] || has["edit"] || has["remove"]:
+	case env.Shell != "" || has["write"] || has["edit"] || has["remove"] || has["move"] || has["copy"] || has["mkdir"]:
 		env.FileSystemAccess = "unrestricted"
 	case has["read"] || has["view"] || has["list"]:
 		env.FileSystemAccess = "read_only"

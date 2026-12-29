@@ -12,17 +12,17 @@ import (
 	"clara/pkg/core"
 )
 
-type BashOutput struct {
+type ShellOutput struct {
 	Output         string `json:"output"`
 	ExitCode       int    `json:"exitCode"`
 	Truncated      bool   `json:"truncated"`
 	FullOutputPath string `json:"fullOutputPath,omitempty"`
 }
 
-// Bash treats a successful plain text callback result as stdout with exit code zero.
-// Return BashResult to report a nonzero exit or incomplete output.
-func Bash(run func(context.Context, string) (Result, error)) Tool {
-	return BashWithOptions("", 0, func(ctx context.Context, command string, timeout time.Duration) (Result, error) {
+// Shell treats a successful plain text callback result as stdout with exit code zero.
+// Return ShellResult to report a nonzero exit or incomplete output.
+func Shell(run func(context.Context, string) (Result, error)) Tool {
+	return ShellWithOptions("", 0, func(ctx context.Context, command string, timeout time.Duration) (Result, error) {
 		if timeout > 0 {
 			var cancel context.CancelFunc
 			ctx, cancel = context.WithTimeout(ctx, timeout)
@@ -30,7 +30,7 @@ func Bash(run func(context.Context, string) (Result, error)) Tool {
 		}
 		result, err := run(ctx, command)
 		if ctx.Err() == context.DeadlineExceeded {
-			reportBashTimeout(&result, timeout)
+			reportShellTimeout(&result, timeout)
 		}
 		if err == nil && !result.IsError && result.ScriptValue == nil && ctx.Err() != nil {
 			return result, ctx.Err()
@@ -39,9 +39,9 @@ func Bash(run func(context.Context, string) (Result, error)) Tool {
 	})
 }
 
-// BashWithOptions lets the execution host enforce the requested duration.
+// ShellWithOptions lets the execution host enforce the requested duration.
 // Remote runners must be able to return the last output after a timeout.
-func BashWithOptions(description string, timeout time.Duration, run func(context.Context, string, time.Duration) (Result, error)) Tool {
+func ShellWithOptions(description string, timeout time.Duration, run func(context.Context, string, time.Duration) (Result, error)) Tool {
 	type input struct {
 		Command string   `json:"command" minLength:"1" description:"Shell command in the current working directory. To change directories use cd inside the command."`
 		Timeout *float64 `json:"timeout,omitempty" minimum:"1e-9" description:"Positive timeout in seconds, including fractional seconds. Omit to use the host default."`
@@ -50,8 +50,8 @@ func BashWithOptions(description string, timeout time.Duration, run func(context
 		description = "Run one shell command and wait for completion. Scripts receive combined stdout and stderr in output, plus exitCode even on nonzero exit. If truncated, use fullOutputPath as the ref for read_output."
 	}
 	return Func(Definition{
-		Name: "bash", Description: description, Timeout: timeout,
-		OutputSchema: ResultSchema[BashOutput](),
+		Name: "shell", Description: description, Timeout: timeout,
+		OutputSchema: ResultSchema[ShellOutput](),
 		Effects:      []Effect{EffectExecute},
 	}, func(ctx context.Context, in input) (Result, error) {
 		if strings.TrimSpace(in.Command) == "" {
@@ -72,7 +72,7 @@ func BashWithOptions(description string, timeout time.Duration, run func(context
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		value := BashOutput{Output: result.Content}
+		value := ShellOutput{Output: result.Content}
 		limits := core.ToolLimitsFrom(ctx)
 		if !result.Paged && limits.Store != nil && len(result.Content) > limits.OutputBytes {
 			result = core.PageToolResult(ctx, result)
@@ -86,7 +86,7 @@ func BashWithOptions(description string, timeout time.Duration, run func(context
 	})
 }
 
-func (value *BashOutput) truncate(n int, ref string) {
+func (value *ShellOutput) truncate(n int, ref string) {
 	output := value.Output
 	end := n / 2
 	for end > 0 && !utf8.RuneStart(output[end]) {
@@ -101,54 +101,57 @@ func (value *BashOutput) truncate(n int, ref string) {
 	value.Output = fmt.Sprintf("%s\n\n[... %d bytes omitted ...]\n\n%s", output[:end], tail-end, output[tail:])
 }
 
-func reportBashTimeout(result *Result, timeout time.Duration) {
+func reportShellTimeout(result *Result, timeout time.Duration) {
 	if timeout > 0 && strings.HasPrefix(result.Content, "Command timed out.") {
 		result.Content = fmt.Sprintf("Command timed out after %g seconds.", timeout.Seconds()) + strings.TrimPrefix(result.Content, "Command timed out.")
 	}
 }
 
-func (s *Commands) Bash() Tool {
-	return Bash(func(ctx context.Context, command string) (Result, error) {
+func (s *Commands) Shell() Tool {
+	return Shell(func(ctx context.Context, command string) (Result, error) {
 		proc, err := s.Runner.Start(ctx, Spec{Command: command, NoTimeout: true, OneShot: true, MaxOutput: s.BufferBytes})
 		if err != nil {
 			return Result{}, err
 		}
-		return WaitBash(ctx, proc, 0)
+		return WaitShell(ctx, proc, 0)
 	})
 }
 
-// WaitBash collects the final partial output even when cancellation wins the
+// WaitShell collects the final partial output even when cancellation wins the
 // race with Poll. Closing the process first keeps this a single execution.
-func WaitBash(ctx context.Context, proc Process, timeout time.Duration) (Result, error) {
-	var output strings.Builder
-	stream := NewBashStream(ctx)
+func WaitShell(ctx context.Context, proc Process, timeout time.Duration) (Result, error) {
+	stream := NewShellStream(ctx)
+	// The saved result and the live stream share one filtered buffer.
+	stream.retain = true
 	for {
 		poll, err := proc.Poll(ctx, time.Second)
-		output.WriteString(poll.Output)
-		_, _ = stream.Write([]byte(poll.Output))
+		_, _ = stream.WriteString(poll.Output)
 		if err == nil && poll.Running {
 			continue
 		}
 		closeErr := proc.Close()
 		if err != nil && ctx.Err() != nil {
 			poll, _ = proc.Poll(context.WithoutCancel(ctx), time.Nanosecond)
-			output.WriteString(poll.Output)
-			_, _ = stream.Write([]byte(poll.Output))
+			_, _ = stream.WriteString(poll.Output)
 		}
-		result := CommandResult{Output: output.String(), Timeout: timeout, ExitCode: poll.ExitCode, TimedOut: poll.TimedOut, ShellExitAfter: poll.ShellExitAfter}
+		result := CommandResult{Timeout: timeout, ExitCode: poll.ExitCode, TimedOut: poll.TimedOut, ShellExitAfter: poll.ShellExitAfter}
 		if streamErr := stream.Close(); streamErr != nil {
 			result.StreamError = streamErr.Error()
 		}
-		return result.BashResult(ctx, errors.Join(err, closeErr))
+		return result.shellResult(ctx, stream.output.String(), errors.Join(err, closeErr))
 	}
 }
 
-func BashResult(ctx context.Context, output string, code int, timedOut bool, err error) (Result, error) {
-	return (CommandResult{Output: output, ExitCode: code, TimedOut: timedOut}).BashResult(ctx, err)
+func ShellResult(ctx context.Context, output string, code int, timedOut bool, err error) (Result, error) {
+	return (CommandResult{Output: output, ExitCode: code, TimedOut: timedOut}).ShellResult(ctx, err)
 }
 
-func (r CommandResult) BashResult(ctx context.Context, err error) (Result, error) {
-	output, code, timedOut := r.PlainOutput(), r.ExitCode, r.TimedOut
+func (r CommandResult) ShellResult(ctx context.Context, err error) (Result, error) {
+	return r.shellResult(ctx, r.PlainOutput(), err)
+}
+
+func (r CommandResult) shellResult(ctx context.Context, output string, err error) (Result, error) {
+	code, timedOut := r.ExitCode, r.TimedOut
 	header := fmt.Sprintf("Exit %d", code)
 	switch {
 	case timedOut || ctx.Err() == context.DeadlineExceeded || errors.Is(err, context.DeadlineExceeded):
@@ -163,11 +166,11 @@ func (r CommandResult) BashResult(ctx context.Context, err error) (Result, error
 	}
 	completed := !timedOut && ctx.Err() == nil && err == nil
 	result := Result{Type: "text", IsError: !completed || code != 0, Paged: true}
-	details := BashDetails{ExitCode: code, Incomplete: !completed, StreamError: r.StreamError,
+	details := ShellDetails{ExitCode: code, Incomplete: !completed, StreamError: r.StreamError,
 		TimedOut:  timedOut || errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded),
 		Cancelled: errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled)}
 	result = details.Attach(ctx, result, output)
-	value := BashOutput{Output: output, ExitCode: code}
+	value := ShellOutput{Output: output, ExitCode: code}
 	limits := core.ToolLimitsFrom(ctx)
 	text := output
 	if n := limits.OutputBytes; len(output) > n && limits.Store != nil {
@@ -192,7 +195,7 @@ func (r CommandResult) BashResult(ctx context.Context, err error) (Result, error
 	}
 	result.Content = header + "\n" + text
 	if timedOut || ctx.Err() == context.DeadlineExceeded {
-		reportBashTimeout(&result, r.Timeout)
+		reportShellTimeout(&result, r.Timeout)
 	}
 	if completed {
 		result.ScriptValue = value

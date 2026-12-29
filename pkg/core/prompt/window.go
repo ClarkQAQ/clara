@@ -137,7 +137,7 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 		w = w.upgradeToolGuidance()
 	}
 	inputs = upgradeToolInputs(inputs, current, refresh, codeMode)
-	w = w.resolveLive(current)
+	w = w.refreshGuidance(current)
 	w.CompactedTokens = nil
 	loaded := make(map[fragmentKey]Fragment)
 	for _, entry := range w.Entries {

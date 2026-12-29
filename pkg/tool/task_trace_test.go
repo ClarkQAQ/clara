@@ -23,6 +23,12 @@ func TestTaskTraceLiveStatus(t *testing.T) {
 		return nil
 	}, TaskInfo{ID: "child"}, "/root")
 	scope := TaskScope{trace: trace}
+	if err := trace.prepare(core.PrepareStepFunctionOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := trace.prepare(core.PrepareStepFunctionOptions{RecoverContext: true}); err != nil {
+		t.Fatal(err)
+	}
 	scope.ReportCompaction(true)
 	scope.ReportCompaction(false)
 	retries := 0
@@ -36,6 +42,9 @@ func TestTaskTraceLiveStatus(t *testing.T) {
 	}
 	var kinds []string
 	for _, e := range events {
+		if e.Step != 1 {
+			t.Fatalf("recovery started another child step: %d", e.Step)
+		}
 		kinds = append(kinds, e.Kind)
 	}
 	if retries != 1 || !slices.Equal(kinds, []string{"context.compact", "context.compact_end", "model.retry", "model.retry_end"}) {
@@ -133,6 +142,21 @@ func TestTaskChangeVersions(t *testing.T) {
 	}
 }
 
+func TestTaskTraceShellHistory(t *testing.T) {
+	const legacy = `{"tool":"bash","kind":"result","bash_output":{"ref":"old","bytes":7,"exit_code":9}}`
+	var event TaskEvent
+	if err := json.Unmarshal([]byte(legacy), &event); err != nil || event.Tool != "bash" || event.ShellOutput == nil || event.ShellOutput.Ref != "old" {
+		t.Fatalf("missing saved command: %+v, %v", event, err)
+	}
+	if detail := ShellOutputDetails(legacy); detail == nil || *detail != *event.ShellOutput {
+		t.Fatalf("metadata differs: %+v", detail)
+	}
+	data, err := json.Marshal(event)
+	if err != nil || strings.Contains(string(data), "bash_output") || !strings.Contains(string(data), "shell_output") {
+		t.Fatalf("unexpected event metadata: %s, %v", data, err)
+	}
+}
+
 func TestTaskTraceCommandEvents(t *testing.T) {
 	var events []TaskEvent
 	trace := newTaskTrace(t.Context(), func(_ context.Context, e TaskEvent) error {
@@ -145,7 +169,7 @@ func TestTaskTraceCommandEvents(t *testing.T) {
 	call := core.AgentStreamCall{}
 	scope := TaskScope{trace: trace}
 	scope.observe(&call)
-	if err := call.OnToolCall(core.ToolCallContent{ToolCallID: "child-call", ToolName: "bash", ScriptID: "script", ParentToolCallID: "code", Input: `{"command":"echo 1"}`}); err != nil {
+	if err := call.OnToolCall(core.ToolCallContent{ToolCallID: "child-call", ToolName: "shell", ScriptID: "script", ParentToolCallID: "code", Input: `{"command":"echo 1"}`}); err != nil {
 		t.Fatal(err)
 	}
 	for i, text := range []string{"中", "文"} {
@@ -153,11 +177,11 @@ func TestTaskTraceCommandEvents(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result, _ := BashResult(t.Context(), "中文", 0, false, nil)
-	if err := call.OnToolResult(core.ToolResultContent{ToolCallID: "child-call", ToolName: "bash", ClientMetadata: result.Metadata, Result: model.ToolResultOutputContentText{Text: result.Content}}); err != nil {
+	result, _ := ShellResult(t.Context(), "中文", 0, false, nil)
+	if err := call.OnToolResult(core.ToolResultContent{ToolCallID: "child-call", ToolName: "shell", ClientMetadata: result.Metadata, Result: model.ToolResultOutputContentText{Text: result.Content}}); err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 4 || events[0].ToolScriptID != "script" || events[0].ParentCallID != "code" || events[1].Kind != "tool.output" || events[2].Offset != 3 || events[3].BashOutput == nil || events[3].BashOutput.Bytes != 6 {
+	if len(events) != 4 || events[0].ToolScriptID != "script" || events[0].ParentCallID != "code" || events[1].Kind != "tool.output" || events[2].Offset != 3 || events[3].ShellOutput == nil || events[3].ShellOutput.Bytes != 6 {
 		t.Fatalf("invalid trace %+v", events)
 	}
 }

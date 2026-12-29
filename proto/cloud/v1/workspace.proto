@@ -208,7 +208,7 @@ message HostedTerminal {
   string id = 1;
   // One of local, device, ssh.
   string scheme = 2;
-  // Desktop device ID or SSH alias. Empty for the virtual shell.
+  // Desktop device ID or SSH alias. Empty for a historical local window.
   string alias = 3;
   int32 number = 4;
   string name = 5;

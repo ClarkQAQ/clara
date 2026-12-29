@@ -35,7 +35,7 @@ func TestCodeSubagentStructuredReply(t *testing.T) {
 			if !strings.Contains(policy, folder) || !strings.Contains(policy, "# Structured result") || strings.Join(names, ",") != "codemode,read,reply" {
 				t.Errorf("child workdir or reply missing: %v", names)
 			}
-			for _, marker := range []string{"# Command workflow", "# File search", "# Skills", "clara__terminal", "clara__subagent__spawn", "tools.bash", "<shell>"} {
+			for _, marker := range []string{"# Command workflow", "# File search", "# Skills", "clara__terminal", "clara__subagent__spawn", "tools.shell", "<shell>"} {
 				if strings.Contains(policy, marker) {
 					t.Errorf("read-only child received %q", marker)
 				}

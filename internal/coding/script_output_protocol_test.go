@@ -36,15 +36,15 @@ func TestCommandOutputStaysInScriptHistory(t *testing.T) {
 					names[entry.Name] = true
 					names[entry.Function.Name] = true
 				}
-				if !names["bash"] || !names["codemode"] || names["list"] || names["grep"] || names["clara__terminal__open"] {
+				if !names["shell"] || !names["codemode"] || names["list"] || names["grep"] || names["clara__terminal__open"] {
 					t.Errorf("request %d declared %v", step, names)
 				}
 				if step == 1 {
-					sendCodeModeCall(w, protocol, `const r=await tools.bash({command:"printf '%s%s' private- transcript"}); return {exitCode:r.exitCode}`, step)
+					sendCodeModeCall(w, protocol, `const r=await tools.shell({command:"printf '%s%s' private- transcript"}); return {exitCode:r.exitCode}`, step)
 					return
 				}
 				text := string(body)
-				if strings.Contains(text, "private-transcript") || strings.Contains(text, "bash_output") || !strings.Contains(text, `exitCode\":0`) {
+				if strings.Contains(text, "private-transcript") || strings.Contains(text, "shell_output") || !strings.Contains(text, `exitCode\":0`) {
 					t.Errorf("expected only the script return value in request %d: %s", step, body[max(0, len(body)-350):])
 				}
 				if protocol == "responses" {

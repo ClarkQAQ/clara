@@ -14,7 +14,7 @@ func (h Host) acpCommandOutput(ctx context.Context, req wire.Request, turn *sess
 	var page wire.CommandOutput
 	for _, cell := range turn.Cells {
 		a := cell.Tool
-		if a == nil || a.Name != "bash" && a.Name != "codemode" || a.CallID != req.CallID {
+		if a == nil || !a.Shell() && a.Name != "codemode" || a.CallID != req.CallID {
 			continue
 		}
 		text, err := session.CommandOutput(ctx, h.Config.Home, *a)

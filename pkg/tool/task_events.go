@@ -15,7 +15,7 @@ type TaskEvent struct {
 	ToolScriptID    string          `json:"tool_script_id,omitempty"`
 	ParentCallID    string          `json:"parent_call_id,omitempty"`
 	Offset          int64           `json:"offset,omitempty"`
-	BashOutput      *BashDetails    `json:"bash_output,omitempty"`
+	ShellOutput     *ShellDetails   `json:"shell_output,omitempty"`
 	ScriptID        string          `json:"script_id,omitempty"`
 	Outcome         json.RawMessage `json:"outcome,omitempty"`
 	At              int64           `json:"at,omitempty"`
@@ -36,6 +36,23 @@ type TaskEvent struct {
 	Kind            string          `json:"kind"`
 	Text            string          `json:"text,omitempty"`
 	Tool            string          `json:"tool,omitempty"`
+}
+
+// UnmarshalJSON also reads command results stored before the Shell rename.
+func (e *TaskEvent) UnmarshalJSON(data []byte) error {
+	type event TaskEvent
+	var saved struct {
+		event
+		Legacy *ShellDetails `json:"bash_output"`
+	}
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	*e = TaskEvent(saved.event)
+	if e.ShellOutput == nil {
+		e.ShellOutput = saved.Legacy
+	}
+	return nil
 }
 
 func excerpt(text string, n int) string {

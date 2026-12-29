@@ -34,11 +34,11 @@ func TestResponsesUpstreamViaRelay(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			bash := model.NewAgentTool("bash", "Run a command.", func(context.Context, struct{}, model.ToolCall) (model.ToolResponse, error) {
+			shell := model.NewAgentTool("shell", "Run a command.", func(context.Context, struct{}, model.ToolCall) (model.ToolResponse, error) {
 				t.Error("discovery must not run commands")
 				return model.ToolResponse{}, nil
 			})
-			agent := core.NewAgent(language, core.WithTools(bash))
+			agent := core.NewAgent(language, core.WithTools(shell))
 			result, err := agent.Stream(t.Context(), core.AgentStreamCall{Prompt: "Show the catalog.", StopWhen: []core.StopCondition{core.StepCountIs(3)}})
 			if err != nil {
 				t.Fatal(err)
@@ -47,7 +47,7 @@ func TestResponsesUpstreamViaRelay(t *testing.T) {
 				t.Fatalf("got %d steps and %q", len(result.Steps), result.Response.Content.Text())
 			}
 			results := result.Steps[0].Content.ToolResults()
-			if len(results) != 1 || results[0].ToolName != "codemode" || !strings.Contains(toolOutput(results[0].Result), "bash") {
+			if len(results) != 1 || results[0].ToolName != "codemode" || !strings.Contains(toolOutput(results[0].Result), "shell") {
 				t.Fatalf("expected one catalog lookup: %+v", results)
 			}
 			plain, err := language.Generate(t.Context(), model.Call{

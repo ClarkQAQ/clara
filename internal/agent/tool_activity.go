@@ -54,6 +54,9 @@ func clipActivity(value string, limit int) (string, bool) {
 	return value[:limit], true
 }
 
+// Historical calls retain their original name and output metadata.
+func shellActivity(name string) bool { return name == "shell" || name == "bash" }
+
 func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCallContent) (int64, error) {
 	var args struct {
 		Code, Cmd, Command, Path, Query, Pattern, URL, Term, Name, Voice string
@@ -65,7 +68,7 @@ func (s *Service) recordToolCall(ctx context.Context, j job, call model.ToolCall
 	case "codemode":
 		activity.Category = "script"
 		label, _, _ = strings.Cut(strings.TrimSpace(args.Code), "\n")
-	case "bash":
+	case "shell", "bash":
 		activity.Category, label = "shell", args.Command
 	case "exec_command":
 		activity.Category, label = "shell", args.Cmd
@@ -162,23 +165,23 @@ func recordToolResult(ctx context.Context, db *store.Store, tx *ent.Tx, j job, c
 		script := core.ScriptDetails(result.ClientMetadata)
 		activity.OutputRef, activity.OutputBytes = script.OutputRef, script.OutputBytes
 		activity.Incomplete = script.OutputIncomplete
-	} else if bash := tool.BashOutputDetails(result.ClientMetadata); bash != nil {
-		activity.OutputRef = bash.Ref
-		activity.OutputBytes = bash.Bytes
-		if !bash.Cancelled && !bash.TimedOut && !bash.Incomplete {
-			activity.ExitCode = new(int32(bash.ExitCode))
+	} else if shell := tool.ShellOutputDetails(result.ClientMetadata); shell != nil {
+		activity.OutputRef = shell.Ref
+		activity.OutputBytes = shell.Bytes
+		if !shell.Cancelled && !shell.TimedOut && !shell.Incomplete {
+			activity.ExitCode = new(int32(shell.ExitCode))
 		}
-		activity.Incomplete = bash.Incomplete || bash.Cancelled || bash.TimedOut || bash.SaveError != ""
-		if bash.Cancelled {
+		activity.Incomplete = shell.Incomplete || shell.Cancelled || shell.TimedOut || shell.SaveError != ""
+		if shell.Cancelled {
 			activity.Status = "cancelled"
-		} else if bash.ExitCode != 0 || bash.TimedOut || bash.Incomplete {
+		} else if shell.ExitCode != 0 || shell.TimedOut || shell.Incomplete {
 			activity.Status = "failed"
 		}
 	}
 	if activity.OutputRef != "" {
 		activity.Detail = ""
 	}
-	if result.ToolName == "bash" && activity.ExitCode != nil {
+	if shellActivity(result.ToolName) && activity.ExitCode != nil {
 		// The status header is for the model. The UI has the exit code already.
 		_, text, _ := strings.Cut(output, "\n")
 		activity.Preview = lastOutputLine(text)
@@ -275,7 +278,7 @@ func (s *Service) settleOpenActivities(ctx context.Context, tx *ent.Tx, j job, s
 			}
 			continue
 		}
-		result := ToolActivity{Call: row.ID, Status: "interrupted", Incomplete: call.Name == "bash"}
+		result := ToolActivity{Call: row.ID, Status: "interrupted", Incomplete: shellActivity(call.Name)}
 		if buf := deltas[row.ID]; buf != nil {
 			result.OutputRef = id.New("output")
 			result.OutputBytes = int64(buf.Len())
@@ -292,8 +295,8 @@ func (s *Service) settleOpenActivities(ctx context.Context, tx *ent.Tx, j job, s
 }
 
 func (s *Service) restoreActivity(ctx context.Context, tx *ent.Tx, j job, sequence int64, receipt core.ScriptReceipt, value json.RawMessage) error {
-	if receipt.Name == "bash" && tool.BashOutputDetails(receipt.Metadata) != nil {
-		var command tool.BashOutput
+	if shellActivity(receipt.Name) && tool.ShellOutputDetails(receipt.Metadata) != nil {
+		var command tool.ShellOutput
 		_ = json.Unmarshal(value, &command)
 		return recordToolResult(ctx, s.DB, tx, j, sequence, model.ToolResultContent{ToolName: receipt.Name, ToolCallID: receipt.ID, ClientMetadata: receipt.Metadata, Result: model.ToolResultOutputContentText{Text: receipt.Text + command.Output}})
 	}
@@ -313,7 +316,7 @@ func (s *Service) restoreActivity(ctx context.Context, tx *ent.Tx, j job, sequen
 }
 
 func toolTextStatus(name, text string) string {
-	if (name == "bash" || name == "exec_command") && strings.HasPrefix(text, "Exit ") {
+	if (shellActivity(name) || name == "exec_command") && strings.HasPrefix(text, "Exit ") {
 		line, _, _ := strings.Cut(text, "\n")
 		if code, err := strconv.Atoi(strings.TrimPrefix(line, "Exit ")); err == nil && code != 0 {
 			return "failed"
@@ -347,7 +350,7 @@ func (s *Service) toolCallDetails(ctx context.Context, account, id string, seque
 		}
 		// The immutable result replaces the live events in one transaction.
 		// Read both from this snapshot so the transition never loses a page.
-		if limit > 0 && input.Name == "bash" && input.Status == "running" {
+		if limit > 0 && shellActivity(input.Name) && input.Status == "running" {
 			return liveOutputPage(ctx, tx, call, offset, limit, &output)
 		}
 		return nil
@@ -429,7 +432,7 @@ func (s *Service) ToolCallPage(ctx context.Context, account, id string, sequence
 			return
 		}
 		output.Detail = string(rows[0].Content)
-	} else if output.Status == "running" && input.Name == "bash" {
+	} else if output.Status == "running" && shellActivity(input.Name) {
 		if offset > output.OutputBytes && !output.Incomplete {
 			return input, output, false, errors.New("invalid tool output offset")
 		}

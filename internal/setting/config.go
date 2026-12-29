@@ -111,7 +111,7 @@ type TUI struct {
 	StatusLine      []string                     `toml:"status_line"`
 	Keymap          map[string]map[string]string `toml:"keymap"`
 }
-type Bash struct {
+type Shell struct {
 	BufferBytes    int  `toml:"buffer_bytes"`
 	TimeoutSeconds *int `toml:"timeout_seconds"`
 }
@@ -122,7 +122,7 @@ type Tools struct {
 	TaskConcurrency       int            `toml:"task_concurrency"`
 	DefaultTimeoutSeconds int            `toml:"default_timeout_seconds"`
 	Timeouts              map[string]int `toml:"timeouts"`
-	Bash                  Bash           `toml:"bash"`
+	Shell                 Shell          `toml:"shell"`
 	WebSearch             WebSearch      `toml:"web_search"`
 }
 type Images struct {

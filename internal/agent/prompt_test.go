@@ -180,9 +180,9 @@ func TestAgentAccountTimezone(t *testing.T) {
 		case 1:
 			requirePromptText(t, user, "<timezone>America/Los_Angeles</timezone>", "timestamp=2026-06-30T18:00:00-07:00")
 			requirePromptText(t, promptLayerText(call, model.MessageRoleDeveloper), "latest current_date and timezone from environment_context")
-			return calendarFixtureCall("bash", `{"command":"date -d '2026-07-01T01:00:00Z' -Iseconds; date -u -d '2026-07-01T01:00:00Z' -Iseconds"}`), nil
+			return calendarFixtureCall("pwd", `{}`), nil
 		case 2:
-			requirePromptText(t, memoryToolResult(t, call, "bash"), "2026-06-30T18:00:00-0700", "2026-07-01T01:00:00+0000")
+			requirePromptText(t, memoryToolResult(t, call, "pwd"), agentfs.DefaultCwd)
 			if _, err := s.Calendar.UpdateSettings(ctx, "one", settings.Version, "Asia/Shanghai", false); err != nil {
 				return nil, err
 			}
@@ -304,7 +304,7 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			policy := requireDeveloperPrefix(t, call)
 			context := promptLayerText(call, model.MessageRoleUser)
 			requirePromptText(t, policy, "# File search", "# Directory instructions", emojiPolicy)
-			requirePromptText(t, policy, "<codemode>", "tools.clara__subagent__spawn", "clara__terminal", "await tools.pwd({})")
+			requirePromptText(t, policy, "<codemode>", "tools.clara__subagent__spawn", "await tools.pwd({})")
 			for _, stale := range []string{"spawn_agent", "subagent_task", "fork_history", "list_acp_sessions", "exec_command", "write_stdin"} {
 				if strings.Contains(policy, stale) {
 					t.Errorf("obsolete prompt instruction: %s", stale)
@@ -312,17 +312,20 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			}
 			for _, direct := range call.Tools {
 				switch direct.GetName() {
-				case "read", "view", "edit", "write", "bash", "codemode", "handoff":
+				case "read", "view", "edit", "write", "shell", "codemode", "handoff":
 				default:
 					t.Errorf("unexpected direct tool: %s", direct.GetName())
 				}
 			}
-			requirePromptText(t, policy, "ffmpeg, ffprobe")
-			if strings.Contains(policy, "Clara Code") || strings.Contains(policy, "device://ID/path") || strings.Contains(policy, "sftp://DEVICE/path") {
-				t.Error("Cloud advertised the Code identity or devices absent from the account")
+			if !promptTool(call, "shell") || !promptTool(call, "clara__terminal__open") {
+				t.Fatal("no connected hosts changed the workspace tool catalog")
+			}
+			requirePromptText(t, policy, "device://ID/path", "# Command workflow", "tools.shell", "- clara__terminal", "Commands and terminals require a listed remote host")
+			if strings.Contains(policy, "Clara Code") || strings.Contains(policy, "sftp://DEVICE/path") || strings.Contains(context, "<root>device://") {
+				t.Error("Cloud advertised the Code identity, disabled SSH or an unavailable desktop")
 			}
 			for _, item := range availableTools(call) {
-				if item.GetName() == "bash" || item.GetName() == "pwd" {
+				if item.GetName() == "pwd" {
 					description := item.(model.FunctionTool).Description
 					if description == "" || strings.Contains(policy, description) {
 						t.Errorf("%s description missing from tool or duplicated in developer prompt", item.GetName())
@@ -367,9 +370,6 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			if slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Kind == "interactive_replies" }) {
 				t.Fatal("child received interactive reply instructions")
 			}
-			if slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Kind == "local_commands" }) {
-				t.Fatal("child without shell access received a local command list")
-			}
 			if !slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+ownRules }) ||
 				slices.ContainsFunc(child.fragments, func(f prompt.Fragment) bool { return f.Text == longInstructions+otherRules }) {
 				t.Fatal("researcher did not inherit the parent run's account instructions")
@@ -390,8 +390,8 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 			}
 			if test.plan {
 				requirePromptText(t, policy, "# Plan Mode", "# Structured questions", "The chat interface displays approval controls",
-					"# Delegation", "Current mode: plan", "go-bash")
-				for _, name := range []string{"bash", "edit", "write", "clara__subagent__spawn", "update_plan", "pwd"} {
+					"# Delegation", "Current mode: plan")
+				for _, name := range []string{"edit", "write", "clara__subagent__spawn", "update_plan", "pwd"} {
 					if !promptTool(call, name) {
 						t.Errorf("missing tool %q from the full catalog", name)
 					}
@@ -402,12 +402,9 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 					}
 				}
 			} else {
-				requirePromptText(t, policy, "# File edits", "# Execution checklist", "# Delegation", "go-bash", "local:///mnt/main.go")
+				requirePromptText(t, policy, "# File edits", "# Execution checklist", "# Delegation", "local:///mnt/main.go")
 				requirePromptText(t, policy, memoryReviewInstruction, "Leave one-off details in chat", "remember, correct or forget before confirming",
 					"Edit /MEMORY.md", `first search with type="memory"`, "read the closest match", "edit it or write a new note", "Reread and merge after conflicts")
-				if strings.Contains(policy, "write_stdin") || !promptTool(call, "bash") {
-					t.Fatal("Clara Cloud command guidance does not match its tools")
-				}
 				if !promptTool(call, "read") || !promptTool(call, "edit") || !promptTool(call, "write") {
 					t.Fatal("writable Agent lacks the tools to maintain memory")
 				}
@@ -537,55 +534,6 @@ func TestAgentModelReceivesLayeredPrompt(t *testing.T) {
 				t.Fatalf("request-only layers leaked into durable history: %s", history)
 			}
 		})
-	}
-}
-
-func TestFFmpegCommandListIsAppendOnly(t *testing.T) {
-	s := testService(t)
-	for _, test := range []struct {
-		kind string
-		role agentRole
-	}{
-		{"ordinary", codingRole},
-		{"ordinary", generalRole},
-		{"clara", residentRole},
-	} {
-		chat, err := s.Create(t.Context(), "one", "Media", test.kind == "clara")
-		if err != nil {
-			t.Fatal(err)
-		}
-		j := job{account: "one", conversation: chat.ID, kind: test.kind}
-		var window prompt.Window
-		var history []model.Message
-		var previous model.Call
-		states := []bool{true, false, false, true}
-		for i, enabled := range states {
-			s.FFmpegEnabled = enabled
-			_, shell := s.shellWorkspace(j, agentfs.DefaultCwd, false)
-			p, err := s.modelPrompt(t.Context(), j, test.role, agentfs.DefaultCwd, shell, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			history = append(history, model.NewUserMessage("Inspect the workspace"))
-			messages, next, err := p.prepareWindow(history, window)
-			if err != nil {
-				t.Fatal(err)
-			}
-			call := model.Call{Prompt: messages}
-			if i > 0 {
-				requireStableRequestPrefix(t, previous, call)
-			}
-			policy := promptLayerText(model.Call{Prompt: messages[len(previous.Prompt):]}, model.MessageRoleDeveloper)
-			if i > 0 && enabled == states[i-1] {
-				if strings.Contains(policy, "local_commands") {
-					t.Errorf("%s repeated unchanged command availability", test.role)
-				}
-			} else if strings.Count(policy, "Local go-bash commands include") != 1 ||
-				strings.Contains(policy, "ffmpeg") != enabled || strings.Contains(policy, "ffprobe") != enabled {
-				t.Errorf("%s appended incorrect commands with FFmpeg enabled = %t", test.role, enabled)
-			}
-			previous, window = call, next
-		}
 	}
 }
 
@@ -869,7 +817,7 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	child := language.calls[1]
 	policy := requireDeveloperPrefix(t, child)
 	requirePromptText(t, policy, prompt.Base(prompt.Config{Identity: "Clara", Subagent: true}), "temporary read-only researcher", "<codemode>", "tools.clara__subagent__send")
-	for _, hidden := range []string{"# Delegation", "calendar_create", "tools.pdf_read(", "tools.pwd(", "# Command workflow", "go-bash"} {
+	for _, hidden := range []string{"# Delegation", "calendar_create", "tools.pdf_read(", "tools.pwd(", "# Command workflow"} {
 		if strings.Contains(policy, hidden) {
 			t.Errorf("researcher received ungranted capability %q", hidden)
 		}
@@ -880,7 +828,7 @@ func TestResearcherReceivesFrameworkWithReadOnlyTools(t *testing.T) {
 	if strings.Contains(policy, memoryReviewInstruction) || !promptTool(child, "search") || !promptTool(child, "list") {
 		t.Fatal("researcher lacks read-only memory access or received maintenance instructions")
 	}
-	for _, absent := range []string{"edit", "write", "bash", "message_send", skipReplyToolName, "spawn_agent", "update_goal", faceExpressionToolName, "finish_silently"} {
+	for _, absent := range []string{"edit", "write", "shell", "message_send", skipReplyToolName, "spawn_agent", "update_goal", faceExpressionToolName, "finish_silently"} {
 		if promptTool(child, absent) {
 			t.Errorf("researcher request advertised %s", absent)
 		}
@@ -1206,7 +1154,7 @@ func TestCloudPromptHonorsSubagentToolGrant(t *testing.T) {
 					t.Fatal("missing granted read")
 				}
 			}
-			for _, hidden := range []string{"<knowledge_updates>", "<memory_updates>", "Search with type=page", "tools.search", "# Command workflow", "go-bash", "# File search", "# File edits", "# Delegation", "tools.pwd(", "tools.read_output(", "tools.view(", "calendar_create", "tools.pdf_read(", "tools.copy(", "clara__terminal"} {
+			for _, hidden := range []string{"<knowledge_updates>", "<memory_updates>", "Search with type=page", "tools.search", "# Command workflow", "# File search", "# File edits", "# Delegation", "tools.pwd(", "tools.read_output(", "tools.view(", "calendar_create", "tools.pdf_read(", "tools.copy(", "clara__terminal"} {
 				if strings.Contains(policy, hidden) {
 					t.Errorf("restricted child received %q", hidden)
 				}

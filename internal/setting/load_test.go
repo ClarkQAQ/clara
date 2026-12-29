@@ -270,9 +270,11 @@ parallel=8
 output_bytes=700000
 task_wait_seconds=1200
 task_concurrency=6
-[tools.bash]
+[tools.shell]
 timeout_seconds=1800
 buffer_bytes=2000000
+[tools.timeouts]
+shell=1900
 [tools.web_search]
 query_runes=2000
 results=100
@@ -283,16 +285,51 @@ results=100
 	}
 	c := cfg.Tools
 	if cfg.TUI.InputBytes != 800000 || c.Parallel != 8 || c.OutputBytes != 700000 || c.TaskWaitSeconds != 1200 || c.TaskConcurrency != 6 ||
-		c.Bash.TimeoutSeconds == nil || *c.Bash.TimeoutSeconds != 1800 || c.Bash.BufferBytes != 2000000 || c.WebSearch.QueryRunes != 2000 || c.WebSearch.Results != 100 {
+		c.Shell.TimeoutSeconds == nil || *c.Shell.TimeoutSeconds != 1800 || c.Shell.BufferBytes != 2000000 || c.Timeouts["shell"] != 1900 || c.WebSearch.QueryRunes != 2000 || c.WebSearch.Results != 100 {
 		t.Fatal("local tool settings were not applied")
 	}
 	for _, override := range []string{
-		"tools.exec_command.timeout_seconds=10", "tools.bash.yield_seconds=1",
-		"tools.bash.timeout_seconds=0", "tools.bash.timeout_seconds=86401", "tools.bash.buffer_bytes=-1",
+		"tools.exec_command.timeout_seconds=10", "tools.timeouts.exec_command=10", "tools.shell.yield_seconds=1",
+		"tools.shell.timeout_seconds=0", "tools.shell.timeout_seconds=86401", "tools.shell.buffer_bytes=-1",
 	} {
 		_, err := LoadWith(t.Context(), LoadOptions{Cwd: root, Root: root, Overrides: []string{override}})
 		if err == nil || !strings.Contains(err.Error(), strings.SplitN(override, "=", 2)[0]) {
 			t.Fatalf("expected a configuration error for %s, got %v", override, err)
 		}
+	}
+}
+
+func TestRemovedShellConfiguration(t *testing.T) {
+	for _, tc := range []struct{ key, body string }{
+		{"tools.bash.timeout_seconds", "[tools.bash]\ntimeout_seconds=10\n"},
+		{"tools.timeouts.bash", "[tools.timeouts]\nbash=10\n"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			home, root := t.TempDir(), t.TempDir()
+			t.Setenv("CLARA_CODE_HOME", home)
+			expectError := func(source string, err error) {
+				t.Helper()
+				if err == nil || !strings.Contains(err.Error(), source) || !strings.Contains(err.Error(), "tools.shell") {
+					t.Fatalf("expected migration error for %s, got %v", source, err)
+				}
+			}
+			options := LoadOptions{Cwd: root, Root: root, Overrides: []string{tc.key + "=10"}}
+			_, err := LoadWith(t.Context(), options)
+			expectError("-c", err)
+			options.Overrides = []string{"tools.shell.timeout_seconds=20", "tools.timeouts.shell=30"}
+			project := filepath.Join(root, ".agents", "clara-code.toml")
+			configFile(t, project, tc.body)
+			_, err = LoadWith(t.Context(), options)
+			expectError(project, err)
+			user := filepath.Join(home, "config.toml")
+			configFile(t, user, exampleConfig+tc.body)
+			_, err = LoadWith(t.Context(), options)
+			expectError(user, err)
+			err = editUserConfig(t.Context(), home, func(Config, []byte) ([]byte, error) {
+				t.Fatal("invalid config reached edit callback")
+				return nil, nil
+			})
+			expectError("user config.toml", err)
+		})
 	}
 }

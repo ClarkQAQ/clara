@@ -1437,7 +1437,7 @@ type HostedTerminal struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// One of local, device, ssh.
 	Scheme string `protobuf:"bytes,2,opt,name=scheme,proto3" json:"scheme,omitempty"`
-	// Desktop device ID or SSH alias. Empty for the virtual shell.
+	// Desktop device ID or SSH alias. Empty for a historical local window.
 	Alias  string `protobuf:"bytes,3,opt,name=alias,proto3" json:"alias,omitempty"`
 	Number int32  `protobuf:"varint,4,opt,name=number,proto3" json:"number,omitempty"`
 	Name   string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`

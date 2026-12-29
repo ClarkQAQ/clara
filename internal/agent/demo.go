@@ -155,22 +155,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 	if response := demoCalendar(call.ScriptTools, body, channel, lastToolOutput, toolResults); response != nil {
 		return response, nil
 	}
-	if (body == "EXECUTION_STEPS_TEST" || body == "COMMAND_STREAM_TEST") && !ranTool {
-		command := "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do echo tick $i; sleep 1; done"
-		input, _ := json.Marshal(map[string]string{"command": command})
-		call := model.ToolCallContent{ToolCallID: "demo-stream", ToolName: "bash", Input: string(input)}
-		if body == "EXECUTION_STEPS_TEST" {
-			call = demoScriptCall("demo-steps", `const dir = await tools.list({path: "/"})
-const run = await tools.bash(`+string(input)+`)
-return {exitCode: run.exitCode}`)
-		}
-		return &model.Response{Content: model.ResponseContent{
-			model.TextContent{Text: "Checking the account sandbox"}, call,
-		}, FinishReason: model.FinishReasonToolCalls}, nil
-	}
-	if body == "CODEMODE_TEST" && !ranTool {
-		return demoScript("demo-terminal", `const frame = await tools.clara.terminal.open({command:"echo Clara"})
-return frame.output`), nil
+	if (body == "EXECUTION_STEPS_TEST" || body == "COMMAND_STREAM_TEST" || body == "CODEMODE_TEST") && !ranTool {
+		return demoScript("demo-steps", `const dir = await tools.list({path: "local:///mnt"})
+return {dir, workspace: await tools.pwd({})}`), nil
 	}
 	if body == "SWARM_THREAD_TEST" {
 		var action model.ToolCallContent
@@ -180,7 +167,7 @@ return frame.output`), nil
 		case !toolResults["collect"]:
 			action = demoToolCall("collect", "wait_agent", `{"target":"client","timeout_ms":10000}`)
 		case !toolResults["follow"]:
-			action = demoToolCall("follow", "followup_task", `{"target":"client","message":"TOOL_TEST SLOW_TEST Check the client output."}`)
+			action = demoToolCall("follow", "followup_task", `{"target":"client","message":"TOOL_TEST SLOW_TEST Check that the client file is listed."}`)
 		default:
 			return demoText("Demo delegation completed."), nil
 		}
@@ -195,7 +182,7 @@ return frame.output`), nil
 	if body == "SWARM_TEAM_TEST" && !ranTool {
 		return &model.Response{Content: model.ResponseContent{
 			demoToolCall("backend", "spawn_agent", `{"task_name":"backend","display_name":"Backend","role":"general","message":"SLOW_TEST Review the shared workspace."}`),
-			demoToolCall("backend-message", "send_message", `{"target":"backend","message":"TOOL_TEST Check the command output."}`),
+			demoToolCall("backend-message", "send_message", `{"target":"backend","message":"TOOL_TEST List the workspace files."}`),
 			demoToolCall("frontend", "spawn_agent", `{"task_name":"frontend","display_name":"Frontend","role":"explorer","message":"Inspect the UI files."}`),
 			demoToolCall("integration", "spawn_agent", `{"task_name":"integration","display_name":"Integration","role":"reviewer","message":"Verify the integration."}`),
 		}, FinishReason: model.FinishReasonToolCalls}, nil
@@ -256,14 +243,9 @@ return frame.output`), nil
 		}
 	}
 	if (strings.Contains(body, "TOOL_TEST") || strings.Contains(body, "TIMELINE_LIVE_TEST")) && !ranTool {
-		command := "printf sandbox"
-		if strings.Contains(body, "TIMELINE_LIVE_TEST") {
-			command += `; printf '\n%s\n' '` + strings.Repeat("x", 800) + `'; printf '` + strings.Repeat(`sandbox log line\n`, 24) + `'`
-		}
-		input, _ := json.Marshal(map[string]string{"command": command})
 		return &model.Response{Content: model.ResponseContent{
-			model.TextContent{Text: "Checking the account sandbox"},
-			model.ToolCallContent{ToolCallID: "demo-shell", ToolName: "bash", Input: string(input)},
+			model.TextContent{Text: "Checking workspace files"},
+			demoToolCall("demo-files", "list", `{"path":"local:///mnt"}`),
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
 	if body == "CLARA_REACTION_TEST" && channel == "web" && !toolResults["demo-react"] {
@@ -439,14 +421,14 @@ func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model
 	var call model.ToolCallContent
 	switch {
 	case !results["demo-file-write-first"]:
-		call = model.ToolCallContent{ToolCallID: "demo-file-write-first", ToolName: "bash", Input: `{"command":"printf first > ` + first + `"}`}
+		call = demoToolCall("demo-file-write-first", "write", `{"path":"`+first+`","content":"first"}`)
 	case !results["demo-file-send-first"]:
 		call = demoToolCall("demo-file-send-first", "file_send", `{"path":"`+first+`"}`)
 	case !results["demo-file-write-second"]:
 		if !fileOnly {
 			content = append(content, model.TextContent{Text: "First file " + link})
 		}
-		call = model.ToolCallContent{ToolCallID: "demo-file-write-second", ToolName: "bash", Input: `{"command":"printf second > ` + second + `"}`}
+		call = demoToolCall("demo-file-write-second", "write", `{"path":"`+second+`","content":"second"}`)
 	case !results["demo-file-send-second"]:
 		call = demoToolCall("demo-file-send-second", "file_send", `{"path":"`+second+`"}`)
 	default:

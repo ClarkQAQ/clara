@@ -13,6 +13,7 @@ import (
 	"clara/internal/composer"
 	"clara/internal/device"
 	"clara/internal/secret"
+	"clara/internal/testutil/desktopfixture"
 	"clara/pkg/model"
 )
 
@@ -32,8 +33,8 @@ func TestComposerDeviceModelInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	const a, b = "ABCD-1234_abcd", "EFGH-5678_efgh"
-	connectAgentDesktop(t, s, b)
-	connectAgentDesktop(t, s, a)
+	desktopfixture.Connect(t, s.Devices, "one", b)
+	desktopfixture.Connect(t, s.Devices, "one", a)
 	first, cursor, err := s.Devices.SearchReferences(ctx, "one", "FIXTURE", "", 1)
 	if err != nil || len(first) != 1 || first[0].Kind != "desktop" || first[0].ID != a || cursor == "" {
 		t.Fatalf("first desktop: %v, %v", first, err)
@@ -94,8 +95,10 @@ func TestComposerDeviceModelInputs(t *testing.T) {
 	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	requirePromptText(t, requireDeveloperPrefix(t, capture.calls[0]), renamed)
-	requirePromptText(t, promptLayerText(capture.calls[0], model.MessageRoleUser), "Device fixture to build", "ssh://build/", "device://"+a+"/", personal.ID)
+	if strings.Contains(requireDeveloperPrefix(t, capture.calls[0]), renamed) {
+		t.Fatal("desktop name changed the cached instructions")
+	}
+	requirePromptText(t, promptLayerText(capture.calls[0], model.MessageRoleUser), renamed, "Device fixture to build", "ssh://build/", "device://"+a+"/", personal.ID)
 	if stored := transcript(t, s, chat.ID); !reflect.DeepEqual(stored, []string{"user:" + content.Text(), "assistant:Demo reply: " + content.Text()}) {
 		t.Fatalf("device metadata in transcript: %q", stored)
 	}

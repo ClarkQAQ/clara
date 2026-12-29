@@ -176,7 +176,7 @@ func (p *painter) callRows(t session.ToolActivity, now time.Time, width int, nes
 	if detail != "" || showEmpty {
 		detail = strings.ReplaceAll(clean(detail), "\n", " ")
 		heading = append(heading, span{open, dim})
-		if t.Name == "bash" || t.Name == "exec_command" {
+		if t.Shell() || t.Name == "exec_command" {
 			heading = append(heading, shellSpans(detail)...)
 		} else {
 			heading = append(heading, span{detail, ""})
@@ -300,7 +300,7 @@ func outputPrefix(width int) string {
 func (p *painter) toolOutputRows(t session.ToolActivity, width int) []string {
 	prefix := outputPrefix(width)
 	width -= widthOf(prefix)
-	tail := t.Name == "bash" || t.Name == "exec_command"
+	tail := t.Shell() || t.Name == "exec_command"
 	unseen := t.Omitted > 0 || tail && t.OutputBytes > int64(len(t.Output))
 	output := outputLines(strings.TrimSuffix(t.Output, "\n"), width)
 	var notes []string

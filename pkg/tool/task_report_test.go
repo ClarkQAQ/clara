@@ -153,10 +153,10 @@ func TestTaskMechanicalEvidence(t *testing.T) {
 	}{
 		{"read", "text", "file", true},
 		{"read", "passed", "test", false},
-		{"bash", "Exit 0\nverified", "test", true},
-		{"bash", "Exit 1\nExit 0\n", "test", false},
-		{"bash", "Command timed out. Output may be incomplete.\nExit 0\n", "test", false},
-		{"bash", "Exit 0\n", "format", true},
+		{"shell", "Exit 0\nverified", "test", true},
+		{"shell", "Exit 1\nExit 0\n", "test", false},
+		{"shell", "Command timed out. Output may be incomplete.\nExit 0\n", "test", false},
+		{"shell", "Exit 0\n", "format", true},
 	} {
 		receipt := core.ScriptReceipt{ID: "check", Name: test.tool, Text: test.output}
 		meta := model.WithResponseMetadata(Result{}, core.ScriptMetadata{Complete: true, Calls: []core.ScriptReceipt{receipt}})

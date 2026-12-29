@@ -18,6 +18,17 @@ import (
 
 const maxConfigBytes = 1 << 20
 
+var errLegacyShellConfig = errors.New("tools.bash and tools.timeouts.bash were removed. Use tools.shell and tools.timeouts.shell")
+
+func checkShellKeys(layer map[string]any) error {
+	tools, _ := layer["tools"].(map[string]any)
+	timeouts, _ := tools["timeouts"].(map[string]any)
+	if tools["bash"] != nil || timeouts["bash"] != nil {
+		return errLegacyShellConfig
+	}
+	return nil
+}
+
 type LoadOptions struct {
 	Cwd, Root, Model      string
 	Overrides             []string
@@ -111,6 +122,9 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 		if _, exists := layer["context_bytes"]; exists {
 			return Config{}, fmt.Errorf("configuration %s: context_bytes was removed; use auto_compact_context_percent and model context_window", path)
 		}
+		if err := checkShellKeys(layer); err != nil {
+			return Config{}, fmt.Errorf("configuration %s: %w", path, err)
+		}
 		delete(layer, "disabled_tool_groups")
 		if path == paths[0] {
 			id, _ := layer["model_provider"].(string)
@@ -181,6 +195,9 @@ func loadWith(ctx context.Context, o LoadOptions, home string, initial map[strin
 			if err := toml.Unmarshal([]byte(key+"="+strconv.Quote(strings.Trim(strings.TrimSpace(value), "\"'"))), &layer); err != nil {
 				return Config{}, errors.New("-c: invalid TOML key path")
 			}
+		}
+		if err := checkShellKeys(layer); err != nil {
+			return Config{}, fmt.Errorf("-c %s: %w", key, err)
 		}
 		apply(layer, "command line: "+key)
 	}

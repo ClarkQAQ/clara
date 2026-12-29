@@ -55,7 +55,7 @@ func Open(ctx context.Context, config Config, id string) (*Conversation, error) 
 	if config.Runner != nil {
 		host.commands = tool.NewCommands(config.Runner)
 		host.commands.Context = lifetime
-		host.items = append(host.items, host.commands.Bash())
+		host.items = append(host.items, host.commands.Shell())
 	}
 	if config.Questions {
 		host.items = append(host.items, tool.QuestionTools()...)
@@ -297,7 +297,7 @@ func (h *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	items = append(items, tool.SubagentTools(scope, false)...)
 	var authorize core.ToolAuthorizer
 	if h.commands != nil {
-		items = append(items, h.commands.Bash())
+		items = append(items, h.commands.Shell())
 		authorize = func(ctx context.Context, info modelapi.ToolInfo, _ modelapi.ToolCall) error {
 			if info.Effect == tool.EffectExecute && !tool.InPlanMode(ctx) {
 				return errors.New("this role can run commands only during planning")

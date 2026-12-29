@@ -70,7 +70,7 @@ func TestCodeModeContractAndHandoff(t *testing.T) {
 		{ToolName: "handoff", ToolCallID: "two", Input: `{"text":"fresh target"}`},
 		scriptCall("three", `{"code":"return load('n')"}`),
 	}}
-	engine := NewAgent(language, WithTools(scriptProbe("edit"), scriptProbe("read"), scriptProbe("view"), scriptProbe("write"), scriptProbe("bash"), scriptProbe("lookup")))
+	engine := NewAgent(language, WithTools(scriptProbe("edit"), scriptProbe("read"), scriptProbe("view"), scriptProbe("write"), scriptProbe("shell"), scriptProbe("lookup")))
 	var nested int
 	result, err := engine.Stream(t.Context(), AgentStreamCall{Messages: []Message{NewDeveloperMessage("host policy"), NewUserMessage("private history")}, AuthorizeTool: func(_ context.Context, _ ToolInfo, c ToolCall) error {
 		if c.Name != "lookup" || c.ID != "one/c1" {
@@ -89,7 +89,7 @@ func TestCodeModeContractAndHandoff(t *testing.T) {
 	for _, v := range language.calls[0].Tools {
 		names = append(names, v.GetName())
 	}
-	if !slices.Equal(names, []string{"bash", "codemode", "edit", "handoff", "read", "view", "write"}) {
+	if !slices.Equal(names, []string{"codemode", "edit", "handoff", "read", "shell", "view", "write"}) {
 		t.Fatal(names)
 	}
 	if raw := string(scriptJSON(language.calls[0])); strings.Contains(raw, "lookup") {
@@ -206,6 +206,48 @@ func TestCodeModeFileOperations(t *testing.T) {
 			t.Fatalf("missing file operation %q", name)
 		}
 	}
+}
+
+func TestCodeModeShellHistoryDoesNotReplay(t *testing.T) {
+	var starts atomic.Int32
+	item := model.NewAgentTool("shell", "test", func(context.Context, struct{}, ToolCall) (ToolResponse, error) {
+		starts.Add(1)
+		return model.NewTextResponse("ran"), nil
+	})
+	language := &scriptModel{steps: []ToolCallContent{
+		scriptCall("legacy", `try { await tools.bash({}); return "ran" } catch { return "unavailable" }`),
+	}}
+	engine := NewAgent(language, WithTools(item))
+	if _, err := engine.Stream(t.Context(), AgentStreamCall{Prompt: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	scriptResult(t, language.calls[1].Prompt, "unavailable")
+
+	saved := scriptRun{ID: "previous"}
+	_, err := codemode.Run(t.Context(), codemode.Options{
+		ID: "command", Code: `return await tools.bash({})`, Journal: &saved.Journal,
+		Tools: []codemode.Tool{{Name: "bash", Direct: true}},
+		Call: func(context.Context, string, string, json.RawMessage) (any, error) {
+			return nil, codemode.ErrUncertain
+		},
+	})
+	if !errors.Is(err, codemode.ErrUncertain) || len(saved.Journal.Calls) != 1 {
+		t.Fatalf("failed to prepare legacy journal: %v", err)
+	}
+	resume := func() error {
+		_, err := engine.Stream(t.Context(), AgentStreamCall{Prompt: "resume", CodeMode: &CodeMode{Pending: scriptJSON(saved)}})
+		return err
+	}
+	if err := resume(); !errors.Is(err, ErrScriptInterrupted) || starts.Load() != 0 {
+		t.Fatalf("unknown command: %v, starts %d", err, starts.Load())
+	}
+	key := saved.Journal.Calls[0].ID
+	saved.Receipts = map[string]ScriptReceipt{key: {ID: key, Name: "bash", Text: "Exit 0\n"}}
+	saved.Values = map[string]json.RawMessage{key: json.RawMessage(`{"output":"recorded","exitCode":0}`)}
+	if err := resume(); err != nil || starts.Load() != 0 {
+		t.Fatalf("receipt recovery: %v, starts %d", err, starts.Load())
+	}
+	scriptResult(t, language.calls[len(language.calls)-1].Prompt, "recorded")
 }
 
 func TestCodeModeDoesNotAdvancePastUnknownReceipt(t *testing.T) {
@@ -501,13 +543,13 @@ func TestStepToolSelectionMatchesCodeModeDefinitions(t *testing.T) {
 	}{
 		{"empty", PrepareStepResult{ActiveTools: []string{}}, nil, nil},
 		{"disabled", PrepareStepResult{DisableAllTools: true}, nil, nil},
-		{"reserved", PrepareStepResult{ActiveTools: []string{"codemode", "handoff", "exec_command", "write_stdin"}}, nil, nil},
+		{"reserved", PrepareStepResult{ActiveTools: []string{"codemode", "handoff", "bash", "exec_command", "write_stdin"}}, nil, nil},
 		{"reply only", PrepareStepResult{ActiveTools: []string{"reply"}}, []string{"reply"}, nil},
 		{"restricted", PrepareStepResult{ActiveTools: []string{"lookup"}, DisableHandoff: true}, []string{"codemode"}, []string{"lookup"}},
-		{"replacement", PrepareStepResult{Tools: []AgentTool{scriptProbe("bash"), scriptProbe("grep")}}, []string{"bash", "codemode", "handoff"}, []string{"bash", "grep"}},
+		{"replacement", PrepareStepResult{Tools: []AgentTool{scriptProbe("shell"), scriptProbe("grep")}}, []string{"codemode", "handoff", "shell"}, []string{"grep", "shell"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			items := []AgentTool{nil, scriptProbe("reply"), scriptProbe("lookup"), scriptProbe("codemode"), scriptProbe("exec_command"), scriptProbe("handoff"), scriptProbe("write_stdin")}
+			items := []AgentTool{nil, scriptProbe("reply"), scriptProbe("lookup"), scriptProbe("codemode"), scriptProbe("bash"), scriptProbe("exec_command"), scriptProbe("handoff"), scriptProbe("write_stdin")}
 			m := &scriptModel{}
 			_, err := NewAgent(m, WithTools(items...)).Stream(t.Context(), AgentStreamCall{
 				Prompt: "test", PrepareStep: func(ctx context.Context, _ PrepareStepFunctionOptions) (context.Context, PrepareStepResult, error) {

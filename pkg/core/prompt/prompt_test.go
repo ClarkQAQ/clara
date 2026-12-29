@@ -19,18 +19,18 @@ func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 	const checklist = "update_plan"
 	const goal = "update_goal"
 	items := []core.AgentTool{
-		namedTool(ask), namedTool(instructions), namedTool(skill), namedTool("bash"),
+		namedTool(ask), namedTool(instructions), namedTool(skill), namedTool("shell"),
 		namedTool(checklist), namedTool(goal), namedTool("clara__subagent__spawn"),
 		namedTool("read"), namedTool("edit"),
 	}
 	minimal := prompt.System(prompt.Config{Mode: prompt.Plan})
-	for _, name := range []string{ask, instructions, skill, "bash", codeMode, checklist, goal} {
+	for _, name := range []string{ask, instructions, skill, "shell", codeMode, checklist, goal} {
 		if strings.Contains(minimal, name) {
 			t.Errorf("minimal prompt references %q", name)
 		}
 	}
 	plan := prompt.System(prompt.Config{Mode: prompt.Plan, Tools: items})
-	for _, name := range []string{ask, instructions, skill, "bash", codeMode, "# Command workflow", "# Delegation", "Current mode: plan", "SSH", "SFTP"} {
+	for _, name := range []string{ask, instructions, skill, "shell", codeMode, "# Command workflow", "# Delegation", "Current mode: plan", "SSH", "SFTP"} {
 		if !strings.Contains(plan, name) {
 			t.Errorf("Plan Mode omitted %q", name)
 		}
@@ -175,14 +175,14 @@ func TestCodeModePromptFollowsGrants(t *testing.T) {
 	}{
 		{"empty", nil, []string{"# Persistent execution"}, []string{"<codemode>", "tools.sleep", "tools.request_user_input", "Swarm delegation"}, false},
 		{"async only", []string{"request_user_input_async"}, []string{"tools.request_user_input_async"}, []string{"tools.request_user_input ", "tools.sleep", "# File edits"}, false},
-		{"main", []string{"bash", "read", "edit", "write", "glob", "read_output", "clara__terminal__open", "clara__subagent__spawn", "spawn_agent", "wait_agent", "request_user_input", "request_user_input_async"},
+		{"main", []string{"shell", "read", "edit", "write", "glob", "read_output", "clara__terminal__open", "clara__subagent__spawn", "spawn_agent", "wait_agent", "request_user_input", "request_user_input_async"},
 			[]string{"<codemode>", "Promise.allSettled", "exitCode", "tools.glob", "return await api(\"clara__terminal\")", "tools.clara__subagent__spawn", "Swarm delegation", "tools.request_user_input", "intentional full overwrite"},
 			[]string{"spawn_agent", "wait_agent", "followup_task", "display_name", "task_name", "go test ./...", "tools.grep("}, false},
 		{"services without shell", []string{"mcp__repo__search", "clara__subagent__send", "clara__subagent__answer", "clara__subagent__list"},
 			[]string{"<codemode>", "mcp__repo", "tools.clara__subagent__send", "to:\"main\""},
-			[]string{"mcp__repo__search", "tools.bash", "Command workflow", "clara__terminal", "clara__subagent__spawn", "tools.read", "tools.write"}, true},
-		{"edit only", []string{"edit"}, []string{"# File edits", "oldText", "Batch non-overlapping"}, []string{"Use read", "tools.write", "Use write", "tools.bash"}, true},
-		{"return only", []string{"reply"}, []string{"# Structured result"}, []string{"<codemode>", "clara__terminal", "# Delegation", "Use read", "Use glob", "tools.bash"}, true},
+			[]string{"mcp__repo__search", "tools.shell", "Command workflow", "clara__terminal", "clara__subagent__spawn", "tools.read", "tools.write"}, true},
+		{"edit only", []string{"edit"}, []string{"# File edits", "oldText", "Batch non-overlapping"}, []string{"Use read", "tools.write", "Use write", "tools.shell"}, true},
+		{"return only", []string{"reply"}, []string{"# Structured result"}, []string{"<codemode>", "clara__terminal", "# Delegation", "Use read", "Use glob", "tools.shell"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := prompt.Config{Mode: prompt.Execute, Subagent: tc.child, RuntimeMode: core.Persistent}
@@ -280,7 +280,7 @@ func TestPrepareUsesEffectiveCatalog(t *testing.T) {
 	var request model.Call
 	m := summaryModel{input: &request, response: &model.Response{Content: model.ResponseContent{model.TextContent{Text: "done"}}, FinishReason: model.FinishReasonStop}}
 	engine := core.NewAgent(m, core.WithTools(namedTool("grep"), namedTool("request_user_input")))
-	config := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("bash")}}
+	config := prompt.Config{Mode: prompt.Execute, Tools: []core.AgentTool{namedTool("shell")}}
 	for _, prepare := range []core.PrepareStepFunction{prompt.Prepare(config, nil), prompt.PrepareProviders(config)} {
 		for _, active := range [][]string{{"grep"}, {}} {
 			_, err := engine.Generate(t.Context(), core.AgentCall{Prompt: "find", PrepareStep: prepare, ActiveTools: active})
@@ -293,7 +293,7 @@ func TestPrepareUsesEffectiveCatalog(t *testing.T) {
 					t.Fatalf("expected %q to follow %v in %s", text, active, body)
 				}
 			}
-			if strings.Contains(body, "tools.bash") || strings.Contains(body, "tools.request_user_input") {
+			if strings.Contains(body, "tools.shell") || strings.Contains(body, "tools.request_user_input") {
 				t.Fatalf("inactive tool guidance: %s", body)
 			}
 		}

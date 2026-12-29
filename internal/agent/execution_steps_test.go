@@ -21,7 +21,7 @@ func TestScriptCommandTranscript(t *testing.T) {
 	for _, protocol := range []string{"completions", "responses"} {
 		t.Run(protocol, func(t *testing.T) {
 			ctx := t.Context()
-			s := testService(t)
+			s, _, _ := setupAgentSSHWorkspace(t, nil)
 			var requests atomic.Int32
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				body, err := io.ReadAll(r.Body)
@@ -44,15 +44,15 @@ func TestScriptCommandTranscript(t *testing.T) {
 					names[entry.Name] = true
 					names[entry.Function.Name] = true
 				}
-				if !names["bash"] || !names["codemode"] || names["list"] || names["grep"] || names["clara__terminal__open"] {
+				if !names["shell"] || !names["codemode"] || names["list"] || names["grep"] || names["clara__terminal__open"] {
 					t.Errorf("request %d declared %v", step, names)
 				}
 				if step == 1 {
-					raw, _ := json.Marshal(map[string]string{"code": `await tools.list({path:"/"}); const r=await tools.bash({command:"printf '%s%s' private- transcript"}); return {exitCode:r.exitCode}`})
+					raw, _ := json.Marshal(map[string]string{"code": `await tools.pwd({path:"sftp://fixture/"}); const r=await tools.shell({command:"echo fixture"}); return {exitCode:r.exitCode}`})
 					writeToolStep(w, protocol, step, "codemode", string(raw))
 					return
 				}
-				if strings.Contains(string(body), "private-transcript") || strings.Contains(string(body), "bash_output") || !strings.Contains(string(body), "exitCode") || !strings.Contains(string(body), `exitCode\":0`) {
+				if strings.Contains(string(body), "fixture SSH exec") || strings.Contains(string(body), "shell_output") || !strings.Contains(string(body), "exitCode") || !strings.Contains(string(body), `exitCode\":0`) {
 					t.Errorf("expected the script result alone in request %d: %s", step, body[max(0, len(body)-450):])
 				}
 				writeToolStep(w, protocol, step, "", "")
@@ -87,7 +87,7 @@ func TestScriptCommandTranscript(t *testing.T) {
 				} else if in.ScriptID != root.ScriptID || in.ParentCallID != root.CallID {
 					t.Fatal(in)
 				}
-				if index == 2 && (in.Name != "bash" || out.Detail != "private-transcript" || out.Incomplete) {
+				if index == 2 && (in.Name != "shell" || strings.TrimSpace(out.Detail) != "fixture SSH exec" || out.Incomplete) {
 					t.Fatalf("output %+v", out)
 				}
 			}
@@ -95,7 +95,7 @@ func TestScriptCommandTranscript(t *testing.T) {
 	}
 }
 
-func TestCommandHistoryBytePages(t *testing.T) {
+func TestLegacyCommandHistoryBytePages(t *testing.T) {
 	s := testService(t)
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
@@ -174,7 +174,7 @@ func TestInterruptedCommandOutput(t *testing.T) {
 			if _, err := s.begin(ctx, j); err != nil {
 				t.Fatal(err)
 			}
-			seq, err := s.recordToolCall(ctx, j, model.ToolCallContent{ToolCallID: "one", ToolName: "bash", Input: "{}"})
+			seq, err := s.recordToolCall(ctx, j, model.ToolCallContent{ToolCallID: "one", ToolName: "shell", Input: "{}"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -255,7 +255,7 @@ func TestCommandLivePageToSavedOutput(t *testing.T) {
 		}
 		return seq
 	}
-	one, two := makeCall("bash"), makeCall("bash")
+	one, two := makeCall("shell"), makeCall("shell")
 	write := func(call, offset int64, text string) {
 		if err := s.emitRunning(ctx, j, "tool.output", promptJSON(ToolActivity{Call: call, Offset: offset, Delta: text})); err != nil {
 			t.Fatal(err)
@@ -300,7 +300,7 @@ func TestCommandLivePageToSavedOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		return recordToolResult(ctx, s.DB, tx, j, one, model.ToolResultContent{ToolName: "bash", ClientMetadata: fmt.Sprintf(`{"bash_output":{"ref":%q,"bytes":%d,"exit_code":7}}`, ref, body.Len()), Result: model.ToolResultOutputContentText{Text: "Exit 7\n" + body.String()}})
+		return recordToolResult(ctx, s.DB, tx, j, one, model.ToolResultContent{ToolName: "shell", ClientMetadata: fmt.Sprintf(`{"shell_output":{"ref":%q,"bytes":%d,"exit_code":7}}`, ref, body.Len()), Result: model.ToolResultOutputContentText{Text: "Exit 7\n" + body.String()}})
 	}); err != nil {
 		t.Fatal(err)
 	}

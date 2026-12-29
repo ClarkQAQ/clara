@@ -31,9 +31,7 @@ type Limits struct {
 	TaskConcurrency       int           `json:"task_concurrency,omitzero"`
 	ParallelTools         int           `json:"parallel_tools,omitzero"`
 	OutputBytes           int           `json:"output_bytes,omitzero"`
-	CommandCount          int           `json:"command_count,omitzero"`
 	CommandTimeout        time.Duration `json:"command_timeout,omitzero"`
-	LocalCommandTimeout   time.Duration `json:"local_command_timeout,omitzero"`
 	SSHCommandTimeout     time.Duration `json:"ssh_command_timeout,omitzero"`
 	DesktopCommandTimeout time.Duration `json:"desktop_command_timeout,omitzero"`
 	ImagePixels           int           `json:"image_pixels,omitzero"`
@@ -132,9 +130,7 @@ func (v Values) Limits() Limits {
 		TaskConcurrency:       cmp.Or(l.TaskConcurrency, 500),
 		ParallelTools:         cmp.Or(l.ParallelTools, 5),
 		OutputBytes:           cmp.Or(l.OutputBytes, 512<<10),
-		CommandCount:          cmp.Or(l.CommandCount, 10000),
 		CommandTimeout:        command,
-		LocalCommandTimeout:   cmp.Or(l.LocalCommandTimeout, command),
 		SSHCommandTimeout:     cmp.Or(l.SSHCommandTimeout, command),
 		DesktopCommandTimeout: cmp.Or(l.DesktopCommandTimeout, command),
 		ImagePixels:           cmp.Or(l.ImagePixels, 32000000),

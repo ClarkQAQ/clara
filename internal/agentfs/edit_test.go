@@ -4,46 +4,12 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"sync"
 	"testing"
 
 	"clara/internal/blob"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
 )
-
-func TestScriptChecksTheRevisionItRead(t *testing.T) {
-	ctx := t.Context()
-	store, _ := workspaceStore(t)
-	const name = "/mnt/notes/release.md"
-	space := Namespace{Store: store, Account: "one"}
-	shell := BashFS{Context: ctx, Namespace: space, versions: new(sync.Map)}
-	if err := space.Write(ctx, name, []byte("old"), 0600, true, false); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := shell.ReadFile(name); err != nil {
-		t.Fatal(err)
-	}
-	if err := space.Write(ctx, name, []byte("user"), 0600, false, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := shell.WriteFile(name, []byte("stale script"), 0600); !errors.Is(err, blob.ErrVersionConflict) {
-		t.Fatalf("stale script write returned %v", err)
-	}
-	redirect, err := shell.Create(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := redirect.Close(); !errors.Is(err, blob.ErrVersionConflict) {
-		t.Fatalf("stale shell redirection returned %v", err)
-	}
-	if latest, err := shell.ReadFile(name); err != nil || string(latest) != "user" {
-		t.Fatalf("user update lost: %q, %v", latest, err)
-	}
-	if err := shell.WriteFile(name, []byte("reviewed"), 0600); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func TestWorkspaceEditUsesLatestContent(t *testing.T) {
 	ctx := t.Context()

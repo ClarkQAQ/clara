@@ -31,7 +31,7 @@ When upgrading these libraries, check the static imports in `web/dist/.vite/mani
 | Responsibility | Start here |
 | --- | --- |
 | Process, routes and RPCs | [Cloud entry point](../../cmd/clara-cloud) · [Server](../../internal/server) · [Contracts](../../proto/cloud/v1) |
-| Agent behavior | [Cloud agent](../../internal/agent) · [Shared runtime](../code/core.md) · [Local shell](../../pkg/go-bash/README.md) |
+| Agent behavior | [Cloud agent](../../internal/agent) · [Shared runtime](../code/core.md) · [Remote shell and terminals](../../internal/agent/tools) · [Workspace files](../../internal/agentfs) |
 | Persistence | [Ent schemas](../../ent/cloud/schema) · [Store and transactions](../../internal/store/cloud) · [File storage](storage.md) |
 | React application | [App and routing](../../web/src/app) · [Features](../../web/src/features) · [Design guide](../../DESIGN.md) |
 

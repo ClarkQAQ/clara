@@ -28,12 +28,12 @@ func TestActualExitCodeDrivesActivity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bash := (&Conversation{}).bashTool(workspace)
-	result, err := bash.Run(t.Context(), modelapi.ToolCall{Input: `{"command":"printf 'literal exit_code: 0\\n'; exit 7"}`})
+	shell := (&Conversation{}).shellTool(workspace)
+	result, err := shell.Run(t.Context(), modelapi.ToolCall{Input: `{"command":"printf 'literal exit_code: 0\\n'; exit 7"}`})
 	if err != nil {
 		t.Fatal(err)
 	}
-	tool := session.NewToolActivity(modelapi.ToolCallContent{ToolCallID: "failed", ToolName: "bash"}, time.Now())
+	tool := session.NewToolActivity(modelapi.ToolCallContent{ToolCallID: "failed", ToolName: "shell"}, time.Now())
 	tool = tool.WithResult(modelapi.ToolResultContent{ToolCallID: "failed", Result: modelapi.ToolResultOutputContentError{Error: errors.New(result.Content)}, ClientMetadata: result.Metadata}, time.Now())
 	if tool.Status != "failed" || tool.ExitCode == nil || *tool.ExitCode != 7 || !strings.Contains(tool.Output, "exit_code: 0") {
 		t.Fatalf("activity trusted stdout instead of the process exit status: %+v", tool)

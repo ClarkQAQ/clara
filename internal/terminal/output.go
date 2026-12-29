@@ -14,7 +14,7 @@ func (a *app) chooseOutput() {
 	add := func(turn session.Turn) {
 		for _, cell := range slices.Backward(turn.Cells) {
 			t := cell.Tool
-			if t != nil && (t.Name == "bash" || t.Name == "codemode" && t.OutputKnown) {
+			if t != nil && (t.Shell() || t.Name == "codemode" && t.OutputKnown) {
 				p.items = append(p.items, choice{id: t.Key(), label: outputLabel(*t)})
 				p.outputs = append(p.outputs, *t)
 			}

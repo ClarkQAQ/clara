@@ -73,7 +73,7 @@ func TestToolDetailsKeepTextAndErrorsVerbatim(t *testing.T) {
 
 func TestDisplayToolActivityRecoversRunningAndInterruptedOutput(t *testing.T) {
 	store := New(t.TempDir(), Meta{})
-	a := ToolActivity{Name: "bash", ID: "run:cmd", Status: "running"}
+	a := ToolActivity{Name: "shell", ID: "run:cmd", Status: "running"}
 	body := strings.Repeat("行\n", 9000) + "last"
 	if err := store.AppendCommandOutput(a.ID, 0, body); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestDisplayToolActivityFallsBackToPreviews(t *testing.T) {
 		{Name: "read", Error: "error excerpt", ErrorRef: "missing"},
 		{Name: "codemode", Arguments: `{"code":"cut`},
 		{Name: "codemode", Arguments: "partial", ArgumentsRef: "missing"},
-		{Name: "bash", OutputKnown: true, Output: "tail", OutputBytes: 1024},
+		{Name: "shell", OutputKnown: true, Output: "tail", OutputBytes: 1024},
 	} {
 		full := DisplayToolActivity(store.home, a, true)
 		if !full.OutputIncomplete || full.Arguments != a.Arguments || full.Output != a.Output || full.Error != a.Error {

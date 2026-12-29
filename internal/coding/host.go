@@ -127,7 +127,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	}
 	files := workspace.files()
 	files.ImageOptions = imageOptions(h.Config.Images.Defaults())
-	c.items = append(hostPathTools(files.All()), c.bashTool(workspace),
+	c.items = append(hostPathTools(files.All()), c.shellTool(workspace),
 		toolapi.GetPlan(c.plan), toolapi.UpdatePlan(c.plan))
 	c.items = append(c.items, c.TerminalManager.Tools()...)
 	c.items = append(c.items, c.messageSearch(), c.messageRead(), toolapi.ReadOutput())

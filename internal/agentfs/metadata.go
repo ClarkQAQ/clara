@@ -41,7 +41,7 @@ func entryResult(entry blob.Entry) statResult {
 		Size: entry.Size, Mode: entry.Mode.String(), Modified: entry.Modified, Meta: meta, MetaRevision: entry.MetaRevision}
 }
 
-type accountStat struct {
+type accountTool struct {
 	tool.Tool
 	remote  tool.Tool
 	storage Files
@@ -54,10 +54,10 @@ func (f *fileTools) stat() tool.Tool {
 		definition.Description += " Remote paths return text."
 		definition.OutputSchema = tool.UnionSchema(definition.OutputSchema, tool.TextSchema())
 	}
-	return accountStat{Tool: tool.Func(definition, f.storage.stat), remote: f.Files.Stat(), storage: f.storage}
+	return accountTool{Tool: tool.Func(definition, f.storage.stat), remote: f.Files.Stat(), storage: f.storage}
 }
 
-func (s accountStat) Run(ctx context.Context, call model.ToolCall) (tool.Result, error) {
+func (s accountTool) Run(ctx context.Context, call model.ToolCall) (tool.Result, error) {
 	var in statInput
 	if json.Unmarshal([]byte(call.Input), &in) == nil {
 		if target, err := s.storage.target(corefs.Path(in.Path)); err == nil && target.Scheme != "local" {
@@ -90,12 +90,17 @@ func (f *fileTools) SetMeta() tool.Tool {
 		}))
 }
 
-func (f *fileTools) Mkdir() tool.Tool {
+func (f *fileTools) mkdir() tool.Tool {
 	type input struct {
-		Path    string `json:"path" description:"Account directory path."`
-		Parents bool   `json:"parents,omitempty" description:"Create any missing parent directories."`
+		Path    string `json:"path" description:"Directory path."`
+		Parents bool   `json:"parents,omitempty" description:"Create missing parents and allow an existing directory."`
 	}
-	base := tool.Func(tool.Definition{Name: "mkdir", OutputSchema: tool.ResultSchema[statResult](), Description: "Create a directory in account storage.", Effects: []tool.Effect{tool.EffectWrite}},
+	definition := tool.Definition{Name: "mkdir", OutputSchema: tool.ResultSchema[statResult](), Description: "Create a directory.", Effects: []tool.Effect{tool.EffectWrite}}
+	if f.storage.RemoteAllowed {
+		definition.Description += " Remote paths return text."
+		definition.OutputSchema = tool.UnionSchema(definition.OutputSchema, tool.TextSchema())
+	}
+	base := tool.Func(definition,
 		func(ctx context.Context, in input) (tool.Result, error) {
 			namespace := f.storage.namespace()
 			entry, err := f.storage.localEntry(ctx, in.Path, func(ctx context.Context, name string) (blob.Entry, error) {
@@ -106,7 +111,7 @@ func (f *fileTools) Mkdir() tool.Tool {
 			})
 			return statToolResult(ctx, entry, err)
 		})
-	return f.describePaths(base)
+	return accountTool{Tool: base, remote: f.Files.Mkdir(), storage: f.storage}
 }
 
 func (f Files) localEntry(ctx context.Context, raw string, run func(context.Context, string) (blob.Entry, error)) (blob.Entry, error) {

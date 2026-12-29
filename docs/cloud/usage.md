@@ -51,7 +51,7 @@ When a continued turn stops again, review its latest execution. The WebUI sends 
 
 ## Plan mode
 
-Select **Plan** beside the add button to investigate before editing. New chats start in this mode by default. During planning, the agent can inspect files, run investigative commands locally or on connected hosts and delegate research. Dedicated editing and publication tools are blocked.
+Select **Plan** beside the add button to investigate before editing. New chats start in this mode by default. During planning, the agent can inspect files, run investigative commands on connected computers or SSH hosts and delegate research. Dedicated editing and publication tools are blocked.
 
 1. Review the proposal. If the agent wrote a plain-text plan in its latest reply, use **More → Convert to plan** to turn that entire reply into a proposal without another model request.
 2. Request revisions or approve it. Approval starts implementation and verification, even when you keep Plan mode on for future messages. By default, approval switches the composer out of Plan mode.
@@ -132,7 +132,7 @@ For explicit rules, open **Settings → Personalization → Custom instructions*
 
 ### Creating and finding library files with the agent
 
-The file tools and offline local Bash share paths. Use `which` to check for a command, `mkdir` to make folders, `write` for a complete file and `copy` to transfer it. Clara recognizes OKF documents by location and front matter. Keep the complete YAML or TOML header within the first 32 KiB so search can index its type, name, title, description and tags. Add the body after the closing delimiter.
+Cloud workspaces support file operations without a connected computer. Use `read`, `write` and `edit` for file contents. In Code Mode, use `mkdir` to create a directory, `copy` to duplicate files or directory trees, `move` to rename or relocate them and `remove` to delete them. Clara recognizes OKF documents by location and front matter. Keep the complete YAML or TOML header within the first 32 KiB so search can index its type, name, title, description and tags. Add the body after the closing delimiter.
 
 | Destination | YAML front matter | Result |
 | --- | --- | --- |
@@ -166,7 +166,23 @@ Start the [device connector](../device-agent/README.md) on the computer. Double-
 
 In **Settings → Connections → Local devices**, use the pencil to rename the computer. Names change for both agents and device search. Existing `device://<id>/path` links still work. Disable the device to pause access. To disconnect, quit from the tray or press Ctrl+C in the connector terminal. Pausing and disconnecting preserve model access. Signing out ends both kinds of access.
 
-When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `ssh://<alias>/path` for commands, `sftp://<alias>/path` for file access and `grep` or `glob` to search.
+When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `sftp://<alias>/path` for files. Both `ssh://<alias>/path` and `sftp://<alias>/path` select the same host in `pwd`.
+
+Use `pwd` to select the working directory before calling `shell`. Commands use the selected host’s programs and native paths. Cloud never executes them in its local storage or on the server. For example, on a connected Linux computer with a work folder, the agent can run this Code Mode script.
+
+```js
+await tools.copy({from: "local:///mnt/report.txt", to: "device://ID/work/report.txt"})
+await tools.pwd({path: "device://ID/work"})
+const result = await tools.shell({command: "wc -l report.txt"})
+await tools.pwd({path: "local:///mnt"})
+return result
+```
+
+Replace `ID` with the connected computer’s ID. The source and destination can use different workspace URLs. Give the full destination path. An existing destination requires `overwrite: true`, which replaces an entire directory including entries missing from the source. Cross-host moves publish the copy first. For a Cloud source, Clara reads a fixed revision and checks the full tree again in the removal transaction. A concurrent change leaves the source in place.
+
+For a device or SFTP source, `move` automatically removes verified originals and temporary paths on success. If the source changes or a transfer is interrupted, check the destination and any [reported recovery paths](../device-agent/README.md#recover-a-moved-file) before retrying.
+
+Use the [command limits](limits.md) for the selected host. Retrieve additional output through `read_output` with the saved reference and byte offset. If a device disconnects, check the outcome before repeating a command.
 
 Without a `path`, `glob` and `grep` search the active working directory. Each SFTP search reuses one connection for the entire traversal and closes it when the search finishes or is canceled. To search chat attachments while working on a device, specify `"path":"/files"` or the attachment's exact path.
 
@@ -176,7 +192,7 @@ In the chat picker's **Devices** section, search by SSH alias (terminal icon) or
 
 ### Manage terminal windows
 
-Choose **Terminal** in the chat menu to open the panel below the composer. If the chat has no windows, Clara starts a shell. Select **+** to open another window or **More → New in directory** to choose its working directory. Hiding the panel leaves the shells running.
+Choose **Terminal** in the chat menu to open the panel below the composer. Select a connected computer or enabled SSH host for a new window. Each window stays on its original host when the agent changes directory. Hiding the panel leaves the shells running. Older local windows retain their saved output and can be closed, but cannot accept input or restart.
 
 Windows start with a numbered name such as **Terminal 1** in the interface language. Select a window and choose **More → Rename**, or double-click its name in the desktop list. Clear the name and save to restore the numbered label.
 
@@ -218,20 +234,6 @@ The Agent can use `speech_recognize(path)` on a workspace file or attachment. Cl
 Ask the Agent to read an attachment or workspace file with `document_ocr`. It accepts PDF, Word, PowerPoint, and image files. Use `text_recognition` for text or `rich_layout_recognition` for layout and coordinates. The first request processes the entire file. To continue, use `next_page` as `start_page` with the same file version and purpose during the same run. A page with `finish_reason` set to `length` has incomplete text. [DeepSeek OCR](https://api-docs.deepseek.com/zh-cn/guides/ocr/) accepts up to 100 MiB and 1,000 pages per file, with a 120-second upload deadline and a 180-second total deadline.
 
 With a vision model, `pdf_read` is a separate built-in fallback for PDFs only. It can inspect rendered pages and answer a specific question even when document recognition is off. It incurs model usage charges and no OCR page charge. The Agent can inspect any page again. When the wait interval ends, the Agent can continue waiting for the same task with `wait_agent` or cancel it with `close_agent`.
-
-## Audio and video in local Bash
-
-The [embedded shell](../../pkg/go-bash/README.md#media-commands) includes [local media commands](configuration.md#local-media-commands) by default. Use a workspace or attachment path. Files under `/mnt` persist. Local `/tmp` lasts for one `bash` call or one live virtual shell. On SSH hosts the commands must be installed remotely.
-
-Inspect a recording, save a thumbnail and extract two minutes of audio for transcription.
-
-```sh
-ffprobe -v error -show_streams -show_format -of json recording.mp4
-ffmpeg -v error -ss 1 -i recording.mp4 -frames:v 1 thumbnail.png
-ffmpeg -v error -ss 0 -i recording.mp4 -t 120 -vn -ac 1 -ar 16000 -c:a pcm_s16le part-001.wav
-```
-
-Omit `-t 120` for the full recording. Local processing carries no channel charge. Calling `speech_recognize` on the WAV uses the account's recognition channel and billing rules. The initial [command limits](limits.md) are 30 minutes on local, SSH and desktop hosts and 512 KiB of output per preview. Pass the returned reference and offset to `read_output` for more.
 
 ## Reminders
 

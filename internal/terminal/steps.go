@@ -230,7 +230,7 @@ func (p *painter) sectionSummary(cells []session.Cell) []string {
 			switch t.Name {
 			case "codemode":
 				scripts++
-			case "bash", "exec_command":
+			case "shell", "bash", "exec_command":
 				commands++
 			default:
 				others++

@@ -105,14 +105,14 @@ const reports = await Promise.all(["first", "second"].map(name =>
     schema:{type:"object", properties:{ok:{type:"boolean"}},required:["ok"]}})))
 if (reports.some(v=>!v.result?.ok)) throw Error(JSON.stringify(reports))
 await tools.write({path:"report.md",content:"checked twice\n"})
-await tools.clara.terminal.open({name:"dev",command:"echo started >> audit.txt; export CHECK=done"})
+await tools.copy({from:"report.md",to:"audit.txt"})
 const answers = await tools.request_user_input({questions:[{id:"go",text:"Continue?"}]})
 const roster = await tools.clara.subagent.list({archived:true})
 if (roster.agents.length!==2 || roster.agents.some(x=>!x.archived || !x.conversation)) throw Error(JSON.stringify(roster))
 const first = await tools.clara.subagent.answer({name:"first"})
 if (!first.result) throw Error(JSON.stringify(first))
-const frame=await tools.clara.terminal.send({window:"dev",keys:["echo $CHECK","Enter"]})
-return [answers[0].answer,frame.output,await tools.read({path:"audit.txt"})]`
+await tools.move({from:"audit.txt",to:"done.txt"})
+return [answers[0].answer,await tools.read({path:"done.txt"})]`
 	ctx := t.Context()
 	chat := ordinaryTest(t, s)
 	var children, parents atomic.Int32
@@ -123,16 +123,14 @@ return [answers[0].answer,frame.output,await tools.read({path:"audit.txt"})]`
 			return residentPartsStream(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: fmt.Sprintf("reply-%d", child), ToolCallName: "reply", ToolCallInput: `{"ok":true}`}, finish), nil
 		}
 		if parents.Add(1) == 1 {
-			if len(c.Tools) != 6 {
-				return nil, fmt.Errorf("direct tools: %d", len(c.Tools))
-			}
+			checkDirectTools(t, c, "codemode", "edit", "handoff", "read", "shell", "write")
 			return residentPartsStream(model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "reports", ToolCallName: "codemode", ToolCallInput: script}, finish), nil
 		}
 		for _, m := range slices.Backward(c.Prompt) {
 			for _, p := range m.Content {
 				if r, ok := model.AsMessagePart[model.ToolResultPart](p); ok {
 					body, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](r.Output)
-					if !ok || !strings.Contains(body.Text, "proceed") || !strings.Contains(body.Text, "done") || strings.Count(body.Text, "started") != 1 {
+					if !ok || !strings.Contains(body.Text, "proceed") || strings.Count(body.Text, "checked twice") != 1 {
 						return nil, fmt.Errorf("unexpected resumed output: %+v", r.Output)
 					}
 					return residentTextStream("complete"), nil
@@ -188,7 +186,7 @@ return [answers[0].answer,frame.output,await tools.read({path:"audit.txt"})]`
 		}
 		count[a.Name]++
 	}
-	for name, n := range map[string]int{"clara__subagent__spawn": 2, "write": 1, "clara__terminal__open": 1, "clara__terminal__send": 1} {
+	for name, n := range map[string]int{"clara__subagent__spawn": 2, "write": 1, "copy": 1, "move": 1} {
 		if count[name] != n {
 			t.Errorf("tool counts %+v", count)
 		}

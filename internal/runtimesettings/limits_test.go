@@ -11,7 +11,7 @@ import (
 func TestLimitSettings(t *testing.T) {
 	v := Defaults()
 	l := v.Limits()
-	if l.PDFBytes != 128<<20 || l.TextBytes != 128<<20 || l.AnswerBytes != 32<<10 || l.MessageBytes != 512<<10 || l.ToolTimeout != 10*time.Minute || l.LocalCommandTimeout != 30*time.Minute || l.OutputBytes != 512<<10 {
+	if l.PDFBytes != 128<<20 || l.TextBytes != 128<<20 || l.AnswerBytes != 32<<10 || l.MessageBytes != 512<<10 || l.ToolTimeout != 10*time.Minute || l.SSHCommandTimeout != 30*time.Minute || l.OutputBytes != 512<<10 {
 		t.Fatalf("initial limits: %+v", l)
 	}
 	defaults := l.Entries()
@@ -52,7 +52,7 @@ func TestLimitSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	l = v.Limits()
-	if l.PDFBytes != 64<<20 || l.TextBytes != 32<<20 || l.ImageBytes != 16<<20 || l.DesktopCommandTimeout != 41*time.Minute || l.LocalCommandTimeout != 41*time.Minute || l.SSHCommandTimeout != time.Hour {
+	if l.PDFBytes != 64<<20 || l.TextBytes != 32<<20 || l.ImageBytes != 16<<20 || l.DesktopCommandTimeout != 41*time.Minute || l.SSHCommandTimeout != time.Hour {
 		t.Fatalf("inheritance: %+v", l)
 	}
 	if err := v.Overrides.Apply(map[string]int64{"pdf_bytes": 0, "ssh_command_timeout": 0}); err != nil || v.Limits().PDFBytes != 32<<20 || v.Limits().SSHCommandTimeout != 41*time.Minute {

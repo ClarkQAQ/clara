@@ -12,7 +12,7 @@ Inspect attachments at their exact paths.{{if index .Tools "view"}} Use `view` f
 Search finds metadata. Reuse filters with next_cursor.{{if .Personalized}} Load skills only from the catalog or type="skill" results.{{end}}
 {{- end}}
 {{- if .Remote}}
-Use listed device IDs and homes, including Windows drives.{{if .SSH}} Use sftp://DEVICE/path with a listed SSH alias.{{end}} Verify uncertain outcomes before retrying.
+Use listed device IDs and homes, including Windows drives.{{if .SSH}} Use sftp://DEVICE/path with a listed SSH alias.{{end}}{{if or (index .Tools "shell") (index .Tools "clara__terminal__open")}} Commands and terminals require a listed remote host. With no remote hosts, use file tools on local paths.{{end}} Verify uncertain outcomes before retrying.
 {{- end}}
 {{end}}
 
@@ -26,11 +26,7 @@ Use OKF YAML frontmatter with a title matching the filename stem. Skills use <sk
 {{- if and .Remote (index .Tools "copy")}} For remote attachments, `return await tools.copy({"from":"device://ID/path/result.txt","to":"local:///outputs/result.txt"})` then use local:///outputs/result.txt in {{if .Resident}}message_send attachments{{else}}file_send{{end}}.{{end}}{{end}}
 {{end}}
 
-{{define "workspace-shell"}}
-go-bash in the {{if .ProjectWorkspace}}project{{else}}account{{end}} workspace{{if .HasDevices}}, or the native shell of a connected device{{end}}
-{{end}}
-
 {{define "tool-workflow"}}
-{{if and (index .Tools "read_output") (not (index .Tools "bash"))}}Continue saved output via `return await tools.read_output({ref, offset})` with the byte offset. Do not replay effects to recover output.{{end}}
+{{if and (index .Tools "read_output") (not (index .Tools "shell"))}}Continue saved output via `return await tools.read_output({ref, offset})` with the byte offset. Do not replay effects to recover output.{{end}}
 {{if index .Tools "pwd"}}Use `return await tools.pwd({})` to inspect cwd. Pass path to change it{{if .Remote}} (device://ID/path{{if .SSH}}, sftp://DEVICE/path{{end}}, or local:///mnt){{end}}.{{end}}
 {{end}}

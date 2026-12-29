@@ -18,7 +18,7 @@ func TestSharedScriptResultSchemas(t *testing.T) {
 	files := tool.NewFiles(storage)
 	items := append(files.All(), tool.NewDocuments(storage).All()...)
 	web := tool.NewSearch(nil)
-	items = append(items, tool.Bash(nil), tool.ReadOutput(), tool.ReadSkill(storage, nil), web.WebSearch(), web.Fetch())
+	items = append(items, tool.Shell(nil), tool.ReadOutput(), tool.ReadSkill(storage, nil), web.WebSearch(), web.Fetch())
 	block := map[string]any{"type": "image", "data": "AA==", "mimeType": "image/png", "note": "example.png"}
 	for _, item := range items {
 		info := item.Info()
@@ -38,7 +38,7 @@ func TestSharedScriptResultSchemas(t *testing.T) {
 			}
 		case "view":
 			results = []any{block}
-		case "bash":
+		case "shell":
 			results = []any{
 				map[string]any{"output": "data", "exitCode": 0.0, "truncated": false},
 				map[string]any{"output": "partial", "exitCode": 1.0, "truncated": true, "fullOutputPath": "ref"},

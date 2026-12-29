@@ -25,7 +25,7 @@ func ObservedChecks(messages []model.Message) []TaskObservation {
 	for _, msg := range core.NestedMessages(messages) {
 		for _, part := range msg.Content {
 			if call, ok := model.AsMessagePart[model.ToolCallPart](part); ok {
-				if msg.Role == model.MessageRoleAssistant && !call.ProviderExecuted && (call.ToolName == "read" || call.ToolName == "bash") {
+				if msg.Role == model.MessageRoleAssistant && !call.ProviderExecuted && (call.ToolName == "read" || call.ToolName == "shell") {
 					calls[call.ToolCallID] = call
 				}
 				continue

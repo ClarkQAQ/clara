@@ -132,7 +132,7 @@ default_timeout_seconds = 0 # 0 retains each tool's native call timeout
 # Overrides apply to named tools, including MCP tool names.
 grep = 30
 
-[tools.bash]
+[tools.shell]
 # timeout_seconds = 120 # Command deadline in seconds (1-86400). Omit for only the tool deadline.
 # buffer_bytes = 1048576 # Process output retained after polling. Unread output is preserved.
 

@@ -124,7 +124,7 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 	if has["read_skill"] {
 		stable = append(stable, "skills")
 	}
-	if has["bash"] {
+	if has["shell"] {
 		stable = append(stable, "commands")
 	}
 	if has["clara__terminal__open"] {
@@ -162,7 +162,7 @@ func sections(config Config, has map[string]bool) (stable, workflow []string) {
 		}
 		return stable, append(workflow, "plan")
 	}
-	if (has["read"] || has["bash"]) && (!config.Subagent || has["edit"]) {
+	if (has["read"] || has["shell"]) && (!config.Subagent || has["edit"]) {
 		workflow = append(workflow, "coding")
 	}
 	if has["edit"] || has["write"] {

@@ -20,7 +20,7 @@ type terminalDefinition struct {
 }
 
 var terminalDefinitions = []terminalDefinition{
-	{"open", "Open an interactive shell window in this session. Optionally type command and Enter. Waits for quiet by default (10 seconds). Use bash for one-shot commands.", "", "name cwd command wait timeout match ignoreCase", EffectExecute},
+	{"open", "Open an interactive shell window in this session. Optionally type command and Enter. Waits for quiet by default (10 seconds). Use shell for one-shot commands.", "", "name cwd command wait timeout match ignoreCase", EffectExecute},
 	{"send", "Type into a window. Each key is text or a tmux key such as Enter, C-c, C-d, Escape, Tab, BSpace, Up, M-x or F1. Waits for quiet by default (5 seconds).", "window keys", "wait timeout match ignoreCase", EffectExecute},
 	{"read", "Read output since this session's agents last read it. No wait by default. A wait defaults to 10 seconds. If skipped is positive, read again at offset to recover the complete range without moving the cursor.", "window", "wait timeout match ignoreCase offset", EffectRead},
 	{"capture", "Return the visible screen as text with optional preceding lines. Does not advance the read cursor.", "window", "scrollback", EffectRead},

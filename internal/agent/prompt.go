@@ -40,6 +40,10 @@ func (r agentRole) subagent() bool {
 	return r == researcherRole || r == pdfRole || r == generalRole || r == verifierRole || r == "explorer" || r == "reviewer"
 }
 
+func (r agentRole) canSelectWorkspace(plan bool) bool {
+	return !r.subagent() || r == generalRole || r == verifierRole || plan
+}
+
 type requestPrompt struct {
 	rewrite                  *contextRewrite
 	projectMedia             func([]model.Message) ([]model.Message, error)
@@ -191,9 +195,10 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 	if !j.temporary {
 		roots = append(roots, "local://"+agentfs.MemoryPath)
 	}
-	remote := has.workspace() && (!role.subagent() || role == generalRole || role == verifierRole || mode == prompt.Plan) && j.remoteWorkspaceAllowed()
+	// Tool definitions and policy follow grants. Only the environment changes when hosts connect.
+	remote := has.workspace() && role.canSelectWorkspace(j.inPlanMode()) && j.remoteWorkspaceAllowed()
 	ssh := remote && s.Devices.SSHEnabled()
-	hasSSH := false
+	localRoots := len(roots)
 	if ssh {
 		aliases, err := s.Devices.EnabledAliases(ctx, j.account)
 		if err != nil {
@@ -202,9 +207,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		for _, alias := range aliases {
 			roots = append(roots, "sftp://"+alias+"/")
 		}
-		hasSSH = len(aliases) > 0
 	}
-	hasDevices := hasSSH
 	if remote {
 		desktops, err := s.Devices.Desktops(ctx, j.account)
 		if err != nil {
@@ -215,34 +218,19 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 			if !d.Enabled || !d.Online {
 				continue
 			}
-			hasDevices = true
 			target := agentfs.Target{Scheme: "device", Alias: d.ID, Path: "/"}
 			roots = append(roots, target.String())
 			target.Path = d.Home
 			description := fmt.Sprintf("Device %q (%s, %s) home %s", d.Name, d.Platform, d.Shell, target.String())
-			fragment := liveFragment(developerPolicy("connected_device", description))
-			fragment.Scope = d.ID
-			fragments = append(fragments, fragment)
+			fragments = append(fragments, liveFragment(requestContext("connected_device", "clara-cloud", d.ID, description)))
 		}
-		if hasDevices {
+		if len(roots) > localRoots {
 			access += "_and_authorized_devices"
 		}
 	}
 	var shell string
-	if has["bash"] {
-		// Journal command availability separately so tool definitions stay stable.
-		commands, err := prompts.Render("local-commands", s.FFmpegEnabled)
-		if err != nil {
-			return requestPrompt{}, err
-		}
-		fragments = append(fragments, developerPolicy("local_commands", commands))
-		shell, err = prompts.Render("workspace-shell", struct {
-			ProjectWorkspace bool
-			HasDevices       bool
-		}{ProjectWorkspace: restricted, HasDevices: hasDevices})
-		if err != nil {
-			return requestPrompt{}, err
-		}
+	if has["shell"] {
+		shell = "Native shell of the selected remote host. Cloud local paths support file tools only."
 	}
 	if !ssh && agentfs.IsSSHWorkspace(cwd) {
 		// Keep the real cwd for tool resolution until an explicit directory change.
@@ -259,7 +247,7 @@ func (s *Service) modelPrompt(ctx context.Context, j job, role agentRole, cwd st
 		}
 		fragments = append(fragments, developerPolicy("calendar_instructions", policy))
 	}
-	result, err := assemblePrompt(j, role, mode, has, tools, fragments, hasDevices, hasSSH)
+	result, err := assemblePrompt(j, role, mode, has, tools, fragments, remote, ssh)
 	if err != nil {
 		return requestPrompt{}, err
 	}
@@ -335,7 +323,7 @@ func newPromptToolSet(tools []tool.Tool) promptToolSet {
 
 func (has promptToolSet) workspace() bool {
 	return has["read"] || has[imageViewToolName] || has["write"] || has["edit"] || has["list"] || has["stat"] ||
-		has["bash"] || has["pwd"] || has["clara__terminal__open"]
+		has["shell"] || has["pwd"] || has["clara__terminal__open"]
 }
 
 func assemblePrompt(j job, role agentRole, mode prompt.Mode, has promptToolSet, tools []tool.Tool, fragments []prompt.Fragment, remote, ssh bool) (requestPrompt, error) {

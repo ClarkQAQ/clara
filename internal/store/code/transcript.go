@@ -303,7 +303,8 @@ func ToolOutput(result model.ToolResultContent) Cell {
 			}
 		}
 	}
-	if result.ToolName == "bash" || result.ToolName == "exec_command" || result.ToolName == "write_stdin" || result.ToolName == "edit" || result.ToolName == "write" || result.ToolName == "remove" || result.ToolName == "move" || result.ToolName == "copy" {
+	switch result.ToolName {
+	case "shell", "bash", "exec_command", "write_stdin", "edit", "write", "remove", "mkdir", "move", "copy":
 		if text, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Result); ok {
 			lines := strings.SplitN(excerpt(strings.TrimSpace(text.Text), 1200), "\n", 9)
 			if len(lines) == 9 {
@@ -370,7 +371,7 @@ func (t *Turn) finishTools(status string, at time.Time) {
 		}
 		activity := *cell.Tool
 		activity.Status = status
-		activity.OutputIncomplete = activity.Name == "bash"
+		activity.OutputIncomplete = activity.Shell()
 		activity.Finished = at
 		activity.DurationMS = max(0, at.Sub(activity.Started).Milliseconds())
 		if activity.Error == "" {

@@ -42,7 +42,7 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 			var planningTools []model.Tool
 			m := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 				body := contextText(call.Prompt)
-				hasShell := slices.ContainsFunc(call.Tools, func(item model.Tool) bool { return item.GetName() == "bash" })
+				hasShell := slices.ContainsFunc(call.Tools, func(item model.Tool) bool { return item.GetName() == "shell" })
 				var output string
 				if outputs := taskToolOutputs(call.Prompt); len(outputs) > 0 {
 					output = outputs[len(outputs)-1]
@@ -60,7 +60,7 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 						!strings.Contains(body, "SSH") || strings.Contains(body, "<proposed_plan>") {
 						t.Error("child did not receive the planning role and command policy")
 					}
-					return toolReply("bash", map[string]string{"command": "printf plan-diagnostic"}, 2), nil
+					return toolReply("shell", map[string]string{"command": "printf plan-diagnostic"}, 2), nil
 				case 3:
 					if !strings.Contains(output, "plan-diagnostic") || !strings.Contains(output, "Exit 0") {
 						t.Errorf("child command failed: %s", output)
@@ -87,11 +87,11 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 					} else {
 						checkReadOnlyCatalog(t, call)
 					}
-					return toolReply("bash", map[string]string{"command": "printf execution-diagnostic"}, 6), nil
+					return toolReply("shell", map[string]string{"command": "printf execution-diagnostic"}, 6), nil
 				case 7:
 					expected := "execution-diagnostic"
 					if role != "general" {
-						expected = "tool not found: bash"
+						expected = "tool not found: shell"
 					}
 					if !strings.Contains(output, expected) {
 						t.Errorf("execution follow-up did not restore the role's default permissions: %s", output)
@@ -125,7 +125,7 @@ func checkReadOnlyCatalog(t *testing.T, call model.Call) {
 	for _, items := range [][]model.Tool{call.Tools, call.ScriptTools} {
 		for _, item := range items {
 			switch item.GetName() {
-			case "bash", "edit", "write", "clara__terminal__open", "clara__terminal__send", "clara__terminal__close":
+			case "shell", "edit", "write", "clara__terminal__open", "clara__terminal__send", "clara__terminal__close":
 				t.Errorf("read-only request exposed %q", item.GetName())
 			}
 		}

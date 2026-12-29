@@ -8,6 +8,7 @@ func TestDesktopWorkspacePaths(t *testing.T) {
 		{"../notes.txt", "device://laptop/d:/Users/One%20User/notes.txt", "device://laptop/d:"},
 		{"device://laptop/D:/", "device://laptop/D:", "device://laptop/D:"},
 		{"device://other/home/user", "device://other/home/user", "device://other/"},
+		{"ssh://laptop/d:/notes.txt", "sftp://laptop/d:/notes.txt", "sftp://laptop/"},
 		{"sftp://laptop/d:/notes.txt", "sftp://laptop/d:/notes.txt", "sftp://laptop/"},
 	} {
 		t.Run(tc.input, func(t *testing.T) {

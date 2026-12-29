@@ -23,6 +23,7 @@ import (
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/submission"
 	"clara/ent/cloud/turninput"
+	agenttools "clara/internal/agent/tools"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
@@ -847,69 +848,6 @@ func (s *Service) deliverRunInput(ctx context.Context, tx *ent.Tx, j job, row pe
 	return tx.Submission.Update().Where(submission.KeyEQ(row.ID)).SetStatus(submission.StatusDelivered).Exec(ctx)
 }
 
-func (s *Service) runWorkspaceFiles(j job, cwd func() string) agentfs.Files {
-	return agentfs.Files{
-		Store: s.Blobs, Devices: s.Devices, Account: j.account, LocalRoot: workspaceRoot(j.project), CwdSource: cwd,
-		RemoteAllowed: j.remoteWorkspaceAllowed(), PlainMountPaths: j.kind == "ordinary",
-		WorkspaceOptions: s.workspaceOptions(j),
-	}
-}
-
-func (s *Service) shellWorkspace(j job, initial string, persist bool) (agentfs.Files, []tool.Tool) {
-	var workspace atomic.Value
-	root := workspaceRoot(j.project)
-	workspace.Store(agentfs.WorkspaceCwd(initial, root))
-	cwd := func() string { return workspace.Load().(string) }
-	files := s.runWorkspaceFiles(j, cwd)
-	namespace := agentfs.Namespace{Store: s.Blobs, Account: j.account, Root: root, WorkspaceOptions: files.WorkspaceOptions}
-	return files, []tool.Tool{
-		agentfs.BashTool(namespace, s.Devices, cwd, agentfs.CommandOptions{Remote: files.RemoteAllowed, FFmpegEnabled: s.FFmpegEnabled}),
-		s.workspaceTool(j, cwd, func(value string) { workspace.Store(value) }, persist),
-	}
-}
-
-func (s *Service) assembleTools(j job, checkpoints ...*checkpoint) ([]tool.Tool, func() string) {
-	files, shell := s.shellWorkspace(j, j.cwd, j.tick == nil)
-	cwd := files.CwdSource
-	tools := files.Tools().All()
-	tools = append(tools, tool.ReadOutput(), s.listStorageTrashTool(j), s.restoreStorageTrashTool(j))
-	tools = append(tools, shell...)
-	tools = append(tools, s.searchTool(j.account, j.conversation), s.listModelsTool(j.account))
-	if !j.temporary {
-		tools = append(tools, s.conversationSearchTool(j.account, j.conversation))
-	}
-	if j.kind == "clara" {
-		tools = append(tools, s.Clara.messagingTools(j, cwd)...)
-		tools = append(tools, s.faceExpressionTool(j))
-		if j.tick == nil {
-			tools = append(tools, skipReplyTool())
-		}
-	} else {
-		tools = append(tools, s.sendFileTool(j, cwd))
-	}
-	tools = j.appendRecognitionTools(tools, files)
-	var plan tool.PlanStore = persistentPlan{s: s, j: j}
-	if j.tick != nil {
-		plan = &tool.MemoryPlan{}
-	}
-	updatePlan := tool.UpdatePlan(plan)
-	if j.planID != "" {
-		updatePlan = tool.UpdateTrackedPlan(func(ctx context.Context, update tool.PlanUpdate) error {
-			if len(checkpoints) == 0 {
-				return ErrInvalid
-			}
-			return s.updateTrackedPlan(ctx, j, checkpoints[0], update)
-		})
-	}
-	tools = append(tools, tool.GetPlan(plan), updatePlan)
-	if s.Calendar != nil {
-		tools = append(tools, s.calendarReadTools(j.account)...)
-		tools = append(tools, s.calendarWriteTools(j)...)
-	}
-	tools = append(tools, j.web...)
-	return tools, cwd
-}
-
 func (s *Service) stream(ctx context.Context, j job, state *checkpoint, language model.LanguageModel) error {
 	return s.streamConversation(ctx, j, state, language, codingRole)
 }
@@ -920,23 +858,6 @@ func (s *Service) streamConversation(ctx context.Context, j job, state *checkpoi
 		return err
 	}
 	return s.streamModel(ctx, j, state, language, tools, cwd, role)
-}
-
-func appendRunTools(j job, tools []tool.Tool, language model.LanguageModel, views *imageViewSession, editor *contextEditor, tasks *tool.TaskScope) []tool.Tool {
-	if j.kind == "ordinary" {
-		tools = append(tools, tool.QuestionTools()...)
-	}
-	if views.limits.supported {
-		tools = append(tools, views.pdfReadTool(tasks))
-	}
-	tools = append(tools, editor.tools(language)...)
-	closeAgent := tool.CloseAgent(tasks)
-	if j.researchCleanup != nil {
-		closeAgent = j.researchCleanup.closeAgent(tasks)
-	}
-	tools = append(tools, tool.SubagentTools(tasks, true)...)
-	return append(tools, tool.SpawnAgent(tasks), tool.RunTask(tasks), tool.SendMessage(tasks), tool.FollowupTask(tasks),
-		tool.WaitAgent(tasks), tool.ListAgents(tasks), closeAgent, tool.InterruptAgent(tasks))
 }
 
 func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, language model.LanguageModel, tools []tool.Tool, cwd func() string, role agentRole) error {
@@ -1068,9 +989,9 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 				}
 				childCwd = target.String()
 			}
-			if j.inPlanMode() || childRole == generalRole || childRole == verifierRole {
-				childWorkspace, taskTools = s.shellWorkspace(j, childCwd, false)
-				taskTools = append(taskTools, terminals.Tools()...)
+			if childRole.canSelectWorkspace(j.inPlanMode()) {
+				childWorkspace, taskTools = s.workspaceTools(j, childCwd, false)
+				taskTools = append(taskTools, agenttools.ChildTerminals(terminals, childWorkspace)...)
 			} else {
 				if spec.Location == nil {
 					childCwd = agentfs.DefaultCwd
@@ -1079,8 +1000,6 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 					CwdSource: func() string { return childCwd }, WorkspaceOptions: s.workspaceOptions(j)}
 			}
 			if childRole == generalRole && !j.inPlanMode() {
-				childJob := j
-				childJob.turn = j.turn + "/" + id.New("child")
 				taskTools = append(taskTools, childWorkspace.Tools().All()...)
 			} else if childRole != pdfRole || j.inPlanMode() {
 				files := childWorkspace.Tools()

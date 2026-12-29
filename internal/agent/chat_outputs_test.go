@@ -3,7 +3,6 @@ package agent
 import (
 	"errors"
 	"io/fs"
-	"strings"
 	"testing"
 
 	"clara/ent/cloud/accountpreference"
@@ -50,10 +49,9 @@ func TestProjectChatOutputs(t *testing.T) {
 	copyNode, err := n.Stat(ctx, "/outputs/notes.txt")
 	check(err)
 	check(s.Blobs.Write(ctx, "one", "/inbox/notes.txt", []byte("original"), 0600, false, false))
-	shell := agentfs.BashTool(n, nil, cwd, agentfs.CommandOptions{})
-	result, err := shell.Run(ctx, model.ToolCall{Input: `{"command":"echo report > /outputs/report.txt"}`})
+	result, err := tools.Write().Run(ctx, model.ToolCall{Input: `{"path":"local:///outputs/report.txt","content":"report\n"}`})
 	check(err)
-	if !strings.HasPrefix(result.Content, "Exit 0") {
+	if result.IsError {
 		t.Fatal(result.Content)
 	}
 	staged, err := n.Stat(ctx, "/outputs/report.txt")

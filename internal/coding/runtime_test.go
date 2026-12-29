@@ -39,7 +39,7 @@ func TestPersistentParallelRevision(t *testing.T) {
 				for _, item := range call.Tools {
 					direct = append(direct, item.GetName())
 				}
-				if strings.Join(direct, ",") != "bash,codemode,read,view" {
+				if strings.Join(direct, ",") != "codemode,read,shell,view" {
 					t.Errorf("unexpected verifier tools: %v", direct)
 				}
 				hasReport := false

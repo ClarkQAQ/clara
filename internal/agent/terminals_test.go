@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -102,10 +103,51 @@ func TestHostedTerminalLifecycle(t *testing.T) {
 					t.Fatal(err)
 				}
 				out, err := s.TerminalAction(ctx, "one", chat.ID, "browser", []byte(`{"op":"list"}`))
-				if err != nil || string(out) != `{"windows":[]}` {
+				if err != nil || string(out) != `{"cwd":"local:///mnt","windows":[]}` {
 					t.Fatalf("archived terminal restored: %s %v", out, err)
 				}
 			}
 		})
+	}
+}
+
+func TestLegacyLocalTerminalIsReadOnly(t *testing.T) {
+	s := testService(t)
+	ctx := t.Context()
+	chat := ordinaryTest(t, s)
+	const history = "old command output"
+	state, err := json.Marshal(map[string]any{"Windows": map[string]any{"legacy": map[string]any{
+		"terminal": "legacy", "cols": 80, "rows": 24, "window": 1, "name": "previous", "cwd": "local:///mnt", "running": true, "status": "running", "size": len(history), "History": []byte(history), "Shell": map[string]any{"Busy": true, "Script": "touch replayed"},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.DB.TerminalSession.Create().SetID(chat.ID).SetConversationID(chat.ID).SetState(state).ExecX(ctx)
+	action := func(input string) (json.RawMessage, error) {
+		return s.TerminalAction(ctx, "one", chat.ID, "browser", []byte(input))
+	}
+	for _, input := range []string{`{"op":"open","command":"touch created"}`, `{"op":"send","window":1,"keys":["touch sent","Enter"]}`} {
+		if _, err := action(input); err == nil {
+			t.Fatalf("accepted local terminal input: %s", input)
+		}
+	}
+	read := func() {
+		t.Helper()
+		result, err := action(`{"op":"read","window":1,"offset":0}`)
+		if err != nil || !strings.Contains(string(result), history) || !strings.Contains(string(result), `"running":false`) {
+			t.Fatalf("saved output: %s, %v", result, err)
+		}
+	}
+	read()
+	if _, err := action(`{"op":"restart","window":1}`); err == nil {
+		t.Fatal("restarted local terminal")
+	}
+	s.closeTerminals()
+	read()
+	if _, err := action(`{"op":"close","window":1}`); err != nil {
+		t.Fatal(err)
+	}
+	if windows, err := action(`{"op":"list"}`); err != nil || string(windows) != `{"cwd":"local:///mnt","windows":[]}` {
+		t.Fatalf("terminal list: %s, %v", windows, err)
 	}
 }

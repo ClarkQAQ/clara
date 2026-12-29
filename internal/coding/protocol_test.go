@@ -110,7 +110,7 @@ func TestReviewChangesAreReadOnlyAndCoverWorktree(t *testing.T) {
 		}
 		for _, tool := range call.Tools {
 			switch tool.GetName() {
-			case "bash", "edit", "write":
+			case "shell", "edit", "write":
 				return nil, fmt.Errorf("review exposed %s", tool.GetName())
 			}
 		}

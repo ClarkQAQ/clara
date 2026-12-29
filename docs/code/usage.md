@@ -205,7 +205,7 @@ Search includes ignored files and nested worktrees. Recursive walks skip `.git` 
 
 ## Background commands
 
-Use `bash` for a command that should finish before the agent continues. For interactive work the agent can open a [shared terminal](terminals.md) in [Code Mode](../../pkg/codemode/README.md). You and the agent can use the same shell, including its working directory, exported variables and running programs.
+Use `shell` for a command that should finish before the agent continues. For interactive work the agent can open a [shared terminal](terminals.md) in [Code Mode](../../pkg/codemode/README.md). You and the agent can use the same shell, including its working directory, exported variables and running programs.
 
 | Command | Action |
 | --- | --- |
@@ -221,9 +221,11 @@ Use `bash` for a command that should finish before the agent continues. For inte
 
 Use the displayed number, name or terminal ID for `WINDOW`. When renaming a window whose current name contains spaces, use its number or ID. A live window follows the attached terminal size. Detaching or interrupting a model turn leaves the shell running. Use `clara-code resume ID` and attach again after restarting Clara Code. The local PTY host must still be running to resume a live process. A machine restart ends it.
 
-### Windows shell selection
+### Shell selection
 
-The local command tool looks for PowerShell 7 on PATH, then Windows PowerShell 5.1, then Command Prompt. Clara reports the selected shell to the model. The shell that launched Clara can differ from the tool's shell. With the Command Prompt fallback, choose a drive-backed working directory. For stdio ACP and MCP, configure the server executable and arguments directly. A batch shim can be invoked through an explicitly configured `cmd.exe`.
+On macOS and Linux, the command tool and interactive windows use `$SHELL` or fall back to `/bin/sh` when the variable is empty. A single command uses `-lc`. An interactive window uses `-i`.
+
+On Windows, the local command tool looks for PowerShell 7 on PATH, then Windows PowerShell 5.1, then Command Prompt. Clara reports the selected shell to the model. The shell that launched Clara can differ from the tool's shell. With the Command Prompt fallback, choose a drive-backed working directory. For stdio ACP and MCP, configure the server executable and arguments directly. A batch shim can be invoked through an explicitly configured `cmd.exe`.
 
 ## MCP connections
 

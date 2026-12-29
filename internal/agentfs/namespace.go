@@ -3,6 +3,7 @@ package agentfs
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"path"
 	"slices"
@@ -10,9 +11,10 @@ import (
 	"time"
 
 	"clara/internal/blob"
+	corefs "clara/pkg/tool/fs"
 )
 
-// Namespace is the persistent filesystem shared by the Agent tools and Bash.
+// Namespace is the persistent filesystem used by Cloud file tools.
 type Namespace struct {
 	Store   *blob.Store
 	Account string
@@ -321,10 +323,11 @@ func (n Namespace) revision(ctx context.Context, name string) (string, error) {
 }
 
 func (n Namespace) Write(ctx context.Context, name string, body []byte, mode fs.FileMode, parents, overwrite bool) error {
-	return n.write(ctx, name, body, mode, parents, overwrite, "")
+	return n.write(ctx, name, body, nil, corefs.WriteOptions{Mode: mode, CreateDirs: parents, Overwrite: overwrite}, "")
 }
 
-func (n Namespace) write(ctx context.Context, name string, body []byte, mode fs.FileMode, parents, overwrite bool, revision string) error {
+func (n Namespace) write(ctx context.Context, name string, body []byte, stream io.Reader, options corefs.WriteOptions, revision string) error {
+	mode, parents, overwrite := options.Mode, options.CreateDirs, options.Overwrite
 	entry, err := n.lookup(name)
 	if err != nil {
 		return err
@@ -356,14 +359,21 @@ func (n Namespace) write(ctx context.Context, name string, body []byte, mode fs.
 			}
 		}
 	}
-	switch {
-	case entry.share != "":
+	if entry.share != "" {
+		if stream != nil {
+			_, err := n.Store.SharedWriteStream(ctx, n.Account, entry.share, entry.physical, stream, mode, parents, overwrite, revision)
+			return err
+		}
 		return n.Store.SharedWrite(ctx, n.Account, entry.share, entry.physical, body, mode, parents, overwrite, revision)
 	}
 	if !parents {
 		if err := n.ensureProjectParent(ctx, entry); err != nil {
 			return err
 		}
+	}
+	if stream != nil {
+		_, err := n.storage(entry).WriteStream(ctx, n.Account, entry.physical, stream, mode, parents, overwrite, revision)
+		return err
 	}
 	if revision != "" {
 		return n.storage(entry).WriteIfMatch(ctx, n.Account, entry.physical, body, mode, parents, revision)

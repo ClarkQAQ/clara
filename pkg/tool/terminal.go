@@ -146,16 +146,34 @@ type terminalState struct {
 type TerminalManager struct {
 	mu sync.Mutex
 	terminalState
-	backend TerminalBackend
-	save    func([]byte) error
-	ctx     context.Context
-	cancel  context.CancelFunc
-	pending map[string]chan struct{}
+	backend          TerminalBackend
+	validateOpen     func(string) error
+	currentDirectory func() string
+	save             func([]byte) error
+	ctx              context.Context
+	cancel           context.CancelFunc
+	pending          map[string]chan struct{}
 }
 
 func NewTerminalManager(backend TerminalBackend, save func([]byte) error) *TerminalManager {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &TerminalManager{terminalState: terminalState{Windows: map[string]*terminalWindow{}, Calls: map[string]*terminalReceipt{}}, backend: backend, save: save, ctx: ctx, cancel: cancel, pending: map[string]chan struct{}{}}
+}
+
+// SetValidateOpen checks the target before creating a window or closing one
+// for restart. The check runs under the manager lock and must not block.
+func (m *TerminalManager) SetValidateOpen(validate func(cwd string) error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.validateOpen = validate
+}
+
+// SetCurrentDirectory includes the host workspace in viewer listings.
+// Tool listings retain their existing schema.
+func (m *TerminalManager) SetCurrentDirectory(current func() string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.currentDirectory = current
 }
 
 // TerminalListing identifies a hosted process without retaining input or output.
@@ -482,6 +500,7 @@ func (m *TerminalManager) RunningWindows() int {
 func (m *TerminalManager) list(ctx context.Context, actor string) ([]byte, error) {
 	m.mu.Lock()
 	windows := slices.Collect(maps.Values(m.Windows))
+	current := m.currentDirectory
 	m.mu.Unlock()
 	out := make([]terminalSummary, 0, len(windows))
 	for _, w := range windows {
@@ -500,7 +519,11 @@ func (m *TerminalManager) list(ctx context.Context, actor string) ([]byte, error
 		m.mu.Unlock()
 	}
 	slices.SortFunc(out, func(a, b terminalSummary) int { return a.Number - b.Number })
-	return json.Marshal(map[string]any{"windows": out})
+	reply := map[string]any{"windows": out}
+	if actor != "" && current != nil {
+		reply["cwd"] = current()
+	}
+	return json.Marshal(reply)
 }
 
 func (w *terminalWindow) position(actor string) int64 {
@@ -602,6 +625,14 @@ func (m *TerminalManager) action(ctx context.Context, actor string, a terminalAc
 				return nil, errors.New("only an ended window can restart")
 			}
 			a.Name, a.Cwd, a.Cols, a.Rows = w.Name, w.Cwd, w.Cols, w.Rows
+		}
+		if (a.Op == "open" || a.Op == "restart") && m.validateOpen != nil {
+			if err := m.validateOpen(a.Cwd); err != nil {
+				m.mu.Unlock()
+				return nil, err
+			}
+		}
+		if a.Op == "restart" {
 			m.mu.Unlock()
 			if err := m.exchange(ctx, w, TerminalRequest{Op: "close"}); err != nil {
 				return nil, err

@@ -3,6 +3,7 @@ import { CircleStop, RotateCcw } from 'lucide-react'
 import { api } from '../../../shared/api/api'
 import { t } from '../../../shared/i18n'
 import { ConfirmAction } from '../../../shared/ui/dialog'
+import { AsyncSelect, type LoadOptions } from '../../../shared/ui/dropdown'
 import { EditDialog } from '../../../shared/ui/forms/edit-dialog'
 import { field } from '../../../shared/ui/forms/form-data'
 import { IconButton } from '../../../shared/ui/icon-button'
@@ -13,6 +14,26 @@ import './terminal-panel.css'
 
 type Props = {id: string; target: string; close: () => void; report: (reason: unknown) => void}
 
+function remote(cwd: string) {
+  return /^(device|sftp|ssh):\/\//i.test(cwd)
+}
+
+function TerminalTarget({choose}: {choose: (cwd: string) => void}) {
+  const cursor = useRef('')
+  const load: LoadOptions = async (query, offset, signal) => {
+    const result = await api.searchDevices({query, cursor: offset ? cursor.current : ''}, {signal})
+    if (!signal.aborted) cursor.current = result.nextCursor
+    const options = result.devices.map(({kind, id, name}) => ({
+      value: (kind === 'ssh' ? 'ssh://' : 'device://') + id + '/',
+      label: kind === 'ssh' ? 'SSH · ' + name : name,
+    }))
+    const total = offset + options.length
+    return {options, total, nextOffset: result.nextCursor ? total : undefined}
+  }
+  const label = t('chat.terminal.target')
+  return <AsyncSelect sourceKey="terminal" load={load} label={label} placeholder={label} change={item => choose(item.value)} />
+}
+
 function windowName(shell: Shell) {
   return shell.name || t('chat.terminal.defaultName', {number: shell.window})
 }
@@ -21,6 +42,7 @@ export default function TerminalPanel({id, target, close, report}: Props) {
   const [actor] = useState(() => crypto.randomUUID())
   const [windows, setWindows] = useState<Shell[]>()
   const [selected, select] = useState(target)
+  const [cwd, setCwd] = useState('')
   const [pending, setPending] = useState(false)
   const interrupt = useRef(() => {})
   const [confirm, setConfirm] = useState<Shell>()
@@ -69,7 +91,12 @@ export default function TerminalPanel({id, target, close, report}: Props) {
     } finally { setPending(false) }
   }
 
-  const openFirst = useEffectEvent(() => change('open').catch(report))
+  function newTerminal() {
+    if (remote(cwd)) void change('open', {cwd}).catch(report)
+    else setDialog('cwd')
+  }
+
+  const openFirst = useEffectEvent((cwd: string) => change('open', {cwd}).catch(report))
   useEffect(() => {
     const controller = new AbortController()
     const {signal} = controller
@@ -83,7 +110,8 @@ export default function TerminalPanel({id, target, close, report}: Props) {
         if (current === version.current) {
           setOffline(false)
           setWindows(result.windows ?? [])
-          if (initial && !result.windows?.length) await openFirst()
+          setCwd(result.cwd)
+          if (initial && !result.windows?.length && remote(result.cwd)) await openFirst(result.cwd)
           initial = false
         }
       } catch { if (!signal.aborted) setOffline(true) }
@@ -118,9 +146,9 @@ export default function TerminalPanel({id, target, close, report}: Props) {
           {w.unread && w !== active ? '● ' : ''}{windowName(w)}
         </option>)}
       </select>}
-      <IconButton label={t('chat.terminal.new')} disabled={pending || !windows} onClick={() => void change('open').catch(report)}><PlusIcon /></IconButton>
+      <IconButton label={t('chat.terminal.new')} disabled={pending || !windows} onClick={newTerminal}><PlusIcon /></IconButton>
       <span className="terminal-spacer" />
-      {active && (active.running
+      {active && remote(active.cwd) && (active.running
         ? <IconButton label={t('chat.terminal.interrupt')} shortcut="Ctrl+C" disabled={pending}
           onClick={() => interrupt.current()}><CircleStop /></IconButton>
         : <IconButton label={t('chat.terminal.restart')} disabled={pending}
@@ -138,7 +166,9 @@ export default function TerminalPanel({id, target, close, report}: Props) {
     <div className="terminal-body">
       <div className="terminal-session">
         {active ? <TerminalView key={active.terminal} shell={active} request={request} report={report} interrupt={interrupt} />
-          : <small role="status">{offline ? t('chat.terminal.reconnecting') : (pending || !windows) && t('chat.terminal.opening')}</small>}
+          : !offline && !pending && windows ? <div className="terminal-target">
+            <TerminalTarget choose={cwd => void change('open', {cwd}).catch(report)} />
+          </div> : <small role="status">{offline ? t('chat.terminal.reconnecting') : (pending || !windows) && t('chat.terminal.opening')}</small>}
       </div>
       {active && <div className="terminal-windows">
         {windows?.map(w => <div key={w.terminal} ref={w === active ? activeRow : null} className="terminal-window" data-active={w === active || undefined}>
@@ -157,7 +187,13 @@ export default function TerminalPanel({id, target, close, report}: Props) {
     </div>}
     {dialog === 'cwd' ? <EditDialog title={t('chat.terminal.newIn')} close={() => setDialog(undefined)} submit={t('common.open')}
       save={data => change('open', {cwd: field(data, 'cwd')})}>
-      <label>{t('chat.terminal.cwd')}<input ref={input} name="cwd" required /></label>
+      <TerminalTarget choose={path => {
+        if (!input.current) return
+        input.current.value = path
+        input.current.focus()
+      }} />
+      <label>{t('chat.terminal.cwd')}<input ref={input} name="cwd" required defaultValue={remote(cwd) ? cwd : ''}
+        pattern={remote(cwd) ? undefined : "(device|ssh|sftp)://.+"} placeholder="device://…/ · ssh://…/" /></label>
     </EditDialog> : dialog && <EditDialog title={t('chat.terminal.rename')} close={() => setDialog(undefined)}
       save={data => change('rename', {window: dialog.terminal, name: field(data, 'name')})}>
       <input ref={input} name="name" aria-label={t('common.name')} defaultValue={dialog.name}

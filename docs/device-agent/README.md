@@ -41,7 +41,7 @@ Signing out clears the local credential, keeps the instance address and installa
 
 ## Tool behavior
 
-Cloud identifies devices by name, platform, shell, home directory and stable ID. Choose a device path with `tools.pwd({path})` to select the working directory for `bash` and relative file paths. Open a [shared terminal](../code/terminals.md) for interactive commands. There is no folder registration step.
+Cloud identifies devices by name, platform, shell, home directory and stable ID. Choose a device path with `tools.pwd({path})` to select the working directory for `shell` and relative file paths. Open a [shared terminal](../code/terminals.md) for interactive commands. There is no folder registration step.
 
 | Path | Example use |
 | --- | --- |
@@ -49,7 +49,17 @@ Cloud identifies devices by name, platform, shell, home directory and stable ID.
 | `device://ID/C:/Users/name` | Address a Windows user directory. |
 | `local:///mnt` | Return to the Cloud workspace. |
 
-Replace `ID` with the device ID. Set the working directory with `pwd` to keep subsequent tools on the same host, or supply a URI for a single operation. Use `copy` to transfer files between hosts.
+Replace `ID` with the device ID. Set the working directory with `pwd` to keep subsequent tools on the same host, or supply a URI for a single operation. Use `copy` or `move` to transfer files and directories between hosts. Cloud local paths support file tools only.
+
+For both tools, specify the full destination with `to`. An existing destination causes a conflict by default. Use `overwrite: true` to replace a file or an entire directory, including entries found only in the previous destination. A cross-host move publishes the destination before changing the source.
+
+### Recover a moved file
+
+A successful cross-host `move` leaves no recovery files. After publishing the destination, Clara temporarily renames the source to a sibling named `.clara-moved-<id>`. It verifies the copied entries, removes children before parents and removes only empty directories. A file handle stays open across deletion so Clara can detect and recover writes that arrived between the final check and deletion.
+
+If another writer changes an entry, Clara stops cleanup. It restores the original name when possible without replacing a newer file. Otherwise the error identifies the recovery location. For a partially cleaned tree, the destination contains the published copy and the recovery tree contains the remaining entries. If a connection fails during deletion, the outcome may be unknown. Check the reported paths before retrying. Writes through an old handle after cleanup completes cannot be recovered.
+
+An updated connector advertises `file_transfers` for directory batches, canonical paths, single-directory creation and exclusive renames. A device used as a cross-host move source also needs `verified_removal` for `remove.verified`. Cloud checks this capability before changing the destination. Cloud sends file data in frames of up to 1 MiB. The connector streams multi-frame uploads to a temporary file and publishes it after the final frame. It sends directory listings in batches of up to 256 entries to keep messages small. Neither batch size limits the total transfer. Older connectors keep ordinary file access. Update Clara Code and restart the connector if the operation requires exclusive creation or renaming.
 
 Commands require chunked output support in both Clara Cloud and Clara Code. An incompatible pair returns `unsupported` before starting the command. Update the product named in the error and restart the connector. File access, the device ID and the shared login remain available.
 

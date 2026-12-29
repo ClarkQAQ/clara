@@ -8682,7 +8682,7 @@ func (x *TerminalActionRequest) GetActionJson() string {
 // TerminalActionResponse returns a window, its output range, or the list of windows.
 type TerminalActionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Terminal result using the same contract as the Code ACP extension.
+	// Terminal result following the Code ACP contract. Cloud window lists also include the current workspace URI in cwd.
 	ResultJson    string `protobuf:"bytes,1,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

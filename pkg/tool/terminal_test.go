@@ -68,6 +68,39 @@ func terminalCall(t *testing.T, m *tool.TerminalManager, op, key, input string) 
 	return tool.Result{}
 }
 
+func TestTerminalRejectedRestartKeepsWindow(t *testing.T) {
+	var saved []byte
+	m := tool.NewTerminalManager(func(_ context.Context, r tool.TerminalRequest) (tool.TerminalFrame, error) {
+		if r.Op != "open" {
+			t.Fatalf("unexpected action %s", r.Op)
+		}
+		return tool.TerminalFrame{Output: []byte("saved"), Accepted: true}, nil
+	}, func(state []byte) error { saved = state; return nil })
+	old := terminalAction(t, m, "viewer", `{"op":"open","cwd":"local:///mnt","wait":"none"}`)
+	m = tool.NewTerminalManager(func(context.Context, tool.TerminalRequest) (tool.TerminalFrame, error) {
+		t.Fatal("rejected action reached backend")
+		return tool.TerminalFrame{}, nil
+	}, nil)
+	if err := m.Restore(saved); err != nil {
+		t.Fatal(err)
+	}
+	m.SetValidateOpen(func(cwd string) error {
+		if cwd == "local:///mnt" {
+			return errs.ErrUnsupported
+		}
+		return nil
+	})
+	for _, input := range []string{`{"op":"restart","window":1,"cwd":"device://host"}`, `{"op":"open","cwd":"local:///mnt"}`} {
+		if _, err := m.Action(t.Context(), "viewer", false, []byte(input)); !errors.Is(err, errs.ErrUnsupported) {
+			t.Fatalf("action %s: %v", input, err)
+		}
+	}
+	got := terminalAction(t, m, "viewer", `{"op":"read","window":1,"offset":0}`)
+	if got.Terminal != old.Terminal || got.Output != "saved" || len(m.Windows) != 1 {
+		t.Fatalf("window changed: %+v", got)
+	}
+}
+
 func TestTerminalSharedCursorReplayAndWait(t *testing.T) {
 	var log string
 	var sends int

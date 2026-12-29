@@ -131,7 +131,7 @@ func (m fixtureModel) Stream(_ context.Context, call modelapi.Call) (modelapi.St
 func toolReply(name string, args any, step int) *modelapi.Response {
 	body, _ := json.Marshal(args)
 	switch name {
-	case "read", "view", "bash", "edit", "write", "codemode", "handoff", "reply":
+	case "read", "view", "shell", "edit", "write", "codemode", "handoff", "reply":
 	default:
 		body, _ = json.Marshal(map[string]string{"code": fmt.Sprintf("return await tools[%q](%s)", name, body)})
 		name = "codemode"
@@ -173,7 +173,7 @@ func TestCodingLoopUsesRealEditAndShell(t *testing.T) {
 			}
 			return toolReply("edit", map[string]any{"path": "test.txt", "edits": []map[string]string{{"oldText": "inserted", "newText": "new"}}}, 4), nil
 		case 4:
-			return toolReply("bash", map[string]any{"command": "grep -x new test.txt"}, 5), nil
+			return toolReply("shell", map[string]any{"command": "grep -x new test.txt"}, 5), nil
 		case 5:
 			if !strings.Contains(outputs[4], "new") {
 				return nil, fmt.Errorf("shell did not see edited file: %s", outputs[4])
@@ -223,7 +223,7 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 				return nil, fmt.Errorf("unexpected context %s", hidden)
 			}
 		}
-		for _, expected := range []string{"# Command workflow", "Bash runs as the current user", "Current mode: plan", "SSH", "# Delegation"} {
+		for _, expected := range []string{"# Command workflow", "Shell runs as the current user", "Current mode: plan", "SSH", "# Delegation"} {
 			if !strings.Contains(dynamic, expected) {
 				return nil, fmt.Errorf("missing Plan Mode guidance: %s", expected)
 			}
@@ -253,7 +253,7 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 			if err := plan.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); !errs.IsCode(err, errs.CodeForbidden) {
 				t.Errorf("Plan Mode authorization for %s: %v", info.Name, err)
 			}
-		case "bash", "spawn_agent", "subagent_task", "followup_task", "send_message", "wait_agent", "interrupt_agent", "close_agent":
+		case "shell", "spawn_agent", "subagent_task", "followup_task", "send_message", "wait_agent", "interrupt_agent", "close_agent":
 			if err := plan.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); err != nil {
 				t.Errorf("Plan Mode authorization for %s: %v", info.Name, err)
 			}

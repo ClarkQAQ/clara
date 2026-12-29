@@ -237,7 +237,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 				return nil
 			}
 			meta := map[string]any{wire.Namespace + "expandSteps": false}
-			if detail := tool.BashOutputDetails(result.ClientMetadata); detail != nil {
+			if detail := tool.ShellOutputDetails(result.ClientMetadata); detail != nil {
 				meta[wire.Namespace+"outputBytes"] = detail.Bytes
 				meta[wire.Namespace+"incomplete"] = detail.Incomplete
 				meta[wire.Namespace+"exitCode"] = detail.ExitCode

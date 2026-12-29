@@ -33,8 +33,8 @@ func TestEditCompletedOrdinaryTurn(t *testing.T) {
 			fixture := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
 				if tc.tool && step == 1 {
 					return residentPartsStream(
-						model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "edit-original-action", ToolCallName: "bash",
-							ToolCallInput: `{"command":"printf once >> edited-once.txt"}`},
+						model.StreamPart{Type: model.StreamPartTypeToolCall, ID: "edit-original-action", ToolCallName: "write",
+							ToolCallInput: `{"path":"edited-once.txt","content":"once"}`},
 						model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 					), nil
 				}

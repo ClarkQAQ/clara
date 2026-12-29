@@ -95,7 +95,7 @@ func (w Window) Without(remove func(Fragment) bool) Window {
 	return w.transform(func(f Fragment) (Fragment, bool) { return f, !remove(f) })
 }
 
-func (w Window) resolveLive(current []Fragment) Window {
+func (w Window) refreshGuidance(current []Fragment) Window {
 	live := map[fragmentKey]Fragment{}
 	for _, f := range current {
 		if f.Lifecycle == "live" && f.Text != "" {
@@ -104,11 +104,26 @@ func (w Window) resolveLive(current []Fragment) Window {
 	}
 	return w.transform(func(f Fragment) (Fragment, bool) {
 		if f.Lifecycle != "live" {
-			return f, true
+			return f, !retiredShellGuidance(f)
 		}
 		next, ok := live[key(f)]
 		return next, ok && (next.Text == f.Text || f.Text == "" && f.Revision == digest(next.Text))
 	})
+}
+
+// Only the built-in catalog and command policy named the old tool. Keep
+// transcript calls, results, workspace rules and other host policies intact.
+func retiredShellGuidance(f Fragment) bool {
+	if f.Role != model.MessageRoleDeveloper || f.Source != "prompt" || f.Lifecycle != "window" {
+		return false
+	}
+	switch f.Kind {
+	case "codemode":
+		return strings.HasPrefix(f.Text, "<codemode>\n") && strings.Contains(f.Text, "\ntools.bash returns {output, exitCode, truncated, fullOutputPath?}.")
+	case "commands":
+		return strings.HasPrefix(f.Text, "# Command workflow\n\nUse bash for one-shot commands. Check the exit status.")
+	}
+	return false
 }
 
 func (w Window) active() []Fragment {

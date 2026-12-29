@@ -87,7 +87,7 @@ func desktopJob(t *testing.T, s *Service, persistent bool) job {
 }
 
 func desktopCall(t *testing.T) model.StreamResponse {
-	return knowledgeFixtureCall(t, "bash", map[string]any{"command": "echo once >> log"})
+	return knowledgeFixtureCall(t, "shell", map[string]any{"command": "echo once >> log"})
 }
 
 func TestDesktopPersistentWait(t *testing.T) {

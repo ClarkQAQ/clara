@@ -40,7 +40,7 @@ function Command({input, text, running, report}: {input: string; text: string; r
   const long = lines.length > 10
   return <OutputBlock title={t('chat.terminal.title')} text={text || input} report={report}>
     <pre ref={scroll} tabIndex={0}><span className="command-body">
-      <HighlightedCode source={input} language="bash" />
+      <HighlightedCode source={input} language="shell" />
       {text && <span className="command-output" data-tail={long && !full}>{long && !full ? lines.slice(-10).join('\n') : text}</span>}
     </span></pre>
     {long && <button className="step-lines" type="button" aria-expanded={full} onClick={() => setFull(!full)}>

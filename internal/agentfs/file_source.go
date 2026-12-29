@@ -62,13 +62,19 @@ func (f Files) fileSource(ctx context.Context, value string, maxBytes int64, exp
 	})
 }
 
-func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes int64, expected FileSource) (FileSource, error) {
+// DownloadMetadata resolves an authorized revision without loading the file body.
+func (n Namespace) DownloadMetadata(ctx context.Context, name string) (blob.DownloadContent, error) {
+	_, content, err := n.download(ctx, name)
+	return content, err
+}
+
+func (n Namespace) download(ctx context.Context, name string) (mountEntry, blob.DownloadContent, error) {
 	entry, err := n.lookup(name)
 	if err != nil {
-		return FileSource{}, err
+		return mountEntry{}, blob.DownloadContent{}, err
 	}
 	if entry.synthetic || entry.virtual == MountRoot {
-		return FileSource{}, fs.ErrInvalid
+		return mountEntry{}, blob.DownloadContent{}, fs.ErrInvalid
 	}
 	var content blob.DownloadContent
 	switch {
@@ -79,6 +85,11 @@ func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes in
 	default:
 		content, err = n.storage(entry).DownloadMetadata(ctx, n.Account, entry.physical)
 	}
+	return entry, content, err
+}
+
+func (n Namespace) localFileSource(ctx context.Context, name string, maxBytes int64, expected FileSource) (FileSource, error) {
+	entry, content, err := n.download(ctx, name)
 	if err != nil {
 		return FileSource{}, err
 	}

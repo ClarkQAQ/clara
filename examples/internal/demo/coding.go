@@ -107,7 +107,7 @@ func codingReply(_ context.Context, call model.Call) (model.Response, error) {
 	var input map[string]any
 	switch len(outputs) {
 	case 0, 5:
-		tool, input = "bash", map[string]any{"command": "go test ./..."}
+		tool, input = "shell", map[string]any{"command": "go test ./..."}
 	case 1:
 		if !strings.Contains(outputs[0], "incorrect sum") {
 			return model.Response{}, errors.New("expected the fixture test to fail")

@@ -26,7 +26,7 @@ go run ./examples/web -root /path/to/workspace -store .clara-core/sessions
 ```
 
 - **Provider.** Choose `responses` or `completions`. The examples fall back from `CLARA_CORE_*` to matching `CLARY_*` variables. The [CLI configuration](configuration.md) is separate.
-- **Workspace.** With `-root examples/web`, `/main.go` identifies `examples/web/main.go`. File tools use that namespace. The host sets the working directory for `bash`. Shell output can show host paths. Commands run with host-user permissions unless the host supplies a different runner or authorization callback.
+- **Workspace.** With `-root examples/web`, `/main.go` identifies `examples/web/main.go`. File tools use that namespace. The host sets the working directory for `shell`. Shell output can show host paths. Commands run with host-user permissions unless the host supplies a different runner or authorization callback.
 - **Storage.** The examples create missing parents for `-store`. Reuse the directory and pass `-resume SESSION_ID` in the terminal or paste the ID into the web example.
 - **Controls.** The terminal accepts `/plan`, `/agent`, `/cancel`, `/follow TEXT`, `/answer JSON`, `/goal TEXT`, `/pause`, `/resume` and `/wait`. Input during a turn steers it. The single-user web example listens on loopback and streams events over SSE.
 
@@ -112,13 +112,13 @@ Use item IDs as answer keys. For example, `/answer {"color":"Blue","style":"Cust
 
 ## Code Mode and handoff
 
-The SDK, Clara Code and Cloud use [Code Mode](../../pkg/codemode/README.md) by default. `Generate`, `Stream` and `Session` create the script runtime automatically. The main agent can call `read`, `view`, `bash`, `edit`, `write`, `codemode` and `handoff` directly when available. Scripts can call these file and command tools plus the host's other capabilities, including MCP, questions and [interactive terminals](terminals.md). Use `return await api()` to inspect the current catalog. A child spawned with `wait: true` or `once: true` and an object schema also gets a direct `reply` tool. A validated reply completes the child at the end of its tool round.
+The SDK, Clara Code and Cloud use [Code Mode](../../pkg/codemode/README.md) by default. `Generate`, `Stream` and `Session` create the script runtime automatically. The main agent can call `read`, `view`, `shell`, `edit`, `write`, `codemode` and `handoff` directly when available. Scripts can call these file and command tools plus the host's other capabilities, including MCP, questions and [interactive terminals](terminals.md). Use `return await api()` to inspect the current catalog. A child spawned with `wait: true` or `once: true` and an object schema also gets a direct `reply` tool. A validated reply completes the child at the end of its tool round.
 
 ```js
 const path = "notes.txt"
 await tools.write({path, content: "Status pending\n"})
 const change = await tools.edit({path, edits: [{oldText: "pending", newText: "ready"}]})
-const check = await tools.bash({command: "cat notes.txt"})
+const check = await tools.shell({command: "cat notes.txt"})
 return {change, text: check.output, exitCode: check.exitCode}
 ```
 
@@ -169,7 +169,7 @@ Core consumes model output until the provider finishes, the run stops or an erro
 
 With an output store, calls in a batch share `ToolLimits.OutputBytes` (512 KiB by default). Each share allows at least four bytes for one UTF-8 character. Independently paged results can use twice their share to include instructions and continuation details before Core pages them again. `read_output` keeps its original reference and absolute byte offset.
 
-A command can emit UTF-8 chunks before it returns. Index each by call ID and byte offset. Different calls may emit concurrently. Keep the display stream separate from model messages. A script that returns just an exit code still produces its own command transcript. The host can read `tool.BashOutputDetails(result.ClientMetadata)` and retrieve the stored bytes through the conversation's `core.OutputStore`. See [command history and terminal windows](terminals.md).
+A command can emit UTF-8 chunks before it returns. Index each by call ID and byte offset. Different calls may emit concurrently. Keep the display stream separate from model messages. A script that returns just an exit code still produces its own command transcript. The host can read `tool.ShellOutputDetails(result.ClientMetadata)` and retrieve the stored bytes through the conversation's `core.OutputStore`. See [command history and terminal windows](terminals.md).
 
 For a script result, `core.ScriptDetails(result.ClientMetadata)` exposes `OutputRef` and `OutputBytes` when the model receives a page or a token-limited preview. Read that reference through the same output store for the original text. Check `OutputIncomplete` before displaying it as complete. The script result and each command it ran have separate records.
 
@@ -237,11 +237,11 @@ Matching tries literal text first and checks uniqueness after Unicode compatibil
 
 ## Background commands
 
-`Commands.All()` registers only `bash` for a single blocking command. Scripts receive `output`, `exitCode`, `truncated` and an optional `fullOutputPath` for `read_output`. A nonzero exit is still a completed command. Standard input starts at EOF. The command collects stdout and stderr together, removes terminal escapes and reports a timeout with any available output. A local or connected device shell may finish before a background child closes its output. In this case Clara waits for the remaining output and includes the shell exit status if the wait times out.
+`Commands.All()` registers only `shell` for a single blocking command. Scripts receive `output`, `exitCode`, `truncated` and an optional `fullOutputPath` for `read_output`. A nonzero exit is still a completed command. Standard input starts at EOF. The command collects stdout and stderr together, removes terminal escapes and reports a timeout with any available output. A local or connected device shell may finish before a background child closes its output. In this case Clara waits for the remaining output and includes the shell exit status if the wait times out.
 
 When output exceeds the host's configured preview size in bytes, a direct call keeps the tail. Scripts receive the beginning and end plus a reference to recover the full output without repeating the command. If the host cannot store the output, Clara keeps it inline.
 
-A successful plain `tool.TextResult` from a custom `tool.Bash` or `tool.BashWithOptions` handler becomes a script result with exit code zero. Return `CommandResult.BashResult` to supply an exit status and partial output. An execution error without a command result rejects the call.
+A successful plain `tool.TextResult` from a custom `tool.Shell` or `tool.ShellWithOptions` handler becomes a script result with exit code zero. Return `CommandResult.ShellResult` to supply an exit status and partial output. An execution error without a command result rejects the call. New results use `shell_output` for host metadata. `tool.ShellOutputDetails` also reads historical `bash_output` metadata. Updating a tool catalog does not rerun recorded commands.
 
 Use [shared terminal windows](terminals.md) for persistent shells. A host can provide its own `tool.TerminalBackend` and checkpoint callback to `tool.NewTerminalManager`, then share the manager across agents and clients. Use `Restore` before accepting calls and `Close` when detaching. `Destroy` stops all windows.
 
@@ -279,7 +279,7 @@ Set `prompt.Config.Subagent` for delegated work. The parent chooses each child's
 
 Core buffers candidate text until review. A finish decision can accept the answer, supply private feedback for the next step, or replace the answer with a blocker. Each independent verifier starts with a fresh task context and reports `passed`, `needs_work`, `waiting` or `blocked` with evidence. The parent can continue without creating a new user turn. The 24-hour work window refreshes every 12 hours. A waiting Cloud turn releases its worker until a saved wake time or steering input. Code uses a cancellable in-process timer.
 
-The verifier sees `codemode` and any granted `read`, `view` and `bash` tools directly, without `handoff`. Other granted operations, including `report_verification`, are available through scripts. Inspect the schema with `return await api("report_verification")`. A successful submission ends the verifier's turn.
+The verifier sees `codemode` and any granted `read`, `view` and `shell` tools directly, without `handoff`. Other granted operations, including `report_verification`, are available through scripts. Inspect the schema with `return await api("report_verification")`. A successful submission ends the verifier's turn.
 
 ```js
 return await tools.report_verification({status: "needs_work", evidence: "The empty input case still fails."})
@@ -362,7 +362,7 @@ Run `sh scripts/check-code.sh` for CLI and shared-package changes.
 - Remove the `prompt.Config.CodeMode`, `TaskSetup.CodeMode` and `PrepareStepResult.DisableCodeMode` switches. Omit an empty `AgentStreamCall.CodeMode`. Keep a per-run value when supplying callbacks.
 - Replace `core.ToolDefinitions` with `core.CodeModeDefinitions` for a main agent. Use `scope.PromptDefinitions(scope.PromptTools(items))` for a child.
 - Register every client-side handler with `core.WithTools`. Migrate `NewExecutableProviderTool` handlers to `model.NewAgentTool` with an explicit input type. To require a script, select `codemode` in `ToolChoice` and name the desired operation in the prompt.
-- Replace `Commands.ExecCommand` and `Commands.WriteStdin` tool registration with `commands.Bash()` and [terminal tools](terminals.md). For Go process control use [Start and Poll](#background-commands).
+- Use `commands.Shell()` and [terminal tools](terminals.md) for command registration. Change scripts to `tools.shell(...)` and grant `shell` to delegated workers that need it. For Go process control use [Start and Poll](#background-commands).
 - Submit independent reviews with `tools.report_verification`. Recover pending script questions from the saved session and committed receipts. Missing receipts cannot establish that a direct call completed.
 
 ## Migrating from Clara Core

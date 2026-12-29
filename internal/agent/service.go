@@ -61,7 +61,6 @@ type Service struct {
 	Clara                 *ResidentRuntime
 	AutomationSecrets     *secret.Box
 	ImageReferenceSecrets *secret.Box
-	FFmpegEnabled         bool
 	ResolveModel          func(context.Context, string, string, string) (model.LanguageModel, error)
 	SelectModel           func(context.Context, *ent.Tx, string, string, string) (string, error)
 	ListModels            func(context.Context, string) ([]relay.Model, string, error)
@@ -99,8 +98,7 @@ func New(database *store.Store, blobs *blob.Store, devices *device.Service, lang
 		logger = slog.Default()
 	}
 	s := &Service{DB: database, Blobs: blobs, Devices: devices, Model: language, MaxTurns: limit, Log: logger,
-		FFmpegEnabled: true,
-		wake:          make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), runningConversations: make(map[string]bool)}
+		wake: make(chan struct{}, 1), active: make(map[string]context.CancelFunc), activeAccounts: make(map[string]string), runningConversations: make(map[string]bool)}
 	s.titleWake = make(chan struct{}, 1)
 	s.tickWake = make(chan struct{}, 1)
 	s.Clara = &ResidentRuntime{service: s, wake: make(chan struct{}, 1)}

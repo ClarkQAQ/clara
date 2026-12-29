@@ -400,7 +400,7 @@ func (s *Commands) Close() error {
 // All returns the model-facing command tools. Background process controls
 // belong to the host. Interactive windows are provided by TerminalManager.
 func (s *Commands) All() []Tool {
-	return []Tool{s.Bash()}
+	return []Tool{s.Shell()}
 }
 
 type ownedProcess struct {

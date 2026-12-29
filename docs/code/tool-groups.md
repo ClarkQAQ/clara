@@ -26,7 +26,7 @@ Names below identify Clara's existing operations. Inspect the live schema before
 | Agent to agent | `agent_to_agent` | Cloud personal agent, `clara__agent_to_agent__send`, `answer`, `stop` for ordinary conversations. |
 | Board | — | No board service. |
 | Code mode | `codemode` | `codemode`, `api()`, `ALL_TOOLS`, `tools` and the script store. |
-| Coding | `coding` | `read`, `view`, `edit`, `write`, `bash`, search, filesystem helpers and retained output where available. |
+| Coding | `coding` | `read`, `view`, `edit`, `write`, `shell`, search, filesystem helpers and retained output where available. |
 | Context | `context` | Conversation or message search, context operations and handoff. |
 | Document | `document` | Cloud document creation, reading, PDF and OCR operations where configured. |
 | Documentation | — | No built-in product documentation service. |

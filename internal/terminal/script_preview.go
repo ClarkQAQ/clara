@@ -79,7 +79,7 @@ func (p *painter) scriptResultPreview(parent session.ToolActivity, calls []sessi
 			failure = strings.TrimSpace(strings.TrimPrefix(failure, c.Name+":"))
 			return singleLine(c.Name + " · " + failure), red
 		}
-		if preview && parent.Active() && c.Name == "bash" && c.Output != "" && (live == "" || c.Active()) {
+		if preview && parent.Active() && c.Shell() && c.Output != "" && (live == "" || c.Active()) {
 			live = strings.TrimSpace(c.Output)
 		}
 	}

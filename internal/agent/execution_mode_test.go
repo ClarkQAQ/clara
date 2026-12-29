@@ -24,6 +24,9 @@ func TestTurnRuntimeSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.Blobs.Write(ctx, "one", "/team-notes.txt", []byte("notes"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
 	set := func(mode string) {
 		if _, err := s.SetPresentation(ctx, "one", chat.ID, Presentation{RuntimeMode: &mode}); err != nil {
 			t.Fatal(err)
@@ -77,7 +80,7 @@ func TestTurnRuntimeSnapshot(t *testing.T) {
 				continue
 			}
 			sent = sent || e.Kind == "message"
-			output = output || e.Kind == "result" && strings.Contains(e.Text, "sandbox")
+			output = output || e.Kind == "result" && e.Tool == "codemode" && strings.Contains(e.Text, "team-notes.txt")
 			if e.Kind == "completed" {
 				workers++
 			}
@@ -108,7 +111,7 @@ func TestPersistentRevisionAndSleep(t *testing.T) {
 			if effort != nil {
 				t.Errorf("verifier request %d overrode default effort with %q", step, *effort)
 			}
-			checkDirectTools(t, call, "bash", "codemode", "read")
+			checkDirectTools(t, call, "codemode", "read", "shell")
 			if !promptTool(call, "report_verification") || promptTool(call, "handoff") {
 				t.Error("verifier needs a script-only verdict tool and no handoff")
 			}
@@ -269,11 +272,13 @@ func TestTaskThreadHistory(t *testing.T) {
 		case "file":
 			changed = e.Round == 1 && e.Change != nil && e.Change.Added == 2 && strings.HasSuffix(e.Change.Path, "demo-client.txt") && strings.Contains(e.Change.Diff, "+ready")
 		case "tool":
-			if e.Round == 2 {
+			if e.Round == 2 && e.Tool == "codemode" {
 				call = e.CallID
 			}
 		case "result":
-			paired = call != "" && e.CallID == call && strings.Contains(e.Text, "sandbox")
+			if e.Round == 2 && e.Tool == "codemode" && call != "" && e.CallID == call {
+				paired = strings.Contains(e.Text, "demo-client.txt")
+			}
 		}
 	}
 	if !changed || !paired || answers != 2 || summaries != 4 {

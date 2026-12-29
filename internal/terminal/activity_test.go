@@ -39,7 +39,7 @@ func TestToolGroupUpdatesInPlaceAndCommitsOnce(t *testing.T) {
 		t.Fatalf("tool group %+v history %+v", a.toolGroup, a.view.history)
 	}
 	rows := strings.Join(a.view.cellRows(a.view.history[0]), "\n")
-	if !strings.Contains(stripStyles(rows), "Bash(printf first) · exit 3") || !strings.Contains(rows, "└ command output") {
+	if !strings.Contains(stripStyles(rows), "Shell(printf first) · exit 3") || !strings.Contains(rows, "└ command output") {
 		t.Fatalf("tool layout %q", rows)
 	}
 	// A later update of a retained command changes that cell instead of adding a result message.
@@ -65,7 +65,7 @@ func TestLiveToolSharesInterruptHint(t *testing.T) {
 	a.host.Config.TUI.Keymap = map[string]map[string]string{"composer": {"cancel": "ctrl-x"}}
 	start := time.Now().Add(-time.Second)
 	first := session.NewToolActivity(model.ToolCallContent{ToolCallID: "read", ToolName: "read", Input: `{"path":"file.go"}`}, start)
-	last := session.NewToolActivity(model.ToolCallContent{ToolCallID: "shell", ToolName: "bash", Input: `{"command":"sleep 15 && echo waited"}`}, start)
+	last := session.NewToolActivity(model.ToolCallContent{ToolCallID: "shell", ToolName: "shell", Input: `{"command":"sleep 15 && echo waited"}`}, start)
 	last.Output = "live output"
 	a.onToolActivity(first)
 	a.onToolActivity(last)
@@ -90,14 +90,14 @@ func TestLiveToolSharesInterruptHint(t *testing.T) {
 	}
 	first.Status = "succeeded"
 	a.onToolActivity(first)
-	if history := stripStyles(a.view.buf.String()); strings.Contains(history, "to interrupt") || !strings.Contains(history, "Bash(") {
+	if history := stripStyles(a.view.buf.String()); strings.Contains(history, "to interrupt") || !strings.Contains(history, "Shell(") {
 		t.Fatalf("unexpected committed activity:\n%s", history)
 	}
 }
 
 func TestLiveToolHintWithinWidth(t *testing.T) {
 	now := time.Unix(70, 0)
-	for _, name := range []string{"bash", "codemode"} {
+	for _, name := range []string{"shell", "codemode"} {
 		command := strings.Repeat("echo 检查 && ", 25)
 		group := []session.ToolActivity{{Name: name, Status: "running", CallID: name, Started: now.Add(-time.Second), Detail: command, Arguments: command}}
 		for _, width := range []int{1, 4, 16, 26, 48, 80} {

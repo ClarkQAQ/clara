@@ -98,7 +98,7 @@ func (c *Conversation) buildTask(ctx context.Context, spec tool.TaskSpec, scope 
 	if !profile.Images() {
 		items = slices.DeleteFunc(items, func(item modelapi.AgentTool) bool { return item.Info().Name == "view" })
 	}
-	items = append(items, tool.ReadOutput(), c.bashTool(workspace))
+	items = append(items, tool.ReadOutput(), c.shellTool(workspace))
 	items = append(items, c.TerminalManager.Tools()...)
 	items = hostPathTools(items)
 	assignment := prompt.Fragment{Kind: "task_assignment", Source: "host task manager", Scope: spec.Name, Lifecycle: "session", Role: modelapi.MessageRoleUser, Text: jsonText(struct {

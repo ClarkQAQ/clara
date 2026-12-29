@@ -334,17 +334,22 @@ func TestPDFTaskRepeatedRendersAndFileSizeLimit(t *testing.T) {
 
 func TestPDFTaskGatesOnVisionInBothModes(t *testing.T) {
 	for _, test := range []struct {
-		name         string
-		vision, plan bool
+		name                 string
+		vision, plan, device bool
 	}{
 		{name: "text_only"},
 		{name: "text_only_in_plan_mode", plan: true},
 		{name: "vision", vision: true},
 		{name: "vision_in_plan_mode", vision: true, plan: true},
+		{name: "vision_with_device", vision: true, device: true},
+		{name: "vision_in_plan_mode_with_device", vision: true, plan: true, device: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			ctx := t.Context()
 			s := testService(t)
+			if test.device {
+				desktopSocket(t, s, offlineDesktop(t, s))
+			}
 			chat := ordinaryTest(t, s)
 			if test.plan {
 				if err := s.SetPlanMode(ctx, "one", chat.ID, true); err != nil {
@@ -391,7 +396,7 @@ func TestPDFTaskGatesOnVisionInBothModes(t *testing.T) {
 			if test.vision {
 				child := capture.calls[1]
 				requirePromptText(t, promptLayerText(child, model.MessageRoleDeveloper), "await tools.pdf_info({path})", "image(await tools.pdf_page({path, page}))")
-				for _, name := range []string{"pwd", "bash", "read", "glob", "grep"} {
+				for _, name := range []string{"pwd", "read", "glob", "grep", "shell", "clara__terminal__open"} {
 					if promptTool(child, name) != test.plan {
 						t.Errorf("unexpected PDF child availability of %s", name)
 					}

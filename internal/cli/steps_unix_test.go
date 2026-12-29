@@ -30,7 +30,7 @@ func scriptStepsServer(t *testing.T, continueStream <-chan struct{}) *atomic.Int
 				}
 			}
 			fmt.Fprint(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"content":"Before the command."}}]}`+"\n\n")
-			code := `await tools.bash({command:"printf 'live%s\\n' FIRST; while [ ! -f gate ]; do sleep 0.04; done; for ((i=1;i<=1100;i++)); do printf 'line%s%04d\\n' - $i; done; printf 'step%s\\n' 1 2 3 4 5 6 7 8 9 10 11",timeout:15}); return "short" + " result"`
+			code := `await tools.shell({command:"printf 'live%s\\n' FIRST; while [ ! -f gate ]; do sleep 0.04; done; i=1; while [ $i -le 1100 ]; do printf 'line%s%04d\\n' - $i; i=$((i+1)); done; printf 'step%s\\n' 1 2 3 4 5 6 7 8 9 10 11",timeout:15}); return "short" + " result"`
 			fmt.Fprintf(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"script","type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n", scriptArguments(code))
 			return
 		}
@@ -63,17 +63,17 @@ func TestInlineScriptStepsPTY(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.await(t, mark, "All recorded.")
-	p.await(t, mark, "● Tools(await tools.bash(")
+	p.await(t, mark, "● Tools(await tools.shell(")
 	p.await(t, mark, "  └ short result")
 	mark = len(p.output())
 	p.send(t, "\x0f")
-	p.await(t, mark, "    bash ")
+	p.await(t, mark, "    shell ")
 	p.await(t, mark, "step11")
 	mark = len(p.output())
 	p.send(t, "/run\r")
 	p.await(t, mark, "/run steps")
 	p.send(t, "st\t\r")
-	p.await(t, mark, "Script · await tools.bash")
+	p.await(t, mark, "Script · await tools.shell")
 	p.send(t, "\r")
 	p.await(t, mark, "↳ Script · 1 call")
 	mark = len(p.output())
@@ -120,10 +120,10 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 		t.Helper()
 		checkHidden(screen)
 		if strings.Count(screen, "  └ short result") != 1 ||
-			strings.Count(screen, "● Tools(await tools.bash(") != 1 || !strings.Contains(screen, "…)\n  1 call") {
+			strings.Count(screen, "● Tools(await tools.shell(") != 1 || !strings.Contains(screen, "…)\n  1 call") {
 			t.Fatalf("missing or repeated preview:\n%s", screen)
 		}
-		for _, hidden := range []string{"Ctrl+O", "┌ Tools", "│ bash ", "    bash ", "liveFIRST", "step11"} {
+		for _, hidden := range []string{"Ctrl+O", "┌ Tools", "│ shell ", "    shell ", "liveFIRST", "step11"} {
 			if strings.Contains(screen, hidden) {
 				t.Fatalf("unexpected %q in preview:\n%s", hidden, screen)
 			}
@@ -136,7 +136,7 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	}
 	close(continueStream)
 	live := wait("  └ liveFIRST")
-	if !strings.Contains(live, "Tools(await tools.bash(") || strings.Contains(live, "    bash ") || strings.Contains(live, "Ctrl+O") ||
+	if !strings.Contains(live, "Tools(await tools.shell(") || strings.Contains(live, "    shell ") || strings.Contains(live, "Ctrl+O") ||
 		strings.Contains(live, "Running Tools") || strings.Count(live, "(esc to interrupt)") != 1 {
 		t.Fatalf("unexpected tool details while running:\n%s", live)
 	}
@@ -149,10 +149,10 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	wait("All recorded.")
 	screen := call("capture-pane", "-p", "-S", "-", "-t", "cursor")
 	checkPreview(screen)
-	if strings.Contains(screen, "Pending steering") || strings.Count(screen, "tools.bash") != 1 || strings.Count(screen, "Steer-here") != 1 {
+	if strings.Contains(screen, "Pending steering") || strings.Count(screen, "tools.shell") != 1 || strings.Count(screen, "Steer-here") != 1 {
 		t.Fatalf("expanded steps or duplicate steering:\n%s", screen)
 	}
-	for _, part := range []string{"Before the command.", "● Tools(await tools.bash(", "short result", "Steer-here", "All recorded."} {
+	for _, part := range []string{"Before the command.", "● Tools(await tools.shell(", "short result", "Steer-here", "All recorded."} {
 		_, after, found := strings.Cut(screen, part)
 		if !found {
 			t.Fatalf("missing %q after prior content:\n%s", part, screen)
@@ -165,7 +165,7 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	if strings.Count(screen, "line-") != 1100 {
 		t.Fatalf("missing scrollback rows, found %d", strings.Count(screen, "line-"))
 	}
-	for _, part := range []string{full, "Before the command.", "● Tools(await tools.bash(", "    bash ", "      └ liveFIRST", "line-1100", "step11", "  └ short result", "Steer-here", "All recorded.", "draft"} {
+	for _, part := range []string{full, "Before the command.", "● Tools(await tools.shell(", "    shell ", "      └ liveFIRST", "line-1100", "step11", "  └ short result", "Steer-here", "All recorded.", "draft"} {
 		if strings.Count(screen, part) != 1 {
 			t.Fatalf("missing or repeated %q after expansion:\n%s", part, screen)
 		}

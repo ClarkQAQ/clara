@@ -12,8 +12,8 @@ import (
 	"clara/pkg/model"
 )
 
-// BashDetails is host-only metadata. A non-zero exit can have complete output.
-type BashDetails struct {
+// ShellDetails is host-only metadata. A non-zero exit can have complete output.
+type ShellDetails struct {
 	Ref         string `json:"ref,omitempty"`
 	Bytes       int64  `json:"bytes"`
 	ExitCode    int    `json:"exit_code"`
@@ -24,17 +24,21 @@ type BashDetails struct {
 	StreamError string `json:"stream_error,omitempty"`
 }
 
-func BashOutputDetails(metadata string) *BashDetails {
+func ShellOutputDetails(metadata string) *ShellDetails {
 	var value struct {
-		Output *BashDetails `json:"bash_output"`
+		Output *ShellDetails `json:"shell_output"`
+		Legacy *ShellDetails `json:"bash_output"`
 	}
 	if json.Unmarshal([]byte(metadata), &value) != nil {
 		return nil
 	}
+	if value.Output == nil {
+		return value.Legacy
+	}
 	return value.Output
 }
 
-func (d *BashDetails) Attach(ctx context.Context, result Result, output string) Result {
+func (d *ShellDetails) Attach(ctx context.Context, result Result, output string) Result {
 	d.Bytes = int64(len(output))
 	if store := core.ToolLimitsFrom(ctx).Store; store != nil {
 		ref, err := store.Put(context.WithoutCancel(ctx), output)
@@ -44,30 +48,36 @@ func (d *BashDetails) Attach(ctx context.Context, result Result, output string) 
 			d.Ref = ref
 		}
 	}
-	return model.WithResponseMetadata(result, map[string]any{"bash_output": d})
+	return model.WithResponseMetadata(result, map[string]any{"shell_output": d})
 }
 
-// BashStream reports the same plain text as bash results. Retain incomplete
+// ShellStream reports the same plain text as shell results. Retain incomplete
 // UTF-8 and terminal escapes across writes, including desktop frame boundaries.
-type BashStream struct {
-	ctx     context.Context
-	mu      sync.Mutex
-	offset  int64
-	pending strings.Builder
-	timer   *time.Timer
-	filter  shellFilter
-	err     error
+type ShellStream struct {
+	ctx    context.Context
+	mu     sync.Mutex
+	offset int64
+	output strings.Builder
+	retain bool
+	timer  *time.Timer
+	filter shellFilter
+	err    error
 }
 
-func NewBashStream(ctx context.Context) *BashStream {
-	return &BashStream{ctx: ctx}
+func NewShellStream(ctx context.Context) *ShellStream {
+	return &ShellStream{ctx: ctx}
 }
 
-func (s *BashStream) Write(p []byte) (int, error) {
+func (s *ShellStream) Write(p []byte) (int, error) {
+	return s.WriteString(string(p))
+}
+
+func (s *ShellStream) WriteString(text string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pending.WriteString(s.filter.clean(string(p), false))
-	if s.timer == nil && s.pending.Len() > 0 {
+	before := s.output.Len()
+	s.filter.appendTo(&s.output, text, false)
+	if s.timer == nil && s.output.Len() > before {
 		// Coalesce small writes from shell builtins without delaying completion.
 		s.timer = time.AfterFunc(40*time.Millisecond, func() {
 			s.mu.Lock()
@@ -75,29 +85,30 @@ func (s *BashStream) Write(p []byte) (int, error) {
 			s.flush()
 		})
 	}
-	return len(p), nil
+	return len(text), nil
 }
 
-func (s *BashStream) flush() {
+func (s *ShellStream) flush() {
 	s.timer = nil
-	if s.pending.Len() == 0 {
-		return
+	chunk := s.output.String()
+	if s.retain {
+		chunk = chunk[s.offset:]
+	} else {
+		s.output.Reset()
 	}
-	chunk := s.pending.String()
-	s.pending.Reset()
-	if s.err == nil {
+	if s.err == nil && chunk != "" {
 		s.err = core.EmitToolOutput(s.ctx, s.offset, chunk)
 	}
 	s.offset += int64(len(chunk))
 }
 
-func (s *BashStream) Close() error {
+func (s *ShellStream) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.timer != nil {
 		s.timer.Stop()
 	}
-	s.pending.WriteString(s.filter.clean("", true))
+	s.filter.appendTo(&s.output, "", true)
 	s.flush()
 	return s.err
 }
@@ -110,14 +121,29 @@ type shellFilter struct {
 
 func (r CommandResult) PlainOutput() string {
 	var filter shellFilter
-	return filter.clean(r.Output, true)
+	var out strings.Builder
+	filter.appendTo(&out, r.Output, true)
+	return out.String()
 }
 
-func (f *shellFilter) clean(text string, final bool) string {
+func (f *shellFilter) appendTo(out *strings.Builder, text string, final bool) {
 	text = f.partial + text
 	f.partial = ""
-	var out strings.Builder
+	out.Grow(len(text))
 	for len(text) > 0 {
+		if f.escape == 0 {
+			// Copy printable ASCII runs without decoding and re-encoding every rune.
+			i := 0
+			for i < len(text) && text[i] < utf8.RuneSelf && (text[i] >= ' ' || text[i] == '\n' || text[i] == '\t') {
+				i++
+			}
+			if i != 0 {
+				f.started = true
+				out.WriteString(text[:i])
+				text = text[i:]
+				continue
+			}
+		}
 		if !utf8.FullRuneInString(text) {
 			if !final {
 				f.partial = text
@@ -186,5 +212,4 @@ func (f *shellFilter) clean(text string, final bool) string {
 		}
 		out.WriteRune(r)
 	}
-	return out.String()
 }

@@ -40,22 +40,22 @@ func (m *longRunFixture) Stream(ctx context.Context, call model.Call) (model.Str
 	if m.steps == 105 {
 		return residentTextStream("Long task complete."), nil
 	}
-	command := "true"
-	if m.summaries == 0 {
-		// Leave room for two compactions even with only the six direct tools.
-		command = "printf " + strings.Repeat("a", 2048)
-	}
+	name := "read"
+	args := map[string]string{"path": "long-task-probe.txt"}
 	if m.steps == 1 {
-		command = "printf once >> long-task-probe.txt"
+		name = "write"
+		args["content"] = "once"
+	} else if m.summaries == 0 {
+		args["path"] = "long-content.txt"
 	}
-	input, err := json.Marshal(map[string]string{"command": command})
+	input, err := json.Marshal(args)
 	if err != nil {
 		return nil, err
 	}
 	return residentPartsStream(
 		model.StreamPart{
 			Type: model.StreamPartTypeToolCall, ID: fmt.Sprintf("long-%d", m.steps),
-			ToolCallName: "bash", ToolCallInput: string(input),
+			ToolCallName: name, ToolCallInput: string(input),
 		},
 		model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
 	), nil
@@ -66,6 +66,9 @@ func TestLongRunCompactsAndResumes(t *testing.T) {
 	s := testService(t)
 	chat, err := s.Create(ctx, "one", "Long run fixture", false)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Blobs.Write(ctx, "one", "/long-content.txt", []byte(strings.Repeat("a", 2048)), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	input := submitTest(t, s, chat.ID, "long task original request", "steer")

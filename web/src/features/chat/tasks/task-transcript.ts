@@ -7,11 +7,13 @@ import { EventSchema, TurnSchema, type Event } from '../../../rpc/cloud/v1/conve
 export type TaskChange = {
   path: string; old_path?: string; kind: string; added: number; removed: number; diff?: string; truncated?: boolean
 }
+type ShellOutput = {bytes: number; exit_code: number; timed_out?: boolean; incomplete?: boolean; cancelled?: boolean}
 export type TaskEntry = {
   id: string; name: string; path: string; role: string; from: string; kind: string
   text?: string; at?: number; round?: number; step?: number; model?: string; reasoning_effort?: string
   call_id?: string; parent_call_id?: string; tool_script_id?: string; offset?: number
-  bash_output?: {bytes: number; exit_code: number; timed_out?: boolean; incomplete?: boolean; cancelled?: boolean}
+  shell_output?: ShellOutput
+  bash_output?: ShellOutput
   tool?: string; change?: TaskChange; queued?: boolean; truncated?: boolean
 }
 export type TaskRow = {sequence: bigint; text: string}
@@ -157,14 +159,14 @@ function buildRound(entries: RecordEntry[], index: number, running: boolean, nex
         break
       }
       case 'result': case 'error': {
-        const bash = e.bash_output
-        const exitCode = bash?.cancelled || bash?.timed_out ? undefined : bash?.exit_code
-        const status = bash?.cancelled ? 'cancelled' : e.kind==='error' || exitCode || bash?.timed_out ? 'failed' : 'completed'
+        const shell = e.shell_output ?? e.bash_output
+        const exitCode = shell?.cancelled || shell?.timed_out ? undefined : shell?.exit_code
+        const status = shell?.cancelled ? 'cancelled' : e.kind==='error' || exitCode || shell?.timed_out ? 'failed' : 'completed'
         const callSequence = calls.get(key)?.shift()
         const command = callSequence !== undefined ? commands.get(callSequence) : undefined
-        const incomplete = !!(bash?.incomplete || bash?.timed_out || bash?.cancelled || command?.gap ||
-          bash && (command?.next ?? 0) !== bash.bytes)
-        const output = command?.text ?? (bash?.bytes === 0 ? '' : content)
+        const incomplete = !!(shell?.incomplete || shell?.timed_out || shell?.cancelled || command?.gap ||
+          shell && (command?.next ?? 0) !== shell.bytes)
+        const output = command?.text ?? (shell?.bytes === 0 ? '' : content)
         const preview = status === 'failed' ? output.trim().split('\n', 1)[0] : undefined
         const result = {status,output,outputTruncated:!!e.truncated || incomplete}
         if (callSequence === undefined) {

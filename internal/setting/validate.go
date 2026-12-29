@@ -102,7 +102,7 @@ func (c Config) validate() error {
 	for name, value := range map[string]int{
 		"tui.input_bytes": c.TUI.InputBytes, "tools.output_bytes": c.Tools.OutputBytes,
 		"tools.parallel": c.Tools.Parallel, "tools.task_concurrency": c.Tools.TaskConcurrency,
-		"tools.bash.buffer_bytes": c.Tools.Bash.BufferBytes, "tools.web_search.query_runes": c.Tools.WebSearch.QueryRunes,
+		"tools.shell.buffer_bytes": c.Tools.Shell.BufferBytes, "tools.web_search.query_runes": c.Tools.WebSearch.QueryRunes,
 		"tools.web_search.results": c.Tools.WebSearch.Results,
 	} {
 		if value < 0 {
@@ -116,12 +116,15 @@ func (c Config) validate() error {
 		return c.invalid("tools.default_timeout_seconds", "must be between 0 and 86400")
 	}
 	for name, n := range c.Tools.Timeouts {
+		if name == "bash" || name == "exec_command" {
+			return c.invalid("tools.timeouts."+name, "removed command tool. Use tools.timeouts.shell")
+		}
 		if n < 0 || n > 86400 {
 			return c.invalid("tools.timeouts."+name, "must be between 0 and 86400")
 		}
 	}
-	if timeout := c.Tools.Bash.TimeoutSeconds; timeout != nil && (*timeout < 1 || *timeout > 86400) {
-		return c.invalid("tools.bash.timeout_seconds", "must be between 1 and 86400 seconds or omitted")
+	if timeout := c.Tools.Shell.TimeoutSeconds; timeout != nil && (*timeout < 1 || *timeout > 86400) {
+		return c.invalid("tools.shell.timeout_seconds", "must be between 1 and 86400 seconds or omitted")
 	}
 	if _, err := c.WebSearchProvider(); err != nil {
 		return err

@@ -780,7 +780,7 @@ export type HostedTerminal = Message<"cloud.v1.HostedTerminal"> & {
   scheme: string;
 
   /**
-   * Desktop device ID or SSH alias. Empty for the virtual shell.
+   * Desktop device ID or SSH alias. Empty for a historical local window.
    *
    * @generated from field: string alias = 3;
    */

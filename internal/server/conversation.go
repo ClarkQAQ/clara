@@ -206,6 +206,8 @@ func (s *Server) TerminalAction(ctx context.Context, req *connect.Request[v1.Ter
 	}
 	raw, err := s.Agents.TerminalAction(ctx, account.ID, req.Msg.Id, req.Msg.Actor, []byte(req.Msg.ActionJson))
 	switch {
+	case errs.IsCode(err, errs.CodeUnsupported):
+		return nil, connectError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, tool.ErrTerminalNameExists):
 		return nil, connectError(connect.CodeAlreadyExists, err)
 	case errors.Is(err, errs.ErrNotFound):

@@ -4837,7 +4837,7 @@ export const TerminalActionRequestSchema: GenMessage<TerminalActionRequest> = /*
  */
 export type TerminalActionResponse = Message<"cloud.v1.TerminalActionResponse"> & {
   /**
-   * Terminal result using the same contract as the Code ACP extension.
+   * Terminal result following the Code ACP contract. Cloud window lists also include the current workspace URI in cwd.
    *
    * @generated from field: string result_json = 1;
    */

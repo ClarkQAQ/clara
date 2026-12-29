@@ -192,7 +192,7 @@ func TestUsageSignatureChangesWithProjection(t *testing.T) {
 
 func TestHostTemplateUsesConfiguredToolDefaults(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
-	config := []byte("[tools.bash]\ntimeout_seconds = 42\n")
+	config := []byte("[tools.shell]\ntimeout_seconds = 42\n")
 	if err := toml.Unmarshal(config, &c.Host.Config); err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ func TestLiveCommandOutputAndHistory(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX fixture")
 	}
-	for _, kind := range []string{"bash", "codemode"} {
+	for _, kind := range []string{"shell", "codemode"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := t.TempDir()
 			body := strings.Repeat("末尾🙂\n", 5200) + "last"
@@ -36,7 +36,7 @@ func TestLiveCommandOutputAndHistory(t *testing.T) {
 					args := map[string]any{"command": command, "timeout": 10}
 					if kind == "codemode" {
 						encoded, _ := json.Marshal(args)
-						args = map[string]any{"code": fmt.Sprintf("await tools.read({path:'fixture', limit:1}); await tools.bash(%s); return 'checked'", encoded)}
+						args = map[string]any{"code": fmt.Sprintf("await tools.read({path:'fixture', limit:1}); await tools.shell(%s); return 'checked'", encoded)}
 					}
 					response := toolReply(kind, args, 1)
 					response.Content = append(model.ResponseContent{model.TextContent{Text: "Before."}}, response.Content...)
@@ -64,7 +64,7 @@ func TestLiveCommandOutputAndHistory(t *testing.T) {
 					t.Fatalf("ended without live data: %s %s", event.Kind, event.Data)
 				}
 				var live session.ToolActivity
-				if event.Kind != "tool.activity" || json.Unmarshal(event.Data, &live) != nil || live.Name != "bash" || live.Output == "" {
+				if event.Kind != "tool.activity" || json.Unmarshal(event.Data, &live) != nil || live.Name != "shell" || live.Output == "" {
 					continue
 				}
 				if !live.Active() || live.Output != "first\n" || live.OutputBytes != 6 {

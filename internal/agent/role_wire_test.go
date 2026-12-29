@@ -55,7 +55,7 @@ func TestConversationAndPersonalAgentRelayRequests(t *testing.T) {
 					direct[tool.Name] = true
 					direct[tool.Function.Name] = true
 				}
-				if !direct["codemode"] || !direct["bash"] || direct["message_send"] || direct["inbox_read"] || direct["file_send"] || direct["send_message"] {
+				if !direct["codemode"] || !direct["shell"] || !direct["read"] || direct["message_send"] || direct["inbox_read"] || direct["file_send"] || direct["send_message"] {
 					t.Errorf("request %d has unexpected direct tools %v", step, direct)
 				}
 				// Check the entire request, including account instructions and returned tool descriptions.
@@ -86,7 +86,7 @@ return ALL_TOOLS.map(t => (docs.includes(t.name) ? "clara:" : "tool:") + t.name)
 					writeToolStep(w, protocol, step, "codemode", `{"code":"return await tools.message_send({channel:'web',text:'hello'})"}`)
 					return
 				case 5:
-					requirePromptText(t, payload, "clara:file_send", "clara__subagent__send", "clara__terminal__open")
+					requirePromptText(t, payload, "clara:file_send", "clara__subagent__send", "tool:copy", "tool:move")
 				}
 				if protocol == "responses" {
 					writePDFRelayFixture(w, "", nil, "Done.")

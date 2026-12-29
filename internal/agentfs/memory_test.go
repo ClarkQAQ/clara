@@ -3,7 +3,6 @@ package agentfs
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"strings"
 	"testing"
 
@@ -58,15 +57,14 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 	if edit.IsError {
 		t.Fatal(edit.Content)
 	}
-	rules := invoke(t, files.Instructions(), map[string]string{"path": "/mnt/project/new.txt"})
+	rules := invoke(t, files.Instructions(), map[string]string{"path": "/mnt/project/note.md"})
 	if rules.IsError || !strings.Contains(rules.Content, "updated-project-rule") {
 		t.Fatalf("project rules from fs_instructions: %+v", rules)
 	}
 
-	shell := BashTool(namespace, nil, func() string { return DefaultCwd }, CommandOptions{})
-	result := invoke(t, shell, map[string]string{"command": `printf '%s\n' '---' 'type: memory' '---' 'needle-text' > /mnt/project/note.md && cat /mnt/project/AGENTS.md`})
-	if result.IsError || !strings.HasPrefix(result.Content, "Exit 0\nupdated-project-rule") {
-		t.Fatalf("shell: %+v", result)
+	result := invoke(t, files.Write(), map[string]string{"path": "/mnt/project/note.md", "content": "---\ntype: memory\n---\nneedle-text\n"})
+	if result.IsError {
+		t.Fatal(result.Content)
 	}
 	hits, _ := searchToolPage(t, Files{Store: store, Account: account}, searchInput{Type: "memory"})
 	if len(hits) != 1 || hits[0].Path != "local:///mnt/project/note.md" {
@@ -90,26 +88,22 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 	}
 }
 
-func TestMemoryBashDoesNotOverwriteConcurrentEdit(t *testing.T) {
+func TestMemoryWriteDoesNotOverwriteConcurrentEdit(t *testing.T) {
 	ctx := t.Context()
 	store, _ := workspaceStore(t)
 	namespace := Namespace{Store: store, Account: "one"}
-	shell := BashFS{Namespace: namespace, Context: ctx}
 	if err := namespace.Write(ctx, MemoryPath, []byte("old"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	file, err := shell.OpenFile(MemoryPath, os.O_WRONLY|os.O_TRUNC, 0600)
+	_, revision, err := namespace.readVersion(ctx, MemoryPath)
 	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.Write([]byte("from Bash")); err != nil {
 		t.Fatal(err)
 	}
 	if err := namespace.Write(ctx, MemoryPath, []byte("from another editor"), 0600, false, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := file.Close(); !errors.Is(err, blob.ErrVersionConflict) {
-		t.Fatalf("Bash overwrote a newer revision: %v", err)
+	if err := namespace.write(ctx, MemoryPath, []byte("stale"), nil, corefs.WriteOptions{Mode: 0600, Overwrite: true}, revision); !errors.Is(err, blob.ErrVersionConflict) {
+		t.Fatalf("stale write replaced a newer revision: %v", err)
 	}
 	if body, err := namespace.Read(ctx, MemoryPath); err != nil || string(body) != "from another editor" {
 		t.Fatalf("unexpected file after conflict: %q, %v", body, err)

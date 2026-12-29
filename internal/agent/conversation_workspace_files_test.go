@@ -118,21 +118,20 @@ func TestConversationWorkspaceListsAndReadsAuthorizedAttachments(t *testing.T) {
 	if err := namespace.Mkdir(ctx, group, 0755, true); err != nil {
 		t.Fatalf("mkdir -p on an existing attachment group = %v", err)
 	}
-	shell := agentfs.BashTool(namespace, nil, func() string { return agentfs.DefaultCwd }, agentfs.CommandOptions{})
-	input, err := json.Marshal(map[string]string{"command": "cd " + group + " && ls -la && cat '\u56fe\u7247.txt'"})
-	if err != nil {
-		t.Fatal(err)
+	files := agentfs.Files{Store: s.Blobs, Account: "one", WorkspaceOptions: s.workspaceOptions(j), Cwd: "local://" + group}
+	tools := files.Tools()
+	result, err := tools.List().Run(ctx, model.ToolCall{Input: `{"path":"."}`})
+	if err != nil || result.IsError || !strings.Contains(result.Content, "图片.txt") {
+		t.Fatalf("attachment listing: %q, %v", result.Content, err)
 	}
-	result, err := shell.Run(ctx, model.ToolCall{Input: string(input)})
-	if err != nil || !strings.HasPrefix(result.Content, "Exit 0\n") || !strings.Contains(result.Content, "\u56fe\u7247.txt") ||
-		!strings.Contains(result.Content, "attachment fixture") {
-		t.Fatalf("shell output = %q, %v", result.Content, err)
+	result, err = tools.Read().Run(ctx, model.ToolCall{Input: `{"path":"图片.txt"}`})
+	if err != nil || result.IsError || !strings.Contains(result.Content, "attachment fixture") {
+		t.Fatalf("attachment read: %q, %v", result.Content, err)
 	}
 	if err := s.Blobs.Write(ctx, "one", "/unrelated.txt", []byte("conversation-search-fixture"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	files := agentfs.Files{Store: s.Blobs, Account: "one", WorkspaceOptions: s.workspaceOptions(j)}
-	result, err = files.Tools().Search().Run(ctx, model.ToolCall{Input: `{"path":"` + group + `","query":"conversation-search-fixture"}`})
+	result, err = tools.Search().Run(ctx, model.ToolCall{Input: `{"path":"` + group + `","query":"conversation-search-fixture"}`})
 	if err != nil || result.IsError || result.Content != `{"hits":[]}` {
 		t.Fatalf("attachment search scope = %q, %v", result.Content, err)
 	}

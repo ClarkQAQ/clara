@@ -26,9 +26,9 @@ Cloud counts file sizes and UTF-8 text in bytes. KiB and MiB use powers of two. 
 | `search_bytes` | 8 KiB | Search query text |
 | `tool_timeout`, `task_wait` | 10 min each | Ordinary tool deadline and one wait for a delegated task |
 | `task_concurrency`, `parallel_tools` | 500, 5 | Concurrent child tasks per turn and parallel read-only tools |
-| `output_bytes`, `command_count` | 512 KiB, 10,000 | Output page budget and local script command or loop budget |
+| `output_bytes` | 512 KiB | Tool output page budget |
 | `command_timeout` | 30 min | Common command execution deadline |
-| `local_command_timeout`, `ssh_command_timeout`, `desktop_command_timeout` | Inherit `command_timeout` | Command execution on the selected host |
+| `ssh_command_timeout`, `desktop_command_timeout` | Inherit `command_timeout` | Command execution on the selected host |
 | `image_pixels` | 32,000,000 pixels | Source decoding for model inputs, thumbnails and BlurHash generation at ingestion |
 | `mail_bytes`, `inbox_bytes` | 1 MiB, 512 KiB | Mail processing and HTTP inbox payload |
 | `tick_timeout`, `tick_retention`, `temporary_ttl` | 30 min, 7 days, 24 hours | Heartbeat execution, retained activity and temporary chat inactivity |

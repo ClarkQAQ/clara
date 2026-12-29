@@ -13,6 +13,7 @@ import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/terminalsession"
+	agenttools "clara/internal/agent/tools"
 	"clara/internal/agentfs"
 	"clara/pkg/tool"
 )
@@ -50,9 +51,12 @@ func (s *Service) terminalsFor(ctx context.Context, j job, cwd func() string) (*
 		cwd = func() string { return agentfs.WorkspaceCwd(j.cwd, workspaceRoot(j.project)) }
 	}
 	entry.cwd.Store(cwd)
-	backend := agentfs.TerminalBackend(s.workspaceNamespace(j), s.Devices, func() string { return entry.cwd.Load().(func() string)() }, agentfs.CommandOptions{Remote: j.remoteWorkspaceAllowed(), FFmpegEnabled: s.FFmpegEnabled})
+	backend := agenttools.Terminals{Account: j.account, Root: workspaceRoot(j.project), Cwd: func() string { return entry.cwd.Load().(func() string)() }}
+	if j.remoteWorkspaceAllowed() {
+		backend.Devices = s.Devices
+	}
 	var indexed map[string]tool.TerminalListing
-	entry.manager = tool.NewHostedTerminalManager(backend, func(data []byte, windows map[string]tool.TerminalListing) error {
+	entry.manager = tool.NewHostedTerminalManager(backend.Exchange, func(data []byte, windows map[string]tool.TerminalListing) error {
 		write := context.Background()
 		err := s.DB.Write(write, func(tx *ent.Tx) error {
 			chat, err := s.DB.LockConversation(write, tx, j.conversation)
@@ -74,6 +78,8 @@ func (s *Service) terminalsFor(ctx context.Context, j job, cwd func() string) (*
 		}
 		return err
 	})
+	entry.manager.SetValidateOpen(backend.ValidateOpen)
+	entry.manager.SetCurrentDirectory(backend.Cwd)
 	if state != nil {
 		if err := entry.manager.Restore(state.State); err != nil {
 			return nil, errors.Join(err, entry.manager.Close())
@@ -195,7 +201,7 @@ func (s *Service) finishWindow(ctx context.Context, w *ent.HostedTerminal) error
 	case "ssh":
 		_, err = s.Devices.SSHTerminal(ctx, w.AccountID, w.Alias, req)
 	case "local":
-		// Forget already stopped the in-process virtual shell.
+		// Legacy local windows have no backing process.
 	default:
 		return ErrInvalid
 	}

@@ -135,7 +135,7 @@ func subagentOffers(names []string) []subagentOffer {
 			about = "Create or overwrite a file."
 		case "edit":
 			about = "Replace unique text in a file."
-		case "bash":
+		case "shell":
 			about = "Run one shell command."
 		case "handoff":
 			about = "Start fresh context in this conversation."

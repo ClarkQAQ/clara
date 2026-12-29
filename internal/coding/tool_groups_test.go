@@ -32,7 +32,7 @@ func TestCodeIgnoresLegacyToolGroups(t *testing.T) {
 	}
 	defer chat.Close()
 	finish(t, chat, prompt.Execute, "inspect")
-	for _, name := range []string{"codemode", "bash", "read", "write", "edit"} {
+	for _, name := range []string{"codemode", "shell", "read", "write", "edit"} {
 		if !slices.ContainsFunc(request.Tools, func(tool model.Tool) bool { return tool.GetName() == name }) {
 			t.Errorf("missing direct tool %s", name)
 		}

@@ -1,13 +1,26 @@
 package server
 
 import (
+	"encoding/json"
+	"net/url"
+	"os"
 	"testing"
 
 	"clara/internal/agent"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
+	"clara/internal/testutil/desktopfixture"
+	"clara/pkg/tool"
 	"connectrpc.com/connect"
 )
+
+// The fixture runs the desktop connector inside the test binary, including its PTY subprocess.
+func TestMain(m *testing.M) {
+	if tool.RunTerminalHost() {
+		return
+	}
+	os.Exit(m.Run())
+}
 
 func TestHostedTerminalSettings(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
@@ -23,9 +36,23 @@ func TestHostedTerminalSettings(t *testing.T) {
 			_, err := app.TerminalAction(ctx, preferenceRequest(&v1.TerminalActionRequest{Id: chat.ID, Actor: "web", ActionJson: input}, owner))
 			return err
 		}
+		if err := action(`{"op":"open","wait":"none"}`); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("local terminal: %v", err)
+		}
+		const deviceID = "ABCD-1234_abcd"
+		_, path := desktopfixture.Home(t)
+		desktopfixture.Connect(t, app.Devices, "two", deviceID)
+		cwd := (&url.URL{Scheme: "device", Host: deviceID, Path: path}).String()
+		openWindow := func(name string) error {
+			raw, err := json.Marshal(map[string]string{"op": "open", "wait": "none", "cwd": cwd, "name": name})
+			if err != nil {
+				return err
+			}
+			return action(string(raw))
+		}
 		open := func() string {
 			t.Helper()
-			if err := action(`{"op":"open","wait":"none"}`); err != nil {
+			if err := openWindow(""); err != nil {
 				t.Fatal(err)
 			}
 			if err := action(`{"op":"rename","window":1,"name":"build"}`); err != nil {
@@ -36,13 +63,13 @@ func TestHostedTerminalSettings(t *testing.T) {
 				t.Fatalf("list: %v %v", response, err)
 			}
 			w := response.Msg.Terminals[0]
-			if w.Name != "build" || w.Scheme != "local" || w.ConversationTitle != chat.Title || w.Status != "running" {
+			if w.Name != "build" || w.Scheme != "device" || w.Alias != deviceID || w.ConversationTitle != chat.Title || w.Status != "running" {
 				t.Fatalf("window %v", w)
 			}
 			return w.Id
 		}
 		id := open()
-		if err := action(`{"op":"open","name":"build","wait":"none"}`); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		if err := openWindow("build"); connect.CodeOf(err) != connect.CodeAlreadyExists {
 			t.Fatalf("duplicate name: %v", err)
 		}
 		if err := action(`{"op":"rename","window":2,"name":"missing"}`); connect.CodeOf(err) != connect.CodeNotFound {

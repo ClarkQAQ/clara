@@ -14,10 +14,10 @@ func TestToolOutputIsAttachedToInvocationOnly(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			ctx := t.Context()
 			m := &scriptModel{steps: []ToolCallContent{
-				{ToolName: "bash", ToolCallID: "shell", Input: "{}"},
-				scriptCall("one", `await tools.lookup({}); await tools.bash({}); return 17`),
+				{ToolName: "shell", ToolCallID: "shell", Input: "{}"},
+				scriptCall("one", `await tools.lookup({}); await tools.shell({}); return 17`),
 			}}
-			shell := model.NewAgentTool("bash", "test", func(ctx context.Context, _ struct{}, _ ToolCall) (ToolResponse, error) {
+			shell := model.NewAgentTool("shell", "test", func(ctx context.Context, _ struct{}, _ ToolCall) (ToolResponse, error) {
 				if err := EmitToolOutput(ctx, 0, "界"); err != nil {
 					return ToolResponse{}, err
 				}

@@ -224,7 +224,7 @@ export function Chat(props: ChatProps) {
   const residentRetry = conversation.clara && running?.state === 'running' ? modelRetryLabels(currentEvents, 'main').get('') : undefined
   const toolStatus: Record<string,string> = {
     message_send:t('chat.activity.writing'), channel_list:t('chat.activity.channels'), inbox_read:t('chat.activity.inbox'), message_search:t('chat.activity.history'), conversation_search:t('chat.activity.chats'),
-    compress_context:t('chat.activity.memory'), fold_context:t('chat.activity.memory'), bash:t('chat.activity.tasks'), codemode:t('chat.activity.tasks'),
+    compress_context:t('chat.activity.memory'), fold_context:t('chat.activity.memory'), shell:t('chat.activity.tasks'), bash:t('chat.activity.tasks'), codemode:t('chat.activity.tasks'),
     read:t('chat.activity.reference'), list:t('chat.activity.files'), grep:t('chat.activity.searchResources'), glob:t('chat.activity.searchFiles'),
   }
   const faceState = conversation.clara

@@ -353,9 +353,9 @@ func (s *TaskScope) updateSubagent(ctx context.Context, in subagentUpdate) (Resu
 
 func subagentNamespace(name string) string {
 	switch name {
-	case "read", "view", "write", "edit", "bash", "handoff":
+	case "read", "view", "write", "edit", "shell", "handoff":
 		return name
-	case "exec_command", "write_stdin", "spawn_agent", "subagent_task", "send_message", "followup_task", "wait_agent", "list_agents", "close_agent", "interrupt_agent":
+	case "bash", "exec_command", "write_stdin", "spawn_agent", "subagent_task", "send_message", "followup_task", "wait_agent", "list_agents", "close_agent", "interrupt_agent":
 		return ""
 	}
 	return core.ScriptNamespace(name)

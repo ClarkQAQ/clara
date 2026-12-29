@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -31,8 +30,13 @@ func workspaceStore(t *testing.T) (*blob.Store, string) {
 
 func workspaceStoreWithDB(t *testing.T) (*blob.Store, string, *store.Store) {
 	t.Helper()
+	return workspaceStoreLimit(t, 1<<20)
+}
+
+func workspaceStoreLimit(t testing.TB, limit int64) (*blob.Store, string, *store.Store) {
+	t.Helper()
 	ctx := t.Context()
-	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: limit}
 	dbConfig := store.Config{DataRoot: cfg.DataRoot}
 	if os.Getenv("TEST_POSTGRES_DSN") != "" {
 		dbConfig.DatabaseURL = postgresfixture.DSN(t)
@@ -68,100 +72,6 @@ func invoke(t *testing.T, command tool.Tool, input any) tool.Result {
 	return result
 }
 
-func TestBashPersistsToAccountFiles(t *testing.T) {
-	ctx := t.Context()
-	store, _ := workspaceStore(t)
-	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "writing", "root"); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Scope(blob.Space).Write(ctx, "one", "/writing/demo/SKILL.md", []byte("hello"), 0600, true, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Write(ctx, "one", "/tmp/persistent.txt", []byte("account storage"), 0600, true, false); err != nil {
-		t.Fatal(err)
-	}
-	shell := BashTool(Namespace{Store: store, Account: "one"}, nil, func() string { return DefaultCwd }, CommandOptions{FFmpegEnabled: true})
-	files := (Files{Store: store, Account: "one"}).Tools()
-	result := invoke(t, shell, map[string]string{"command": `which cat >/dev/null &&
-		test "$PWD" = /mnt &&
-		mkdir -p output &&
-		cat /mnt/writing/demo/SKILL.md > output/response.txt &&
-		echo " world" >> output/response.txt &&
-		cat output/response.txt &&
-		test ! -e /tmp/persistent.txt &&
-		test -e /mnt/tmp/persistent.txt &&
-		echo ephemeral > /tmp/shell-only.txt &&
-		cat /tmp/shell-only.txt`})
-	if result.IsError || result.Content != "Exit 0\nhello world\nephemeral\n" {
-		t.Fatalf("command: %+v", result)
-	}
-	read := invoke(t, files.Read(), map[string]any{"path": "local:///mnt/output/response.txt"})
-	if read.IsError || read.Content != "hello world\n" {
-		t.Fatalf("file tool: %+v", read)
-	}
-	if write := invoke(t, files.Write(), map[string]any{"path": "/mnt/root-note.txt", "content": "from file tool"}); write.IsError {
-		t.Fatal(write.Content)
-	}
-	result = invoke(t, shell, map[string]string{"command": `test ! -e /tmp/shell-only.txt &&
-		cat /mnt/root-note.txt && printf '\n' && ls -1 /`})
-	lines := strings.Split(result.Content, "\n")
-	tmpEntries := 0
-	for _, line := range lines {
-		if line == "tmp" {
-			tmpEntries++
-		}
-	}
-	if result.IsError || len(lines) < 2 || lines[0] != "Exit 0" || lines[1] != "from file tool" ||
-		slices.Contains(lines, "root-note.txt") || slices.Contains(lines, "output") || !slices.Contains(lines, "mnt") || tmpEntries != 1 {
-		t.Fatalf("root listing: %q", result.Content)
-	}
-	long := invoke(t, shell, map[string]string{"command": "ls -la /mnt"})
-	if long.IsError || !strings.HasPrefix(long.Content, "Exit 0\n") ||
-		!strings.Contains(long.Content, " output\n") || !strings.Contains(long.Content, " root-note.txt\n") {
-		t.Fatalf("long root listing: %q", long.Content)
-	}
-	if _, err := store.Read(ctx, "two", "/output/response.txt"); err != fs.ErrNotExist {
-		t.Fatalf("cross-account read: %v", err)
-	}
-}
-
-func TestCommandRecordsCommittedWorkspaceChanges(t *testing.T) {
-	ctx := t.Context()
-	blobs, _ := workspaceStore(t)
-	if err := blobs.Write(ctx, "one", "/before.txt", []byte("original"), 0644, false, false); err != nil {
-		t.Fatal(err)
-	}
-	shell := BashTool(Namespace{Store: blobs, Account: "one"}, nil, func() string { return DefaultCwd }, CommandOptions{FFmpegEnabled: true})
-	for _, test := range []struct {
-		name, script, exit string
-		changed            bool
-	}{
-		{name: "read", script: "cat before.txt", exit: "0"},
-		{name: "temporary mount", script: "echo temp >/tmp/heartbeat-test", exit: "0"},
-		{name: "failed command", script: "cat missing.txt", exit: "1"},
-		{name: "identical overwrite", script: "printf original >before.txt", exit: "0"},
-		{name: "same mode", script: "chmod 644 before.txt", exit: "0"},
-		{name: "changed mode", script: "chmod 600 before.txt", exit: "0", changed: true},
-		{name: "real overwrite", script: "printf updated >before.txt", exit: "0", changed: true},
-		{name: "write before nonzero exit", script: "echo partial >after.txt; exit 1", exit: "1", changed: true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			tracked, changed := store.TrackCommittedChanges(ctx)
-			input, err := json.Marshal(map[string]string{"command": test.script})
-			if err != nil {
-				t.Fatal(err)
-			}
-			result, err := shell.Run(tracked, model.ToolCall{Input: string(input)})
-			if err != nil || result.IsError != (test.exit != "0") || !strings.HasPrefix(result.Content, "Exit "+test.exit+"\n") {
-				t.Fatalf("command = %+v, %v", result, err)
-			}
-			if changed.Load() != test.changed {
-				t.Fatalf("committed change = %t, want %t", changed.Load(), test.changed)
-			}
-		})
-	}
-}
-
 func TestRemoteFileWriteRecordsContentOrModeChanges(t *testing.T) {
 	remote := memory.New()
 	ctx := t.Context()
@@ -187,59 +97,7 @@ func TestRemoteFileWriteRecordsContentOrModeChanges(t *testing.T) {
 	}
 }
 
-func TestBashChangesWorkspaceDirectoryForOneCall(t *testing.T) {
-	store, _ := workspaceStore(t)
-	if err := store.Write(t.Context(), "one", "/demo/input.txt", []byte("from demo\n"), 0600, true, false); err != nil {
-		t.Fatal(err)
-	}
-	cwd := DefaultCwd
-	shell := BashTool(Namespace{Store: store, Account: "one"}, nil, func() string { return cwd }, CommandOptions{FFmpegEnabled: true})
-	result := invoke(t, shell, map[string]string{"command": `cd /mnt && cd /mnt/demo && pwd && cat input.txt`})
-	if result.IsError || result.Content != "Exit 0\n/mnt/demo\nfrom demo\n" {
-		t.Fatalf("changing directory in shell: %+v", result)
-	}
-
-	result = invoke(t, shell, map[string]string{"command": "pwd"})
-	if result.IsError || result.Content != "Exit 0\n/mnt\n" {
-		t.Fatalf("starting directory of later call: %+v", result)
-	}
-
-	cwd = "local:///mnt/demo"
-	result = invoke(t, shell, map[string]string{"command": "pwd && cat input.txt"})
-	if result.IsError || result.Content != "Exit 0\n/mnt/demo\nfrom demo\n" {
-		t.Fatalf("starting directory after workspace change: %+v", result)
-	}
-}
-
-func TestBashChecksActualSandboxCommands(t *testing.T) {
-	store, _ := workspaceStore(t)
-	shell := BashTool(Namespace{Store: store, Account: "one"}, nil, func() string { return "local:///" }, CommandOptions{FFmpegEnabled: true})
-	for _, test := range []struct {
-		script string
-		want   []string
-	}{
-		{script: `which rg jq yq`, want: []string{"Exit 0\n", "/bin/rg\n", "/bin/jq\n", "/bin/yq\n"}},
-		{script: `which git go python3 node npm`, want: []string{"Exit 1\n"}},
-		{script: `git --version`, want: []string{"Exit 127\n", "command not found"}},
-		{script: `sqlite3 :memory: 'select 1'`, want: []string{"Exit 1\n", "sqlite3 not enabled"}},
-		{script: `curl https://example.invalid`, want: []string{"Exit 2\n", "network disabled"}},
-		{script: `printf '<p>offline conversion</p>' | html-to-markdown`, want: []string{"Exit 0\n", "offline conversion"}},
-	} {
-		t.Run(test.script, func(t *testing.T) {
-			result := invoke(t, shell, map[string]string{"command": test.script})
-			if result.IsError != (test.want[0] != "Exit 0\n") || !strings.HasPrefix(result.Content, test.want[0]) {
-				t.Fatalf("command result: %+v", result)
-			}
-			for _, expected := range test.want[1:] {
-				if !strings.Contains(result.Content, expected) {
-					t.Errorf("command result missing %q: %+v", expected, result)
-				}
-			}
-		})
-	}
-}
-
-func TestProjectWorkspaceScopeForFileAndShellTools(t *testing.T) {
+func TestProjectWorkspaceScopeForFileTools(t *testing.T) {
 	store, _ := workspaceStore(t)
 	ctx := t.Context()
 	root := "/private-project"
@@ -262,19 +120,15 @@ func TestProjectWorkspaceScopeForFileAndShellTools(t *testing.T) {
 			t.Fatalf("project file tool escaped root at %q", name)
 		}
 	}
-	shell := BashTool(Namespace{Store: store, Account: "one", Root: root}, nil, func() string { return "local:///" }, CommandOptions{FFmpegEnabled: true})
-	result := invoke(t, shell, map[string]string{"command": `test ! -e /secret.txt &&
-		test ! -e /other-project/x.txt &&
-		cat /mnt/uploads/input.txt > /mnt/saved.txt &&
-		cat /mnt/saved.txt`})
-	if result.IsError || result.Content != "Exit 0\nproject attachment" {
-		t.Fatalf("project shell: %+v", result)
+	result := invoke(t, files.Copy(), map[string]string{"from": "local:///mnt/uploads/input.txt", "to": "local:///mnt/saved.txt"})
+	if result.IsError {
+		t.Fatal(result.Content)
 	}
-	if _, err := store.Read(ctx, "one", "/saved.txt"); err != fs.ErrNotExist {
-		t.Fatalf("project shell wrote to account root: %v", err)
+	if _, err := store.Read(ctx, "one", "/saved.txt"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("project copy wrote to account root: %v", err)
 	}
 	if body, err := store.Read(ctx, "one", root+"/saved.txt"); err != nil || string(body) != "project attachment" {
-		t.Fatalf("project shell did not persist its file: %q, %v", body, err)
+		t.Fatalf("project copy did not persist its file: %q, %v", body, err)
 	}
 }
 
@@ -409,59 +263,8 @@ func TestProtectedMountsAndAccountIsolation(t *testing.T) {
 		t.Fatalf("private rules path: %q, %v", body, err)
 	}
 
-	shell := BashTool(Namespace{Store: store, Account: "one"}, nil, func() string { return DefaultCwd }, CommandOptions{FFmpegEnabled: true})
-	result := invoke(t, shell, map[string]string{"command": `
-		rm -rf /mnt /AGENTS.md 2>/dev/null && exit 10
-		mv -f /AGENTS.md /mnt/kept.txt 2>/dev/null && exit 11
-		mv -f /AGENTS.md /tmp/renamed 2>/dev/null && exit 12
-		test ! -e /tmp/renamed || exit 13
-		echo runtime > /tmp/source
-		mv -f /tmp/source /AGENTS.md 2>/dev/null && exit 14
-		ln -f /tmp/source /AGENTS.md 2>/dev/null && exit 15
-		ln -f /AGENTS.md kept.txt 2>/dev/null && exit 18
-		test "$(cat /AGENTS.md)" = 'edited by file tool' || exit 16
-		test "$(cat kept.txt)" = 'keep me' || exit 17
-		echo edited > /AGENTS.md && cat /AGENTS.md
-	`})
-	if result.IsError || result.Content != "Exit 0\nedited\n" {
-		t.Fatalf("protected Bash mounts: %+v", result)
-	}
-	if body, err := space.Read(ctx, InstructionsPath); err != nil || string(body) != "edited\n" {
+	if body, err := space.Read(ctx, InstructionsPath); err != nil || string(body) != "edited by file tool" {
 		t.Fatalf("instructions edit did not persist: %q, %v", body, err)
-	}
-}
-
-func TestBashMoveOverwritePreservesReplacedFile(t *testing.T) {
-	store, _ := workspaceStore(t)
-	ctx := t.Context()
-	if _, err := store.CreateLibraryNode(ctx, "one", "folder", "writing", "root"); err != nil {
-		t.Fatal(err)
-	}
-	shell := BashTool(Namespace{Store: store, Account: "one"}, nil, func() string { return DefaultCwd }, CommandOptions{FFmpegEnabled: true})
-	result := invoke(t, shell, map[string]string{"command": `
-		echo source > source.txt && echo original > target.txt &&
-		mv -n source.txt target.txt &&
-		test "$(cat source.txt)" = source && test "$(cat target.txt)" = original || exit 10
-		mv -f missing.txt target.txt 2>/dev/null && exit 11
-		test "$(cat target.txt)" = original || exit 12
-		mv -f source.txt target.txt &&
-		test ! -e source.txt && test "$(cat target.txt)" = source
-	`})
-	if result.IsError || result.Content != "Exit 0\n" {
-		t.Fatalf("Bash overwrite: %+v", result)
-	}
-	items, err := store.ListTrash(ctx, "one", "", 10)
-	if err != nil || len(items) != 1 || items[0].Path != "/target.txt" || items[0].Size != int64(len("original\n")) {
-		t.Fatalf("replaced target in trash: %+v, %v", items, err)
-	}
-	if err := store.Rename(ctx, "one", "/target.txt", "/moved.txt"); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.RestoreTrash(ctx, "one", items[0].ID); err != nil {
-		t.Fatal(err)
-	}
-	if body, err := store.Read(ctx, "one", "/target.txt"); err != nil || string(body) != "original\n" {
-		t.Fatalf("restored original: %q, %v", body, err)
 	}
 }
 
@@ -479,10 +282,9 @@ func TestAccountInstructionMountUsesAgentScope(t *testing.T) {
 	if body, err := clara.Read(ctx, InstructionsPath); err != nil || len(body) != 0 {
 		t.Fatalf("Clara started with another Agent's instructions: %q, %v", body, err)
 	}
-	shell := BashTool(clara, nil, func() string { return DefaultCwd }, CommandOptions{})
-	write := invoke(t, shell, map[string]string{"command": "printf %s " + claraRules + " > " + InstructionsPath})
-	if write.IsError || write.Content != "Exit 0\n" {
-		t.Fatalf("shell could not save Clara's rules: %+v", write)
+	tools := Files{Store: store, Account: "one", WorkspaceOptions: options}.Tools()
+	if write := invoke(t, tools.Write(), map[string]string{"path": InstructionsPath, "content": claraRules}); write.IsError {
+		t.Fatal(write.Content)
 	}
 	for _, tc := range []struct {
 		workspace  Namespace
@@ -569,20 +371,6 @@ func TestMountedWorkspacePaths(t *testing.T) {
 	}
 }
 
-func TestBashWorkspaceOneShot(t *testing.T) {
-	store, _ := workspaceStore(t)
-	shell := BashTool(Namespace{Store: store, Account: "one"}, nil, func() string { return DefaultCwd }, CommandOptions{})
-	result := invoke(t, shell, map[string]any{"command": "cat; printf out; printf err >&2; exit 12", "timeout": 2})
-	value, ok := result.ScriptValue.(tool.BashOutput)
-	if !ok || !result.IsError || value.ExitCode != 12 || value.Output != "outerr" {
-		t.Fatalf("go-bash: %+v", result)
-	}
-	timed := invoke(t, shell, map[string]any{"command": "printf partial; sleep 5", "timeout": 0.5})
-	if !timed.IsError || timed.ScriptValue != nil || !strings.Contains(timed.Content, "Command timed out after 0.5 seconds.") || !strings.Contains(timed.Content, "partial") {
-		t.Fatalf("go-bash timeout: %+v", timed)
-	}
-}
-
 func TestWorkspaceMutationKeyAliases(t *testing.T) {
 	f := Files{Account: "one", Cwd: DefaultCwd, RemoteAllowed: true}
 	key, err := f.MutationKey("example.txt")
@@ -597,5 +385,49 @@ func TestWorkspaceMutationKeyAliases(t *testing.T) {
 	other, err := f.MutationKey("example.txt")
 	if err != nil || other == key {
 		t.Fatalf("account separation: %q and %q, %v", key, other, err)
+	}
+}
+
+func TestMoveOverwritePreservesReplacedFile(t *testing.T) {
+	store, _ := workspaceStore(t)
+	ctx := t.Context()
+	for name, body := range map[string]string{"/source.txt": "source", "/target.txt": "original"} {
+		if err := store.Write(ctx, "one", name, []byte(body), 0600, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move := Files{Store: store, Account: "one", Cwd: DefaultCwd}.Tools().Move()
+	for _, input := range []map[string]any{
+		{"from": "source.txt", "to": "target.txt"},
+		{"from": "missing.txt", "to": "target.txt", "overwrite": true},
+	} {
+		if result := invoke(t, move, input); !result.IsError {
+			t.Fatalf("unexpected overwrite: %+v", result)
+		}
+		if body, err := store.Read(ctx, "one", "/target.txt"); err != nil || string(body) != "original" {
+			t.Fatalf("target changed on error: %q, %v", body, err)
+		}
+	}
+	if result := invoke(t, move, map[string]any{"from": "source.txt", "to": "target.txt", "overwrite": true}); result.IsError {
+		t.Fatal(result.Content)
+	}
+	if body, err := store.Read(ctx, "one", "/target.txt"); err != nil || string(body) != "source" {
+		t.Fatalf("target missing after move: %q, %v", body, err)
+	}
+	if _, err := store.Read(ctx, "one", "/source.txt"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("source survives move: %v", err)
+	}
+	items, err := store.ListTrash(ctx, "one", "", 10)
+	if err != nil || len(items) != 1 || items[0].Path != "/target.txt" || items[0].Size != int64(len("original")) {
+		t.Fatalf("replaced target in trash: %+v, %v", items, err)
+	}
+	if err := store.Rename(ctx, "one", "/target.txt", "/moved.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RestoreTrash(ctx, "one", items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if body, err := store.Read(ctx, "one", "/target.txt"); err != nil || string(body) != "original" {
+		t.Fatalf("restored original: %q, %v", body, err)
 	}
 }

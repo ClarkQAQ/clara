@@ -2,6 +2,7 @@ export default {
   'chat.terminal.title': ['终端', 'Terminal'],
   'chat.terminal.defaultName': ['终端 {number}', 'Terminal {number}'],
   'chat.terminal.new': ['新建终端', 'New terminal'],
+  'chat.terminal.target': ['选择设备或 SSH 连接', 'Choose a device or SSH connection'],
   'chat.terminal.newIn': ['在指定目录新建', 'New in directory'],
   'chat.terminal.rename': ['重命名终端', 'Rename terminal'],
   'chat.terminal.cwd': ['工作目录', 'Working directory'],

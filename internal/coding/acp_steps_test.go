@@ -32,12 +32,12 @@ func TestACPExecutionStepPreference(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer binding.Close(ctx)
-		call := model.ToolCallContent{ToolName: "bash", ToolCallID: "command"}
+		call := model.ToolCallContent{ToolName: "shell", ToolCallID: "command"}
 		key := wire.Namespace + "expandSteps"
 		if got := binding.ToolMeta(call)[key]; got != expand {
 			t.Fatalf("running call expandSteps = %v, want %v", got, expand)
 		}
-		if got := binding.ToolResultMeta(model.ToolResultContent{ToolName: "bash"})[key]; got != false {
+		if got := binding.ToolResultMeta(model.ToolResultContent{ToolName: "shell"})[key]; got != false {
 			t.Fatalf("completed call expandSteps = %v", got)
 		}
 		id := binding.Session.ID()

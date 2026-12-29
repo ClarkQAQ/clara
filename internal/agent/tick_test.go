@@ -610,7 +610,7 @@ func TestAgentTickOrganizationWithoutWeb(t *testing.T) {
 		status.NextAt != result.FinishedAt+status.Interval.Milliseconds() {
 		t.Fatalf("offline Tick: %+v", result)
 	}
-	if len(spy.calls) != 3 || !promptTool(spy.calls[0], "message_search") || !promptTool(spy.calls[0], "bash") || !promptTool(spy.calls[0], "spawn_agent") ||
+	if len(spy.calls) != 3 || !promptTool(spy.calls[0], "message_search") || !promptTool(spy.calls[0], "shell") || !promptTool(spy.calls[0], "read") || !promptTool(spy.calls[0], "spawn_agent") ||
 		!strings.Contains(promptLayerText(spy.calls[0], model.MessageRoleUser), "This is your heartbeat") {
 		t.Fatalf("offline Tick did not run with the personal Agent tools and prompt: %d model calls", len(spy.calls))
 	}

@@ -297,7 +297,7 @@ func ScriptNamespace(name string) string {
 		return name[:i]
 	}
 	switch name {
-	case "read", "view", "write", "edit", "bash", "reply":
+	case "read", "view", "write", "edit", "shell", "reply":
 		return ""
 	case "mcp_search":
 		return "mcp"
@@ -369,7 +369,7 @@ func namespaceDescription(ns string) string {
 
 func scriptCallable(name string) bool {
 	switch name {
-	case "exec_command", "write_stdin", "codemode", "handoff":
+	case "bash", "exec_command", "write_stdin", "codemode", "handoff":
 		return false
 	}
 	return name != ""
@@ -400,8 +400,8 @@ func CodeModeSection(items []AgentTool) string {
 	if direct["view"] {
 		lines = append(lines, "Inspect images with image(await tools.view({path})) or image(blocks) for an array.")
 	}
-	if direct["bash"] {
-		lines = append(lines, "tools.bash returns {output, exitCode, truncated, fullOutputPath?}. Check exitCode even when the call resolves.")
+	if direct["shell"] {
+		lines = append(lines, "tools.shell returns {output, exitCode, truncated, fullOutputPath?}. Check exitCode even when the call resolves.")
 	}
 	if len(namespaces) != 0 {
 		lines = append(lines, "Available namespaces:")
@@ -638,7 +638,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 		}
 		var raw ToolResponse
 		kind := scriptOutput(outputs[name])
-		if kind == scriptUnspecified && name == "bash" {
+		if kind == scriptUnspecified && name == "shell" {
 			kind = scriptStructured
 		}
 		ctx = context.WithValue(ctx, scriptOutputKey{}, kind)
@@ -662,7 +662,7 @@ func (s *CodeMode) execute(ctx context.Context, a *agent, opts AgentStreamCall, 
 		switch name {
 		case "request_user_input", "request_user_input_async", "reply", "update_plan":
 			receipt.Text = raw.Content
-		case "bash":
+		case "shell":
 			receipt.Text, _, _ = strings.Cut(raw.Content, "\n")
 			receipt.Text += "\n"
 		}
