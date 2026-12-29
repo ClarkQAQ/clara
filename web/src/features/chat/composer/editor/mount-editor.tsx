@@ -2,7 +2,8 @@ import { type ReactPortal } from 'react'
 import { createPortal } from 'react-dom'
 import { closeHistory, undo } from 'prosemirror-history'
 import { TextSelection, type EditorState } from 'prosemirror-state'
-import { EditorView } from 'prosemirror-view'
+import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
+import { t } from '../../../../shared/i18n'
 import { transferFiles } from '../../../../shared/lib/transfer-files'
 import { inlineText } from './composer-content'
 import { clipboardParts, composerClipboard, composerFragment, composerParts, composerState, insertParts, searchQuery, separateEdit, startSearch } from './composer-editor-state'
@@ -10,9 +11,26 @@ import { InlineReference } from '../../messages/inline-reference'
 import { punctuationEdit } from '../../../../shared/lib/smart-punctuation'
 import { type ComposerEditorProps, type ComposerEditorHandle } from './composer-editor'
 
+function suggestedSuffix({doc, selection}: EditorState, suggestion?: string) {
+  if (!suggestion || !selection.empty || selection.head !== doc.content.size) return ''
+  if (!doc.childCount) return suggestion
+  if (doc.childCount !== 1 || !doc.firstChild?.isText) return ''
+  const prefix = doc.firstChild.text!
+  return suggestion.startsWith(prefix) ? suggestion.slice(prefix.length) : ''
+}
+
 export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorProps}, setPortals: React.Dispatch<React.SetStateAction<ReactPortal[]>>) {
   let menu: ReturnType<typeof startSearch>
   let substituted = false
+  let suggestion = props.current.suggestion
+
+  function acceptSuggestion() {
+    const suffix = suggestedSuffix(view.state, suggestion)
+    if (!suffix || menu || !view.editable || view.composing) return
+    publish(insertParts(view.state, [{case: 'text', value: suffix}]))
+    props.current.onDismissSuggestion?.()
+    view.focus()
+  }
 
   function rememberSelection() {
     const {selectionRef} = props.current
@@ -62,6 +80,23 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
     state: composerState(composerFragment(props.current.parts), props.current.selectionRef?.current),
     editable: () => !props.current.readOnly,
     attributes: (state): Record<string, string> => state.doc.content.size ? {} : {'data-empty': 'true'},
+    decorations(state) {
+      const suffix = suggestedSuffix(state, suggestion)
+      if (!suffix) return null
+      const widget = Decoration.widget(state.doc.content.size, () => {
+        const button = document.createElement('span')
+        button.setAttribute('role', 'button')
+        button.tabIndex = -1
+        button.className = 'composer-suggestion'
+        button.dataset.text = suffix
+        button.setAttribute('aria-label', t('chat.composer.acceptSuggestion', {text: suffix}))
+        button.setAttribute('aria-keyshortcuts', 'Tab')
+        button.onmousedown = event => event.preventDefault()
+        button.onclick = acceptSuggestion
+        return button
+      }, {key: suffix, stopEvent: () => true, ignoreSelection: true})
+      return DecorationSet.create(state.doc, [widget])
+    },
     nodeViews: {
       reference(node) {
         const dom = document.createElement('span')
@@ -111,6 +146,14 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
     handleKeyDown(view, event) {
       if (event.isComposing || view.composing || event.keyCode === 229) return false
       if (menu && props.current.onMenuKey?.(event)) return true
+      if (!menu && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
+        (event.key === 'Tab' || event.key === 'Escape') &&
+        (suggestedSuffix(view.state, suggestion) || (event.key === 'Escape' && props.current.predicting))) {
+        event.stopPropagation()
+        if (event.key === 'Tab') acceptSuggestion()
+        else props.current.onDismissSuggestion?.()
+        return true
+      }
       if (substituted && event.key === 'Backspace') return undo(view.state, view.dispatch)
       if (event.key !== 'Enter') return false
       if (!event.shiftKey && props.current.onSend && (event.altKey || !window.matchMedia('(pointer: coarse)').matches)) props.current.onSend(event.altKey)
@@ -120,6 +163,7 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
     handleDOMEvents: {
       compositionstart() {
         substituted = false
+        dom.dataset.composing = 'true'
         props.current.onComposing?.(true)
         if (!menu) props.current.onActivity?.()
       },
@@ -127,6 +171,7 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
         if (!menu) props.current.onActivity?.()
       },
       compositionend() {
+        delete dom.dataset.composing
         props.current.onComposing?.(false)
       },
       blur() { props.current.onBlur?.() },
@@ -202,7 +247,10 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
         rememberSelection()
       }
       const editable = !props.current.readOnly
-      if (view.editable !== editable) view.setProps({editable: () => editable})
+      if (view.editable !== editable || suggestion !== props.current.suggestion) {
+        suggestion = props.current.suggestion
+        view.setProps({editable: () => editable})
+      }
     },
     destroy() {
       view.destroy()

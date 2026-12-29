@@ -35,6 +35,14 @@ Start an **ordinary chat** in a project to use its working folder. **New chat** 
 
 For tool behavior, child model selection and what survives a restart, see [How Cloud agents work](agents.md).
 
+### Prompt suggestions
+
+Each time you open a chat, the empty composer picks an example and keeps it until you leave. Examples are placeholders. The personal Agent uses these examples only and never requests predictions.
+
+In ordinary and temporary chats, the empty composer shows *Predicting…* while Clara prepares a suggestion. You can start typing immediately. If the suggestion matches the beginning of your draft, the rest appears in gray. Press **Tab** or tap the suggestion to add it to your draft. Press **Esc** to dismiss a pending or visible suggestion. You can edit or undo the insertion before sending.
+
+**Settings → Personalization → Composer → Prompt suggestions** controls predictions across your Cloud account. Predictions are on by default. After a successful user turn with a visible reply, Cloud can make one additional model request even if you leave the page. This uses your model allowance. Pending decisions and queued follow-ups take priority. The browser matches your draft locally. Disabling predictions clears saved suggestions and keeps the examples.
+
 ### While a reply is running
 
 Press Enter or Send to steer the current work. Press Alt+Enter or choose **Queue draft** to send a follow-up. If you changed the default in composer settings, Alt reverses that preference. Shift+Enter adds a line. On a touch screen, Enter adds a line and Send submits.

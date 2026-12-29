@@ -1,5 +1,5 @@
 import type React from 'react'
-import type { MessageQueue } from '../../../rpc/cloud/v1/conversations_pb'
+import type { MessageQueue, PromptSuggestion } from '../../../rpc/cloud/v1/conversations_pb'
 import type { SidebarGroup } from '../../../rpc/cloud/v1/preferences_pb'
 import type { ListModelsResponse } from '../../../rpc/cloud/v1/models_pb'
 import type { KnowledgeChatReference } from '../../knowledge/dock/knowledge-chat-context'
@@ -21,6 +21,7 @@ export type ComposerProps = {
   personal?: boolean
   draftActions?: React.Ref<DraftActions | null>
   conversationId?: string
+  promptSuggestion?: PromptSuggestion
   queue?: MessageQueue
   setQueue?: (queue: MessageQueue) => void
   contextUsageRevision?: string

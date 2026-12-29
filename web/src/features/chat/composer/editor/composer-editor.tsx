@@ -32,6 +32,9 @@ export type ComposerEditorProps = {
   invalid?: boolean
   label: string
   placeholder?: string
+  suggestion?: string
+  predicting?: boolean
+  onDismissSuggestion?: () => void
   smartPunctuation?: boolean
   knowledgeEnabled?: boolean
   chatReferences?: boolean
@@ -49,13 +52,14 @@ export function ComposerEditor(props: ComposerEditorProps) {
     editor.current = instance
     return () => instance.destroy()
   }, [props.selectionRef])
-  useLayoutEffect(() => editor.current?.sync(), [props.parts, props.readOnly])
+  useLayoutEffect(() => editor.current?.sync(), [props.parts, props.readOnly, props.suggestion])
   useImperativeHandle(props.ref, () => editor.current!.handle, [props.selectionRef])
 
   return <>
     <div ref={mount} className="composer-field" role="textbox" aria-multiline="true" tabIndex={0}
       aria-label={props.label} aria-readonly={props.readOnly || undefined} aria-invalid={props.invalid || undefined}
-      aria-placeholder={props.placeholder} data-placeholder={props.placeholder} hidden={props.hidden} />
+      aria-placeholder={props.suggestion ?? props.placeholder} data-placeholder={props.placeholder}
+      data-predicting={props.predicting || undefined} hidden={props.hidden} />
     {portals}
   </>
 }

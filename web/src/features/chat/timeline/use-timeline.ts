@@ -179,6 +179,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
         return {messages: [...older, ...messages], turns: [...value.turns, ...olderTurns], feedbackUpdates,
           events: mergeEvents(oldEvents, value.process), hasOlder: older.length ? previous.hasOlder : value.hasOlder,
           pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
+          promptSuggestion: 'promptSuggestion' in value ? value.promptSuggestion : undefined,
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
           queue: queueAhead ? previous.queue : value.queue, planMode: 'planMode' in value && value.planMode,
           plan: 'plan' in value ? value.plan : undefined, pendingPlan: 'pendingPlan' in value ? value.pendingPlan : undefined,
@@ -220,6 +221,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
             }
             if (event.sequence <= cursor) continue
             cursor = event.sequence
+            if (resident && event.kind === 'prompt.suggestion') continue
             if (resident && event.kind === 'message.reaction') {
               const update: Omit<ClaraReactionState, 'version'> = JSON.parse(event.text)
               mergeReactions([{...update, version: event.sequence}])
@@ -244,9 +246,10 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
               continue
             }
             flush()
-            if ((!resident && event.kind === 'tool.boundary') ||
-              ['state', 'message', 'mode', 'queue', 'lock', 'plan.changed', 'context.operation', 'conversation.title', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) {
-              if (event.kind !== 'conversation.title') markRecoveryPending()
+            const metadata = event.kind === 'conversation.title' || event.kind === 'prompt.suggestion'
+            if (metadata || (!resident && event.kind === 'tool.boundary') ||
+              ['state', 'message', 'mode', 'queue', 'lock', 'plan.changed', 'context.operation', 'timeline.regenerated', 'timeline.cleared'].includes(event.kind)) {
+              if (!metadata) markRecoveryPending()
               if (!resident || event.kind !== 'lock') await snapshot(true, false, false, event.kind === 'message' ? event.text : undefined)
             } else {
               setTimeline(previous => {

@@ -4,7 +4,7 @@
   overflow-wrap: anywhere;
   cursor: text;
 }
-.composer-field[data-empty]::before {
+.composer-field[data-empty]:not(:has(.composer-suggestion))::before {
   content: attr(data-placeholder);
   position: absolute;
   inset-inline: 0;
@@ -14,6 +14,47 @@
   text-overflow: ellipsis;
   pointer-events: none;
 }
+.composer-field[data-predicting][data-composing]::before {
+  display: none;
+}
+@media (forced-colors: none) {
+  [data-reduced-motion='false'] .composer-field[data-predicting][data-empty]::before {
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    background: linear-gradient(105deg, var(--muted) 35%, var(--foreground) 50%, var(--muted) 65%) 120% center / 300% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: thinking-wave 1.9s linear infinite;
+  }
+}
 .composer-field [contenteditable='false'] {
   user-select: all;
+}
+.composer-field .composer-suggestion {
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.composer-suggestion::before {
+  content: attr(data-text);
+}
+.composer-field[data-composing] .composer-suggestion {
+  display: none;
+}
+@media (pointer: fine) {
+  .composer-suggestion::after {
+    content: 'Tab';
+    display: inline-block;
+    margin-inline-start: 8px;
+    padding: 0 4px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    font-size: 0.75em;
+    line-height: 1.4;
+    vertical-align: 1px;
+  }
+  .composer-field .composer-suggestion:hover {
+    color: var(--text-secondary);
+  }
 }

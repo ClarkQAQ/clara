@@ -1,4 +1,4 @@
-import { t } from '../../../shared/i18n'
+import { t, type PlainTag } from '../../../shared/i18n'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { List, Brain, Mic, Play, X, Reply, Lightbulb, LoaderCircle } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -36,6 +36,19 @@ import { useComposerSpeech } from './dictation/use-composer-speech'
 import { ComposerAttachmentList } from './attachments/composer-attachment-list'
 import type { ComposerPlanMode, ComposerProps } from './composer-props'
 
+function pickComposerTip(compact: boolean, temporary: boolean) {
+  const tips: PlainTag[] = [
+    'chat.composer.tip.commands', 'chat.composer.tip.skills', 'chat.composer.tip.pages', 'chat.composer.tip.files',
+  ]
+  if (!temporary) tips.push('chat.composer.tip.chats')
+  if (!compact) {
+    tips.push('chat.composer.tip.model', 'chat.composer.tip.resume', 'chat.composer.tip.attach')
+    if (window.matchMedia('(pointer: coarse)').matches) tips.push('chat.composer.tip.touchNewline')
+    else tips.push('chat.composer.tip.newline', 'chat.composer.tip.drop', 'chat.composer.tip.paste')
+  }
+  return tips[Math.floor(Math.random() * tips.length)]
+}
+
 function planModeCommand(plan: ComposerPlanMode & {enabled: boolean}): ComposerCommand {
   return {
     id: 'plan-mode', name: plan.enabled ? (plan.canPause ? t('chat.composer.pausePlan') : t('chat.composer.disablePlanMode')) : t('chat.composer.enablePlanMode'),
@@ -50,7 +63,7 @@ export function Composer(props: ComposerProps) {
     planPrompt, commands = [], openChatSearch, conversationId, queue, setQueue, project, filePath,
     knowledgeContext, knowledgePending = false, suspended = false, docked = false,
     planIconOnly = false, onInputActivity, pageActive = true, visible = true, contextUsageRevision,
-    draft: composerDraft, draftActions,
+    draft: composerDraft, draftActions, promptSuggestion,
   } = props
   const content = React.useSyncExternalStore(composerDraft.subscribe, composerDraft.getSnapshot)
   const {parts, attachments, quote, knowledgeContext: restoredKnowledgeContext} = content
@@ -61,6 +74,7 @@ export function Composer(props: ComposerProps) {
   const {appearance, composer: composerPreference, ready: preferencesReady}=usePreferences()
   const modes = runtimeModes(composerPreference, personal)
   const [sending, setSending] = useState(false)
+  const [dismissedTurn, setDismissedTurn] = useState<string>()
   const [attachmentPreviewPath, setAttachmentPreviewPath] = useState<string>()
   const projectFolder = project?.folderPath ?? ''
   const projectReady = !project || !!projectFolder
@@ -69,6 +83,7 @@ export function Composer(props: ComposerProps) {
   const uploadRequest = useRef<ComposerUploadRequest | null>(null)
   const [draggingFiles, setDraggingFiles] = useState(false)
   const environment = React.useContext(ComposerEnvironment)
+  const [tip] = useState(() => pickComposerTip(!!props.compact, environment.temporary))
   const dictationActive = environment.asr && environment.visible && pageActive && !suspended
   const previewedAttachment = attachmentPreviewPath && pageActive
     ? attachments.find(file => file.path === attachmentPreviewPath) : undefined
@@ -139,10 +154,14 @@ export function Composer(props: ComposerProps) {
   }
   const currentSendMode = sendMode(altHeld)
   const wakeOnSend = sleeping && sendReady && !queuePaused && currentSendMode === 'steer'
+  const suggestion = promptSuggestion && promptSuggestion.turnId !== dismissedTurn && composerPreference.promptSuggestions !== false &&
+    visible && editAllowed && sendReady && !dictating && !followup && !addMenu && !attachments.length && !quote
+    ? promptSuggestion : undefined
+  const predicting = suggestion?.pending && !parts.length
   const inputPlaceholder = actionSearch
     ? actionSearch.priority === 'skills' ? t('chat.composer.searchSkills')
       : actionSearch.priority === 'default' ? (docked ? placeholder : t('chat.composer.searchAll')) : t('chat.composer.searchActions')
-    : wakeOnSend ? t('chat.composer.wake') : plan?.enabled ? t('chat.composer.planHint') : placeholder
+    : wakeOnSend ? t('chat.composer.wake') : docked ? placeholder : t(tip)
   useEffect(() => {
     const key = (event: KeyboardEvent) => setAltHeld(event.altKey)
     const reset = () => setAltHeld(false)
@@ -177,6 +196,7 @@ export function Composer(props: ComposerProps) {
     setSending(true)
     try {
       await onSend(value, filePath ? [...new Set([...paths,filePath])] : paths, submission.requestId, options)
+      if (promptSuggestion) setDismissedTurn(promptSuggestion.turnId)
       composerDraft.clear(content)
       setConfirmation(undefined)
     } catch (reason) {
@@ -262,7 +282,10 @@ export function Composer(props: ComposerProps) {
     {tooLong && <p className="composer-device-error" role="status">{t('common.messageTooLong', { limit: message_bytes })}</p>}
     {deviceError?.parts === parts && <p className="composer-device-error" role="alert">{errorMessage(deviceError.reason)}</p>}
     <ComposerEditor ref={input} parts={parts} onChange={parts => composerDraft.edit({parts})}
-      label={placeholder} invalid={tooLong} placeholder={inputPlaceholder} hidden={dictating && !value} readOnly={draftLocked}
+      suggestion={suggestion?.pending ? undefined : suggestion?.text} predicting={predicting}
+      onDismissSuggestion={() => setDismissedTurn(promptSuggestion?.turnId)}
+      label={placeholder} invalid={tooLong} placeholder={predicting ? t('chat.composer.predicting') : inputPlaceholder}
+      hidden={dictating && !value} readOnly={draftLocked}
       smartPunctuation={appearance.smartPunctuation} knowledgeEnabled chatReferences={!environment.temporary} selectionRef={composerDraft.selection}
       onActivity={() => {if (!addMenu) inputActivity.pulse()}} onBlur={inputActivity.clear}
       onComposing={active => {composing.current = active}}

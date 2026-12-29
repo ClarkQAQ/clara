@@ -5,6 +5,7 @@ import { usePreferences } from '../../../shared/preferences/preferences-context'
 import { SettingRow, SettingsGroup } from '../../../shared/ui/forms/settings-components'
 
 const composerSwitches = [
+  ['promptSuggestions', 'chat.composer.suggestions'],
   ['showContextUsage', 'chat.composer.showUsage'],
   ['defaultPlanMode', 'chat.composer.defaultPlan'],
   ['disablePlanModeOnApproval', 'chat.composer.disablePlan'],

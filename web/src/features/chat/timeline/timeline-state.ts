@@ -6,7 +6,7 @@ export type TimelineTitle = Pick<GetTimelineResponse, 'title' | 'titlePending'>
 export type FeedbackState = Pick<ChatMessage, 'feedback' | 'feedbackRevision'>
 export type ClaraReactionState = Pick<ClaraMessageReactionState, 'messageId' | 'userEmoji' | 'claraEmoji' | 'version'>
 
-export type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations' | 'turnFiles' | 'timelineRevision' | 'retryTurnId' | 'retryMessageId' | 'editableInput' | 'plan' | 'pendingPlan'> & {
+export type Timeline = Pick<GetTimelineResponse, 'messages' | 'turns' | 'hasOlder' | 'queue' | 'contextOperations' | 'turnFiles' | 'timelineRevision' | 'retryTurnId' | 'retryMessageId' | 'editableInput' | 'plan' | 'pendingPlan' | 'promptSuggestion'> & {
   events: Event[]; pendingQuestions: Event[]; planMode?: boolean; playbackEpoch: number; liveTurns: Set<string>; liveMessages: Set<string>
   connectionEpoch: number; branchAfterMessageSequence?: bigint
   feedbackUpdates: ReadonlyMap<string, FeedbackState>

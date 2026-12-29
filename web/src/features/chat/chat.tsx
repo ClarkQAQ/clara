@@ -346,6 +346,7 @@ export function Chat(props: ChatProps) {
             <button type="button" className="chip" aria-haspopup="dialog" onClick={openContext}>{inspectContext.name}</button>
           </div>}
         {!viewPlans && !conversation.archived && <Composer personal={conversation.clara} suspended={conversation.locked} compact={compactComposer} onSend={send} conversationId={conversation.id} queue={queue} setQueue={setQueue} catalog={catalog} choice={choice} changeModel={changeModel} refreshCatalog={refreshCatalog} report={report} busy={retrying || changingPlan} placeholder={dockPlaceholder ?? t('chat.send')} focusRequest={focusRequest} project={project} connectionEpoch={connectionEpoch} timelineRevision={connectionEpoch ? timelineRevision : undefined} contextUsageRevision={contextUsageRevision}
+          promptSuggestion={!running && !pendingPlan && !pendingQuestions.length && !activeContextOperation ? timeline.promptSuggestion : undefined}
           draft={composerDraft} draftActions={conversation.clara ? undefined : setDraftActions} plan={plan} commands={commands} openChatSearch={openChatSearch} filePath={filePath} knowledgeContext={knowledgeContext} knowledgePending={knowledgePending} docked={dock}
           planIconOnly={conversation.temporary}
           onInputActivity={conversation.clara ? setInputActive : undefined} pageActive={pageActive} visible={visible}
