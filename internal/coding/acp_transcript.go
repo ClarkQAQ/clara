@@ -153,8 +153,10 @@ func (h Host) acpReadImage(req wire.Request, turn *session.Turn) (wire.Attachmen
 		return wire.AttachmentChunk{}, err
 	}
 	if turn != nil && req.Kind == "thumbnail" {
+		// Historical attachments were normalized when saved, possibly with a larger model budget.
 		view, err := claraimage.Normalize(file.Data, file.Filename, claraimage.Options{
 			MaxBytes:     max(claraimage.DefaultMaxBytes, int64(len(file.Data))),
+			MaxPixels:    max(claraimage.DefaultMaxPixels, int64(item.Width)*int64(item.Height)),
 			MaxDimension: 224,
 		})
 		if err != nil {

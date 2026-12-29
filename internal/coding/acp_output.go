@@ -18,7 +18,7 @@ func (h Host) acpCommandOutput(ctx context.Context, req wire.Request, turn *sess
 			continue
 		}
 		limit := core.ToolLimitsFrom(core.WithToolLimits(ctx, h.toolLimits(nil))).OutputBytes
-		text, total, err := session.CommandOutputPage(ctx, h.Config.Home, *a, req.Offset, limit)
+		text, total, err := session.CommandOutputPage(ctx, h.Config.Home, *a, req.Offset, min(limit, core.ACPTextPage))
 		if errors.Is(err, session.ErrOutputOffset) {
 			return page, acp.NewInvalidParams(err.Error())
 		}

@@ -17,9 +17,10 @@ import (
 
 func optionsView(config setting.Config, selection wire.Selection, setup bool) wire.Options {
 	out := wire.Options{
+		Theme: config.Theme, Resources: config.Resources,
 		Models: []wire.Model{}, Selection: selection,
 		CloudLoggedIn: config.CloudLoggedIn(), CloudProvider: config.CloudProvider, CloudWarning: config.CloudWarning,
-		ConfigPath: filepath.Join(config.Home, "config.toml"), NeedsSetup: setup,
+		ConfigPath: filepath.Join(config.Home, "settings.json"), NeedsSetup: setup,
 	}
 	if config.CloudError != nil {
 		if selection.Model == "" && config.UsingCloud() {
@@ -109,9 +110,6 @@ func (e *acpConversation) options() []acp.SessionConfigOption {
 	selection := sessionView(e.chat.Store.Meta()).Selection
 	data := optionsView(e.chat.CurrentConfig(), selection, false)
 	modes := []acp.SessionConfigSelectOption{{Value: "agent", Name: "Agent"}, {Value: "plan", Name: "Plan"}}
-	if e.chat.Workspace.Git {
-		modes = append(modes, acp.SessionConfigSelectOption{Value: "review", Name: "Read-only review"})
-	}
 	out := []acp.SessionConfigOption{configSelect("mode", "Mode", "mode", e.currentMode(), modes)}
 	var models, agent, plan []acp.SessionConfigSelectOption
 	for _, m := range data.Models {
@@ -207,7 +205,7 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 	meta := e.chat.Store.Meta()
 	switch item.ConfigId {
 	case "mode":
-		if e.planExtension && value != "review" {
+		if e.planExtension {
 			return e.setPlanMode(value == "plan")
 		}
 		e.mu.Lock()
@@ -248,7 +246,7 @@ func (e *acpConversation) currentMode() string {
 	e.mu.Lock()
 	mode := e.mode
 	e.mu.Unlock()
-	if mode == "review" || !e.planExtension {
+	if !e.planExtension {
 		return mode
 	}
 	if enabled := e.chat.Store.Meta().PlanMode; enabled != nil && *enabled {

@@ -42,6 +42,8 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 			t.Error("ACP did not use the shared login")
 		}
 		switch r.URL.Path {
+		case "/api/desktop/tools":
+			fmt.Fprint(w, `{}`)
 		case "/api/desktop/models":
 			if lists.Add(1) == 1 {
 				w.WriteHeader(http.StatusServiceUnavailable)
@@ -177,7 +179,7 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 	if current := get().Selection; current.RuntimeMode != "swarm" || current.Model != "test/a:b" {
 		t.Fatalf("swarm selection lost on model switch: %+v", current)
 	}
-	path := filepath.Join(home, "config.toml")
+	path := filepath.Join(home, "settings.json")
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("standard session selection changed settings", err)
 	}

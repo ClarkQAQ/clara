@@ -4,17 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
-	"strconv"
 	"strings"
 
 	"clara/internal/setting"
 	session "clara/internal/store/code"
 	wire "clara/pkg/appwire"
 	"clara/pkg/core"
+	"clara/pkg/core/acptransport"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	acp "github.com/coder/acp-go-sdk"
 )
 
@@ -97,7 +96,7 @@ func (a acpQuestions) configure(ctx context.Context, req acp.PromptRequest, plan
 				return err
 			}
 		}
-		if batch := tool.CollectQuestions(step.Messages); batch != nil {
+		if batch := question.Collect(step.Messages); batch != nil {
 			return a.post(ctx, *batch, true)
 		}
 		return nil
@@ -105,7 +104,7 @@ func (a acpQuestions) configure(ctx context.Context, req acp.PromptRequest, plan
 	return ctx, call, nil
 }
 
-func (a acpQuestions) post(ctx context.Context, b tool.QuestionBatch, pending bool) error {
+func (a acpQuestions) post(ctx context.Context, b question.Batch, pending bool) error {
 	text := "\n\n" + a.entry.chat.Store.QuestionHistory(b) + "\n\n"
 	if pending && a.form {
 		commands := &acp.SessionAvailableCommandsUpdate{AvailableCommands: []acp.AvailableCommand{{Name: "answer", Description: "Answer pending questions"}}}
@@ -122,16 +121,16 @@ func (a acpQuestions) post(ctx context.Context, b tool.QuestionBatch, pending bo
 }
 
 func (a acpQuestions) replay(ctx context.Context, history []model.Message) error {
-	pending := map[string]tool.QuestionBatch{}
+	pending := map[string]question.Batch{}
 	for _, q := range a.entry.chat.Store.PendingQuestions() {
-		pending[q.ID] = q.QuestionBatch
+		pending[q.ID] = q.Batch
 	}
 	for i, m := range history {
 		if m.Role == model.MessageRoleTool && i > 0 {
 			if err := a.server.ReplayToolImages(ctx, a.sid, history[i-1], m); err != nil {
 				return err
 			}
-			if batch := tool.CollectQuestions(history[i-1 : i+1]); batch != nil {
+			if batch := question.Collect(history[i-1 : i+1]); batch != nil {
 				_, open := pending[batch.ID]
 				if err := a.post(ctx, *batch, open); err != nil {
 					return err
@@ -148,7 +147,7 @@ func (a acpQuestions) replay(ctx context.Context, history []model.Message) error
 		switch m.Role {
 		case model.MessageRoleUser:
 			if m.Metadata != nil && m.Metadata.QuestionID != "" {
-				text = tool.ParseQuestionReplies(text).Display()
+				text = question.ParseReplies(text).Display()
 			}
 			update = acp.UpdateUserMessageText(text)
 		case model.MessageRoleAssistant:
@@ -162,7 +161,7 @@ func (a acpQuestions) replay(ctx context.Context, history []model.Message) error
 	}
 	for _, q := range a.entry.chat.Store.PendingQuestions() {
 		if _, ok := pending[q.ID]; ok {
-			if err := a.post(ctx, q.QuestionBatch, true); err != nil {
+			if err := a.post(ctx, q.Batch, true); err != nil {
 				return err
 			}
 		}
@@ -171,17 +170,7 @@ func (a acpQuestions) replay(ctx context.Context, history []model.Message) error
 }
 
 func (a acpQuestions) elicit(ctx context.Context, b session.PendingQuestion) (map[string]string, error) {
-	schema := acp.UnstableElicitationSchema{Properties: map[string]any{}}
-	for i, q := range b.Questions {
-		key := "q" + strconv.Itoa(i)
-		field := map[string]any{"type": "string", "title": q.Text}
-		if len(q.Options) > 0 {
-			field["enum"] = slices.Clone(q.Options)
-			schema.Properties[key+".other"] = map[string]any{"type": "string", "title": "Custom answer · " + q.Text}
-		}
-		schema.Properties[key] = field
-	}
-	form := acp.NewUnstableCreateElicitationRequestForm(schema)
+	form := acptransport.QuestionForm(b.Questions)
 	form.Form.Message = "Answer questions. Leave a question blank to skip it."
 	form.Form.Meta = map[string]any{wire.Namespace + "sessionId": string(a.sid)}
 	result, err := a.server.ElicitForm(ctx, form)
@@ -191,16 +180,5 @@ func (a acpQuestions) elicit(ctx context.Context, b session.PendingQuestion) (ma
 	if result.Accept == nil {
 		return nil, core.ErrPromptHandled
 	}
-	answers := map[string]string{}
-	for i, q := range b.Questions {
-		key := "q" + strconv.Itoa(i)
-		value, _ := result.Accept.Content[key].(string)
-		if custom, _ := result.Accept.Content[key+".other"].(string); strings.TrimSpace(custom) != "" {
-			value = custom
-		}
-		if strings.TrimSpace(value) != "" {
-			answers[q.ID] = value
-		}
-	}
-	return answers, nil
+	return acptransport.QuestionAnswers(b.Questions, result.Accept.Content), nil
 }

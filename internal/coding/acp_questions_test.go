@@ -12,7 +12,7 @@ import (
 	session "clara/internal/store/code"
 	wire "clara/pkg/appwire"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	acp "github.com/coder/acp-go-sdk"
 )
 
@@ -84,7 +84,7 @@ func TestACPQuestionClients(t *testing.T) {
 					}
 				}
 				if len(prompts) == 1 {
-					return toolReply(tool.QuestionTool, map[string]any{"questions": []tool.Question{
+					return toolReply(question.Ask, map[string]any{"questions": []question.Question{
 						{ID: "color", Text: "Which color?", Options: []string{"Blue", "Green"}},
 						{ID: "other", Text: "Which shape?", Options: []string{"Circle"}},
 					}}, 1), nil
@@ -158,7 +158,7 @@ func TestACPQuestionClients(t *testing.T) {
 					t.Fatal(prompts[1])
 				}
 			} else {
-				replies := tool.ParseQuestionReplies(prompts[1])
+				replies := question.ParseReplies(prompts[1])
 				if len(replies) != 2 || replies[0].Answer != "Blue" || replies[1].Answer != "custom" {
 					t.Fatal(prompts[1])
 				}

@@ -21,7 +21,7 @@ import (
 	"clara/internal/coding"
 	session "clara/internal/store/code"
 	"clara/pkg/core"
-	toolapi "clara/pkg/tool"
+	"clara/pkg/tool/subagent"
 )
 
 func requireACPCode(t *testing.T, err error, code int) {
@@ -45,7 +45,7 @@ func TestACPListSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := filepath.Join(first.Root, "second")
+	second := filepath.Join(filepath.Dir(first.Root), "second")
 	client, err := core.ConnectACPExternal(ctx, core.ACPExternalConfig{
 		Command: os.Args[0], Args: []string{"acp", "--demo"},
 		Env: map[string]string{childEnv: "1", "CLARA_CODE_HOME": home},
@@ -119,7 +119,7 @@ func TestACPListSessions(t *testing.T) {
 	_, err = client.ResumeSession(ctx, sdk.ResumeSessionRequest{SessionId: want[0], Cwd: second})
 	requireACPCode(t, err, -32002)
 	title := strings.Repeat("x", 512<<10) + " end"
-	large := session.New(home, session.Meta{Project: first.Root, Cwd: second, FirstPrompt: title})
+	large := session.New(home, session.Meta{Project: second, Cwd: second, FirstPrompt: title})
 	if err := errors.Join(large.Save(ctx, core.State{ID: "session_large", Revision: 1}), large.Close()); err != nil {
 		t.Fatal(err)
 	}
@@ -233,13 +233,13 @@ func TestExternalACPTaskStopsInFlightModelRequest(t *testing.T) {
 				}
 			}))
 			defer endpoint.Close()
-			backend := toolapi.NewACPTaskBackend(map[string]core.ACPExternalConfig{
+			backend := subagent.NewACPBackend(map[string]core.ACPExternalConfig{
 				"helper": {Command: os.Args[0], Args: []string{"acp"}, Cwd: t.TempDir(), Env: map[string]string{
 					childEnv: "1", "CLARA_CODE_HOME": t.TempDir(), "CLARA_CODE_ENDPOINT": endpoint.URL + "/v1",
 					"CLARA_CODE_PROTOCOL": "completions", "CLARA_CODE_MODEL": "external-fixture", "CLARA_CODE_API_KEY": "fixture",
 				}},
 			}, 1)
-			task, err := backend.Spawn(ctx, toolapi.TaskSpec{Name: "external", Role: "helper", Message: "Continue until stopped."})
+			task, err := backend.Spawn(ctx, subagent.Spec{Name: "external", Role: "helper", Message: "Continue until stopped."})
 			if err != nil {
 				t.Fatal(err)
 			}

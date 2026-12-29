@@ -149,7 +149,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			if mode == "plan" {
 				inspectMode = prompt.Plan
 			}
-			return entry.chat.InspectContext(ctx, inspectMode, mode == "review")
+			return entry.chat.InspectContext(ctx, inspectMode)
 		case wire.Prefix + "session/fold":
 			return struct{}{}, entry.chat.Fold(ctx)
 		}
@@ -290,7 +290,23 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		}
 		return optionsView(next, wire.Selection{}, false), nil
 	case wire.Prefix + "attachment/import":
-		a, err := LoadAttachment(ctx, config.Home, workspace.Cwd, req.Path, config.Images)
+		var limits setting.Images
+		if value, ok := live.Load(req.SessionID); ok {
+			limits = value.(*acpConversation).chat.ImageLimits()
+		} else {
+			var selection wire.Selection
+			if req.SessionID != "" {
+				if meta, _, _, err := session.HistoryPage(ctx, config.Home, req.SessionID, 0); err == nil {
+					selection = meta.Selection()
+				}
+			}
+			config, err = config.ForSession(ctx, selection, false)
+			if err != nil {
+				return nil, err
+			}
+			limits = config.ImagesFor(selection.Model)
+		}
+		a, err := LoadAttachment(ctx, config.Home, workspace.Cwd, req.Path, limits)
 		return attachmentView(a), err
 	}
 	return nil, acp.NewMethodNotFound(method)
@@ -309,7 +325,7 @@ func (e *acpConversation) preparePrompt(ctx context.Context, req acp.PromptReque
 		return nil, nil
 	}
 	cfg := e.chat.CurrentConfig()
-	batch := imageBatch{limits: cfg.Images.Defaults()}
+	batch := imageBatch{limits: e.chat.ImageLimits()}
 	names, _ := req.Meta[wire.ImageFilenames].([]any)
 	for i, block := range req.Prompt {
 		var file model.FilePart
@@ -356,6 +372,7 @@ func (e *acpConversation) preparePrompt(ctx context.Context, req acp.PromptReque
 }
 
 func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptRequest, extended bool) (context.Context, core.AgentStreamCall, error) {
+	ctx = core.WithToolLimits(ctx, e.chat.Host.toolLimits(e.chat.Store))
 	approval, approve := req.Meta[wire.ApprovePlan]
 	continuation, resume := req.Meta[wire.ResumePlan]
 	if extended && (approve || resume) {
@@ -378,7 +395,7 @@ func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptReq
 	}
 	mode := e.currentMode()
 	if mode == "plan" {
-		return session.WithPlanning(ctx), e.chat.Call(prompt.Plan, false), nil
+		return session.WithPlanning(ctx), e.chat.Call(prompt.Plan), nil
 	}
-	return ctx, e.chat.Call(prompt.Execute, mode == "review"), nil
+	return ctx, e.chat.Call(prompt.Execute), nil
 }

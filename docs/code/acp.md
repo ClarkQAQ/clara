@@ -21,13 +21,27 @@ The equivalent command is `clara-code acp`. Standard output carries protocol mes
 | `session/prompt` | Supply input and receive streaming updates. |
 | `session/cancel` | Interrupt an active request. |
 
-Standard session configuration includes Agent, Plan, Git review, model choice and reasoning effort. The optional version 1 `dev.claracode/extensions` capability adds richer history, local setup, input steering, attachments and diffs. See [the wire types](../../pkg/appwire).
+Standard session configuration includes Agent, Plan, model choice and reasoning effort. The optional version 1 `dev.claracode/extensions` capability adds richer history, local setup, input steering and attachments. See [the wire types](../../pkg/appwire).
 
 For [execution steps and output](terminals.md#single-commands-and-execution-steps), advertise `dev.claracode/executionSteps`. Treat `expandSteps` as the initial display state. It defaults to false. Setting `tui.expand_steps = true` enables expansion for live calls and active calls in the latest history snapshot. Completed calls and earlier history stay collapsed. Keep any manual choice and wait for the parent script and sibling calls to finish before collapsing a section. History uses assistant text and delivered user messages to separate sections. Pending inputs stay in the queue.
 
 With version 1, advertise `dev.claracode/pendingSummary: true` to receive `_meta["dev.claracode/pendingSummary"]` on each `session/list` item and `pending` on `_dev.claracode/session/history`. The `plan` flag indicates a proposal awaiting approval. The independent `questions.blocking` and `questions.async` counts represent unresolved groups. Older metadata can return `questions: null`. Open that session and request its latest history to resolve the counts. Listing uses saved metadata and retains the exact working directory filter, ordering and cursor.
 
 `session/list` returns up to 100 sessions per page with a target of 512 KiB of encoded entries. `_dev.claracode/session/history` returns up to 20 turns with a target of 2 MiB of stored transcripts. Both methods return an oversized first item on its own to advance the cursor. Follow the cursor to retrieve the remaining items.
+
+## Large prompts, tool results and replay
+
+Clara's [ACP SDK patch](../../third_party/acp-go-sdk/CLARA.md) lets the JSON-line reader grow on demand for prompts, tool events, history and extension requests and responses. This applies to both the agent and client in Clara. Each complete JSON message must still fit in memory. An editor or an external agent can impose a separate line limit.
+
+Text updates and streamed command output use UTF-8 boundaries with at most 1 MiB of unescaped text per update. This leaves room for JSON escapes on clients using the original SDK. The same page size bounds each `_dev.claracode/session/tool_output` read, and a smaller configured output page takes precedence. Use `nextOffset` to continue reading the same call. A final result with missing bytes or an interrupted stream must be treated as incomplete. Reading saved output never repeats a tool call.
+
+Editors with a fixed JSON-line reader can advertise `dev.claracode/frameChunks: true` in client capability metadata and check the same agent capability. Clara Code then sends agent-to-client messages of 10 MiB or larger as consecutive `_dev.claracode/frame` notifications. Handle these on the transport before normal JSON-RPC dispatch.
+
+1. Decode `params.data` from Base64. Each fragment contains at most 4 MiB of the original UTF-8 JSON line. The byte count includes the final newline.
+2. Start at `params.offset = 0`. Require each following offset to match the accumulated byte count and `params.bytes` to stay constant.
+3. Once the accumulated count reaches `bytes`, dispatch the reconstructed line once, preserving the original request ID. An offset gap, a new message before completion or a disconnect leaves an incomplete frame. Report the interruption and retrieve saved history or command output without running the command again.
+
+Clara Code advertises this capability when calling another ACP agent. Clients that omit it receive ordinary ACP messages. Such clients need a reader that can fit a complete structured update, including Base64 image data and JSON-escaped arguments.
 
 ## Prompt suggestions
 
@@ -39,17 +53,11 @@ To display a waiting indicator, also advertise `dev.claracode/promptSuggestionPe
 
 If an update arrives first, keep it until the matching successful response and apply it immediately without starting a wait. Display the matching suffix locally. Accept into the draft and wait for explicit submission. Clear the indicator and discard pending and visible suggestions on cancellation, a new prompt, a model or mode change, or switching, closing or reopening sessions. Ignore late results even if the session ID is reused. A cancelled prediction can end without an update. History replay never generates suggestions.
 
-## Git changes
-
-Call `_dev.claracode/git/diff` with the absolute `cwd`, a `kind` of `staged`, `unstaged` or `untracked`, and an initial `offset` of zero. Append each response's `text` and pass `next` as the next byte offset for the same section until it returns `-1`. Pages use the [same previews as the terminal](usage.md#files-and-git) with no cumulative offset limit. Each request reads the current worktree. Restart at zero if the changes move between pages.
-
 ## Image input
 
 Send standard `image` blocks with `mimeType` and Base64 `data` in `session/prompt`. The agent applies [image budgets](usage.md#image-budgets-and-recovery) to the decoded source bytes per image and the combined normalized bytes per prompt. Malformed Base64 or an exceeded budget returns invalid params (`-32602`) for that request. The connection remains usable.
 
 Image results from `view` and Code Mode use native ACP text and image blocks in script output order. `session/load` restores the completed tool call with its images when both the call and result are present in history.
-
-The pinned ACP SDK accepts JSON lines up to 10 MiB, including the line ending. Clara handles large inbound `session/prompt` requests before SDK dispatch, so Base64 expansion and multiple images can cross that boundary. This applies only to input sent to Clara Code. An editor or external agent can impose its own transport limits.
 
 With the Clara extension, use `_dev.claracode/attachment/import` with an absolute `cwd` and a local `path`. Supply the returned image as a resource link with `uri` set to `clara-attachment:<hash>`, its filename and MIME type, and `_meta["dev.claracode/attachment"]` set to `true`. For images already stored in a turn, `_dev.claracode/session/attachment` reads up to 4 MiB of file bytes per response to leave room for Base64. Pass the returned `next` byte offset until it equals `-1`.
 
@@ -63,7 +71,7 @@ Treat each model option value as opaque. The `dev.claracode/` metadata includes 
 
 | Method | Request and result |
 | --- | --- |
-| `_dev.claracode/config/get` | Pass an open `sessionId`, or an absolute `cwd` and optionally a persisted `sessionId`. Refreshes the Cloud catalog and returns the active selection, provider labels, context and output token limits, input modalities, effort values and `reasoningLabels`. `cloudLoggedIn`, `cloudProvider`, `cloudError` and `cloudWarning` report availability and fallback. |
+| `_dev.claracode/config/get` | Pass an open `sessionId`, or an absolute `cwd` and optionally a persisted `sessionId`. Refreshes the Cloud catalog and returns the active selection, provider labels, context and output token limits, input modalities, effort values and `reasoningLabels`. Optional `theme` and `resources` expose the preferred theme and paths indexed by kind and name, such as `resources.prompts.build`. `cloudLoggedIn`, `cloudProvider`, `cloudError` and `cloudWarning` report availability and fallback. |
 | `_dev.claracode/config/save` | Pass an open `sessionId` after an explicit user action. Saves its provider, model, Agent effort, Plan effort and runtime mode as user defaults. Returns the saved selection. Project-only providers and mappings cannot be saved. Failure leaves the current session selection in place. |
 
 A Cloud selection follows the current login. If its alias disappears, select another model. A removed reasoning level falls back to the model default. A session with `planModelDefault` set uses the model default independently of the Agent effort. Selecting **Same as Agent** restores inheritance.
@@ -72,7 +80,7 @@ A Cloud selection follows the current login. If its alias disappears, select ano
 
 Clients advertising `dev.claracode/extensions` version 1 receive a selection change when a new prompt starts with different settings from the previous prompt. The change arrives in `session_info_update` under `_meta["dev.claracode/modelChange"]`. Each change carries the `previous` and `current` selections, the submitted `turnId` and the number of preceding turns in `afterTurn`. At a fork boundary, `afterFork` places a change after the fork divider. The `_dev.claracode/session/history` response includes the page's changes in `modelChanges` in display order.
 
-The `agent_effort` control offers `swarm` and `persistent` alongside `default` and `effort:<level>`. Both special levels use the highest advertised effort for the main agent in Agent, Plan and standalone Review. The main agent chooses the level for each [local subagent](usage.md#delegated-tasks). When either special level is selected, `plan_effort` disappears until an ordinary level is selected. Read the updated options from each response.
+The `agent_effort` control offers `swarm` and `persistent` alongside `default` and `effort:<level>`. Both special levels use the highest advertised effort for the main agent in Agent and Plan. The main agent chooses the level for each [local subagent](usage.md#delegated-tasks). When either special level is selected, `plan_effort` disappears until an ordinary level is selected. Read the updated options from each response.
 
 The Clara extension advertises `dev.claracode/runtimeMode`. Selection and turn snapshots store `swarm` or `persistent` in `runtimeMode` and preserve ordinary choices in `effort` and `planEffort`. An empty `runtimeMode` selects the ordinary levels.
 
@@ -94,7 +102,7 @@ With extension version 1, call `_dev.claracode/session/terminal` on an open sess
 
 ## Interactive questions
 
-Standard clients receive numbered questions as readable text. A synchronous `request_user_input` in a group ends the turn. A group of only `request_user_input_async` calls allows work to continue. Plain text prompts remain ordinary input.
+Standard clients receive numbered questions as readable text. A synchronous `clara__question__ask` in a group ends the turn. A group of only `clara__question__ask_async` calls allows work to continue. Plain text prompts remain ordinary input.
 
 With form elicitation, send `/answer` to open the oldest pending group. Cancel to keep it pending. Submit to send the nonblank answers as one message. Skipping everything closes the group without invoking the model.
 
@@ -142,6 +150,6 @@ Set `dev.claracode/planModeAfterApproval` to `true` to keep planning follow-ups 
 
 ## Use an external ACP agent
 
-Define a role under `[acp_agents]` in [the example configuration](../../cmd/clara-code/config.example.toml). In `codemode` call `await tools.list_acp_sessions({role})` to discover conversations in the current directory. Supply a selected ID as `resume_session_id` to `tools.spawn_agent` or `tools.subagent_task` with the same role. Omit the ID to start fresh. The returned Clara task ID controls [follow-ups](usage.md#delegated-tasks).
+Define a role under `acp_agents` in [the example configuration](../../cmd/clara-code/example/settings.json). Set `connect_timeout_sec` on the role to change its [initialization deadline](configuration.md#mcp-servers). Initialization and session close inherit the tool execution timeout unless the caller supplies an explicit deadline. Parent cancellation still applies. In `codemode` call `await tools.clara__subagent__list({role})` to discover conversations in the current directory. Supply a selected ID as `resume_session_id` to `tools.clara__subagent__spawn` with the same role. Omit the ID to start fresh. Use the returned child name for [follow-ups](usage.md#delegated-tasks).
 
 Discovery and resume depend on capabilities advertised by the external agent. In Go, implement `core.ACPServerConfig.List` and `Resume`. Check capability support with `core.ACPExternal.ListSessions` and `ResumeSession`. See [embedding the runtime](core.md).

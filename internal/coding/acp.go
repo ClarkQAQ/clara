@@ -16,10 +16,11 @@ import (
 
 	wire "clara/pkg/appwire"
 	"clara/pkg/core"
-	"clara/pkg/core/prompt"
+	"clara/pkg/core/acptransport"
 	"clara/pkg/model"
-	"clara/pkg/tool"
-	"clara/pkg/tool/mcp"
+	"clara/pkg/tool/plan"
+	"clara/pkg/tool/question"
+	"clara/pkg/tool/shell"
 	acpsdk "github.com/coder/acp-go-sdk"
 
 	"clara/internal/deviceagent"
@@ -40,14 +41,14 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 			wire.PromptSuggestionsCapability: true, wire.PromptSuggestionPending: true,
 		},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
-			return h.acpExtension(ctx, server, &live, method, params)
+			return h.acpExtension(h.Config.Timeouts.Context(ctx), server, &live, method, params)
 		},
 		Open: func(ctx context.Context, id, cwd string, servers []acpsdk.McpServer) (core.ACPBinding, error) {
 			return h.openACP(ctx, id, cwd, servers, false, server, &live)
 		},
 		List: func(ctx context.Context, req acpsdk.ListSessionsRequest) (acpsdk.ListSessionsResponse, error) {
 			client := server.ClientCapabilities()
-			return h.listACP(ctx, req, hasClaraExtension(client) && client.Meta[wire.PendingCapability] == true)
+			return h.listACP(h.Config.Timeouts.Context(ctx), req, hasClaraExtension(client) && client.Meta[wire.PendingCapability] == true)
 		},
 		Resume: func(ctx context.Context, req acpsdk.ResumeSessionRequest) (core.ACPBinding, acpsdk.ResumeSessionResponse, error) {
 			binding, err := h.openACP(ctx, string(req.SessionId), req.Cwd, req.McpServers, true, server, &live)
@@ -61,6 +62,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 				return acpsdk.AuthenticateResponse{}, acpsdk.NewInvalidParams("unknown authentication method")
 			}
 			instance, _ := req.Meta[wire.Namespace+"instance"].(string)
+			ctx = h.Config.Timeouts.Context(ctx)
 			login, err := deviceagent.Login(ctx, h.Config.Home, instance, func(address string) {
 				slog.Info("Open this link to sign in to Clara Cloud", "url", address)
 			})
@@ -82,6 +84,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 			return response, nil
 		}
 		config.Logout = func(ctx context.Context, _ acpsdk.LogoutRequest) (acpsdk.LogoutResponse, error) {
+			ctx = h.Config.Timeouts.Context(ctx)
 			err := deviceagent.Logout(ctx, h.Config.Home)
 			refreshACPSessions(ctx, &live)
 			return acpsdk.LogoutResponse{}, err
@@ -91,7 +94,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 	if err != nil {
 		return err
 	}
-	return server.Serve(ctx, input, scopedACPOutput{output})
+	return server.Serve(ctx, input, acptransport.SessionOutput{Writer: output, MetaKey: wire.Namespace + "sessionId"})
 }
 
 func refreshACPSessions(ctx context.Context, live *sync.Map) (bool, error) {
@@ -125,7 +128,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 	if id == "" {
 		store = session.NewDraft(h.Config.Home, session.Meta{Project: workspace.Root, Cwd: workspace.Cwd})
 	} else {
-		store, err = session.Open(h.Config.Home, id, workspace.Root)
+		store, err = session.OpenContext(h.Config.Timeouts.Context(ctx), h.Config.Home, id, workspace.Root)
 		if err != nil {
 			if resume && (errors.Is(err, os.ErrNotExist) || errors.Is(err, session.ErrProjectMismatch) ||
 				errors.Is(err, session.ErrInvalidID)) {
@@ -147,7 +150,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 		}
 		workspace = saved
 	}
-	extra, err := acpServers(servers, workspace.Cwd)
+	extra, err := acptransport.MCPServers(servers, workspace.Cwd)
 	if err != nil {
 		return core.ACPBinding{}, errors.Join(err, store.Close())
 	}
@@ -261,7 +264,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 				return nil
 			}
 			meta := map[string]any{wire.Namespace + "expandSteps": false}
-			if detail := tool.ShellOutputDetails(result.ClientMetadata); detail != nil {
+			if detail := shell.OutputDetails(result.ClientMetadata); detail != nil {
 				meta[wire.Namespace+"outputBytes"] = detail.Bytes
 				meta[wire.Namespace+"incomplete"] = detail.Incomplete
 				meta[wire.Namespace+"exitCode"] = detail.ExitCode
@@ -280,11 +283,6 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 		Start: func(ctx context.Context, call core.AgentStreamCall) (*core.Run, error) {
 			conversation.startMu.Lock()
 			defer conversation.startMu.Unlock()
-			if _, tracked := session.PlanExecutionFrom(ctx); tracked && conversation.Session.Active() == nil {
-				if err := conversation.compactRunHistory(ctx, prompt.Execute); err != nil {
-					return nil, err
-				}
-			}
 			run, err := conversation.startRun(ctx, call, suggestions)
 			if err == nil && hasClaraExtension(client) {
 				if change, ok := store.ModelChangeForRun(run.ID); ok {
@@ -293,13 +291,13 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 				}
 			}
 			if err == nil && len(call.Messages) == 1 && call.Messages[0].Metadata != nil && call.Messages[0].Metadata.QuestionID != "" {
-				display := tool.ParseQuestionReplies(session.Text(call.Messages[0])).Display()
+				display := question.ParseReplies(session.Text(call.Messages[0])).Display()
 				_ = server.SendUpdate(ctx, acpsdk.SessionId(id), acpsdk.UpdateUserMessageText(display))
 			}
 			return run, err
 		},
 		Plan: func(ctx context.Context) []acpsdk.PlanEntry {
-			var state tool.PlanState
+			var state plan.State
 			if execution, tracked := session.PlanExecutionFrom(ctx); tracked {
 				_, state, _ = conversation.Store.TrackedPlan(execution.Plan.ID)
 			} else {
@@ -405,28 +403,4 @@ func (h Host) listACP(ctx context.Context, req acpsdk.ListSessionsRequest, pendi
 		token.ID, token.Updated = item.ID, item.Updated.Format(time.RFC3339Nano)
 	}
 	return response, nil
-}
-
-func acpServers(servers []acpsdk.McpServer, cwd string) ([]mcp.ServerConfig, error) {
-	out := make([]mcp.ServerConfig, 0, len(servers))
-	for _, item := range servers {
-		switch {
-		case item.Stdio != nil:
-			env := make(map[string]string, len(item.Stdio.Env))
-			for _, setting := range item.Stdio.Env {
-				env[setting.Name] = setting.Value
-			}
-			out = append(out, mcp.ServerConfig{Name: item.Stdio.Name, Command: item.Stdio.Command,
-				Args: item.Stdio.Args, Env: env, Cwd: cwd, Required: true})
-		case item.Http != nil:
-			headers := make(map[string]string, len(item.Http.Headers))
-			for _, header := range item.Http.Headers {
-				headers[header.Name] = header.Value
-			}
-			out = append(out, mcp.ServerConfig{Name: item.Http.Name, URL: item.Http.Url, Headers: headers, Required: true})
-		default:
-			return nil, errors.New("ACP MCP server must use stdio or Streamable HTTP")
-		}
-	}
-	return out, nil
 }
