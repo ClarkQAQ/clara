@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+	"time"
 
 	ent "clara/ent/code"
 	entsession "clara/ent/code/session"
@@ -24,7 +25,41 @@ const (
 // Plan references the immutable document in its original planning turn.
 type Plan struct {
 	ID, Source, Status, Objective, Summary string
-	Converted                              bool `json:",omitempty"`
+	Converted                              bool   `json:",omitempty"`
+	DurationMS                             *int64 `json:",omitempty"`
+	runningSince                           time.Time
+}
+
+func (p *Plan) ExecutionDuration(now time.Time) time.Duration {
+	var elapsed time.Duration
+	if p.DurationMS != nil {
+		elapsed = time.Duration(*p.DurationMS) * time.Millisecond
+	}
+	if !p.runningSince.IsZero() {
+		elapsed += max(0, now.Sub(p.runningSince))
+	}
+	return elapsed
+}
+
+// Persist only worked time. The monotonic clock belongs to the current process.
+func (d *sessionData) checkpointPlan(now time.Time) {
+	p := d.Meta.Plan
+	if p == nil {
+		return
+	}
+	running := d.Active != nil && d.Active.PlanID == p.ID && !d.Active.planSleeping &&
+		p.Status != PlanPaused && p.Status != PlanStopped
+	if !running && p.runningSince.IsZero() {
+		return
+	}
+	plan := *p
+	elapsed := plan.ExecutionDuration(now)
+	plan.DurationMS = new(elapsed.Milliseconds())
+	plan.runningSince = time.Time{}
+	if running {
+		plan.runningSince = now.Add(-(elapsed % time.Millisecond))
+	}
+	d.Meta.Plan = &plan
 }
 
 func (p *Plan) Unfinished() bool {
@@ -117,8 +152,11 @@ func (d *sessionData) beginPlan(ctx context.Context) error {
 		d.PlanSteps = tool.PlanState{}
 	} else if d.Meta.PendingPlan != nil || !d.Meta.Plan.Unfinished() || d.Meta.Plan.ID != plan.ID {
 		return errs.ErrConflict
+	} else {
+		plan.DurationMS = d.Meta.Plan.DurationMS
 	}
 	plan.Status, plan.Summary = PlanActive, ""
+	plan.runningSince = d.Active.started
 	d.Meta.Plan = &plan
 	d.Active.PlanID = plan.ID
 	return nil

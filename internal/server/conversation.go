@@ -95,7 +95,8 @@ func asConversationPlan(value *ent.ConversationPlan) *v1.ConversationPlan {
 	if value == nil {
 		return nil
 	}
-	return &v1.ConversationPlan{Id: value.ID, State: value.State, TurnId: value.TurnID, Summary: value.Summary}
+	return &v1.ConversationPlan{Id: value.ID, State: value.State, TurnId: value.TurnID,
+		Summary: value.Summary, DurationMs: value.DurationMs, RunningSince: value.RunningSince}
 }
 
 func (s *Server) ControlPlan(ctx context.Context, req *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error) {

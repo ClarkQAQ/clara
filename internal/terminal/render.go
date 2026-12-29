@@ -300,7 +300,7 @@ func (p *painter) messageRows(kind, text string, images ...session.Attachment) [
 	case session.ContextCompactedKind, session.GoalUpdatedKind:
 		return p.transcriptNoteRows("· ", text)
 	case planCompletedKind:
-		return []string{p.style(accent, truncate("  "+text, p.width)), ""}
+		return []string{p.style(accent, truncate("● "+text, p.width)), ""}
 	case threadForkedKind:
 		return p.dividerRows("Forked from " + text)
 	case modelChangedKind:
@@ -656,14 +656,7 @@ func (p *painter) cellRows(cell session.Cell) []string {
 		return nil
 	}
 	if cell.Checklist != nil {
-		switch cell.Kind {
-		case checklistLiveKind:
-			return nil
-		case checklistSummaryKind:
-			return []string{p.style(dim, truncate("  ▸ "+checklistLabel(cell.Checklist), p.width))}
-		}
-		rows, _ := p.checklistRows(cell.Checklist, time.Time{})
-		return append(rows, "")
+		return append(p.checklistRows(cell.Checklist, time.Time{}), "")
 	}
 	if cell.Kind == "attachments" {
 		return p.attachmentHistory(cell.Attachments)

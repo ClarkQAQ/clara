@@ -673,7 +673,7 @@ func (a *app) onRunEvent(update runEvent) {
 		}
 		a.finishThoughts(update.event.At)
 		a.flushStream()
-		a.commitChecklist(session.ChecklistKind)
+		a.checklist = nil
 		a.sawText = false
 		a.activity.retry = nil
 		a.stopRun()
@@ -698,7 +698,7 @@ func (a *app) onRunEvent(update runEvent) {
 				}
 			}
 			if update.event.Kind == "run.completed" && update.err == nil && turn.PlanCompleted {
-				a.view.message(planCompletedKind, planCompletedLabel)
+				a.view.cell(planCompletedCell(turn))
 			}
 		}
 		switch {
@@ -952,13 +952,6 @@ func (a *app) draw() error {
 			tail = tail[len(tail)-available:]
 		}
 	}
-	// Pin the live checklist and composer even before history fills the screen.
-	// Only committed rows belong to native scrollback.
-	if a.checklist != nil && a.picker == nil && a.question == nil && a.setup == nil {
-		if gap := height - p.visible - len(tail) - len(pane.rows); gap > 0 {
-			pane = pane.prepend(make([]string, gap))
-		}
-	}
 	if len(tail) > 0 {
 		pane = pane.prepend(tail)
 	}
@@ -1028,14 +1021,6 @@ func (a *app) pane() layout {
 	hasActivity := false
 	now := time.Now()
 	maxRows := max(0, height-len(input.rows)-len(footer))
-	if a.checklist != nil {
-		// Keep the checklist with the composer. Leave room above it for a live
-		// row and its separator, sharing the remaining space on short screens.
-		reserve := min(2, maxRows/2)
-		checklist := p.liveChecklistRows(a.checklist, now, min(height/2, maxRows-reserve))
-		input = input.prepend(checklist)
-		maxRows -= len(checklist)
-	}
 	if n := len(p.history); p.outputsExpanded && (n == 0 || !p.folded(stepKey(p.history[n-1]))) {
 		for _, cell := range a.thoughts.Pending(now) {
 			lines = append(lines, p.thoughtRows(cell)...)
@@ -1068,16 +1053,6 @@ func (a *app) pane() layout {
 		lines = append(lines, p.style(dim, truncate("  "+summary, p.width)), "")
 	}
 	lines = append(lines, a.queueRows()...)
-	if a.checklist != nil && len(lines) > 0 {
-		// Prefer the newest live output to the separator on short screens.
-		if lines[len(lines)-1] == "" {
-			lines = lines[:len(lines)-1]
-		}
-		if len(lines) < maxRows {
-			lines = append(lines, "")
-		}
-		detailRows = min(detailRows, len(lines))
-	}
 	if p.outputsExpanded && detailRows > 0 {
 		// Spill only the stable transcript prefix into native scrollback.
 		// Activity, pending steering and the editor always stay in the live frame.

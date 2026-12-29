@@ -104,7 +104,7 @@ func (a *app) rewindRows() []string {
 			lines = append(lines, b.rows(v, time.Now())...)
 		}
 		if turn.PlanCompleted {
-			lines = append(lines, v.messageRows(planCompletedKind, planCompletedLabel)...)
+			lines = append(lines, v.cellRows(planCompletedCell(turn))...)
 		}
 		if i == selectedTurn {
 			selectedEnd = len(lines)
@@ -145,7 +145,6 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 	for i, cell := range displayCells(*turn) {
 		if cell.Kind == session.ChecklistKind {
 			a.checklist = cell.Checklist
-			cell.Kind = checklistLiveKind
 		}
 		if cell.Tool != nil {
 			a.refreshOutput(*cell.Tool)

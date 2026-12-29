@@ -166,7 +166,39 @@ func bindPlanRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, t
 			return err
 		}
 	}
-	return tx.ConversationPlan.UpdateOneID(row.ID).SetTurnID(turn).SetState(planRunning).SetSummary("").Exec(ctx)
+	update := tx.ConversationPlan.UpdateOneID(row.ID).SetTurnID(turn).SetState(planRunning).SetSummary("").SetRunningSince(0)
+	if row.DurationMs == nil {
+		update.SetDurationMs(0)
+	}
+	return update.Exec(ctx)
+}
+
+// Dispatch starts a fresh interval even after a crash. Only the accumulated
+// duration at the last committed checkpoint survives a worker restart.
+func startPlanClock(ctx context.Context, tx *ent.Tx, current *ent.Run) error {
+	if current.PlanID == "" {
+		return nil
+	}
+	return tx.ConversationPlan.Update().Where(conversationplan.IDEQ(current.PlanID),
+		conversationplan.TurnIDEQ(current.ID), conversationplan.StateEQ(planRunning)).
+		SetRunningSince(now()).Exec(ctx)
+}
+
+func checkpointPlanClock(ctx context.Context, tx *ent.Tx, j job, at int64, stop bool) error {
+	if j.planID == "" {
+		return nil
+	}
+	row, err := tx.ConversationPlan.Query().Where(conversationplan.IDEQ(j.planID),
+		conversationplan.TurnIDEQ(j.turn), conversationplan.StateEQ(planRunning), conversationplan.RunningSinceGT(0)).
+		Select(conversationplan.FieldRunningSince).Only(ctx)
+	if err != nil {
+		return ent.MaskNotFound(err)
+	}
+	next := at
+	if stop {
+		next = 0
+	}
+	return tx.ConversationPlan.UpdateOneID(j.planID).AddDurationMs(max(0, at-row.RunningSince)).SetRunningSince(next).Exec(ctx)
 }
 
 func finishPlanRun(ctx context.Context, db *store.Store, tx *ent.Tx, current *ent.Run, state *checkpoint, status string) error {
@@ -180,7 +212,7 @@ func finishPlanRun(ctx context.Context, db *store.Store, tx *ent.Tx, current *en
 	}
 	changed, err := tx.ConversationPlan.Update().Where(conversationplan.IDEQ(current.PlanID),
 		conversationplan.TurnIDEQ(current.ID), conversationplan.StateEQ(planRunning)).
-		SetState(outcome).SetSummary(summary).Save(ctx)
+		SetState(outcome).SetSummary(summary).SetRunningSince(0).Save(ctx)
 	if err != nil || changed == 0 {
 		return err
 	}

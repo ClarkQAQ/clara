@@ -126,6 +126,8 @@ Coverage is `complete` for saved originals, `partial` for unfinished responses, 
 
 Advertise `dev.claracode/planWorkflow` to receive saved input mode, pending proposal and last approved plan in history. Send the proposal turn ID in `_meta["dev.claracode/approvePlan"]` or the workflow ID in `_meta["dev.claracode/resumePlan"]`. These prompts can omit content blocks.
 
+The approved plan's optional `durationMs` accumulates execution time across runs. The turn that completes the plan records the same total in `planDurationMs`. The turn's own `durationMs` covers only that turn. Older records may omit the plan total.
+
 Set `dev.claracode/planModeAfterApproval` to `true` to keep planning follow-ups or `false` for execution follow-ups. Approval saves the choice and records `Please implement the plan.`. Omitting the option preserves the existing mode and prompt format. Resume a paused plan in either mode.
 
 ## Use an external ACP agent

@@ -5,7 +5,7 @@ import { isActiveContextOperation, type TurnActivity } from '../process/agent-ex
 import { TooltipButton } from '../../../../shared/ui/tooltip'
 import { usePreferences } from '../../../../shared/preferences/preferences-context'
 import { ArrowDownIcon, ChevronRightIcon } from '../../../../shared/ui/openai-icons'
-import { type ContextOperation, type Turn } from '../../../../rpc/cloud/v1/conversations_pb'
+import { type ContextOperation, type ConversationPlan, type Turn } from '../../../../rpc/cloud/v1/conversations_pb'
 
 export function elapsedTime(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))
@@ -34,28 +34,33 @@ export function useElapsedTime(startedAt: bigint | number, finishedAt: bigint, r
 }
 
 const activityLabels = {working: 'common.state.running', sleeping: 'chat.activity.sleeping', question: 'chat.sidebar.waiting'} as const
-function TimelineTimer({startedAt, activity, persistent, planRunning, leaving}: {
-  startedAt: number; activity: TurnActivity; persistent: boolean; planRunning: boolean; leaving: boolean
+function TimelineTimer({startedAt, activity, persistent, plan, leaving}: {
+  startedAt: number; activity: TurnActivity; persistent: boolean; plan?: ConversationPlan; leaving: boolean
 }) {
-  const elapsed = useElapsedTime(startedAt, 0n, true)
+  const paused = plan?.runningSince === 0n && plan.durationMs !== undefined
+  const live = useElapsedTime(startedAt, 0n, !paused)
+  const elapsed = paused ? elapsedTime(Number(plan.durationMs)) : live
   return <div className="timeline-timer" role="timer" data-activity={activity} aria-hidden={leaving || undefined}>
     <span className="timeline-timer-symbol" aria-hidden="true">
       {persistent ? <><InfinityIcon /><InfinityIcon /></> : <Lightbulb />}
     </span>
-    {planRunning && activity === 'working' ? t('chat.activity.implementing') : t(activityLabels[activity])}
+    {plan && activity === 'working' ? t('chat.activity.implementing') : t(activityLabels[activity])}
     {elapsed && <span>{elapsed}</span>}
   </div>
 }
 
-export function TimelineControls({away, activity, runtimeMode, planRunning = false, startedAt, personal, onJump, children}: {
-  away: boolean; activity?: TurnActivity; runtimeMode?: string; planRunning?: boolean; startedAt?: number | bigint; personal?: boolean
+export function TimelineControls({away, activity, runtimeMode, plan, startedAt, personal, onJump, children}: {
+  away: boolean; activity?: TurnActivity; runtimeMode?: string; plan?: ConversationPlan; startedAt?: number | bigint; personal?: boolean
   onJump: React.MouseEventHandler<HTMLButtonElement>
   children?: React.ReactNode
 }) {
   const {reducedMotion} = usePreferences()
   const persistent = runtimeMode === 'persistent'
-  const current = useMemo(() => activity && !personal && (persistent || planRunning)
-    ? {activity, persistent, planRunning, startedAt: Number(startedAt ?? 0)} : undefined, [activity, personal, persistent, planRunning, startedAt])
+  const current = useMemo(() => {
+    if (!activity || personal || (!persistent && !plan)) return
+    const start = plan?.runningSince ? plan.runningSince - (plan.durationMs ?? 0n) : startedAt
+    return {activity, persistent, plan, startedAt: Number(start ?? 0)}
+  }, [activity, personal, persistent, plan, startedAt])
   const [previous, setPrevious] = useState(current)
   useEffect(() => {
     if (current || reducedMotion) {

@@ -952,6 +952,9 @@ func (s *Service) beginTurnStop(ctx context.Context, tx *ent.Tx, j job, state ru
 	if err := tx.Run.UpdateOneID(j.turn).SetState(run.StateStopping).Exec(ctx); err != nil {
 		return err
 	}
+	if err := checkpointPlanClock(ctx, tx, j, now(), true); err != nil {
+		return err
+	}
 	count, err := tx.ContextOperation.Update().Where(contextoperation.ConversationIDEQ(j.conversation), contextoperation.TurnIDEQ(j.turn),
 		contextoperation.StateEQ(contextoperation.StateRunning)).SetState(contextoperation.StateStopping).Save(ctx)
 	if err != nil {
@@ -1188,7 +1191,7 @@ func createQueuedRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, ke
 			return nil, err
 		}
 		if err := tx.ConversationPlan.Update().Where(conversationplan.ConversationIDEQ(chat.ID), conversationplan.StateEQ(planRunning)).
-			SetState(planPaused).Exec(ctx); err != nil {
+			SetState(planPaused).SetRunningSince(0).Exec(ctx); err != nil {
 			return nil, err
 		}
 	}

@@ -334,6 +334,9 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 		if chat.Temporary && !state.Temporary {
 			state.Temporary, state.TemporaryPersonalization = true, chat.TemporaryPersonalization
 		}
+		if err := startPlanClock(ctx, tx, current); err != nil {
+			return err
+		}
 		if current.State == run.StateRunning {
 			if err := s.settleOpenActivities(ctx, tx, j, state); err != nil {
 				return err
@@ -359,6 +362,11 @@ func (s *Service) begin(ctx context.Context, j job) (*checkpoint, error) {
 			if _, err := tx.Event.Delete().Where(event.TurnIDEQ(j.turn),
 				event.KindIn("text.delta", "reasoning.preview", ModelRetryEvent, ModelRetryEndEvent, ModelPartialEvent)).Exec(ctx); err != nil {
 				return err
+			}
+			if current.PlanID != "" {
+				if err := planChanged(ctx, s.DB, tx, j.conversation, j.turn); err != nil {
+					return err
+				}
 			}
 			return insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "resume", "Resumed from a checkpoint")
 		}
@@ -462,6 +470,10 @@ func writeCheckpointForState(ctx context.Context, db *store.Store, tx *ent.Tx, j
 	}
 	if count == 0 {
 		return context.Canceled
+	}
+	sleeping := state.Runtime != nil && state.Runtime.WakeAt != 0
+	if err := checkpointPlanClock(ctx, tx, j, now(), sleeping || state.Questions != nil); err != nil {
+		return err
 	}
 	history, err := json.Marshal(persisted.History)
 	if err != nil {
@@ -1678,6 +1690,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 						}
 					} else if err := tx.Run.UpdateOneID(j.turn).SetWakeAt(state.Runtime.WakeAt).Exec(ctx); err != nil {
 						return err
+					} else if j.planID != "" {
+						if err := planChanged(ctx, s.DB, tx, j.conversation, j.turn); err != nil {
+							return err
+						}
 					}
 				}
 				if batch == nil && !state.Complete && (state.Runtime == nil || state.Runtime.WakeAt == 0) {

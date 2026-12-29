@@ -4,11 +4,86 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"clara/pkg/core"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
+
+func TestPlanTimeAcrossCheckpointsPauseAndReopen(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, home := t.Context(), t.TempDir()
+		plan := Plan{ID: "run_proposal", Source: "session_plan", Status: PlanAwaitingApproval}
+		store := New(home, Meta{Project: "/project", PendingPlan: &plan})
+		defer func() { store.Close() }()
+		state := core.State{ID: plan.Source}
+		save := func(kind, data string) {
+			t.Helper()
+			state.Revision++
+			state.Events = append(state.Events, core.Event{Sequence: state.Revision, RunID: state.ActiveRun,
+				At: time.Now(), Kind: kind, Data: json.RawMessage(data)})
+			if kind == "run.cancelled" || kind == "run.completed" {
+				state.ActiveRun = ""
+			}
+			if err := store.Save(ctx, state); err != nil {
+				t.Fatal(err)
+			}
+		}
+		start := func(id string, approval bool) {
+			ctx = WithPlanExecution(t.Context(), PlanExecution{Plan: plan, Approval: approval})
+			state.ActiveRun = id
+			state.Messages = append(state.Messages, model.NewUserMessage("Work"))
+			save("run.started", "null")
+		}
+		check := func(want int64) {
+			t.Helper()
+			p := store.Meta().Plan
+			if p == nil || p.DurationMS == nil || *p.DurationMS != want || p.ExecutionDuration(time.Now()).Milliseconds() != want {
+				t.Fatalf("expected %d ms, got %+v", want, p)
+			}
+		}
+		start("run_first", true)
+		time.Sleep(1500 * time.Millisecond)
+		save("runtime", `{"phase":"waiting","wake_at":1}`)
+		time.Sleep(time.Hour)
+		check(1500)
+		save("runtime", `{"phase":"running"}`)
+		time.Sleep(250 * time.Millisecond)
+		if _, err := store.PausePlan(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Minute)
+		save("run.cancelled", "null")
+		check(1750)
+		if err := store.Close(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(24 * time.Hour)
+		reopened, err := Open(home, plan.Source, "/project")
+		if err != nil {
+			t.Fatal(err)
+		}
+		store = reopened
+		check(1750)
+		start("run_second", false)
+		time.Sleep(3 * time.Second)
+		if err := store.UpdateTrackedPlan(ctx, plan.ID, tool.PlanUpdate{Status: PlanCompleted,
+			Summary: "Verified", Steps: []tool.PlanStep{{Step: "Test", Status: "completed"}}}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(250 * time.Millisecond)
+		save("run.completed", "null")
+		time.Sleep(time.Hour)
+		check(5000)
+		turn, err := store.ReadTurn(1)
+		if err != nil || !turn.PlanCompleted || turn.PlanDurationMS == nil || *turn.PlanDurationMS != 5000 ||
+			turn.DurationMS == nil || *turn.DurationMS != 3250 {
+			t.Fatalf("finished turn: %+v, %v", turn, err)
+		}
+	})
+}
 
 func TestChecklistSnapshots(t *testing.T) {
 	const first = `{"plan":[{"step":"Run checks","status":"in_progress"}]}`

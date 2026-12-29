@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -11,14 +10,31 @@ import (
 )
 
 const (
-	checklistPicker      = "checklist"
-	checklistLiveKind    = "checklist-live"
-	checklistSummaryKind = "checklist-summary"
-	noChecklistHint      = "No checklist yet"
+	checklistPicker = "checklist"
+	noChecklistHint = "No checklist yet"
 )
 
 func isChecklistTool(activity *session.ToolActivity) bool {
 	return activity != nil && activity.ParentToolCallID == "" && activity.Name == "update_plan" && (activity.Owner == "" || activity.Owner == "main")
+}
+
+func checklistOnlyScript(parent session.ToolActivity, calls []session.ToolActivity) bool {
+	if len(calls) == 0 || parent.CallCount > len(calls) || parent.Output != "" && parent.Output != calls[0].Output {
+		return false
+	}
+	succeeded := func(t session.ToolActivity) bool {
+		return t.Status == "succeeded" && (t.Owner == "" || t.Owner == "main") &&
+			t.Error == "" && t.Omitted == 0 && !t.OutputIncomplete && t.OutputSaveError == "" && t.DetailSaveError == ""
+	}
+	if !succeeded(parent) {
+		return false
+	}
+	for _, call := range calls {
+		if call.Name != "update_plan" || !succeeded(call) {
+			return false
+		}
+	}
+	return true
 }
 
 func checklistLabel(plan *tool.PlanState) string {
@@ -31,14 +47,13 @@ func checklistLabel(plan *tool.PlanState) string {
 	return fmt.Sprintf("Checklist %d/%d", done, len(plan.Steps))
 }
 
-// Reserve the event's position in history while the newest version stays live.
 func (a *app) updateChecklist(plan *tool.PlanState) {
 	if a.hint == noChecklistHint {
 		a.hint = ""
 	}
-	a.commitChecklist(checklistSummaryKind)
+	a.flushStream()
 	a.checklist = plan
-	a.view.rememberCell(session.Cell{Kind: checklistLiveKind, Checklist: plan})
+	a.view.cell(session.Cell{Kind: session.ChecklistKind, Checklist: plan})
 	if p := a.picker; p != nil && p.kind == checklistPicker {
 		if p.selected == len(p.checklists)-1 && p.scroll == 0 {
 			p.selected++
@@ -47,30 +62,8 @@ func (a *app) updateChecklist(plan *tool.PlanState) {
 	}
 }
 
-func (a *app) commitChecklist(kind string) {
-	if a.checklist == nil {
-		return
-	}
-	a.checklist = nil
-	p := &a.view
-	for i, cell := range slices.Backward(p.history) {
-		if cell.Kind != checklistLiveKind {
-			continue
-		}
-		p.history[i].Kind = kind
-		// Reconcile the final answer with its checklist only once, at turn end.
-		if kind == session.ChecklistKind && i != len(p.history)-1 {
-			a.reflow = true
-		} else {
-			p.commit(p.cellRows(p.history[i])...)
-		}
-		return
-	}
-}
-
-func (p *painter) checklistRows(plan *tool.PlanState, now time.Time) ([]string, int) {
+func (p *painter) checklistRows(plan *tool.PlanState, now time.Time) []string {
 	var rows []string
-	focus := 0
 	indent := "  "
 	if p.width < 8 {
 		indent = ""
@@ -85,7 +78,6 @@ func (p *painter) checklistRows(plan *tool.PlanState, now time.Time) ([]string, 
 			if !now.IsZero() {
 				mark = p.indicator(now)
 			}
-			focus = len(rows)
 		}
 		lead := indent + mark + " "
 		if p.width < 4 {
@@ -98,24 +90,7 @@ func (p *painter) checklistRows(plan *tool.PlanState, now time.Time) ([]string, 
 			lead = strings.Repeat(" ", offset)
 		}
 	}
-	return rows, focus
-}
-
-func (p *painter) liveChecklistRows(plan *tool.PlanState, now time.Time, room int) []string {
-	if room <= 0 {
-		return nil
-	}
-	rows, focus := p.checklistRows(plan, now)
-	if len(rows) < room {
-		return append(rows, "")
-	}
-	if len(rows) == room {
-		return rows
-	}
-	title := p.style(dim, truncate("  "+checklistLabel(plan)+" · /plan checklist", p.width))
-	count := room - 1
-	start := min(max(0, focus-count/2), len(rows)-count)
-	return append([]string{title}, rows[start:start+count]...)
+	return rows
 }
 
 func (a *app) openChecklist() {
@@ -147,7 +122,7 @@ func (a *app) checklistPanelRows() []string {
 	if plan == a.checklist {
 		now = time.Now()
 	}
-	body, _ := v.checklistRows(plan, now)
+	body := v.checklistRows(plan, now)
 	help := a.hints("←/→ Version  ↑/↓ Scroll  Esc Back")
 	if widthOf(help) > v.width {
 		help = a.hints("Esc  ←/→  ↑/↓")

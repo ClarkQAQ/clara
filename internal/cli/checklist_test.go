@@ -79,15 +79,17 @@ func TestChecklistPTY(t *testing.T) {
 	}
 	press("/pl\tpro\t\r", "Proposed Plan", "Implement this plan?")
 	const activity = "Implementing plan · "
-	press("\r", "Please implement the plan.", activity, "✓ Inspect files", "Verify changes")
+	press("\r", "Please implement the plan.", activity, "✓ Inspect files", "◌ Verify changes")
 	if strings.Contains(p.output(), "💡") {
 		t.Fatal("unexpected plan icon")
 	}
 	mark := len(p.output())
 	close(next)
-	p.await(t, mark, "▸ Checklist 1/2")
 	p.await(t, mark, "✓ Verify changes")
-	if strings.Contains(p.output(), "✓ Plan completed") {
+	if out := p.output(); strings.Count(out, "◌ Verify changes") != 1 || strings.Count(out, "✓ Verify changes") != 1 || strings.Contains(out, "▸ Checklist") {
+		t.Fatal("expected one inline checklist per update")
+	}
+	if strings.Contains(p.output(), "Plan completed") {
 		t.Fatal("completion appeared before the final reply")
 	}
 	const latest = "Checklist 2/2 · Version 2/2"
@@ -95,12 +97,16 @@ func TestChecklistPTY(t *testing.T) {
 	press("/plan checklist\r", latest)
 	press("\x1b[D", earlier, "◌ Verify changes")
 	press("\x1b[C", latest, "✓ Verify changes")
-	press("\x1b", activity)
 	mark = len(p.output())
+	press("\x1b", activity)
 	close(finish)
 	p.await(t, mark, reply)
-	p.await(t, strings.LastIndex(p.output(), reply), "✓ Plan completed")
-	p.await(t, strings.LastIndex(p.output(), "✓ Plan completed"), "Ready")
+	const completed = "● Plan completed ("
+	p.await(t, strings.LastIndex(p.output(), reply), completed)
+	p.await(t, strings.LastIndex(p.output(), completed), "Ready")
+	if strings.Contains(p.output()[mark:], "✓ Verify changes") {
+		t.Fatal("closing the picker or finishing the run repeated the checklist")
+	}
 
 	space, err := coding.ResolveWorkspace(cwd)
 	if err != nil {
@@ -112,9 +118,13 @@ func TestChecklistPTY(t *testing.T) {
 	}
 	press("/new\r", "New conversation ·")
 	mark = len(p.output())
-	press("/resume "+items[0].ID+"\r", "Proposed Plan", "▸ Checklist 1/2", "✓ Verify changes", "✓ Plan completed", "Ready")
-	if replay := p.output()[mark:]; strings.Contains(replay, activity) || strings.Contains(replay, "Implement this plan?") {
+	press("/resume "+items[0].ID+"\r", "Proposed Plan", "◌ Verify changes", "✓ Verify changes", completed, "Ready")
+	replay := p.output()[mark:]
+	if strings.Contains(replay, activity) || strings.Contains(replay, "Implement this plan?") {
 		t.Fatal("resuming a completed plan reopened approval or showed an active plan")
+	}
+	if strings.Count(replay, "Verify changes") != 2 || strings.Contains(replay, "update_plan") {
+		t.Fatal("resuming duplicated the checklist in tool previews")
 	}
 	press("/plan checklist\r", latest)
 	press("\x1b[D", earlier, "◌ Verify changes")

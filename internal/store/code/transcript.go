@@ -131,6 +131,12 @@ func (t *Turn) collectStored(events []core.Event, store *Store) string {
 		}
 		switch event.Kind {
 		case "team", "runtime":
+			if event.Kind == "runtime" && t.PlanID != "" {
+				var state tool.RuntimeState
+				if json.Unmarshal(event.Data, &state) == nil {
+					t.planSleeping = state.WakeAt > 0
+				}
+			}
 			t.append(event.Kind, string(event.Data))
 		case ChecklistKind:
 			t.appendChecklist(event.Data)

@@ -50,6 +50,7 @@ func turnView(t session.Turn, redact func(string) string) wire.Turn {
 		status = "completed"
 	}
 	out := wire.Turn{RuntimeMode: t.RuntimeMode, ID: t.ID, Prompt: t.Prompt, Planning: t.Planning, Status: status, Cells: []wire.Cell{}, Attachments: attachmentsView(t.Attachments)}
+	out.PlanDurationMS = t.PlanDurationMS
 	if !t.StartedAt.IsZero() && !t.FinishedAt.IsZero() {
 		out.DurationMS = new(max(0, t.FinishedAt.Sub(t.StartedAt).Milliseconds()))
 	}
@@ -111,8 +112,12 @@ func planView(plan *session.Plan) *wire.PlanWorkflow {
 	if plan == nil {
 		return nil
 	}
-	return &wire.PlanWorkflow{ID: plan.ID, ProposalTurnID: plan.ID, Status: plan.Status,
+	view := &wire.PlanWorkflow{ID: plan.ID, ProposalTurnID: plan.ID, Status: plan.Status,
 		Objective: plan.Objective, Summary: plan.Summary}
+	if plan.DurationMS != nil {
+		view.DurationMS = new(plan.ExecutionDuration(time.Now()).Milliseconds())
+	}
+	return view
 }
 
 func turnImage(turn *session.Turn, hash string) (session.Attachment, bool) {

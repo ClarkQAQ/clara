@@ -46,6 +46,9 @@ func (s *Service) waitForDesktop(ctx context.Context, tx *ent.Tx, j job, state *
 	if err := tx.Run.UpdateOneID(j.turn).SetWaitingDeviceID(failure.ID).SetWaitingDeviceSession(failure.Session).Exec(ctx); err != nil {
 		return false, err
 	}
+	if err := checkpointPlanClock(ctx, tx, j, now(), true); err != nil {
+		return false, err
+	}
 	s.DB.NotifyAccountActivityAfterCommit(tx, j.account)
 	return true, insertEvent(ctx, s.DB, tx, j.conversation, j.turn, "state", "waiting_for_device")
 }

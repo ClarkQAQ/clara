@@ -326,6 +326,45 @@ func TestTimelinePlanApprovalKeepsManualQuotes(t *testing.T) {
 	})
 }
 
+func TestTimelinePreservesCompletedPlanDurations(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		fixture, client := testConversationStreams(t, db)
+		ctx := t.Context()
+		chat, err := fixture.app.Agents.Create(ctx, "one", "Plan timing", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, turn := range []string{"first", "second", "third"} {
+			planID := "plan-" + turn
+			if err := db.Run.Create().SetID(turn).SetConversationID(chat.ID).SetKind(run.KindOrdinary).
+				SetState(run.StateCompleted).SetPlanID(planID).SetStartedAt(int64(i + 1)).SetSequence(int64(i + 1)).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Message.Create().SetKey(turn + ":answer").SetConversationID(chat.ID).SetTurnID(turn).
+				SetRole("assistant").SetBody("Verified").SetCreatedAt(int64(i + 1)).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+			plan := db.ConversationPlan.Create().SetID(planID).SetConversationID(chat.ID).SetTurnID(turn).
+				SetMarkdown("Plan").SetState("completed").SetCreatedAt(int64(i + 1))
+			if i > 0 {
+				plan.SetDurationMs(int64(i-1) * 65000)
+			}
+			if err := plan.Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		timeline, err := client.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, fixture.token["one"]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		turns := timeline.Msg.Turns
+		if len(turns) != 3 || timeline.Msg.GetPlan().GetDurationMs() != 65000 || turns[0].GetPlanDurationMs() != 65000 ||
+			turns[1].PlanDurationMs == nil || turns[1].GetPlanDurationMs() != 0 || turns[2].PlanDurationMs != nil {
+			t.Fatalf("plan durations: %+v, turns: %v", timeline.Msg.Plan, turns)
+		}
+	})
+}
+
 func TestConversationTimelineStreamsPlanAndResumes(t *testing.T) {
 	forEachServerDatabase(t, checkConversationTimelineStreamsPlanAndResumes)
 }

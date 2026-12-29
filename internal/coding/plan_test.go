@@ -85,6 +85,10 @@ func TestACPPlanModeAfterApproval(t *testing.T) {
 			if err != nil || turn.Prompt != wantPrompt {
 				t.Fatalf("approval prompt = %q, %v", turn.Prompt, err)
 			}
+			planTime, turnTime := planView(meta.Plan).DurationMS, turnView(turn, nil).PlanDurationMS
+			if planTime == nil || turnTime == nil || *planTime != *turnTime {
+				t.Fatalf("ACP duration: plan %v, turn %v", planTime, turnTime)
+			}
 			anchor, err := c.LatestUserMessage(ctx)
 			if err != nil {
 				t.Fatal(err)

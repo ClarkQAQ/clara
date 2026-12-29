@@ -229,7 +229,7 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
     (userStopped || i > lastSteer) && isProgress(event) && event.text === finalText) : undefined
   const hasTeam = ordered.some(event=>event.kind==='team')
   let team: Extract<ProcessItem,{kind:'team'}> | undefined
-  let latestPlan: bigint | undefined
+  let latestPlan: Extract<ProcessItem, {kind: 'plan'}> | undefined
   for (const event of ordered) {
     if (hasTeam && (event.kind==='task' || teamControl(event.tool?.name) && results.get(event.sequence)?.tool?.status!=='failed')) continue
     if (event.kind === 'runtime') {
@@ -269,8 +269,11 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
     } else if (event.kind === 'plan') {
       const steps = readPlanSteps(event)
       if (steps) {
-        latestPlan = event.sequence
-        items.push({kind: 'plan', event, steps})
+        const previous = latestPlan?.steps
+        if (previous?.length === steps.length && steps.every(({step, status}, i) =>
+          step === previous[i].step && status === previous[i].status)) continue
+        latestPlan = {kind: 'plan', event, steps}
+        items.push(latestPlan)
       } else items.push({kind: 'activity', event})
     } else if (event.kind === 'reasoning.summary' || event.kind === 'reasoning.text') {
       const step = reasoningSteps.get(event.sequence) ?? event.sequence
@@ -287,6 +290,6 @@ export function processItems(events: Event[], active: boolean, finalText?: strin
   if (preview) items.push({...preview, streaming: streamingReasoning})
   return {
     sections: processSections(items, beforePage), inlineFinal: userStopped ? repeatedFinal : undefined,
-    results, nested, streams, liveText, streamingReasoning, pendingTools, modelStep, latestPlan,
+    results, nested, streams, liveText, streamingReasoning, pendingTools, modelStep, latestPlan: latestPlan?.event.sequence,
   }
 }

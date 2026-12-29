@@ -112,7 +112,7 @@ func (a *app) status() string {
 	return singleLine(strings.Join(items, " · "))
 }
 
-func (a *app) runStatus() string {
+func (a *app) runStatus(plan *session.Plan) string {
 	labels := []string{persistentLabel}
 	if a.runHasPlan {
 		labels = []string{"Implementing plan", "Plan"}
@@ -120,7 +120,9 @@ func (a *app) runStatus() string {
 		labels = []string{"Plan mode · " + persistentLabel, "Plan"}
 	}
 	var duration time.Duration
-	if !a.activity.started.IsZero() {
+	if a.runHasPlan && plan != nil && plan.DurationMS != nil {
+		duration = plan.ExecutionDuration(time.Now())
+	} else if !a.activity.started.IsZero() {
 		duration = time.Since(a.activity.started)
 	}
 	elapsed := elapsedCompact(duration)
@@ -138,7 +140,7 @@ func (a *app) rightStatus() string {
 	if a.conv != nil {
 		meta := a.conv.Store.Meta()
 		if a.run != nil && (a.runHasPlan || meta.RuntimeMode == core.Persistent) {
-			return a.runStatus()
+			return a.runStatus(meta.Plan)
 		}
 		if meta.PendingPlan == nil && meta.Plan != nil && (meta.Plan.Status == session.PlanPaused || meta.Plan.Status == session.PlanBlocked) {
 			label = planStatusLabel(meta.Plan)

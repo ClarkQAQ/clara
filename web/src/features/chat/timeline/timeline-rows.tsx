@@ -6,6 +6,7 @@ import { storedErrorMessage } from '../../../shared/errors/errors'
 import type { ChatMessage, Event, Turn } from '../../../rpc/cloud/v1/conversations_pb'
 import { accountDate, clockTime, formatAccountTime } from '../../../shared/lib/account-time'
 import { ContextOperationStatus } from './scroll/timeline-controls'
+import { PlanCompletion } from './plan/plan-prompt'
 import { ModelChangeDivider, TimelineDivider } from './timeline-divider'
 import { TurnProcess } from './agent-timeline'
 import { isActiveTurn, modelRetryLabels } from './process/agent-execution'
@@ -133,9 +134,13 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
     if (message.role === 'assistant' && !message.attachment && !finalMessages.has(message.turnId)) finalMessages.set(message.turnId, message.id)
   }
   for (const group of turnFiles) addFileMessages(group.groupId, group.messages)
-  const completedPlanMessageId = approvedPlan?.state === 'completed'
-    ? finalMessages.get(approvedPlan.turnId) ?? outputMessagesByTurn.get(approvedPlan.turnId)?.at(-1)?.id
-    : undefined
+  const planCompletions = new Map<string, React.ReactNode>()
+  for (const turn of turns) {
+    const current = approvedPlan?.state === 'completed' && approvedPlan.turnId === turn.id
+    if (!current && turn.planDurationMs === undefined) continue
+    const id = finalMessages.get(turn.id) ?? outputMessagesByTurn.get(turn.id)?.at(-1)?.id
+    if (id) planCompletions.set(id, <PlanCompletion durationMs={turn.planDurationMs ?? approvedPlan?.durationMs} />)
+  }
   const filesByGroup = new Map<string, TurnFile[]>()
   for (const [groupId, members] of fileMessagesByGroup) {
     const ordered = [...members.values()].sort((a, b) => a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0)
@@ -238,7 +243,7 @@ export function TimelineRows({chat, timeline, actions, options, interactions, sc
       composerDraft.edit({quote: {id: message.id, preview: messageDisplayText(message).slice(0, 120), revision: String(timelineRevision)}})
       if (!conversation.clara) focusComposer()
     }} report={report} speech={speech} ordinary={!conversation.clara ? {
-      question, planCompleted: message.id === completedPlanMessageId,
+      question, planCompletion: planCompletions.get(message.id),
       branch: supportsBranch && !branchDisabled && message.role === 'assistant' && !message.attachment ? () => void branch(message.id) : undefined,
       proposePlan: message.id === planCandidate && finalMessages.get(message.turnId) === message.id ? () => controlPlan(message.id, 'propose') : undefined,
       regenerate: retry, retrying: retryDisabled || !!editingInput, edit,

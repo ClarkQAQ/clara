@@ -3,6 +3,7 @@ package terminal
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	session "clara/internal/store/code"
 	"clara/pkg/appwire"
@@ -10,11 +11,22 @@ import (
 )
 
 const (
-	threadForkedKind   = "thread-forked"
-	modelChangedKind   = "model-changed"
-	planCompletedKind  = "plan-completed"
-	planCompletedLabel = "✓ Plan completed"
+	threadForkedKind  = "thread-forked"
+	modelChangedKind  = "model-changed"
+	planCompletedKind = "plan-completed"
 )
+
+func planCompletedCell(turn session.Turn) session.Cell {
+	text := "Plan completed"
+	if ms := turn.PlanDurationMS; ms != nil {
+		duration := stepDuration(time.Duration(*ms) * time.Millisecond)
+		if duration == "" {
+			duration = "<1ms"
+		}
+		text += " (" + duration + ")"
+	}
+	return session.Cell{Kind: planCompletedKind, Text: text}
+}
 
 func resumeTranscriptCell(cell session.Cell) bool {
 	if cell.Checklist != nil || (isChecklistTool(cell.Tool) && cell.Tool.Status == "failed") {

@@ -160,14 +160,15 @@ type Cell struct {
 }
 
 type Turn struct {
-	RuntimeMode string       `json:"runtimeMode,omitempty"`
-	ID          string       `json:"id"`
-	Prompt      string       `json:"prompt"`
-	Attachments []Attachment `json:"attachments,omitempty"`
-	Cells       []Cell       `json:"cells"`
-	Planning    bool         `json:"planning"`
-	Status      string       `json:"status"`
-	DurationMS  *int64       `json:"durationMs,omitempty"`
+	RuntimeMode    string       `json:"runtimeMode,omitempty"`
+	ID             string       `json:"id"`
+	Prompt         string       `json:"prompt"`
+	Attachments    []Attachment `json:"attachments,omitempty"`
+	Cells          []Cell       `json:"cells"`
+	Planning       bool         `json:"planning"`
+	Status         string       `json:"status"`
+	DurationMS     *int64       `json:"durationMs,omitempty"`
+	PlanDurationMS *int64       `json:"planDurationMs,omitempty"`
 }
 
 type CommandOutput struct {
@@ -216,6 +217,7 @@ type PlanWorkflow struct {
 	Status         string `json:"status"`
 	Objective      string `json:"objective,omitempty"`
 	Summary        string `json:"summary,omitempty"`
+	DurationMS     *int64 `json:"durationMs,omitempty"`
 }
 
 type QuestionOption struct {

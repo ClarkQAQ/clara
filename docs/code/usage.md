@@ -65,9 +65,9 @@ If the last Plan reply is plain text, `/plan propose` turns it into a proposal w
 
 Approval records `Please implement the plan.` and passes the full plan to the executing agent. Execution runs in Agent mode. To keep planning follow-ups, set [`disable_plan_mode_on_approval`](configuration.md#model-providers) to `false`.
 
-During execution the latest checklist stays directly above the composer. Reasoning, live tool output and queued messages appear above it. The checklist uses at most half the available terminal height so live work stays visible. If the list is longer, the view follows the active step.
+Each time the agent changes a step or its status, the updated checklist appears once in the transcript. It scrolls up with the rest of the conversation. Press **Ctrl+O** to inspect the underlying tool calls.
 
-Use `/plan checklist` during or after a run to see the full list. Switch revisions with ←/→ and scroll with ↑/↓. Only the latest checklist expands in the transcript.
+Use `/plan checklist` during or after a run to review the full list. Switch revisions with ←/→ and scroll with ↑/↓.
 
 ### Pause and resume
 
@@ -269,9 +269,11 @@ Clara requests the Kitty keyboard protocol. For Shift+Enter in tmux, use `set -s
 
 ### Progress and tool output
 
-While Clara waits for the model, an animated indicator and a short activity label appear above the composer or live checklist, including during plan execution. Streaming reasoning, tool calls and reply text take its place.
+While Clara waits for the model, an animated indicator and a short activity label appear above the composer, including during plan execution. Streaming reasoning, tool calls and reply text take their place.
 
-While a tool runs, the interrupt shortcut appears next to its elapsed time when space permits. Parallel calls share one shortcut on the last running tool. Approved plan execution and Persistent turns show one elapsed timer at the right end of the status line below the composer. The timer starts with each run, including a run started with `/plan continue` or `/run continue`, and disappears when the run ends.
+While a tool runs, the interrupt shortcut appears next to its elapsed time when space permits. Parallel calls share one shortcut on the last running tool. Approved plan execution and Persistent turns show one timer at the right end of the status line below the composer. A standalone Persistent turn starts its own timer.
+
+An approved plan accumulates execution time across runs, including verification. Pauses, timed sleeps and time between runs are excluded. Clara saves the total at each checkpoint, so continuing a plan after reopening the session resumes the saved count. The completion line shows the total in parentheses and keeps it in history. Older completions without a recorded total omit the time.
 
 While reasoning streams, a single animated line above the composer follows the newest text. Press **Ctrl+O** to show saved reasoning and expand [tool executions](terminals.md#single-commands-and-execution-steps) across the conversation. Press it again to hide past reasoning and return to compact tool previews. Code Mode previews use up to four lines. Green indicates success and red indicates failure. Shell records show nonzero exit codes.
 

@@ -1,8 +1,9 @@
 import { t } from '../../../../shared/i18n'
-import { ArrowRight, CircleCheck } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { EditIcon } from '../../../../shared/ui/openai-icons'
 import { TurnMode, type GetTimelineResponse } from '../../../../rpc/cloud/v1/conversations_pb'
 import { Markdown } from '../../messages/content/markdown-view'
+import { elapsedTime } from '../scroll/timeline-controls'
 
 export function planCandidateId({messages, turns, planMode, pendingPlan}: Pick<GetTimelineResponse, 'messages' | 'turns' | 'planMode' | 'pendingPlan'>) {
   const turn = turns[0]
@@ -12,8 +13,10 @@ export function planCandidateId({messages, turns, planMode, pendingPlan}: Pick<G
   return message.id
 }
 
-export function PlanCompletion() {
-  return <div className="plan-completion"><CircleCheck aria-hidden="true" />{t('chat.plan.done')}</div>
+export function PlanCompletion({durationMs}: {durationMs?: bigint}) {
+  const duration = durationMs === undefined ? undefined : durationMs < 1000n
+    ? t('chat.time.milliseconds', {amount: Number(durationMs)}) : elapsedTime(Number(durationMs))
+  return <div className="plan-completion">{t('chat.plan.done')}{duration && ` (${duration})`}</div>
 }
 
 const planStatusLabels = {pending: 'chat.plan.implement', paused: 'chat.plan.paused', blocked: 'chat.plan.blocked'} as const

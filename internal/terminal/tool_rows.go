@@ -103,6 +103,9 @@ func (p *painter) toolBody(t session.ToolActivity, width int, live bool) liveToo
 func (p *painter) scriptRows(parent session.ToolActivity, children []session.ToolActivity, now time.Time) []string {
 	width := p.width - len(p.toolIndent(parent))
 	script := p.toolBody(parent, width, parent.Active())
+	if !p.outputsExpanded && !script.incomplete && checklistOnlyScript(parent, children) {
+		return nil
+	}
 	count := max(parent.CallCount, len(children))
 	status := []span{{stepCount(count, "call"), dim}}
 	status = append(status, toolStatus(parent, now, true)...)

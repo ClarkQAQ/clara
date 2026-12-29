@@ -96,31 +96,33 @@ type Cell struct {
 }
 
 type Turn struct {
-	RuntimeMode   string    `json:",omitempty"`
-	StartedAt     time.Time `json:",omitzero"`
-	FinishedAt    time.Time `json:",omitzero"`
-	Status        string    `json:",omitempty"`
-	DurationMS    *int64    `json:",omitempty"`
-	ID, Prompt    string
-	Attachments   []Attachment `json:",omitempty"`
-	Cells         []Cell
-	Cursor        uint64
-	Archived      bool `json:",omitempty"`
-	ReplySaved    bool `json:",omitempty"`
-	Staged        bool
-	Planning      bool    `json:",omitempty"`
-	PlanID        string  `json:",omitempty"`
-	PlanCompleted bool    `json:",omitempty"`
-	PlanDocument  string  `json:",omitempty"`
-	PlanCandidate *string `json:",omitempty"`
-	Internal      bool    `json:",omitempty"`
-	Partial       string
-	Bytes         int
-	StreamedText  string   `json:",omitempty"`
-	StreamedCells []int    `json:",omitempty"`
-	Thoughts      Thoughts `json:",omitempty"`
-	Failure       *Failure `json:",omitempty"`
-	started       time.Time
+	RuntimeMode    string    `json:",omitempty"`
+	StartedAt      time.Time `json:",omitzero"`
+	FinishedAt     time.Time `json:",omitzero"`
+	Status         string    `json:",omitempty"`
+	DurationMS     *int64    `json:",omitempty"`
+	ID, Prompt     string
+	Attachments    []Attachment `json:",omitempty"`
+	Cells          []Cell
+	Cursor         uint64
+	Archived       bool `json:",omitempty"`
+	ReplySaved     bool `json:",omitempty"`
+	Staged         bool
+	Planning       bool    `json:",omitempty"`
+	PlanID         string  `json:",omitempty"`
+	PlanCompleted  bool    `json:",omitempty"`
+	PlanDurationMS *int64  `json:",omitempty"`
+	PlanDocument   string  `json:",omitempty"`
+	PlanCandidate  *string `json:",omitempty"`
+	Internal       bool    `json:",omitempty"`
+	Partial        string
+	Bytes          int
+	StreamedText   string   `json:",omitempty"`
+	StreamedCells  []int    `json:",omitempty"`
+	Thoughts       Thoughts `json:",omitempty"`
+	Failure        *Failure `json:",omitempty"`
+	started        time.Time
+	planSleeping   bool
 }
 
 type checkpoint struct {
@@ -702,7 +704,12 @@ func (s *Store) saveCheckpoint(ctx context.Context, next sessionData, first bool
 		return errs.ErrConflict
 	}
 	next.Meta.Questions = questionCounts(next.Questions)
-	next.Meta.Updated = time.Now().UTC()
+	now := time.Now()
+	next.Meta.Updated = now.UTC()
+	next.checkpointPlan(now)
+	if turn := changes.completed; turn != nil && turn.PlanCompleted {
+		turn.PlanDurationMS = next.Meta.Plan.DurationMS
+	}
 	meta, err := json.Marshal(next.Meta)
 	if err != nil {
 		return err

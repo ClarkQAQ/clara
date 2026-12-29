@@ -312,7 +312,7 @@ export function Chat(props: ChatProps) {
         </div>
         {turnNavigation && <AgentTurnNavigation entries={turnNavigation} scroll={scroll} onJump={jumpToTurn} />}
         <TimelineControls away={awayFromLatest} activity={timelineActivity} personal={conversation.clara}
-          planRunning={!pendingPlan && approvedPlan?.state === 'running' && running?.state === 'running' && approvedPlan.turnId === running.id}
+          plan={!pendingPlan && approvedPlan?.state === 'running' && running?.state === 'running' && approvedPlan.turnId === running.id ? approvedPlan : undefined}
           runtimeMode={running?.state === 'running' ? running.runtimeMode : undefined} startedAt={running?.startedAt}
           onJump={event => {
             if (conversation.clara && event.detail === 0) scroll.current?.focus({preventScroll: true})

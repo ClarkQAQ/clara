@@ -20,6 +20,27 @@ type delayedTurnModel struct {
 	first bool
 }
 
+func TestPlanCompletionUsesToolGutterAndSavedDuration(t *testing.T) {
+	p := painter{width: 80, color: true}
+	turn := session.Turn{Internal: true, PlanCompleted: true, DurationMS: new(int64(900)), PlanDurationMS: new(int64(65000))}
+	for _, resumed := range []bool{false, true} {
+		cells := savedTurnCells(turn, resumed)
+		if len(cells) != 1 || p.cellRows(cells[0])[0] != accent+"● Plan completed (1m 05s)"+reset {
+			t.Fatalf("unexpected plan completion: %+v", cells)
+		}
+	}
+	turn.PlanDurationMS = nil
+	if got := p.cellRows(planCompletedCell(turn))[0]; got != accent+"● Plan completed"+reset {
+		t.Fatalf("legacy completion: %q", got)
+	}
+	a := testApp(t)
+	a.runHasPlan = true
+	a.activity.start()
+	if got := a.runStatus(&session.Plan{DurationMS: new(int64(65000))}); got != "Implementing plan · 1m 05s" {
+		t.Fatalf("resumed timer: %q", got)
+	}
+}
+
 func (m *delayedTurnModel) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
 	if m.first {
 		m.first = false

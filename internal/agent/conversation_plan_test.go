@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	ent "clara/ent/cloud"
@@ -39,6 +40,61 @@ func saveTestProposal(t *testing.T, s *Service, conversation, markdown string) s
 		t.Fatal(err)
 	}
 	return answerMessageKey(turn)
+}
+
+func TestCloudPlanTimeAcrossRunsAndWorkerRecovery(t *testing.T) {
+	s := testService(t)
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		chat := ordinaryTest(t, s)
+		key := saveTestProposal(t, s, chat.ID, "# Verify")
+		check := func(want int64, running bool) {
+			t.Helper()
+			p, err := s.DB.ConversationPlan.Get(ctx, key)
+			if err != nil || p.DurationMs == nil || *p.DurationMs != want || (p.RunningSince != 0) != running {
+				t.Fatalf("expected %d ms, running=%v, got %+v, %v", want, running, p, err)
+			}
+		}
+		if _, err := s.ApprovePlan(ctx, "one", chat.ID, key, nil); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Minute)
+		check(0, false)
+		j := nextJob(t, s, chat.ID)
+		state := startedContinueFixture(t, s, j)
+		time.Sleep(1500 * time.Millisecond)
+		if err := s.save(ctx, j, state); err != nil {
+			t.Fatal(err)
+		}
+		check(1500, true)
+		time.Sleep(time.Hour)
+		state, err := s.begin(ctx, j)
+		if err != nil || state == nil {
+			t.Fatalf("resume checkpoint: %v", err)
+		}
+		time.Sleep(500 * time.Millisecond)
+		if err := s.finish(ctx, j, state, "stopped", ""); err != nil {
+			t.Fatal(err)
+		}
+		check(2000, false)
+		time.Sleep(time.Hour)
+		if _, _, err := s.ControlPlan(ctx, "one", chat.ID, key, "resume"); err != nil {
+			t.Fatal(err)
+		}
+		check(2000, false)
+		j = nextJob(t, s, chat.ID)
+		state, err = s.begin(ctx, j)
+		if err != nil || state == nil {
+			t.Fatalf("resume plan: %v", err)
+		}
+		time.Sleep(3 * time.Second)
+		state.PlanOutcome, state.Final = planCompleted, "Verified."
+		if err := s.finish(ctx, j, state, "completed", ""); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Minute)
+		check(5000, false)
+	})
 }
 
 func TestCloudPlanDefaultAndExplicitOverride(t *testing.T) {

@@ -44,12 +44,22 @@
 .plan-completion {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: 28px;
   margin-block-start: 4px;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--accent) 72%, var(--foreground));
   font-size: .93rem;
+  font-variant-numeric: tabular-nums;
 }
-.plan-completion svg { width: 16px; height: 16px; color: color-mix(in srgb, var(--accent) 72%, var(--foreground)); }
+.plan-completion::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-inline: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
 .message-footer { display: flex; gap: 2px; min-height: var(--message-action-size); align-items: center; color: var(--muted); font-size: 12px; opacity: 0; }
 .message:is(:hover, :focus-within) .message-footer, .message-footer:has([data-menu-open]) { opacity: 1; }
 .ordinary-message .icon { opacity: 1; }

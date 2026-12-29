@@ -58,6 +58,10 @@ Select **Plan** beside the add button to investigate before editing. New chats s
 3. Stopping a run or switching off Plan manually pauses the plan. Choose **Continue plan** in either mode to resume. With Plan off and no pending proposal, any direct message, even a question or attachment, resumes a paused or blocked checklist. Discard the plan to start an unrelated task.
 4. With Plan on, a new message starts another planning round. Approval replaces the previous plan. Discard the proposal to return to the earlier one.
 
+During execution, each change to the checklist appears once in the conversation. Select an earlier revision to expand its steps.
+
+The plan timer adds up execution and verification across runs. It excludes time in the queue, pauses and scheduled sleeps. Each checkpoint saves the total. Continuing a plan resumes that count, and the completion message shows the saved total in parentheses.
+
 Change the startup and approval preferences independently in **Settings → Personalization → Composer**.
 
 ## Runtime modes

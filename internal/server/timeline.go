@@ -11,6 +11,7 @@ import (
 	"clara/ent/cloud/channeldelivery"
 	"clara/ent/cloud/contextoperation"
 	"clara/ent/cloud/conversation"
+	"clara/ent/cloud/conversationplan"
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
@@ -387,14 +388,30 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 		return nil, nil, nil
 	}
 	turnIDs := make([]string, 0, len(turns))
-	var active, running []string
+	var active, running, planIDs []string
 	for _, turn := range turns {
 		turnIDs = append(turnIDs, turn.ID)
+		if turn.PlanID != "" && turn.State == run.StateCompleted {
+			planIDs = append(planIDs, turn.PlanID)
+		}
 		if turn.State == run.StateQueued || turn.State == run.StateRunning || turn.State == run.StateStopping {
 			active = append(active, turn.ID)
 		}
 		if turn.State == run.StateRunning {
 			running = append(running, turn.ID)
+		}
+	}
+	var planDurations map[string]*int64
+	if len(planIDs) != 0 {
+		plans, err := tx.ConversationPlan.Query().Where(conversationplan.ConversationIDEQ(id),
+			conversationplan.IDIn(planIDs...), conversationplan.StateEQ("completed")).
+			Select(conversationplan.FieldTurnID, conversationplan.FieldDurationMs).All(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		planDurations = make(map[string]*int64, len(plans))
+		for _, plan := range plans {
+			planDurations[plan.TurnID] = plan.DurationMs
 		}
 	}
 	events := tx.Event.Query().Where(event.ConversationIDEQ(id), event.TurnIDIn(turnIDs...))
@@ -423,6 +440,7 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 		}
 		failure, detail := storedError(row.Error)
 		turn := &v1.Turn{Id: row.ID, State: string(row.State), Error: failure, ErrorDetail: detail, Mode: mode, RuntimeMode: row.RuntimeMode,
+			PlanDurationMs:       planDurations[row.ID],
 			RequiresConfirmation: row.State == run.StateInterrupted && !row.Acknowledged,
 			StartedAt:            started[row.ID].FirstAt, FinishedAt: row.FinishedAt}
 		if turn.RequiresConfirmation {

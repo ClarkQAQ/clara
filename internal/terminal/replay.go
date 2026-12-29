@@ -14,13 +14,7 @@ func promptCell(text string, images []session.Attachment) session.Cell {
 // Preserve source indices for stream recovery. Older turns have only tool records.
 func displayCells(turn session.Turn) iter.Seq2[int, session.Cell] {
 	return func(yield func(int, session.Cell) bool) {
-		last := -1
-		for i, cell := range slices.Backward(turn.Cells) {
-			if cell.Checklist != nil {
-				last = i
-				break
-			}
-		}
+		hasChecklist := slices.ContainsFunc(turn.Cells, func(cell session.Cell) bool { return cell.Checklist != nil })
 		for i, cell := range turn.Cells {
 			// A delivered prompt and its attachment details are stored separately.
 			if cell.Kind == "user" && i+1 < len(turn.Cells) {
@@ -29,11 +23,8 @@ func displayCells(turn session.Turn) iter.Seq2[int, session.Cell] {
 					cell.Attachments = next.Attachments
 				}
 			}
-			if last >= 0 && isChecklistTool(cell.Tool) && cell.Tool.Status == "succeeded" {
+			if hasChecklist && isChecklistTool(cell.Tool) && cell.Tool.Status == "succeeded" {
 				continue
-			}
-			if cell.Checklist != nil && i < last {
-				cell.Kind = checklistSummaryKind
 			}
 			if !yield(i, cell) {
 				return
@@ -56,7 +47,7 @@ func savedTurnCells(turn session.Turn, resumed bool) []session.Cell {
 		}
 	}
 	if turn.PlanCompleted {
-		cells = append(cells, session.Cell{Kind: planCompletedKind, Text: planCompletedLabel})
+		cells = append(cells, planCompletedCell(turn))
 	}
 	return cells
 }

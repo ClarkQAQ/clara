@@ -13,6 +13,7 @@ import (
 func TestChecklistUpdatesAndPanel(t *testing.T) {
 	a := testApp(t)
 	a.run = &core.Run{ID: "checklist"}
+	a.stopRun = func() {}
 	a.view.animate = new(false)
 	a.editor.replace("unfinished draft")
 	a.submit("/plan checklist")
@@ -47,15 +48,17 @@ func TestChecklistUpdatesAndPanel(t *testing.T) {
 		t.Fatal("updating a checklist cleared scrollback")
 	}
 	a.view.message("assistant", "Verified")
-	a.commitChecklist(session.ChecklistKind)
-	a.view.message(planCompletedKind, planCompletedLabel)
-	a.view.rebuild()
+	a.onRunEvent(runEvent{done: true, event: core.Event{Kind: "run.completed"}})
 	rendered := a.view.buf.String()
-	if !strings.Contains(rendered, "▸ Checklist 0/2") || !strings.Contains(rendered, "▸ Checklist 1/2") ||
-		strings.Count(rendered, "✓ Verify") != 1 || !strings.Contains(rendered, "Verified") ||
-		strings.Index(rendered, "✓ Verify") > strings.Index(rendered, "Verified") ||
-		strings.Index(rendered, "Verified") > strings.Index(rendered, planCompletedLabel) {
+	if a.reflow || a.checklist != nil || strings.Count(rendered, "Inspect") != 3 ||
+		!strings.Contains(rendered, "◌ Inspect") || !strings.Contains(rendered, "○ Verify") ||
+		strings.Count(rendered, "◌ Verify") != 1 || strings.Count(rendered, "✓ Verify") != 1 ||
+		strings.Index(rendered, "✓ Verify") > strings.Index(rendered, "Verified") {
 		t.Fatalf("final transcript %q", rendered)
+	}
+	a.view.rebuild()
+	if !strings.HasSuffix(a.view.buf.String(), rendered) {
+		t.Fatalf("reflow changed the checklist transcript %q", a.view.buf.String())
 	}
 }
 
@@ -83,12 +86,16 @@ func TestChecklistRecoveryAndToolVisibility(t *testing.T) {
 		{Kind: session.ChecklistKind, Checklist: next},
 	}}
 	a.reloadRunDisplay(&turn)
+	a.onRunEvent(runEvent{event: core.Event{Kind: session.ChecklistKind, Data: []byte(`{"plan":[{"step":"Inspect","status":"completed"}]}`)}})
 	a.openChecklist()
 	if a.checklist != next || a.picker == nil || len(a.picker.checklists) != 2 || a.picker.selected != 1 {
 		t.Fatal("lost snapshot versions after an event gap")
 	}
-	if len(a.view.history) != 3 || a.view.history[0].Kind != checklistSummaryKind || a.view.history[1].Tool == nil || a.view.history[2].Kind != checklistLiveKind {
+	if len(a.view.history) != 3 || a.view.history[0].Checklist != first || a.view.history[1].Tool == nil || a.view.history[2].Checklist != next {
 		t.Fatalf("unexpected recovered history %+v", a.view.history)
+	}
+	if rows := a.view.buf.String(); strings.Count(rows, "◌ Inspect") != 1 || strings.Count(rows, "✓ Inspect") != 1 {
+		t.Fatalf("recovered checklist rows %q", rows)
 	}
 	for _, cell := range displayCells(session.Turn{Cells: turn.Cells[:1]}) {
 		if cell.Tool == &activity {
@@ -96,6 +103,39 @@ func TestChecklistRecoveryAndToolVisibility(t *testing.T) {
 		}
 	}
 	t.Fatal("legacy tool record hidden without a checklist")
+}
+
+func TestChecklistScriptPreview(t *testing.T) {
+	p := painter{width: 80}
+	update := session.ToolActivity{Name: "update_plan", Status: "succeeded", Output: "Plan updated."}
+	script := session.ToolActivity{Name: "codemode", Status: "succeeded", Arguments: "await tools.update_plan(plan)"}
+	render := func(calls ...session.ToolActivity) string {
+		return strings.Join(p.scriptRows(script, calls, time.Time{}), "\n")
+	}
+	if got := render(update); got != "" {
+		t.Fatalf("repeated the plan in the script preview: %q", got)
+	}
+	script.Output = update.Output
+	if got := render(update, update); got != "" {
+		t.Fatalf("repeated the plan acknowledgement: %q", got)
+	}
+	p.outputsExpanded = true
+	if got := render(update); !strings.Contains(got, script.Arguments) || !strings.Contains(got, update.Output) {
+		t.Fatalf("expanded view lost the tool call: %q", got)
+	}
+	p.outputsExpanded = false
+	if render(update, session.ToolActivity{Name: "read", Status: "succeeded"}) == "" {
+		t.Fatal("mixed script hidden")
+	}
+	script.Output = "verification result"
+	if got := render(update); !strings.Contains(got, script.Output) {
+		t.Fatalf("extra script output hidden: %q", got)
+	}
+	script.Output = ""
+	update.Status, update.Error = "failed", "invalid step"
+	if got := render(update); !strings.Contains(got, update.Error) {
+		t.Fatalf("failed checklist update hidden: %q", got)
+	}
 }
 
 func TestChecklistLayout(t *testing.T) {
@@ -118,7 +158,7 @@ func TestChecklistLayout(t *testing.T) {
 		if width >= 16 && (!strings.Contains(panel[0], "1/1") || !strings.Contains(panel[len(panel)-1], "Esc")) {
 			t.Fatalf("missing version or exit key at %d: %q", width, panel)
 		}
-		for _, rows := range [][]string{panel, a.activityRows(now), a.view.liveChecklistRows(a.checklist, now, 3)} {
+		for _, rows := range [][]string{panel, a.activityRows(now), a.view.cellRows(a.view.history[0])} {
 			for _, row := range rows {
 				if widthOf(row) > width || strings.Contains(row, "\x1b") {
 					t.Fatalf("invalid plain row for width %d: %q", width, row)
@@ -128,69 +168,46 @@ func TestChecklistLayout(t *testing.T) {
 	}
 }
 
-func TestChecklistStaysAboveComposer(t *testing.T) {
+func TestChecklistScrollsWithTranscript(t *testing.T) {
 	a := testApp(t)
 	a.run, a.runHasPlan = &core.Run{ID: "approved"}, true
 	a.activity.start()
 	a.view.animate = new(false)
 	screen := newScreen(72, 18)
 	a.view.width, a.view.height, a.view.output = screen.width, screen.height, screen
-	a.view.message("assistant", "Earlier work.")
+	a.stream = "Earlier work."
 	a.updateChecklist(&tool.PlanState{Steps: []tool.PlanStep{
 		{Step: "Inspect files", Status: "completed"},
 		{Step: "Verify changes", Status: "in_progress"},
 	}})
-	frame := func(above string) {
+	frame := func() string {
 		t.Helper()
 		if err := a.draw(); err != nil {
 			t.Fatal(err)
 		}
 		lines := screen.lines()
-		y := screen.height - 4
-		if screen.y != y || !screen.visible || !strings.HasPrefix(lines[y], "❯ ") ||
-			!strings.HasPrefix(lines[y-1], "──") || lines[y-2] != "" ||
-			!strings.Contains(lines[y-3], "Verify changes") || !strings.Contains(lines[y-4], "Inspect files") ||
-			!strings.Contains(strings.Join(lines[:y-4], "\n"), above) {
-			t.Fatalf("misplaced live rows for %q (cursor %d):\n%s", above, screen.y, strings.Join(lines, "\n"))
+		if !screen.visible || !strings.HasPrefix(lines[screen.y], "❯ ") || lines[screen.y-2] != "" {
+			t.Fatalf("misplaced composer (cursor %d):\n%s", screen.y, strings.Join(lines, "\n"))
 		}
+		return strings.Join(lines, "\n")
 	}
-	frame("Earlier work.")
-	frame(a.activity.header + " (esc to interrupt)")
-	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_delta", Data: []byte(`{"delta":"Checking inputs"}`)}})
-	frame("Checking inputs")
-	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_end", Data: []byte(`{}`)}})
-	frame(a.activity.header + " (esc to interrupt)")
-	a.stream = "Short progress update"
-	frame("Short progress update")
-	a.stream = ""
-	a.view.message("assistant", strings.Repeat("Earlier work.\n", screen.height))
-	frame("Earlier work.")
-	a.onRunEvent(runEvent{event: core.Event{Kind: "model.started"}})
-	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_delta", Data: []byte(`{"delta":"Checking results"}`)}})
-	frame("Checking results")
-	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_end", Data: []byte(`{}`)}})
-	frame("Earlier work.")
-	a.onRunEvent(runEvent{event: core.Event{Kind: "team", Data: []byte(`{"name":"reviewer","kind":"started"}`)}})
-	frame("reviewer · started")
-	bash := session.ToolActivity{Name: "bash", Title: "Bash", CallID: "check", Detail: "run checks", Status: "running"}
-	a.onToolActivity(bash)
-	frame("Bash(run checks)")
-	bash.Output = strings.Repeat("test output\n", 20) + "last output"
-	a.onToolActivity(bash)
-	frame("last output")
+	if got := frame(); !strings.Contains(got, "Earlier work.\n\n  ✓ Inspect files\n  ◌ Verify changes\n\n• "+a.activity.header) {
+		t.Fatalf("checklist not at the update position:\n%s", got)
+	}
+	shell := session.ToolActivity{Name: "shell", Title: "Shell", CallID: "check", Detail: "run checks", Status: "running"}
+	a.onToolActivity(shell)
+	if got := frame(); strings.Count(got, "Verify changes") != 1 || strings.Index(got, "Verify changes") > strings.Index(got, "Shell(run checks)") {
+		t.Fatalf("tool output did not follow the checklist:\n%s", got)
+	}
+	shell.Output = strings.Repeat("test output\n", 20) + "last output"
+	a.onToolActivity(shell)
 	a.toggleOutputs()
-	frame("last output")
-	a.toggleOutputs()
-	frame("last output")
-	bash.Status = "succeeded"
-	a.onToolActivity(bash)
-	frame("last output")
-	frame(a.activity.header + " (esc to interrupt)")
-	a.stream = "Final reply"
-	frame("Final reply")
+	if got := frame(); !strings.Contains(got, "last output") || strings.Contains(got, "Verify changes") || strings.Contains(got, "Inspect files") {
+		t.Fatalf("checklist stayed on screen after scrolling:\n%s", got)
+	}
 }
 
-func TestShortScreenReservesChecklistBeforeToolOutput(t *testing.T) {
+func TestShortScreenUsesChecklistSpaceForToolOutput(t *testing.T) {
 	a := testApp(t)
 	a.run, a.runHasPlan = &core.Run{ID: "approved"}, true
 	a.view.width, a.view.height = 42, 10
@@ -201,7 +218,7 @@ func TestShortScreenReservesChecklistBeforeToolOutput(t *testing.T) {
 		{Step: "Report", Status: "pending"},
 	}})
 	a.onToolActivity(session.ToolActivity{
-		Name: "bash", Title: "Bash", CallID: "probe", Detail: "run checks", Status: "running", Output: "one\ntwo\nlatest",
+		Name: "shell", Title: "Shell", CallID: "probe", Detail: "run checks", Status: "running", Output: "one\ntwo\nlatest",
 	})
 	for height := 10; height > 0; height-- {
 		a.view.height = height
@@ -209,9 +226,9 @@ func TestShortScreenReservesChecklistBeforeToolOutput(t *testing.T) {
 		text := strings.Join(view.rows, "\n")
 		if len(view.rows) > a.view.contentHeight() || view.cursor == nil ||
 			!strings.HasPrefix(view.rows[view.cursor.row], "❯ ") ||
-			height >= 6 && !strings.Contains(text, "Checklist 2/4") ||
+			strings.Contains(text, "Checklist") || strings.Contains(text, "Verify") ||
 			height >= 7 && !strings.Contains(text, "latest") ||
-			height >= 8 && !strings.Contains(text, "Verify") {
+			height >= 8 && !strings.Contains(text, "two") {
 			t.Fatalf("height %d:\n%s", height, text)
 		}
 	}

@@ -4,7 +4,6 @@ import { type ChatMessage, MessageFeedback } from '../../../rpc/cloud/v1/convers
 import { clockTime, formatAccountTime } from '../../../shared/lib/account-time'
 import { Markdown } from './content/markdown-view'
 import { MessageActions, type FeedbackActionProps } from './message-actions'
-import { PlanCompletion } from '../timeline/plan/plan-prompt'
 import type { MessageSpeechAction } from './speech/message-speech-button'
 import { messageDisplayText } from '../timeline/process/agent-turn-groups'
 import { attachmentCanvasId, type TurnFile } from '../timeline/agent-turn-files'
@@ -24,7 +23,7 @@ const ProposalCard = lazy(() => import('../proposal-card'))
 
 export function Message({ message, draft, reveals, live, quote, onReply, report, speech, clara, ordinary, timelineTurn, turnTarget, turnFiles, reaction, receipt, retryDelivery, submitFeedback }: {
   message: ChatMessage; draft?: string; reveals?: ReplyReveal[]; live?: boolean; quote?: ChatMessage; onReply?: () => void; report: ErrorHandler; speech?: MessageSpeechAction; clara?: boolean
-  ordinary?: {question?: ReactNode; branch?: () => void; proposePlan?: () => void; planCompleted?: boolean; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
+  ordinary?: {question?: ReactNode; branch?: () => void; proposePlan?: () => void; planCompletion?: ReactNode; regenerate?: () => void; retrying?: boolean; edit?: MessageEdit}
   submitFeedback?: (value: MessageFeedback) => Promise<void>
   timelineTurn?: string; turnTarget?: boolean; turnFiles?: TurnFile[]; receipt?: ReceiptText
   reaction?: ClaraReactionProps
@@ -100,7 +99,7 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
         }} />{fileBubble}</> : <>
           {(!attachment || attachmentWithText) && textBubble}
           {fileBubble}
-          {ordinary?.planCompleted && draft === undefined && <PlanCompletion />}
+          {draft === undefined && ordinary?.planCompletion}
           {actions}
         </>}
       {clara && mine && message.channelId === 'web' && message.id === message.sendKey && <ClaraReceipt text={receipt} />}
