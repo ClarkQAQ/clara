@@ -1,4 +1,4 @@
-package document
+package ocr
 
 import (
 	"context"
@@ -7,8 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"clara/internal/deepseek"
-	"clara/internal/runtimesettings"
+	"clara/pkg/tool/internal/deepseek"
 )
 
 type deepSeek struct {
@@ -18,7 +17,7 @@ type deepSeek struct {
 func (d *deepSeek) Recognize(ctx context.Context, in Request) ([]Page, error) {
 	// https://api-docs.deepseek.com/zh-cn/guides/ocr/
 	if d.url == "https://api.deepseek.com/v1/tools/ocr" && len(in.Data) > 100<<20 {
-		return nil, errors.New("DeepSeek OCR accepts up to 100 MiB per upload. Read PDF pages with pdf_read or split the document.")
+		return nil, errors.New("document exceeds the 100 MiB DeepSeek OCR upload limit. Split it before retrying")
 	}
 	if in.Name == "" || len(in.Data) == 0 || (in.Purpose != Text && in.Purpose != Layout) {
 		return nil, errors.New("invalid document or recognition purpose")
@@ -32,9 +31,6 @@ func (d *deepSeek) Recognize(ctx context.Context, in Request) ([]Page, error) {
 			Text         *string `json:"text"`
 			FinishReason string  `json:"finish_reason"`
 		} `json:"pages"`
-	}
-	if in.Timeout <= 0 {
-		in.Timeout = runtimesettings.ToolLimits{}.Effective().OCRTimeout
 	}
 	upload := deepseek.Upload{URL: d.url, Secret: d.secret, Name: in.Name, Purpose: in.Purpose, Data: in.Data, Timeout: in.Timeout}
 	status, err := upload.Do(ctx, &out)

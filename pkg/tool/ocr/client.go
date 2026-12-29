@@ -1,5 +1,5 @@
-// Package document provides page-based recognition of Cloud workspace files.
-package document
+// Package ocr provides document recognition clients and a paginated OCR tool.
+package ocr
 
 import (
 	"context"

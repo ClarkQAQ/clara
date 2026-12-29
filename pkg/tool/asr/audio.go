@@ -2,11 +2,12 @@ package asr
 
 import (
 	"bytes"
+	"errors"
 	"io"
 
 	"github.com/thesyncim/gopus/container/ogg"
 
-	"clara/internal/speech"
+	wave "clara/pkg/tool/audio"
 )
 
 type Audio struct {
@@ -15,8 +16,7 @@ type Audio struct {
 	maxSeconds int
 }
 
-// Parse checks the actual recording before a charge is reserved. The provider
-// reports the billable duration independently.
+// Parse validates WAV or Ogg Opus data against the provided byte and duration limits.
 func Parse(data []byte, maxBytes, maxSeconds int) (Audio, error) {
 	if len(data) > maxBytes {
 		return Audio{}, ErrTooLarge
@@ -41,15 +41,15 @@ func Parse(data []byte, maxBytes, maxSeconds int) (Audio, error) {
 	return Audio{"speech.wav", data, maxSeconds}, nil
 }
 
-func inspectWAV(data []byte) (speech.WAV, error) {
-	wav, err := speech.InspectWAV(data)
+func inspectWAV(data []byte) (wave.WAV, error) {
+	wav, err := wave.InspectWAV(data)
 	if err != nil || len(wav.PCM) == 0 {
-		return speech.WAV{}, ErrInvalid
+		return wave.WAV{}, ErrInvalid
 	}
 	switch wav.SampleRate {
 	case 8000, 16000, 22050, 24000, 32000, 44100, 48000:
 	default:
-		return speech.WAV{}, ErrInvalid
+		return wave.WAV{}, ErrInvalid
 	}
 	return wav, nil
 }
@@ -61,7 +61,7 @@ func opusRange(data []byte) (uint64, uint64, error) {
 	}
 	for {
 		_, _, err := reader.ReadPacket()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

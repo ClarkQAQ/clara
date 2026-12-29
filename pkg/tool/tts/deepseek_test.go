@@ -1,4 +1,4 @@
-package speech
+package tts
 
 import (
 	"bytes"
@@ -13,16 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/runtimesettings"
-	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
 )
 
-func deepSeekChannel(endpoint string) toolchannel.Channel {
-	return toolchannel.Channel{
-		Kind: toolchannel.Speech, Provider: "deepseek", Endpoint: endpoint, Secret: "test-token",
+func deepSeekChannel(endpoint string) Config {
+	return Config{
+		Provider: "deepseek", Endpoint: endpoint, Secret: "test-token",
 		FilterMarkdown: true,
-		Voice: runtimesettings.Speech{
-			Voices:         []runtimesettings.Voice{{Alias: "海星", ID: "stella"}, {Alias: "暗潮", ID: "tide"}},
+		Voice: audio.VoiceConfig{
+			Voices:         []audio.Voice{{Alias: "海星", ID: "stella"}, {Alias: "暗潮", ID: "tide"}},
 			RequestTimeout: 3 * time.Second,
 		},
 	}

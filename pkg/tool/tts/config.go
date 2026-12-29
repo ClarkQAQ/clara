@@ -1,4 +1,5 @@
-package speech
+// Package tts streams speech from Breeze, audio.cpp and DeepSeek providers.
+package tts
 
 import (
 	"crypto/hmac"
@@ -13,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/cache"
-	"clara/internal/runtimesettings"
-	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
 	"clara/pkg/tool/audiocpp"
+	"clara/pkg/util/cache"
+	"clara/pkg/util/httputil"
 )
 
 var (
-	// ErrNotConfigured reports that speech is unavailable to this account.
+	// ErrNotConfigured reports that speech is not configured.
 	ErrNotConfigured = errors.New("speech is not configured")
 	// ErrBusy reports that every generation slot is occupied.
 	ErrBusy   = errors.New("speech service is busy")
@@ -32,10 +33,21 @@ var (
 )
 
 var cacheRevisionKey = []byte(rand.Text())
-var discoveredWS = cache.New[string, string](cache.SpeechAddress)
+
+// Config supplies speech provider settings. The optional discovery cache can
+// be shared across clients using the same Breeze endpoint.
+type Config struct {
+	ID                                       string
+	Revision                                 int64
+	Provider, Model, Endpoint, Secret, WSURL string
+	FilterMarkdown                           bool
+	Voice                                    audio.VoiceConfig
+	Discovery                                *cache.Cache[string, string]
+}
 
 // Client uses a single speech channel snapshot for the whole request.
 type Client struct {
+	discovery      *cache.Cache[string, string]
 	channelID      string
 	revision       int64
 	provider       string
@@ -43,7 +55,7 @@ type Client struct {
 	filterMarkdown bool
 	httpBase       *url.URL
 	explicitWS     string
-	voices         map[string]runtimesettings.Voice
+	voices         map[string]audio.Voice
 	synthesis      audiocpp.Synthesis
 	aliases        []string
 	defaultName    string
@@ -57,22 +69,19 @@ type Client struct {
 }
 
 // New builds a speech client without making network requests.
-func New(ch toolchannel.Channel) *Client {
+func New(ch Config) *Client {
 	settings := ch.Voice
 	c := &Client{
-		channelID: ch.ID, revision: ch.Revision, provider: ch.Provider,
+		discovery: ch.Discovery, channelID: ch.ID, revision: ch.Revision, provider: ch.Provider,
 		secret: ch.Secret, filterMarkdown: ch.FilterMarkdown,
-		explicitWS: strings.TrimSpace(ch.WSURL), voices: make(map[string]runtimesettings.Voice, len(settings.Voices)),
+		explicitWS: strings.TrimSpace(ch.WSURL), voices: make(map[string]audio.Voice, len(settings.Voices)),
 		instruction: strings.TrimSpace(settings.Instruction), cfgScale: settings.CFGScale, seed: settings.Seed,
 		timeout: settings.RequestTimeout, maxAudio: settings.MaxAudioBytes,
+		http: httputil.Client(settings.RequestTimeout),
 	}
 	if c.instruction == "" {
 		c.instruction = "Speak clearly and naturally."
 	}
-	if c.timeout <= 0 {
-		c.timeout = 10 * time.Minute
-	}
-	c.http = &http.Client{Timeout: c.timeout}
 
 	rawURL := strings.TrimSpace(ch.Endpoint)
 	if rawURL == "" {
@@ -114,7 +123,7 @@ func New(ch toolchannel.Channel) *Client {
 		}
 	}
 	for _, voice := range settings.Voices {
-		if !runtimesettings.ValidVoiceAlias(voice.Alias) {
+		if !audio.ValidVoiceAlias(voice.Alias) {
 			c.configErr = fmt.Errorf("invalid alias %q", voice.Alias)
 			return c
 		}
@@ -158,7 +167,7 @@ func (c *Client) Error() string {
 	return c.configErr.Error()
 }
 
-// Aliases returns the account-facing names in configured order.
+// Aliases returns the voice aliases in configured order.
 func (c *Client) Aliases() []string {
 	if c == nil {
 		return nil
@@ -166,7 +175,7 @@ func (c *Client) Aliases() []string {
 	return append([]string(nil), c.aliases...)
 }
 
-// Resolve turns an account alias into the provider voice ID.
+// Resolve turns a voice alias into the provider voice ID.
 func (c *Client) Resolve(alias string) (string, error) {
 	if c == nil || !c.Enabled() {
 		if c != nil && c.configErr != nil {
@@ -185,7 +194,7 @@ func (c *Client) Resolve(alias string) (string, error) {
 	return target.ID, nil
 }
 
-// SelectedAlias resolves an account preference against the current voice list.
+// SelectedAlias resolves a preferred alias against the current voice list.
 func (c *Client) SelectedAlias(alias string) string {
 	if !c.Enabled() {
 		return ""

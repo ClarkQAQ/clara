@@ -1,4 +1,4 @@
-package speech
+package audio
 
 import (
 	"bytes"
@@ -31,5 +31,21 @@ func TestDecodeWAVRejectsNonVoiceLayouts(t *testing.T) {
 	encoded[22] = 2
 	if _, err := DecodeWAV(encoded); err == nil {
 		t.Fatal("stereo WAV was accepted as a voice")
+	}
+}
+
+func TestPCM16WAVPadsTrailingByte(t *testing.T) {
+	const rate = 24000
+	input := []byte{42, 2, 3}
+	if _, err := EncodeWAV(input, rate); err == nil {
+		t.Fatal("strict mono encoder accepted a partial sample")
+	}
+	data, err := PCM16WAV(input, rate, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := InspectWAV(data)
+	if err != nil || got.Channels != 2 || got.SampleRate != rate || !bytes.Equal(got.PCM, []byte{42, 2, 3, 0}) {
+		t.Fatalf("stereo WAV = %+v, %v", got, err)
 	}
 }

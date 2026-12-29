@@ -1,11 +1,14 @@
-package document
+package ocr
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDeepSeekRecognize(t *testing.T) {
@@ -71,5 +74,20 @@ func TestDeepSeekRejectsBadResults(t *testing.T) {
 		if err == nil || pages != nil || strings.Contains(err.Error(), "secret") {
 			t.Fatalf("bad response %q gave %v, %v", tc.body, pages, err)
 		}
+	}
+}
+
+func TestDeepSeekOCRRequestTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, `{"object":"ocr.result","page_count":1,"pages":[{"index":0,"text":"ok","finish_reason":"stop"}]}`)
+	}))
+	defer server.Close()
+	provider, err := New("deepseek", server.URL, "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = provider.Recognize(t.Context(), Request{Name: "doc.pdf", Purpose: Text, Data: []byte("file"), Timeout: time.Nanosecond})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected OCR deadline, got %v", err)
 	}
 }

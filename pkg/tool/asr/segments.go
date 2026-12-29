@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 
 	"github.com/thesyncim/gopus"
 	"github.com/thesyncim/gopus/container/ogg"
 
-	"clara/internal/speech"
+	wave "clara/pkg/tool/audio"
 )
 
 // DeepSeek accepts complete recordings up to 8 MiB and 120 seconds per upload.
@@ -28,11 +29,11 @@ func Segments(ctx context.Context, provider string, data []byte, maxBytes, maxSe
 		maxBytes, maxSeconds = min(maxBytes, deepSeekBytes), min(maxSeconds, deepSeekSeconds)
 		if audio, err := Parse(data, maxBytes, maxSeconds); err == nil {
 			return emit(audio, 0)
-		} else if err != ErrTooLarge && err != ErrTooLong {
+		} else if !errors.Is(err, ErrTooLarge) && !errors.Is(err, ErrTooLong) {
 			return err
 		}
 	}
-	if maxBytes < speech.WAVHeaderBytes+2 {
+	if maxBytes < wave.WAVHeaderBytes+2 {
 		return ErrTooLarge
 	}
 	writer := segmentWriter{emit: emit, seconds: maxSeconds, bytes: maxBytes}
@@ -89,7 +90,7 @@ func (w *segmentWriter) start(rate int) {
 		w.rate = rate
 	}
 	w.inputRate = rate
-	w.bytes = PCMBytes(w.bytes-speech.WAVHeaderBytes, w.seconds, w.rate)
+	w.bytes = PCMBytes(w.bytes-wave.WAVHeaderBytes, w.seconds, w.rate)
 }
 
 func (w *segmentWriter) append(ctx context.Context, sample uint16) error {
@@ -128,7 +129,7 @@ func (w *segmentWriter) flush(ctx context.Context) error {
 	if len(w.pcm) == 0 {
 		return nil
 	}
-	chunk, err := speech.EncodeWAV(w.pcm, w.rate)
+	chunk, err := wave.EncodeWAV(w.pcm, w.rate)
 	if err != nil {
 		return err
 	}

@@ -9,16 +9,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/thesyncim/gopus/container/ogg"
 
-	"clara/internal/speech"
-	"clara/internal/toolchannel"
+	wave "clara/pkg/tool/audio"
 )
 
 func wavFixture(t *testing.T, rate, channels, frames int) []byte {
 	t.Helper()
-	data, err := speech.EncodeWAV(make([]byte, 2*channels*frames), rate)
+	data, err := wave.EncodeWAV(make([]byte, 2*channels*frames), rate)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestDeepSeekASRUpload(t *testing.T) {
 				io.WriteString(w, `{"request_id":"request","text":"你好","duration_ms":3200}`)
 			}))
 			defer upstream.Close()
-			provider, err := New(t.Context(), toolchannel.Channel{Provider: "deepseek", Endpoint: upstream.URL + "/v1/", Secret: " key "})
+			provider, err := New(t.Context(), Config{Provider: "deepseek", Endpoint: upstream.URL + "/v1/", Secret: " key "})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,19 +141,19 @@ func TestDeepSeekASRErrors(t *testing.T) {
 			w.WriteHeader(test.code)
 			io.WriteString(w, test.body)
 		}))
-		provider, err := New(t.Context(), toolchannel.Channel{Provider: "deepseek", Endpoint: server.URL, Secret: "secret"})
+		provider, err := New(t.Context(), Config{Provider: "deepseek", Endpoint: server.URL, Secret: "secret"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		result, err := provider.Recognize(t.Context(), audio)
 		server.Close()
-		if err != test.want || result != (Result{}) {
+		if !errors.Is(err, test.want) || result != (Result{}) {
 			t.Errorf("HTTP %d %s: %+v, %v", test.code, test.body, result, err)
 		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	provider, err := New(t.Context(), toolchannel.Channel{Provider: "deepseek", Endpoint: "https://example.invalid", Secret: "secret"})
+	provider, err := New(t.Context(), Config{Provider: "deepseek", Endpoint: "https://example.invalid", Secret: "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,21 +166,21 @@ func TestSegmentsRespectProviderAndSiteLimits(t *testing.T) {
 	const rate = 8000
 	data := wavFixture(t, rate, 2, rate*121)
 	for i := range rate * 121 {
-		binary.LittleEndian.PutUint16(data[speech.WAVHeaderBytes+i*4:], uint16(i))
+		binary.LittleEndian.PutUint16(data[wave.WAVHeaderBytes+i*4:], uint16(i))
 	}
 	for _, tc := range []struct {
 		maxBytes, maxSeconds, want int
 	}{
 		{32 << 20, 600, 120},
 		{32 << 20, 60, 60},
-		{speech.WAVHeaderBytes + rate*2*30, 600, 30},
+		{wave.WAVHeaderBytes + rate*2*30, 600, 30},
 	} {
 		samples, parts := 0, 0
 		err := Segments(t.Context(), "deepseek", data, tc.maxBytes, tc.maxSeconds, func(audio Audio, offset int64) error {
 			if offset != int64(samples)*1000/rate || len(audio.data) > tc.maxBytes {
 				t.Fatalf("segment %d at %d ms, size %d", parts, offset, len(audio.data))
 			}
-			wav, err := speech.DecodeWAV(audio.data)
+			wav, err := wave.DecodeWAV(audio.data)
 			if err != nil || wav.SampleRate != rate || len(wav.PCM) != min(tc.want*rate, rate*121-samples)*2 {
 				t.Fatalf("segment %d: %d bytes, err %v", parts, len(wav.PCM), err)
 			}
@@ -218,7 +218,7 @@ func TestSegmentsPreserveOpusPreSkipAndCancellation(t *testing.T) {
 		if offset != int64(samples)*1000/48000 {
 			t.Fatalf("unexpected offset %d", offset)
 		}
-		pcm, err := speech.DecodeWAV(audio.data)
+		pcm, err := wave.DecodeWAV(audio.data)
 		if err != nil {
 			return err
 		}
@@ -234,5 +234,27 @@ func TestSegmentsPreserveOpusPreSkipAndCancellation(t *testing.T) {
 	err = Segments(ctx, "deepseek", buf.Bytes(), 1<<20, 1, func(Audio, int64) error { calls++; cancel(); return nil })
 	if !errors.Is(err, context.Canceled) || calls != 1 {
 		t.Fatalf("calls %d, error %v", calls, err)
+	}
+}
+
+func TestASRProviderHonorsChannelTimeout(t *testing.T) {
+	audio, err := Parse(wavFixture(t, 16000, 1, 32), 8<<20, 120)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"request_id":"1","text":"ok","duration_ms":1}`)
+	}))
+	defer server.Close()
+	for _, provider := range []string{"deepseek", "audiocpp"} {
+		ch := Config{Provider: provider, Endpoint: server.URL, Secret: "test"}
+		ch.Timeout = time.Nanosecond
+		client, err := New(t.Context(), ch)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Recognize(t.Context(), audio); !errors.Is(err, ErrTimeout) {
+			t.Errorf("%s did not use the ASR timeout: %v", provider, err)
+		}
 	}
 }

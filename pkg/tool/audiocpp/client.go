@@ -13,6 +13,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	"clara/pkg/util/httputil"
 )
 
 type Client struct {
@@ -42,7 +44,7 @@ func (c Client) Request(ctx context.Context, path, contentType string, body io.R
 	}
 	client := c.HTTP
 	if client == nil {
-		client = http.DefaultClient
+		client = httputil.Client(0)
 	}
 	res, err := client.Do(req)
 	if err != nil {

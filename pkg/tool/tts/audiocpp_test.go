@@ -1,4 +1,4 @@
-package speech
+package tts
 
 import (
 	"bytes"
@@ -15,14 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/runtimesettings"
-	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
 )
 
-func audioChannel(url string) toolchannel.Channel {
-	return toolchannel.Channel{
-		Kind: toolchannel.Speech, Provider: "audiocpp", Endpoint: url + "/v1", Model: "read",
-		Voice: runtimesettings.Speech{Voices: []runtimesettings.Voice{
+func audioChannel(url string) Config {
+	return Config{
+		Provider: "audiocpp", Endpoint: url + "/v1", Model: "read",
+		Voice: audio.VoiceConfig{Voices: []audio.Voice{
 			{Alias: "native", ID: "same", Builtin: true}, {Alias: "preset", ID: "same"}, {Alias: "server"},
 		}, RequestTimeout: 3 * time.Second},
 	}
@@ -30,7 +29,7 @@ func audioChannel(url string) toolchannel.Channel {
 
 func TestAudioCPPStreamingVoices(t *testing.T) {
 	pcm := bytes.Repeat([]byte{3, 0, 5, 0}, 20000)
-	wav, err := EncodeWAV(pcm, 22050)
+	wav, err := audio.EncodeWAV(pcm, 22050)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +133,7 @@ func TestAudioCPPStreamingVoices(t *testing.T) {
 }
 
 func TestAudioCPPStreamRecovery(t *testing.T) {
-	wav, err := EncodeWAV([]byte{1, 0, 2, 0}, 24000)
+	wav, err := audio.EncodeWAV([]byte{1, 0, 2, 0}, 24000)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,8 +11,7 @@ import (
 
 	"github.com/thesyncim/gopus/container/ogg"
 
-	"clara/internal/speech"
-	"clara/internal/toolchannel"
+	wave "clara/pkg/tool/audio"
 )
 
 func TestAudioCPPFileTranscription(t *testing.T) {
@@ -60,7 +59,7 @@ func TestAudioCPPFileTranscription(t *testing.T) {
 				io.WriteString(w, tc.response)
 			}))
 			defer server.Close()
-			c, err := New(t.Context(), toolchannel.Channel{Provider: "audiocpp", Endpoint: server.URL + "/prefix/v1/", Model: "one"})
+			c, err := New(t.Context(), Config{Provider: "audiocpp", Endpoint: server.URL + "/prefix/v1/", Model: "one"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -89,7 +88,7 @@ func TestAudioCPPSegments(t *testing.T) {
 			total := 0
 			err := Segments(t.Context(), "audiocpp", tc.input, 44+tc.batch*2, 600, func(a Audio, offset int64) error {
 				want := min(tc.want-total, tc.batch)
-				wav, err := speech.DecodeWAV(a.data)
+				wav, err := wave.DecodeWAV(a.data)
 				if err != nil || a.name != "speech.wav" || wav.SampleRate != LiveRate || len(wav.PCM) != want*2 || offset != int64(total)*1000/LiveRate {
 					t.Fatalf("segment at %d ms: rate=%d bytes=%d err=%v", offset, wav.SampleRate, len(wav.PCM), err)
 				}

@@ -6,11 +6,12 @@ import (
 	"net/http"
 	"time"
 
-	"clara/internal/deepseek"
+	"clara/pkg/tool/internal/deepseek"
 )
 
 type deepSeek struct {
 	url, secret string
+	timeout     time.Duration
 }
 
 func (d *deepSeek) Recognize(ctx context.Context, audio Audio) (Result, error) {
@@ -21,7 +22,7 @@ func (d *deepSeek) Recognize(ctx context.Context, audio Audio) (Result, error) {
 		return Result{}, ErrInvalid
 	}
 	upload := deepseek.Upload{
-		URL: d.url, Secret: d.secret, Name: audio.name, Data: audio.data, Timeout: 10 * time.Minute,
+		URL: d.url, Secret: d.secret, Name: audio.name, Data: audio.data, Timeout: d.timeout,
 	}
 	var out struct {
 		Error     *struct{} `json:"error"`

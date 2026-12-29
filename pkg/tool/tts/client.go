@@ -1,4 +1,4 @@
-package speech
+package tts
 
 import (
 	"context"
@@ -13,9 +13,11 @@ import (
 	"strings"
 	"time"
 
+	"clara/pkg/tool/audio"
 	"clara/pkg/tool/audiocpp"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 )
 
 const (
@@ -23,8 +25,8 @@ const (
 	defaultSampleRate = 24000
 )
 
-// Options overrides Breeze generation parameters. Nil fields use Clara's
-// deployment defaults or the model's own sampling defaults.
+// Options overrides Breeze generation parameters. Nil fields use the
+// configured defaults or the model's own sampling defaults.
 type Options struct {
 	Instruction       *string
 	CFGScale          *float64
@@ -60,7 +62,7 @@ func (c *Client) health(ctx context.Context) (healthResponse, error) {
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
-		return healthResponse{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return healthResponse{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
@@ -68,7 +70,7 @@ func (c *Client) health(ctx context.Context) (healthResponse, error) {
 	}
 	var answer healthResponse
 	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<10)).Decode(&answer); err != nil {
-		return healthResponse{}, fmt.Errorf("%w: invalid health response: %v", ErrUnavailable, err)
+		return healthResponse{}, fmt.Errorf("%w: invalid health response: %w", ErrUnavailable, err)
 	}
 	if !strings.EqualFold(answer.Status, "ok") {
 		return healthResponse{}, fmt.Errorf("%w: health status %q", ErrUnavailable, answer.Status)
@@ -76,9 +78,16 @@ func (c *Client) health(ctx context.Context) (healthResponse, error) {
 	return answer, nil
 }
 
+func (c *Client) requestContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.timeout > 0 {
+		return context.WithTimeout(ctx, c.timeout)
+	}
+	return context.WithCancel(ctx)
+}
+
 func (c *Client) synthesizeHTTP(ctx context.Context, alias, text string, options Options, emit pcmEmitter) (Result, error) {
 	started := time.Now()
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := c.requestContext(ctx)
 	defer cancel()
 	target, err := c.Resolve(alias)
 	if err != nil {
@@ -106,7 +115,7 @@ func (c *Client) synthesizeHTTP(ctx context.Context, alias, text string, options
 		if ctx.Err() != nil {
 			return Result{}, ctx.Err()
 		}
-		return Result{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return Result{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
@@ -127,14 +136,14 @@ func (c *Client) synthesizeHTTP(ctx context.Context, alias, text string, options
 	}
 	return Result{
 		SampleRate: sampleRate, AudioBytes: audioBytes,
-		AudioDuration: PCMDuration(audioBytes, sampleRate),
+		AudioDuration: audio.PCMDuration(audioBytes, sampleRate),
 		Elapsed:       time.Since(started), Transport: "http",
 	}, nil
 }
 
 func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, options Options, emit pcmEmitter) (Result, error) {
 	started := time.Now()
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := c.requestContext(ctx)
 	defer cancel()
 	target, err := c.Resolve(alias)
 	if err != nil {
@@ -147,28 +156,19 @@ func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, opt
 	if err != nil {
 		return Result{}, err
 	}
-	dialer := *websocket.DefaultDialer
-	dialer.HandshakeTimeout = 10 * time.Second
-	connection, _, err := dialer.DialContext(ctx, address, nil)
+	//nolint:bodyclose // websocket.Dial owns the handshake response body.
+	connection, _, err := websocket.Dial(ctx, address, &websocket.DialOptions{HTTPClient: c.http})
 	if err != nil {
 		if ctx.Err() != nil {
 			return Result{}, ctx.Err()
 		}
-		if c.explicitWS == "" {
-			discoveredWS.InvalidateIf(c.httpBase.String(), func(current string) bool { return current == address })
+		if c.explicitWS == "" && c.discovery != nil {
+			c.discovery.InvalidateIf(c.httpBase.String(), func(current string) bool { return current == address })
 		}
-		return Result{}, fmt.Errorf("%w: websocket dial: %v", ErrUnavailable, err)
+		return Result{}, fmt.Errorf("%w: websocket dial: %w", ErrUnavailable, err)
 	}
-	defer connection.Close()
-	stop := make(chan struct{})
-	defer close(stop)
-	go func() {
-		select {
-		case <-ctx.Done():
-			_ = connection.Close()
-		case <-stop:
-		}
-	}()
+	defer connection.CloseNow()
+	connection.SetReadLimit(-1)
 
 	var (
 		sampleRate = defaultSampleRate
@@ -183,7 +183,7 @@ func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, opt
 	decodeControl := func(data []byte) (controlEvent, error) {
 		var event controlEvent
 		if err := json.Unmarshal(data, &event); err != nil {
-			return event, fmt.Errorf("%w: invalid websocket event: %v", ErrUnavailable, err)
+			return event, fmt.Errorf("%w: invalid websocket event: %w", ErrUnavailable, err)
 		}
 		if format := strings.ToLower(strings.TrimSpace(event.Format)); format != "" && format != "s16le" {
 			return event, fmt.Errorf("%w: unsupported sample format %s", ErrUnavailable, format)
@@ -198,14 +198,14 @@ func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, opt
 	}
 	readControl := func() (string, error) {
 		for {
-			kind, data, err := connection.ReadMessage()
+			kind, data, err := connection.Read(ctx)
 			if err != nil {
 				if ctx.Err() != nil {
 					return "", ctx.Err()
 				}
-				return "", fmt.Errorf("%w: websocket read: %v", ErrUnavailable, err)
+				return "", fmt.Errorf("%w: websocket read: %w", ErrUnavailable, err)
 			}
-			if kind != websocket.TextMessage {
+			if kind != websocket.MessageText {
 				continue
 			}
 			event, err := decodeControl(data)
@@ -241,8 +241,8 @@ func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, opt
 	if options.TopK != nil {
 		start["top_k"] = *options.TopK
 	}
-	if err := connection.WriteJSON(start); err != nil {
-		return Result{}, fmt.Errorf("%w: websocket start: %v", ErrUnavailable, err)
+	if err := wsjson.Write(ctx, connection, start); err != nil {
+		return Result{}, fmt.Errorf("%w: websocket start: %w", ErrUnavailable, err)
 	}
 	for {
 		event, err := readControl()
@@ -253,19 +253,19 @@ func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, opt
 			break
 		}
 	}
-	if err := connection.WriteJSON(map[string]string{"type": "end", "text": text}); err != nil {
-		return Result{}, fmt.Errorf("%w: websocket text: %v", ErrUnavailable, err)
+	if err := wsjson.Write(ctx, connection, map[string]string{"type": "end", "text": text}); err != nil {
+		return Result{}, fmt.Errorf("%w: websocket text: %w", ErrUnavailable, err)
 	}
 	for {
-		kind, data, err := connection.ReadMessage()
+		kind, data, err := connection.Read(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
 				return Result{}, ctx.Err()
 			}
-			return Result{}, fmt.Errorf("%w: websocket read: %v", ErrUnavailable, err)
+			return Result{}, fmt.Errorf("%w: websocket read: %w", ErrUnavailable, err)
 		}
 		switch kind {
-		case websocket.BinaryMessage:
+		case websocket.MessageBinary:
 			audioBytes += int64(len(data))
 			if c.maxAudio > 0 && audioBytes > c.maxAudio {
 				return Result{}, fmt.Errorf("%w: audio exceeds configured limit", ErrUnavailable)
@@ -275,7 +275,7 @@ func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, opt
 					return Result{}, err
 				}
 			}
-		case websocket.TextMessage:
+		case websocket.MessageText:
 			event, err := decodeControl(data)
 			if err != nil {
 				return Result{}, err
@@ -284,7 +284,7 @@ func (c *Client) synthesizeRealtime(ctx context.Context, alias, text string, opt
 			case "done":
 				return Result{
 					SampleRate: sampleRate, AudioBytes: audioBytes,
-					AudioDuration: PCMDuration(audioBytes, sampleRate),
+					AudioDuration: audio.PCMDuration(audioBytes, sampleRate),
 					Elapsed:       time.Since(started), Transport: "websocket",
 				}, nil
 			case "error":
@@ -318,7 +318,7 @@ func (c *Client) streamPCM(ctx context.Context, alias, text string, emit, buffer
 	if !c.Enabled() {
 		return 0, ErrNotConfigured
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := c.requestContext(ctx)
 	defer cancel()
 	withContext := func(output pcmEmitter) pcmEmitter {
 		return func(rate int, pcm []byte) error {
@@ -395,7 +395,7 @@ func (c *Client) synthesizeLive(ctx context.Context, alias, text string, options
 		err = output.finish(result.AudioBytes)
 	}
 	if err != nil && realtimeErr != nil {
-		return Result{}, fmt.Errorf("websocket failed: %v; http fallback failed: %w", realtimeErr, err)
+		return Result{}, fmt.Errorf("websocket failed: %w; http fallback failed: %w", realtimeErr, err)
 	}
 	return result, err
 }
@@ -404,12 +404,12 @@ func (c *Client) websocketURL(ctx context.Context) (string, error) {
 	if c.explicitWS != "" {
 		return c.explicitWS, nil
 	}
-	if address, ok := discoveredWS.GetIfPresent(c.httpBase.String()); ok {
-		return address, nil
+	if c.discovery != nil {
+		if address, ok := c.discovery.GetIfPresent(c.httpBase.String()); ok {
+			return address, nil
+		}
 	}
-	probe, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	health, err := c.health(probe)
+	health, err := c.health(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -421,7 +421,11 @@ func (c *Client) websocketURL(ctx context.Context) (string, error) {
 		scheme = "wss"
 	}
 	host := net.JoinHostPort(c.httpBase.Hostname(), strconv.Itoa(health.WSPort))
-	return discoveredWS.SetIfAbsent(c.httpBase.String(), scheme+"://"+host+"/"), nil
+	address := scheme + "://" + host + "/"
+	if c.discovery != nil {
+		address = c.discovery.SetIfAbsent(c.httpBase.String(), address)
+	}
+	return address, nil
 }
 
 func (c *Client) copyPCM(ctx context.Context, body io.Reader, sampleRate int, emit pcmEmitter) (int64, error) {
@@ -447,7 +451,7 @@ func (c *Client) copyPCM(ctx context.Context, body io.Reader, sampleRate int, em
 			if ctx.Err() != nil {
 				return total, ctx.Err()
 			}
-			return total, fmt.Errorf("%w: reading audio: %v", ErrUnavailable, readErr)
+			return total, fmt.Errorf("%w: reading audio: %w", ErrUnavailable, readErr)
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"clara/pkg/tool/audiocpp"
+	"clara/pkg/util/httputil"
 )
 
 const LiveRate = 16000
@@ -147,10 +148,10 @@ func readTranscript(r io.Reader, emit func(Update) error) (transcript, error) {
 
 // The live endpoint needs chunked HTTP/1.1 uploads while reading SSE.
 var liveHTTP = func() *http.Client {
-	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr := httputil.NewTransport()
 	tr.Protocols = new(http.Protocols)
 	tr.Protocols.SetHTTP1(true)
-	return &http.Client{Transport: tr}
+	return &http.Client{Transport: httputil.Wrap(tr)}
 }()
 
 var ErrOffline = errors.New("live transcription is not available")
@@ -162,7 +163,7 @@ type liveBody struct {
 
 func (b *liveBody) Read(p []byte) (int, error) {
 	n, err := b.LimitedReader.Read(p)
-	if err == io.EOF {
+	if errors.Is(err, io.EOF) {
 		close(b.finished)
 	}
 	return n, err

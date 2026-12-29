@@ -1,4 +1,4 @@
-package speech
+package tts
 
 import (
 	"context"
@@ -17,15 +17,14 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"clara/internal/runtimesettings"
-	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
 )
 
-func breezeChannel(endpoint, wsURL string) toolchannel.Channel {
-	return toolchannel.Channel{
-		Kind: toolchannel.Speech, Provider: "breeze", Endpoint: endpoint, WSURL: wsURL,
-		Voice: runtimesettings.Speech{
-			Voices:       []runtimesettings.Voice{{Alias: "clara", ID: "voice-a"}, {Alias: "warm", ID: "voice-b"}},
+func breezeChannel(endpoint, wsURL string) Config {
+	return Config{
+		Provider: "breeze", Endpoint: endpoint, WSURL: wsURL,
+		Voice: audio.VoiceConfig{
+			Voices:       []audio.Voice{{Alias: "clara", ID: "voice-a"}, {Alias: "warm", ID: "voice-b"}},
 			DefaultVoice: "clara", Instruction: "Speak warmly.", CFGScale: 1.25, Seed: 7,
 			RequestTimeout: 5 * time.Second, MaxAudioBytes: 1 << 20,
 		},
@@ -98,7 +97,7 @@ func TestAliasesUseTwoFieldsAndRejectDuplicates(t *testing.T) {
 
 func TestUnicodeVoiceAliases(t *testing.T) {
 	ch := breezeChannel("http://127.0.0.1:8137", "")
-	ch.Voice.Voices = []runtimesettings.Voice{{Alias: "默认", ID: "clara"}, {Alias: "温暖", ID: "voice-b"}}
+	ch.Voice.Voices = []audio.Voice{{Alias: "默认", ID: "clara"}, {Alias: "温暖", ID: "voice-b"}}
 	ch.Voice.DefaultVoice = "默认"
 	client := New(ch)
 	if err := client.Error(); err != "" {
@@ -125,7 +124,7 @@ func TestVoiceValidationNamesTheInvalidSide(t *testing.T) {
 	} {
 		ch := breezeChannel("http://127.0.0.1:8137", "")
 		alias, id, _ := strings.Cut(test.entry, ":")
-		ch.Voice.Voices[0] = runtimesettings.Voice{Alias: alias, ID: id}
+		ch.Voice.Voices[0] = audio.Voice{Alias: alias, ID: id}
 		client := New(ch)
 		if !strings.Contains(client.Error(), test.want) {
 			t.Errorf("%q error = %q, want %q", test.entry, client.Error(), test.want)
@@ -144,14 +143,14 @@ func TestVoiceAliasCharactersAndLength(t *testing.T) {
 		"":                           false,
 		strings.Repeat("\u97f3", 65): false,
 	} {
-		if got := runtimesettings.ValidVoiceAlias(alias); got != want {
+		if got := audio.ValidVoiceAlias(alias); got != want {
 			t.Errorf("validVoiceAlias(%q) = %v, want %v", alias, got, want)
 		}
 	}
-	if runtimesettings.ValidVoiceID("\u58f0\u97f3") {
+	if audio.ValidVoiceID("\u58f0\u97f3") {
 		t.Fatal("Unicode voice id was accepted")
 	}
-	if !runtimesettings.ValidVoiceID("voice_1-a") {
+	if !audio.ValidVoiceID("voice_1-a") {
 		t.Fatal("valid Breeze voice id was rejected")
 	}
 }
@@ -391,5 +390,27 @@ func TestRealtimeSynthesisCancelsABlockedRead(t *testing.T) {
 	case <-closed:
 	case <-time.After(time.Second):
 		t.Fatal("server did not observe the WebSocket close")
+	}
+}
+
+func TestBreezeUsesOneDeadlineForProbeAndHandshake(t *testing.T) {
+	var fallback atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/audio/speech" {
+			fallback.Add(1)
+			return
+		}
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	for _, ws := range []string{"", server.URL + "/ws"} {
+		ch := breezeChannel(server.URL, ws)
+		ch.Voice.RequestTimeout = 40 * time.Millisecond
+		if _, err := New(ch).StreamPCM(t.Context(), "clara", "test", nil); !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("expected channel timeout: %v", err)
+		}
+	}
+	if fallback.Load() != 0 {
+		t.Fatal("HTTP fallback started after operation expired")
 	}
 }

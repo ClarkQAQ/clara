@@ -9,6 +9,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"time"
+
+	"clara/pkg/util/httputil"
 )
 
 type Upload struct {
@@ -28,7 +30,7 @@ type uploadBody struct {
 func (b *uploadBody) Read(p []byte) (int, error) {
 	n, err := b.Reader.Read(p)
 	b.remaining -= int64(n)
-	if b.remaining == 0 {
+	if b.remaining == 0 && b.detach != nil {
 		b.detach()
 	}
 	return n, err
@@ -55,10 +57,15 @@ func (u Upload) Do(ctx context.Context, result any) (int, error) {
 	}
 	// Cancel an incomplete upload, then keep the response alive for settlement
 	// even after the caller disconnects.
-	requestCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), u.Timeout)
-	defer cancel()
-	stop := context.AfterFunc(ctx, cancel)
-	defer stop()
+	requestCtx := ctx
+	var stop func() bool
+	if u.Timeout > 0 {
+		var cancel context.CancelFunc
+		requestCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), u.Timeout)
+		defer cancel()
+		stop = context.AfterFunc(ctx, cancel)
+		defer stop()
+	}
 	body := &uploadBody{
 		Reader:    io.MultiReader(bytes.NewReader(envelope.Bytes()[:offset]), bytes.NewReader(u.Data), bytes.NewReader(envelope.Bytes()[offset:])),
 		remaining: int64(envelope.Len() + len(u.Data)),
@@ -71,7 +78,7 @@ func (u Upload) Do(ctx context.Context, result any) (int, error) {
 	req.ContentLength = body.remaining
 	req.Header.Set("Authorization", "Bearer "+u.Secret)
 	req.Header.Set("Content-Type", form.FormDataContentType())
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httputil.Client(0).Do(req)
 	if err != nil {
 		return 0, err
 	}

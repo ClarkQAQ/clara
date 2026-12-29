@@ -1,4 +1,4 @@
-package speech
+package tts
 
 import (
 	"bytes"
@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/runtimesettings"
-	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
+	"clara/pkg/util/cache"
 	"github.com/gorilla/websocket"
 )
 
@@ -280,7 +280,10 @@ func TestFailedWebSocketDialDiscardsDiscoveredAddress(t *testing.T) {
 		_, _ = fmt.Fprintf(w, `{"status":"ok","ws_port":%s}`, port)
 	}))
 	t.Cleanup(server.Close)
-	client := testClient(server.URL)
+	cfg := breezeChannel(server.URL, "")
+	cfg.Discovery = cache.New[string, string](cache.Policy{TTL: time.Minute, Size: 2})
+	t.Cleanup(cfg.Discovery.Close)
+	client := New(cfg)
 	ctx := t.Context()
 	for range 2 {
 		if _, err := client.websocketURL(ctx); err != nil {
@@ -300,7 +303,7 @@ func TestFailedWebSocketDialDiscardsDiscoveredAddress(t *testing.T) {
 
 func TestCacheRevisionUsesEffectiveVoice(t *testing.T) {
 	cfg := breezeChannel("http://127.0.0.1", "")
-	cfg.Voice.Voices = []runtimesettings.Voice{{Alias: "default", ID: "voice_a"}, {Alias: "warm", ID: "voice_a"}, {Alias: "other", ID: "voice_b"}}
+	cfg.Voice.Voices = []audio.Voice{{Alias: "default", ID: "voice_a"}, {Alias: "warm", ID: "voice_a"}, {Alias: "other", ID: "voice_b"}}
 	cfg.Voice.DefaultVoice = "default"
 	client := New(cfg)
 	revision := client.CacheRevision("")
@@ -330,7 +333,7 @@ func TestCacheRevisionUsesEffectiveVoice(t *testing.T) {
 	if got := New(configChanged).CacheRevision(""); got == "" || got == revision {
 		t.Fatal("an updated channel must invalidate cached audio")
 	}
-	if client.CacheRevision("unknown") != "" || New(toolchannel.Channel{}).CacheRevision("") != "" || (*Client)(nil).CacheRevision("") != "" {
+	if client.CacheRevision("unknown") != "" || New(Config{}).CacheRevision("") != "" || (*Client)(nil).CacheRevision("") != "" {
 		t.Fatal("an unknown voice or disabled client must have no revision")
 	}
 }
