@@ -2,7 +2,7 @@ package coding
 
 import (
 	"context"
-	"unicode/utf8"
+	"errors"
 
 	session "clara/internal/store/code"
 	wire "clara/pkg/appwire"
@@ -17,19 +17,16 @@ func (h Host) acpCommandOutput(ctx context.Context, req wire.Request, turn *sess
 		if a == nil || !a.Shell() && a.Name != "codemode" || a.CallID != req.CallID {
 			continue
 		}
-		text, err := session.CommandOutput(ctx, h.Config.Home, *a)
+		limit := core.ToolLimitsFrom(core.WithToolLimits(ctx, h.toolLimits(nil))).OutputBytes
+		text, total, err := session.CommandOutputPage(ctx, h.Config.Home, *a, req.Offset, limit)
+		if errors.Is(err, session.ErrOutputOffset) {
+			return page, acp.NewInvalidParams(err.Error())
+		}
 		if err != nil {
 			return page, err
 		}
-		start := req.Offset
-		if start < 0 || start > len(text) || start < len(text) && !utf8.RuneStart(text[start]) {
-			return page, acp.NewInvalidParams("invalid output byte offset")
-		}
-		end := start + min(len(text)-start, max(utf8.UTFMax, core.ToolLimitsFrom(core.WithToolLimits(ctx, h.toolLimits(nil))).OutputBytes))
-		for end < len(text) && !utf8.RuneStart(text[end]) {
-			end--
-		}
-		return wire.CommandOutput{Offset: start, NextOffset: end, Bytes: len(text), Text: text[start:end], Running: a.Active(), Incomplete: a.OutputIncomplete}, nil
+		return wire.CommandOutput{Offset: req.Offset, NextOffset: req.Offset + len(text), Bytes: total, Text: text,
+			Running: a.Active(), Incomplete: a.OutputIncomplete}, nil
 	}
 	return page, acp.NewInvalidParams("unknown output call")
 }

@@ -108,17 +108,25 @@ func putBlob(dir string, data []byte) (string, error) {
 func getMedia(home, hash string) ([]byte, error) {
 	return getBlob(filepath.Join(home, "attachments"), hash, 0)
 }
-func getBlob(dir, hash string, limit int64) ([]byte, error) {
+func blobFile(dir, hash string, limit int64) (string, error) {
 	if len(hash) != 64 {
-		return nil, errors.New("invalid blob reference")
+		return "", errors.New("invalid blob reference")
 	}
 	if _, err := hex.DecodeString(hash); err != nil {
-		return nil, errors.New("invalid blob reference")
+		return "", errors.New("invalid blob reference")
 	}
 	path := filepath.Join(dir, hash)
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() || limit > 0 && info.Size() > limit {
-		return nil, fmt.Errorf("blob %s is missing or invalid", hash)
+		return "", fmt.Errorf("blob %s is missing or invalid", hash)
+	}
+	return path, nil
+}
+
+func getBlob(dir, hash string, limit int64) ([]byte, error) {
+	path, err := blobFile(dir, hash, limit)
+	if err != nil {
+		return nil, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

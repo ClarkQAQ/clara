@@ -151,7 +151,6 @@ func PreviewOutput(text string, limit int) (string, int) {
 	if text == "" {
 		return "", 0
 	}
-	lines := strings.Split(text, "\n")
 	if len(text) <= limit {
 		return text, 0
 	}
@@ -169,7 +168,7 @@ func PreviewOutput(text string, limit int) (string, int) {
 	if cut := strings.IndexByte(tail, '\n'); cut >= 0 {
 		tail = tail[cut+1:]
 	}
-	omitted := max(1, len(lines)-len(strings.Split(head, "\n"))-len(strings.Split(tail, "\n")))
+	omitted := max(1, strings.Count(text, "\n")-strings.Count(head, "\n")-strings.Count(tail, "\n")-1)
 	return head + "\n…\n" + tail, omitted
 }
 

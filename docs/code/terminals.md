@@ -24,6 +24,8 @@ Clara Code appends incoming text to a running log under `CLARA_CODE_HOME/outputs
 
 ACP clients can advertise `dev.claracode/extensions` version 1 and `dev.claracode/executionSteps` set to `true`. Tool call metadata under `dev.claracode/` includes `runId`, `parentToolCallId`, `scriptId`, `toolGroup` and `expandSteps`. Each in-progress update carries a text delta and UTF-8 byte positions `offset` and `nextOffset`. Final command metadata includes `exitCode`, `outputBytes`, `incomplete`, `streamError` and `saveError`. For a command or a completed script, call `_dev.claracode/session/tool_output` with `sessionId`, `runId`, `callId` and a byte `offset` starting at zero. Read `text` and advance to `nextOffset` until it reaches `bytes`. More data may arrive while `running` is true. Each page uses the configured tool output byte budget, with room for at least one complete UTF-8 character.
 
+ACP reads running logs by byte range. For saved output it verifies the full file on first access and caches only the most recent file’s SHA-256 block digests. Subsequent pages read and verify the overlapping 32 KiB blocks. This block size bounds extra reads while keeping the digest cache near 0.1% of the output size. Switching files or detecting a file change triggers full verification again. Paging always exposes the complete saved output.
+
 ## Persistent windows
 
 | Script tool | Arguments | Result |

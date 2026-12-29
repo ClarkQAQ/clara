@@ -74,6 +74,11 @@ func TestLiveCommandOutputAndHistory(t *testing.T) {
 				if err != nil || first != live.Output {
 					t.Fatalf("running log: %q %v", first, err)
 				}
+				turn := session.Turn{Cells: []session.Cell{{Tool: &live}}}
+				page, err := host.acpCommandOutput(ctx, wire.Request{CallID: live.CallID, Offset: 1}, &turn)
+				if err != nil || !page.Running || page.Text != first[1:] || page.NextOffset != len(first) {
+					t.Fatalf("running page: %+v %v", page, err)
+				}
 				break
 			}
 			if err := os.WriteFile(filepath.Join(dir, "proceed"), nil, 0600); err != nil {
@@ -128,6 +133,37 @@ func TestLiveCommandOutputAndHistory(t *testing.T) {
 				t.Fatalf("recovered %d bytes", recovered.Len())
 			}
 		})
+	}
+}
+
+func TestLegacyShellOutputInACP(t *testing.T) {
+	now := time.Now()
+	var host Host
+	host.Config.Home = t.TempDir()
+	host.Config.Tools.OutputBytes = 4
+	ref, err := session.New(host.Config.Home, session.Meta{}).Put(t.Context(), "界🙂")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := session.NewToolActivity(model.ToolCallContent{ToolCallID: "old", ToolName: "bash", Input: `{"command":"exit 9"}`}, now)
+	saved = saved.WithResult(model.ToolResultContent{
+		ClientMetadata: fmt.Sprintf(`{"bash_output":{"ref":%q,"bytes":7,"exit_code":9,"incomplete":true}}`, ref),
+	}, now)
+	if !saved.Shell() || saved.ExitCode == nil || *saved.ExitCode != 9 || saved.Detail != "exit 9" {
+		t.Fatalf("historical command: %+v", saved)
+	}
+	turn := session.Turn{Cells: []session.Cell{{Tool: &saved}}}
+	for offset, want := range map[int]string{0: "界", 3: "🙂", 7: ""} {
+		page, err := host.acpCommandOutput(t.Context(), wire.Request{CallID: "old", Offset: offset}, &turn)
+		if err != nil || page.Running || !page.Incomplete || page.Bytes != 7 || page.Text != want || page.NextOffset != offset+len(want) {
+			t.Fatalf("historical output: %+v %v", page, err)
+		}
+	}
+	for _, offset := range []int{-1, 1, 5, 8} {
+		_, err := host.acpCommandOutput(t.Context(), wire.Request{CallID: "old", Offset: offset}, &turn)
+		if err == nil || !strings.Contains(err.Error(), "invalid output byte offset") {
+			t.Fatalf("accepted invalid offset %d: %v", offset, err)
+		}
 	}
 }
 

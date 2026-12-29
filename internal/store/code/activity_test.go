@@ -48,6 +48,20 @@ type errFixture string
 
 func (e errFixture) Error() string { return string(e) }
 
+func TestCommandPreviewKeepsUTF8TailAcrossOverlappingFrames(t *testing.T) {
+	var activity ToolActivity
+	var body strings.Builder
+	for _, chunk := range []string{strings.Repeat("界🙂", commandPreviewBytes) + "tail", "more", "末", strings.Repeat("x", commandPreviewBytes), "后"} {
+		body.WriteString(chunk)
+		offset := activity.OutputBytes
+		activity.AppendOutput(offset, chunk)
+		activity.AppendOutput(offset, chunk)
+		if activity.OutputBytes != int64(body.Len()) || activity.Output != CommandPreview(body.String()) {
+			t.Fatalf("offset=%d, output bytes=%d, preview=%d", offset, activity.OutputBytes, len(activity.Output))
+		}
+	}
+}
+
 func TestToolPreviewKeepsHeadAndTailAndEmptyPollKeepsOutput(t *testing.T) {
 	text := "first\n" + strings.Repeat("middle line\n", 4000) + "last"
 	preview, omitted := PreviewOutput(text, 1000)
