@@ -1312,6 +1312,8 @@ var (
 		{Name: "avatar_path", Type: field.TypeString, Default: ""},
 		{Name: "queue_paused", Type: field.TypeBool, Default: false},
 		{Name: "queue_version", Type: field.TypeInt64, Default: 0},
+		{Name: "suggestion_turn_id", Type: field.TypeString, Default: ""},
+		{Name: "prompt_suggestion", Type: field.TypeString, Default: ""},
 		{Name: "locked", Type: field.TypeBool, Default: false},
 		{Name: "read_sequence", Type: field.TypeInt64, Default: 0},
 		{Name: "temporary", Type: field.TypeBool, Default: false},
@@ -1330,7 +1332,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversations_accounts_conversations",
-				Columns:    []*schema.Column{ConversationsColumns[30]},
+				Columns:    []*schema.Column{ConversationsColumns[32]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1339,7 +1341,7 @@ var (
 			{
 				Name:    "account_clara",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[30]},
+				Columns: []*schema.Column{ConversationsColumns[32]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "kind = 'clara'",
 				},
@@ -1355,12 +1357,12 @@ var (
 			{
 				Name:    "conversations_account_group",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[30], ConversationsColumns[17]},
+				Columns: []*schema.Column{ConversationsColumns[32], ConversationsColumns[17]},
 			},
 			{
 				Name:    "conversations_account",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[30], ConversationsColumns[9]},
+				Columns: []*schema.Column{ConversationsColumns[32], ConversationsColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					DescColumns: map[string]bool{
 						ConversationsColumns[9].Name: true,
@@ -1451,6 +1453,8 @@ var (
 		{Name: "state", Type: field.TypeString},
 		{Name: "turn_id", Type: field.TypeString, Default: ""},
 		{Name: "summary", Type: field.TypeString, Default: ""},
+		{Name: "duration_ms", Type: field.TypeInt64, Nullable: true},
+		{Name: "running_since", Type: field.TypeInt64, Default: 0},
 		{Name: "checklist", Type: field.TypeJSON, Nullable: true},
 		{Name: "created_at", Type: field.TypeInt64},
 		{Name: "conversation_id", Type: field.TypeString},
@@ -1463,7 +1467,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversation_plans_conversations_plans",
-				Columns:    []*schema.Column{ConversationPlansColumns[7]},
+				Columns:    []*schema.Column{ConversationPlansColumns[9]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1472,12 +1476,12 @@ var (
 			{
 				Name:    "conversationplan_conversation_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationPlansColumns[7], ConversationPlansColumns[6]},
+				Columns: []*schema.Column{ConversationPlansColumns[9], ConversationPlansColumns[8]},
 			},
 			{
 				Name:    "pending_conversation_plan",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationPlansColumns[7]},
+				Columns: []*schema.Column{ConversationPlansColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "state = 'pending'",
 				},
@@ -1485,7 +1489,7 @@ var (
 			{
 				Name:    "active_conversation_plan",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationPlansColumns[7]},
+				Columns: []*schema.Column{ConversationPlansColumns[9]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "state IN ('running', 'paused', 'blocked')",
 				},

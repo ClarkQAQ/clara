@@ -22,6 +22,10 @@ const (
 	FieldTurnID = "turn_id"
 	// FieldSummary holds the string denoting the summary field in the database.
 	FieldSummary = "summary"
+	// FieldDurationMs holds the string denoting the duration_ms field in the database.
+	FieldDurationMs = "duration_ms"
+	// FieldRunningSince holds the string denoting the running_since field in the database.
+	FieldRunningSince = "running_since"
 	// FieldChecklist holds the string denoting the checklist field in the database.
 	FieldChecklist = "checklist"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -47,6 +51,8 @@ var Columns = []string{
 	FieldState,
 	FieldTurnID,
 	FieldSummary,
+	FieldDurationMs,
+	FieldRunningSince,
 	FieldChecklist,
 	FieldCreatedAt,
 }
@@ -68,6 +74,8 @@ var (
 	DefaultTurnID string
 	// DefaultSummary holds the default value on creation for the "summary" field.
 	DefaultSummary string
+	// DefaultRunningSince holds the default value on creation for the "running_since" field.
+	DefaultRunningSince int64
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
@@ -103,6 +111,16 @@ func ByTurnID(opts ...sql.OrderTermOption) OrderOption {
 // BySummary orders the results by the summary field.
 func BySummary(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSummary, opts...).ToFunc()
+}
+
+// ByDurationMs orders the results by the duration_ms field.
+func ByDurationMs(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDurationMs, opts...).ToFunc()
+}
+
+// ByRunningSince orders the results by the running_since field.
+func ByRunningSince(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRunningSince, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

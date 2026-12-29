@@ -34526,6 +34526,8 @@ type ConversationMutation struct {
 	queue_paused                     *bool
 	queue_version                    *int64
 	addqueue_version                 *int64
+	suggestion_turn_id               *string
+	prompt_suggestion                *string
 	locked                           *bool
 	read_sequence                    *int64
 	addread_sequence                 *int64
@@ -35596,6 +35598,78 @@ func (m *ConversationMutation) AddedQueueVersion() (r int64, exists bool) {
 func (m *ConversationMutation) ResetQueueVersion() {
 	m.queue_version = nil
 	m.addqueue_version = nil
+}
+
+// SetSuggestionTurnID sets the "suggestion_turn_id" field.
+func (m *ConversationMutation) SetSuggestionTurnID(s string) {
+	m.suggestion_turn_id = &s
+}
+
+// SuggestionTurnID returns the value of the "suggestion_turn_id" field in the mutation.
+func (m *ConversationMutation) SuggestionTurnID() (r string, exists bool) {
+	v := m.suggestion_turn_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSuggestionTurnID returns the old "suggestion_turn_id" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldSuggestionTurnID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSuggestionTurnID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSuggestionTurnID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSuggestionTurnID: %w", err)
+	}
+	return oldValue.SuggestionTurnID, nil
+}
+
+// ResetSuggestionTurnID resets all changes to the "suggestion_turn_id" field.
+func (m *ConversationMutation) ResetSuggestionTurnID() {
+	m.suggestion_turn_id = nil
+}
+
+// SetPromptSuggestion sets the "prompt_suggestion" field.
+func (m *ConversationMutation) SetPromptSuggestion(s string) {
+	m.prompt_suggestion = &s
+}
+
+// PromptSuggestion returns the value of the "prompt_suggestion" field in the mutation.
+func (m *ConversationMutation) PromptSuggestion() (r string, exists bool) {
+	v := m.prompt_suggestion
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPromptSuggestion returns the old "prompt_suggestion" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldPromptSuggestion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPromptSuggestion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPromptSuggestion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPromptSuggestion: %w", err)
+	}
+	return oldValue.PromptSuggestion, nil
+}
+
+// ResetPromptSuggestion resets all changes to the "prompt_suggestion" field.
+func (m *ConversationMutation) ResetPromptSuggestion() {
+	m.prompt_suggestion = nil
 }
 
 // SetLocked sets the "locked" field.
@@ -36833,7 +36907,7 @@ func (m *ConversationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ConversationMutation) Fields() []string {
-	fields := make([]string, 0, 30)
+	fields := make([]string, 0, 32)
 	if m.account != nil {
 		fields = append(fields, conversation.FieldAccountID)
 	}
@@ -36899,6 +36973,12 @@ func (m *ConversationMutation) Fields() []string {
 	}
 	if m.queue_version != nil {
 		fields = append(fields, conversation.FieldQueueVersion)
+	}
+	if m.suggestion_turn_id != nil {
+		fields = append(fields, conversation.FieldSuggestionTurnID)
+	}
+	if m.prompt_suggestion != nil {
+		fields = append(fields, conversation.FieldPromptSuggestion)
 	}
 	if m.locked != nil {
 		fields = append(fields, conversation.FieldLocked)
@@ -36976,6 +37056,10 @@ func (m *ConversationMutation) Field(name string) (ent.Value, bool) {
 		return m.QueuePaused()
 	case conversation.FieldQueueVersion:
 		return m.QueueVersion()
+	case conversation.FieldSuggestionTurnID:
+		return m.SuggestionTurnID()
+	case conversation.FieldPromptSuggestion:
+		return m.PromptSuggestion()
 	case conversation.FieldLocked:
 		return m.Locked()
 	case conversation.FieldReadSequence:
@@ -37045,6 +37129,10 @@ func (m *ConversationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldQueuePaused(ctx)
 	case conversation.FieldQueueVersion:
 		return m.OldQueueVersion(ctx)
+	case conversation.FieldSuggestionTurnID:
+		return m.OldSuggestionTurnID(ctx)
+	case conversation.FieldPromptSuggestion:
+		return m.OldPromptSuggestion(ctx)
 	case conversation.FieldLocked:
 		return m.OldLocked(ctx)
 	case conversation.FieldReadSequence:
@@ -37223,6 +37311,20 @@ func (m *ConversationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetQueueVersion(v)
+		return nil
+	case conversation.FieldSuggestionTurnID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSuggestionTurnID(v)
+		return nil
+	case conversation.FieldPromptSuggestion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPromptSuggestion(v)
 		return nil
 	case conversation.FieldLocked:
 		v, ok := value.(bool)
@@ -37502,6 +37604,12 @@ func (m *ConversationMutation) ResetField(name string) error {
 		return nil
 	case conversation.FieldQueueVersion:
 		m.ResetQueueVersion()
+		return nil
+	case conversation.FieldSuggestionTurnID:
+		m.ResetSuggestionTurnID()
+		return nil
+	case conversation.FieldPromptSuggestion:
+		m.ResetPromptSuggestion()
 		return nil
 	case conversation.FieldLocked:
 		m.ResetLocked()
@@ -39420,6 +39528,10 @@ type ConversationPlanMutation struct {
 	state               *string
 	turn_id             *string
 	summary             *string
+	duration_ms         *int64
+	addduration_ms      *int64
+	running_since       *int64
+	addrunning_since    *int64
 	checklist           *jsontext.Value
 	appendchecklist     jsontext.Value
 	created_at          *int64
@@ -39716,6 +39828,132 @@ func (m *ConversationPlanMutation) ResetSummary() {
 	m.summary = nil
 }
 
+// SetDurationMs sets the "duration_ms" field.
+func (m *ConversationPlanMutation) SetDurationMs(i int64) {
+	m.duration_ms = &i
+	m.addduration_ms = nil
+}
+
+// DurationMs returns the value of the "duration_ms" field in the mutation.
+func (m *ConversationPlanMutation) DurationMs() (r int64, exists bool) {
+	v := m.duration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDurationMs returns the old "duration_ms" field's value of the ConversationPlan entity.
+// If the ConversationPlan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationPlanMutation) OldDurationMs(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDurationMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDurationMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDurationMs: %w", err)
+	}
+	return oldValue.DurationMs, nil
+}
+
+// AddDurationMs adds i to the "duration_ms" field.
+func (m *ConversationPlanMutation) AddDurationMs(i int64) {
+	if m.addduration_ms != nil {
+		*m.addduration_ms += i
+	} else {
+		m.addduration_ms = &i
+	}
+}
+
+// AddedDurationMs returns the value that was added to the "duration_ms" field in this mutation.
+func (m *ConversationPlanMutation) AddedDurationMs() (r int64, exists bool) {
+	v := m.addduration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (m *ConversationPlanMutation) ClearDurationMs() {
+	m.duration_ms = nil
+	m.addduration_ms = nil
+	m.clearedFields[conversationplan.FieldDurationMs] = struct{}{}
+}
+
+// DurationMsCleared returns if the "duration_ms" field was cleared in this mutation.
+func (m *ConversationPlanMutation) DurationMsCleared() bool {
+	_, ok := m.clearedFields[conversationplan.FieldDurationMs]
+	return ok
+}
+
+// ResetDurationMs resets all changes to the "duration_ms" field.
+func (m *ConversationPlanMutation) ResetDurationMs() {
+	m.duration_ms = nil
+	m.addduration_ms = nil
+	delete(m.clearedFields, conversationplan.FieldDurationMs)
+}
+
+// SetRunningSince sets the "running_since" field.
+func (m *ConversationPlanMutation) SetRunningSince(i int64) {
+	m.running_since = &i
+	m.addrunning_since = nil
+}
+
+// RunningSince returns the value of the "running_since" field in the mutation.
+func (m *ConversationPlanMutation) RunningSince() (r int64, exists bool) {
+	v := m.running_since
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRunningSince returns the old "running_since" field's value of the ConversationPlan entity.
+// If the ConversationPlan object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationPlanMutation) OldRunningSince(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRunningSince is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRunningSince requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRunningSince: %w", err)
+	}
+	return oldValue.RunningSince, nil
+}
+
+// AddRunningSince adds i to the "running_since" field.
+func (m *ConversationPlanMutation) AddRunningSince(i int64) {
+	if m.addrunning_since != nil {
+		*m.addrunning_since += i
+	} else {
+		m.addrunning_since = &i
+	}
+}
+
+// AddedRunningSince returns the value that was added to the "running_since" field in this mutation.
+func (m *ConversationPlanMutation) AddedRunningSince() (r int64, exists bool) {
+	v := m.addrunning_since
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRunningSince resets all changes to the "running_since" field.
+func (m *ConversationPlanMutation) ResetRunningSince() {
+	m.running_since = nil
+	m.addrunning_since = nil
+}
+
 // SetChecklist sets the "checklist" field.
 func (m *ConversationPlanMutation) SetChecklist(j jsontext.Value) {
 	m.checklist = &j
@@ -39898,7 +40136,7 @@ func (m *ConversationPlanMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ConversationPlanMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 9)
 	if m.conversation != nil {
 		fields = append(fields, conversationplan.FieldConversationID)
 	}
@@ -39913,6 +40151,12 @@ func (m *ConversationPlanMutation) Fields() []string {
 	}
 	if m.summary != nil {
 		fields = append(fields, conversationplan.FieldSummary)
+	}
+	if m.duration_ms != nil {
+		fields = append(fields, conversationplan.FieldDurationMs)
+	}
+	if m.running_since != nil {
+		fields = append(fields, conversationplan.FieldRunningSince)
 	}
 	if m.checklist != nil {
 		fields = append(fields, conversationplan.FieldChecklist)
@@ -39938,6 +40182,10 @@ func (m *ConversationPlanMutation) Field(name string) (ent.Value, bool) {
 		return m.TurnID()
 	case conversationplan.FieldSummary:
 		return m.Summary()
+	case conversationplan.FieldDurationMs:
+		return m.DurationMs()
+	case conversationplan.FieldRunningSince:
+		return m.RunningSince()
 	case conversationplan.FieldChecklist:
 		return m.Checklist()
 	case conversationplan.FieldCreatedAt:
@@ -39961,6 +40209,10 @@ func (m *ConversationPlanMutation) OldField(ctx context.Context, name string) (e
 		return m.OldTurnID(ctx)
 	case conversationplan.FieldSummary:
 		return m.OldSummary(ctx)
+	case conversationplan.FieldDurationMs:
+		return m.OldDurationMs(ctx)
+	case conversationplan.FieldRunningSince:
+		return m.OldRunningSince(ctx)
 	case conversationplan.FieldChecklist:
 		return m.OldChecklist(ctx)
 	case conversationplan.FieldCreatedAt:
@@ -40009,6 +40261,20 @@ func (m *ConversationPlanMutation) SetField(name string, value ent.Value) error 
 		}
 		m.SetSummary(v)
 		return nil
+	case conversationplan.FieldDurationMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDurationMs(v)
+		return nil
+	case conversationplan.FieldRunningSince:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRunningSince(v)
+		return nil
 	case conversationplan.FieldChecklist:
 		v, ok := value.(jsontext.Value)
 		if !ok {
@@ -40031,6 +40297,12 @@ func (m *ConversationPlanMutation) SetField(name string, value ent.Value) error 
 // this mutation.
 func (m *ConversationPlanMutation) AddedFields() []string {
 	var fields []string
+	if m.addduration_ms != nil {
+		fields = append(fields, conversationplan.FieldDurationMs)
+	}
+	if m.addrunning_since != nil {
+		fields = append(fields, conversationplan.FieldRunningSince)
+	}
 	if m.addcreated_at != nil {
 		fields = append(fields, conversationplan.FieldCreatedAt)
 	}
@@ -40042,6 +40314,10 @@ func (m *ConversationPlanMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *ConversationPlanMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case conversationplan.FieldDurationMs:
+		return m.AddedDurationMs()
+	case conversationplan.FieldRunningSince:
+		return m.AddedRunningSince()
 	case conversationplan.FieldCreatedAt:
 		return m.AddedCreatedAt()
 	}
@@ -40053,6 +40329,20 @@ func (m *ConversationPlanMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *ConversationPlanMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case conversationplan.FieldDurationMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDurationMs(v)
+		return nil
+	case conversationplan.FieldRunningSince:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRunningSince(v)
+		return nil
 	case conversationplan.FieldCreatedAt:
 		v, ok := value.(int64)
 		if !ok {
@@ -40068,6 +40358,9 @@ func (m *ConversationPlanMutation) AddField(name string, value ent.Value) error 
 // mutation.
 func (m *ConversationPlanMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(conversationplan.FieldDurationMs) {
+		fields = append(fields, conversationplan.FieldDurationMs)
+	}
 	if m.FieldCleared(conversationplan.FieldChecklist) {
 		fields = append(fields, conversationplan.FieldChecklist)
 	}
@@ -40085,6 +40378,9 @@ func (m *ConversationPlanMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *ConversationPlanMutation) ClearField(name string) error {
 	switch name {
+	case conversationplan.FieldDurationMs:
+		m.ClearDurationMs()
+		return nil
 	case conversationplan.FieldChecklist:
 		m.ClearChecklist()
 		return nil
@@ -40110,6 +40406,12 @@ func (m *ConversationPlanMutation) ResetField(name string) error {
 		return nil
 	case conversationplan.FieldSummary:
 		m.ResetSummary()
+		return nil
+	case conversationplan.FieldDurationMs:
+		m.ResetDurationMs()
+		return nil
+	case conversationplan.FieldRunningSince:
+		m.ResetRunningSince()
 		return nil
 	case conversationplan.FieldChecklist:
 		m.ResetChecklist()

@@ -810,32 +810,40 @@ func init() {
 	conversationDescQueueVersion := conversationFields[22].Descriptor()
 	// conversation.DefaultQueueVersion holds the default value on creation for the queue_version field.
 	conversation.DefaultQueueVersion = conversationDescQueueVersion.Default.(int64)
+	// conversationDescSuggestionTurnID is the schema descriptor for suggestion_turn_id field.
+	conversationDescSuggestionTurnID := conversationFields[23].Descriptor()
+	// conversation.DefaultSuggestionTurnID holds the default value on creation for the suggestion_turn_id field.
+	conversation.DefaultSuggestionTurnID = conversationDescSuggestionTurnID.Default.(string)
+	// conversationDescPromptSuggestion is the schema descriptor for prompt_suggestion field.
+	conversationDescPromptSuggestion := conversationFields[24].Descriptor()
+	// conversation.DefaultPromptSuggestion holds the default value on creation for the prompt_suggestion field.
+	conversation.DefaultPromptSuggestion = conversationDescPromptSuggestion.Default.(string)
 	// conversationDescLocked is the schema descriptor for locked field.
-	conversationDescLocked := conversationFields[23].Descriptor()
+	conversationDescLocked := conversationFields[25].Descriptor()
 	// conversation.DefaultLocked holds the default value on creation for the locked field.
 	conversation.DefaultLocked = conversationDescLocked.Default.(bool)
 	// conversationDescReadSequence is the schema descriptor for read_sequence field.
-	conversationDescReadSequence := conversationFields[24].Descriptor()
+	conversationDescReadSequence := conversationFields[26].Descriptor()
 	// conversation.DefaultReadSequence holds the default value on creation for the read_sequence field.
 	conversation.DefaultReadSequence = conversationDescReadSequence.Default.(int64)
 	// conversationDescTemporary is the schema descriptor for temporary field.
-	conversationDescTemporary := conversationFields[25].Descriptor()
+	conversationDescTemporary := conversationFields[27].Descriptor()
 	// conversation.DefaultTemporary holds the default value on creation for the temporary field.
 	conversation.DefaultTemporary = conversationDescTemporary.Default.(bool)
 	// conversationDescBranchSourceID is the schema descriptor for branch_source_id field.
-	conversationDescBranchSourceID := conversationFields[27].Descriptor()
+	conversationDescBranchSourceID := conversationFields[29].Descriptor()
 	// conversation.DefaultBranchSourceID holds the default value on creation for the branch_source_id field.
 	conversation.DefaultBranchSourceID = conversationDescBranchSourceID.Default.(string)
 	// conversationDescBranchSourceTitle is the schema descriptor for branch_source_title field.
-	conversationDescBranchSourceTitle := conversationFields[28].Descriptor()
+	conversationDescBranchSourceTitle := conversationFields[30].Descriptor()
 	// conversation.DefaultBranchSourceTitle holds the default value on creation for the branch_source_title field.
 	conversation.DefaultBranchSourceTitle = conversationDescBranchSourceTitle.Default.(string)
 	// conversationDescBranchAfterMessageSequence is the schema descriptor for branch_after_message_sequence field.
-	conversationDescBranchAfterMessageSequence := conversationFields[29].Descriptor()
+	conversationDescBranchAfterMessageSequence := conversationFields[31].Descriptor()
 	// conversation.DefaultBranchAfterMessageSequence holds the default value on creation for the branch_after_message_sequence field.
 	conversation.DefaultBranchAfterMessageSequence = conversationDescBranchAfterMessageSequence.Default.(int64)
 	// conversationDescMeta is the schema descriptor for meta field.
-	conversationDescMeta := conversationFields[30].Descriptor()
+	conversationDescMeta := conversationFields[32].Descriptor()
 	// conversation.DefaultMeta holds the default value on creation for the meta field.
 	conversation.DefaultMeta = conversationDescMeta.Default.(jsontext.Value)
 	// conversationDescID is the schema descriptor for id field.
@@ -880,6 +888,10 @@ func init() {
 	conversationplanDescSummary := conversationplanFields[5].Descriptor()
 	// conversationplan.DefaultSummary holds the default value on creation for the summary field.
 	conversationplan.DefaultSummary = conversationplanDescSummary.Default.(string)
+	// conversationplanDescRunningSince is the schema descriptor for running_since field.
+	conversationplanDescRunningSince := conversationplanFields[7].Descriptor()
+	// conversationplan.DefaultRunningSince holds the default value on creation for the running_since field.
+	conversationplan.DefaultRunningSince = conversationplanDescRunningSince.Default.(int64)
 	// conversationplanDescID is the schema descriptor for id field.
 	conversationplanDescID := conversationplanFields[0].Descriptor()
 	// conversationplan.IDValidator is a validator for the "id" field. It is called by the builders before save.

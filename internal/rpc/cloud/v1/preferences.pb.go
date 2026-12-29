@@ -417,8 +417,10 @@ type ComposerSettings struct {
 	ShowPersistentMode *bool `protobuf:"varint,5,opt,name=show_persistent_mode,json=showPersistentMode,proto3,oneof" json:"show_persistent_mode,omitempty"`
 	// Whether to turn off plan mode before executing an approved plan. Defaults to true when omitted.
 	DisablePlanModeOnApproval *bool `protobuf:"varint,6,opt,name=disable_plan_mode_on_approval,json=disablePlanModeOnApproval,proto3,oneof" json:"disable_plan_mode_on_approval,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// Whether to predict the next user message after a reply. Defaults to true when omitted.
+	PromptSuggestions *bool `protobuf:"varint,8,opt,name=prompt_suggestions,json=promptSuggestions,proto3,oneof" json:"prompt_suggestions,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ComposerSettings) Reset() {
@@ -489,6 +491,13 @@ func (x *ComposerSettings) GetShowPersistentMode() bool {
 func (x *ComposerSettings) GetDisablePlanModeOnApproval() bool {
 	if x != nil && x.DisablePlanModeOnApproval != nil {
 		return *x.DisablePlanModeOnApproval
+	}
+	return false
+}
+
+func (x *ComposerSettings) GetPromptSuggestions() bool {
+	if x != nil && x.PromptSuggestions != nil {
+		return *x.PromptSuggestions
 	}
 	return false
 }
@@ -2064,19 +2073,21 @@ const file_cloud_v1_preferences_proto_rawDesc = "" +
 	"\x12hide_project_chats\x18\x06 \x01(\bR\x10hideProjectChats\x12\x1b\n" +
 	"\tchat_type\x18\a \x01(\tR\bchatType\x12+\n" +
 	"\x11destination_order\x18\b \x03(\tR\x10destinationOrder\x12/\n" +
-	"\x13hidden_destinations\x18\t \x03(\tR\x12hiddenDestinations\"\xd5\x03\n" +
+	"\x13hidden_destinations\x18\t \x03(\tR\x12hiddenDestinations\"\xa0\x04\n" +
 	"\x10ComposerSettings\x12#\n" +
 	"\rfollowup_mode\x18\x01 \x01(\tR\ffollowupMode\x121\n" +
 	"\x12show_context_usage\x18\x02 \x01(\bH\x00R\x10showContextUsage\x88\x01\x01\x12/\n" +
 	"\x11default_plan_mode\x18\x03 \x01(\bH\x01R\x0fdefaultPlanMode\x88\x01\x01\x12+\n" +
 	"\x0fshow_swarm_mode\x18\x04 \x01(\bH\x02R\rshowSwarmMode\x88\x01\x01\x125\n" +
 	"\x14show_persistent_mode\x18\x05 \x01(\bH\x03R\x12showPersistentMode\x88\x01\x01\x12E\n" +
-	"\x1ddisable_plan_mode_on_approval\x18\x06 \x01(\bH\x04R\x19disablePlanModeOnApproval\x88\x01\x01B\x15\n" +
+	"\x1ddisable_plan_mode_on_approval\x18\x06 \x01(\bH\x04R\x19disablePlanModeOnApproval\x88\x01\x01\x122\n" +
+	"\x12prompt_suggestions\x18\b \x01(\bH\x05R\x11promptSuggestions\x88\x01\x01B\x15\n" +
 	"\x13_show_context_usageB\x14\n" +
 	"\x12_default_plan_modeB\x12\n" +
 	"\x10_show_swarm_modeB\x17\n" +
 	"\x15_show_persistent_modeB \n" +
-	"\x1e_disable_plan_mode_on_approvalJ\x04\b\a\x10\bR\vtool_groups\"q\n" +
+	"\x1e_disable_plan_mode_on_approvalB\x15\n" +
+	"\x13_prompt_suggestionsJ\x04\b\a\x10\bR\vtool_groups\"q\n" +
 	"\x1dUpdateComposerSettingsRequest\x126\n" +
 	"\bcomposer\x18\x01 \x01(\v2\x1a.cloud.v1.ComposerSettingsR\bcomposer\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x03R\aversion\"Y\n" +

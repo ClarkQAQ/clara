@@ -27,6 +27,8 @@ func (ConversationPlan) Fields() []ent.Field {
 		field.String("state"),
 		field.String("turn_id").Default(""),
 		field.String("summary").Default(""),
+		field.Int64("duration_ms").Optional().Nillable(),
+		field.Int64("running_since").Default(0),
 		field.JSON("checklist", json.RawMessage{}).Optional(),
 		field.Int64("created_at"),
 	}

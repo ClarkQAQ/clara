@@ -94,6 +94,8 @@ message ComposerSettings {
   optional bool disable_plan_mode_on_approval = 6;
   reserved 7;
   reserved "tool_groups";
+  // Whether to predict the next user message after a reply. Defaults to true when omitted.
+  optional bool prompt_suggestions = 8;
 }
 
 // Replaces composer preferences using the current version.

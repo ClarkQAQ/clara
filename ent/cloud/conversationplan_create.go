@@ -70,6 +70,34 @@ func (_c *ConversationPlanCreate) SetNillableSummary(v *string) *ConversationPla
 	return _c
 }
 
+// SetDurationMs sets the "duration_ms" field.
+func (_c *ConversationPlanCreate) SetDurationMs(v int64) *ConversationPlanCreate {
+	_c.mutation.SetDurationMs(v)
+	return _c
+}
+
+// SetNillableDurationMs sets the "duration_ms" field if the given value is not nil.
+func (_c *ConversationPlanCreate) SetNillableDurationMs(v *int64) *ConversationPlanCreate {
+	if v != nil {
+		_c.SetDurationMs(*v)
+	}
+	return _c
+}
+
+// SetRunningSince sets the "running_since" field.
+func (_c *ConversationPlanCreate) SetRunningSince(v int64) *ConversationPlanCreate {
+	_c.mutation.SetRunningSince(v)
+	return _c
+}
+
+// SetNillableRunningSince sets the "running_since" field if the given value is not nil.
+func (_c *ConversationPlanCreate) SetNillableRunningSince(v *int64) *ConversationPlanCreate {
+	if v != nil {
+		_c.SetRunningSince(*v)
+	}
+	return _c
+}
+
 // SetChecklist sets the "checklist" field.
 func (_c *ConversationPlanCreate) SetChecklist(v jsontext.Value) *ConversationPlanCreate {
 	_c.mutation.SetChecklist(v)
@@ -136,6 +164,10 @@ func (_c *ConversationPlanCreate) defaults() {
 		v := conversationplan.DefaultSummary
 		_c.mutation.SetSummary(v)
 	}
+	if _, ok := _c.mutation.RunningSince(); !ok {
+		v := conversationplan.DefaultRunningSince
+		_c.mutation.SetRunningSince(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -159,6 +191,9 @@ func (_c *ConversationPlanCreate) check() error {
 	}
 	if _, ok := _c.mutation.Summary(); !ok {
 		return &ValidationError{Name: "summary", err: errors.New(`cloud: missing required field "ConversationPlan.summary"`)}
+	}
+	if _, ok := _c.mutation.RunningSince(); !ok {
+		return &ValidationError{Name: "running_since", err: errors.New(`cloud: missing required field "ConversationPlan.running_since"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`cloud: missing required field "ConversationPlan.created_at"`)}
@@ -222,6 +257,14 @@ func (_c *ConversationPlanCreate) createSpec() (*ConversationPlan, *sqlgraph.Cre
 	if value, ok := _c.mutation.Summary(); ok {
 		_spec.SetField(conversationplan.FieldSummary, field.TypeString, value)
 		_node.Summary = value
+	}
+	if value, ok := _c.mutation.DurationMs(); ok {
+		_spec.SetField(conversationplan.FieldDurationMs, field.TypeInt64, value)
+		_node.DurationMs = &value
+	}
+	if value, ok := _c.mutation.RunningSince(); ok {
+		_spec.SetField(conversationplan.FieldRunningSince, field.TypeInt64, value)
+		_node.RunningSince = value
 	}
 	if value, ok := _c.mutation.Checklist(); ok {
 		_spec.SetField(conversationplan.FieldChecklist, field.TypeJSON, value)
@@ -357,6 +400,48 @@ func (u *ConversationPlanUpsert) SetSummary(v string) *ConversationPlanUpsert {
 // UpdateSummary sets the "summary" field to the value that was provided on create.
 func (u *ConversationPlanUpsert) UpdateSummary() *ConversationPlanUpsert {
 	u.SetExcluded(conversationplan.FieldSummary)
+	return u
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *ConversationPlanUpsert) SetDurationMs(v int64) *ConversationPlanUpsert {
+	u.Set(conversationplan.FieldDurationMs, v)
+	return u
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *ConversationPlanUpsert) UpdateDurationMs() *ConversationPlanUpsert {
+	u.SetExcluded(conversationplan.FieldDurationMs)
+	return u
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *ConversationPlanUpsert) AddDurationMs(v int64) *ConversationPlanUpsert {
+	u.Add(conversationplan.FieldDurationMs, v)
+	return u
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *ConversationPlanUpsert) ClearDurationMs() *ConversationPlanUpsert {
+	u.SetNull(conversationplan.FieldDurationMs)
+	return u
+}
+
+// SetRunningSince sets the "running_since" field.
+func (u *ConversationPlanUpsert) SetRunningSince(v int64) *ConversationPlanUpsert {
+	u.Set(conversationplan.FieldRunningSince, v)
+	return u
+}
+
+// UpdateRunningSince sets the "running_since" field to the value that was provided on create.
+func (u *ConversationPlanUpsert) UpdateRunningSince() *ConversationPlanUpsert {
+	u.SetExcluded(conversationplan.FieldRunningSince)
+	return u
+}
+
+// AddRunningSince adds v to the "running_since" field.
+func (u *ConversationPlanUpsert) AddRunningSince(v int64) *ConversationPlanUpsert {
+	u.Add(conversationplan.FieldRunningSince, v)
 	return u
 }
 
@@ -511,6 +596,55 @@ func (u *ConversationPlanUpsertOne) SetSummary(v string) *ConversationPlanUpsert
 func (u *ConversationPlanUpsertOne) UpdateSummary() *ConversationPlanUpsertOne {
 	return u.Update(func(s *ConversationPlanUpsert) {
 		s.UpdateSummary()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *ConversationPlanUpsertOne) SetDurationMs(v int64) *ConversationPlanUpsertOne {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *ConversationPlanUpsertOne) AddDurationMs(v int64) *ConversationPlanUpsertOne {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *ConversationPlanUpsertOne) UpdateDurationMs() *ConversationPlanUpsertOne {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *ConversationPlanUpsertOne) ClearDurationMs() *ConversationPlanUpsertOne {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetRunningSince sets the "running_since" field.
+func (u *ConversationPlanUpsertOne) SetRunningSince(v int64) *ConversationPlanUpsertOne {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.SetRunningSince(v)
+	})
+}
+
+// AddRunningSince adds v to the "running_since" field.
+func (u *ConversationPlanUpsertOne) AddRunningSince(v int64) *ConversationPlanUpsertOne {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.AddRunningSince(v)
+	})
+}
+
+// UpdateRunningSince sets the "running_since" field to the value that was provided on create.
+func (u *ConversationPlanUpsertOne) UpdateRunningSince() *ConversationPlanUpsertOne {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.UpdateRunningSince()
 	})
 }
 
@@ -838,6 +972,55 @@ func (u *ConversationPlanUpsertBulk) SetSummary(v string) *ConversationPlanUpser
 func (u *ConversationPlanUpsertBulk) UpdateSummary() *ConversationPlanUpsertBulk {
 	return u.Update(func(s *ConversationPlanUpsert) {
 		s.UpdateSummary()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *ConversationPlanUpsertBulk) SetDurationMs(v int64) *ConversationPlanUpsertBulk {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *ConversationPlanUpsertBulk) AddDurationMs(v int64) *ConversationPlanUpsertBulk {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *ConversationPlanUpsertBulk) UpdateDurationMs() *ConversationPlanUpsertBulk {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *ConversationPlanUpsertBulk) ClearDurationMs() *ConversationPlanUpsertBulk {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetRunningSince sets the "running_since" field.
+func (u *ConversationPlanUpsertBulk) SetRunningSince(v int64) *ConversationPlanUpsertBulk {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.SetRunningSince(v)
+	})
+}
+
+// AddRunningSince adds v to the "running_since" field.
+func (u *ConversationPlanUpsertBulk) AddRunningSince(v int64) *ConversationPlanUpsertBulk {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.AddRunningSince(v)
+	})
+}
+
+// UpdateRunningSince sets the "running_since" field to the value that was provided on create.
+func (u *ConversationPlanUpsertBulk) UpdateRunningSince() *ConversationPlanUpsertBulk {
+	return u.Update(func(s *ConversationPlanUpsert) {
+		s.UpdateRunningSince()
 	})
 }
 

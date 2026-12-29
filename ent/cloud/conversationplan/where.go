@@ -89,6 +89,16 @@ func Summary(v string) predicate.ConversationPlan {
 	return predicate.ConversationPlan(sql.FieldEQ(FieldSummary, v))
 }
 
+// DurationMs applies equality check predicate on the "duration_ms" field. It's identical to DurationMsEQ.
+func DurationMs(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldEQ(FieldDurationMs, v))
+}
+
+// RunningSince applies equality check predicate on the "running_since" field. It's identical to RunningSinceEQ.
+func RunningSince(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldEQ(FieldRunningSince, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v int64) predicate.ConversationPlan {
 	return predicate.ConversationPlan(sql.FieldEQ(FieldCreatedAt, v))
@@ -417,6 +427,96 @@ func SummaryEqualFold(v string) predicate.ConversationPlan {
 // SummaryContainsFold applies the ContainsFold predicate on the "summary" field.
 func SummaryContainsFold(v string) predicate.ConversationPlan {
 	return predicate.ConversationPlan(sql.FieldContainsFold(FieldSummary, v))
+}
+
+// DurationMsEQ applies the EQ predicate on the "duration_ms" field.
+func DurationMsEQ(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldEQ(FieldDurationMs, v))
+}
+
+// DurationMsNEQ applies the NEQ predicate on the "duration_ms" field.
+func DurationMsNEQ(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldNEQ(FieldDurationMs, v))
+}
+
+// DurationMsIn applies the In predicate on the "duration_ms" field.
+func DurationMsIn(vs ...int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldIn(FieldDurationMs, vs...))
+}
+
+// DurationMsNotIn applies the NotIn predicate on the "duration_ms" field.
+func DurationMsNotIn(vs ...int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldNotIn(FieldDurationMs, vs...))
+}
+
+// DurationMsGT applies the GT predicate on the "duration_ms" field.
+func DurationMsGT(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldGT(FieldDurationMs, v))
+}
+
+// DurationMsGTE applies the GTE predicate on the "duration_ms" field.
+func DurationMsGTE(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldGTE(FieldDurationMs, v))
+}
+
+// DurationMsLT applies the LT predicate on the "duration_ms" field.
+func DurationMsLT(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldLT(FieldDurationMs, v))
+}
+
+// DurationMsLTE applies the LTE predicate on the "duration_ms" field.
+func DurationMsLTE(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldLTE(FieldDurationMs, v))
+}
+
+// DurationMsIsNil applies the IsNil predicate on the "duration_ms" field.
+func DurationMsIsNil() predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldIsNull(FieldDurationMs))
+}
+
+// DurationMsNotNil applies the NotNil predicate on the "duration_ms" field.
+func DurationMsNotNil() predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldNotNull(FieldDurationMs))
+}
+
+// RunningSinceEQ applies the EQ predicate on the "running_since" field.
+func RunningSinceEQ(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldEQ(FieldRunningSince, v))
+}
+
+// RunningSinceNEQ applies the NEQ predicate on the "running_since" field.
+func RunningSinceNEQ(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldNEQ(FieldRunningSince, v))
+}
+
+// RunningSinceIn applies the In predicate on the "running_since" field.
+func RunningSinceIn(vs ...int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldIn(FieldRunningSince, vs...))
+}
+
+// RunningSinceNotIn applies the NotIn predicate on the "running_since" field.
+func RunningSinceNotIn(vs ...int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldNotIn(FieldRunningSince, vs...))
+}
+
+// RunningSinceGT applies the GT predicate on the "running_since" field.
+func RunningSinceGT(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldGT(FieldRunningSince, v))
+}
+
+// RunningSinceGTE applies the GTE predicate on the "running_since" field.
+func RunningSinceGTE(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldGTE(FieldRunningSince, v))
+}
+
+// RunningSinceLT applies the LT predicate on the "running_since" field.
+func RunningSinceLT(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldLT(FieldRunningSince, v))
+}
+
+// RunningSinceLTE applies the LTE predicate on the "running_since" field.
+func RunningSinceLTE(v int64) predicate.ConversationPlan {
+	return predicate.ConversationPlan(sql.FieldLTE(FieldRunningSince, v))
 }
 
 // ChecklistIsNil applies the IsNil predicate on the "checklist" field.

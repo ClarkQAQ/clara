@@ -308,6 +308,34 @@ func (_c *ConversationCreate) SetNillableQueueVersion(v *int64) *ConversationCre
 	return _c
 }
 
+// SetSuggestionTurnID sets the "suggestion_turn_id" field.
+func (_c *ConversationCreate) SetSuggestionTurnID(v string) *ConversationCreate {
+	_c.mutation.SetSuggestionTurnID(v)
+	return _c
+}
+
+// SetNillableSuggestionTurnID sets the "suggestion_turn_id" field if the given value is not nil.
+func (_c *ConversationCreate) SetNillableSuggestionTurnID(v *string) *ConversationCreate {
+	if v != nil {
+		_c.SetSuggestionTurnID(*v)
+	}
+	return _c
+}
+
+// SetPromptSuggestion sets the "prompt_suggestion" field.
+func (_c *ConversationCreate) SetPromptSuggestion(v string) *ConversationCreate {
+	_c.mutation.SetPromptSuggestion(v)
+	return _c
+}
+
+// SetNillablePromptSuggestion sets the "prompt_suggestion" field if the given value is not nil.
+func (_c *ConversationCreate) SetNillablePromptSuggestion(v *string) *ConversationCreate {
+	if v != nil {
+		_c.SetPromptSuggestion(*v)
+	}
+	return _c
+}
+
 // SetLocked sets the "locked" field.
 func (_c *ConversationCreate) SetLocked(v bool) *ConversationCreate {
 	_c.mutation.SetLocked(v)
@@ -782,6 +810,14 @@ func (_c *ConversationCreate) defaults() {
 		v := conversation.DefaultQueueVersion
 		_c.mutation.SetQueueVersion(v)
 	}
+	if _, ok := _c.mutation.SuggestionTurnID(); !ok {
+		v := conversation.DefaultSuggestionTurnID
+		_c.mutation.SetSuggestionTurnID(v)
+	}
+	if _, ok := _c.mutation.PromptSuggestion(); !ok {
+		v := conversation.DefaultPromptSuggestion
+		_c.mutation.SetPromptSuggestion(v)
+	}
 	if _, ok := _c.mutation.Locked(); !ok {
 		v := conversation.DefaultLocked
 		_c.mutation.SetLocked(v)
@@ -881,6 +917,12 @@ func (_c *ConversationCreate) check() error {
 	}
 	if _, ok := _c.mutation.QueueVersion(); !ok {
 		return &ValidationError{Name: "queue_version", err: errors.New(`cloud: missing required field "Conversation.queue_version"`)}
+	}
+	if _, ok := _c.mutation.SuggestionTurnID(); !ok {
+		return &ValidationError{Name: "suggestion_turn_id", err: errors.New(`cloud: missing required field "Conversation.suggestion_turn_id"`)}
+	}
+	if _, ok := _c.mutation.PromptSuggestion(); !ok {
+		return &ValidationError{Name: "prompt_suggestion", err: errors.New(`cloud: missing required field "Conversation.prompt_suggestion"`)}
 	}
 	if _, ok := _c.mutation.Locked(); !ok {
 		return &ValidationError{Name: "locked", err: errors.New(`cloud: missing required field "Conversation.locked"`)}
@@ -1027,6 +1069,14 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.QueueVersion(); ok {
 		_spec.SetField(conversation.FieldQueueVersion, field.TypeInt64, value)
 		_node.QueueVersion = value
+	}
+	if value, ok := _c.mutation.SuggestionTurnID(); ok {
+		_spec.SetField(conversation.FieldSuggestionTurnID, field.TypeString, value)
+		_node.SuggestionTurnID = value
+	}
+	if value, ok := _c.mutation.PromptSuggestion(); ok {
+		_spec.SetField(conversation.FieldPromptSuggestion, field.TypeString, value)
+		_node.PromptSuggestion = value
 	}
 	if value, ok := _c.mutation.Locked(); ok {
 		_spec.SetField(conversation.FieldLocked, field.TypeBool, value)
@@ -1685,6 +1735,30 @@ func (u *ConversationUpsert) AddQueueVersion(v int64) *ConversationUpsert {
 	return u
 }
 
+// SetSuggestionTurnID sets the "suggestion_turn_id" field.
+func (u *ConversationUpsert) SetSuggestionTurnID(v string) *ConversationUpsert {
+	u.Set(conversation.FieldSuggestionTurnID, v)
+	return u
+}
+
+// UpdateSuggestionTurnID sets the "suggestion_turn_id" field to the value that was provided on create.
+func (u *ConversationUpsert) UpdateSuggestionTurnID() *ConversationUpsert {
+	u.SetExcluded(conversation.FieldSuggestionTurnID)
+	return u
+}
+
+// SetPromptSuggestion sets the "prompt_suggestion" field.
+func (u *ConversationUpsert) SetPromptSuggestion(v string) *ConversationUpsert {
+	u.Set(conversation.FieldPromptSuggestion, v)
+	return u
+}
+
+// UpdatePromptSuggestion sets the "prompt_suggestion" field to the value that was provided on create.
+func (u *ConversationUpsert) UpdatePromptSuggestion() *ConversationUpsert {
+	u.SetExcluded(conversation.FieldPromptSuggestion)
+	return u
+}
+
 // SetLocked sets the "locked" field.
 func (u *ConversationUpsert) SetLocked(v bool) *ConversationUpsert {
 	u.Set(conversation.FieldLocked, v)
@@ -2185,6 +2259,34 @@ func (u *ConversationUpsertOne) AddQueueVersion(v int64) *ConversationUpsertOne 
 func (u *ConversationUpsertOne) UpdateQueueVersion() *ConversationUpsertOne {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateQueueVersion()
+	})
+}
+
+// SetSuggestionTurnID sets the "suggestion_turn_id" field.
+func (u *ConversationUpsertOne) SetSuggestionTurnID(v string) *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetSuggestionTurnID(v)
+	})
+}
+
+// UpdateSuggestionTurnID sets the "suggestion_turn_id" field to the value that was provided on create.
+func (u *ConversationUpsertOne) UpdateSuggestionTurnID() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateSuggestionTurnID()
+	})
+}
+
+// SetPromptSuggestion sets the "prompt_suggestion" field.
+func (u *ConversationUpsertOne) SetPromptSuggestion(v string) *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetPromptSuggestion(v)
+	})
+}
+
+// UpdatePromptSuggestion sets the "prompt_suggestion" field to the value that was provided on create.
+func (u *ConversationUpsertOne) UpdatePromptSuggestion() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdatePromptSuggestion()
 	})
 }
 
@@ -2872,6 +2974,34 @@ func (u *ConversationUpsertBulk) AddQueueVersion(v int64) *ConversationUpsertBul
 func (u *ConversationUpsertBulk) UpdateQueueVersion() *ConversationUpsertBulk {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateQueueVersion()
+	})
+}
+
+// SetSuggestionTurnID sets the "suggestion_turn_id" field.
+func (u *ConversationUpsertBulk) SetSuggestionTurnID(v string) *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetSuggestionTurnID(v)
+	})
+}
+
+// UpdateSuggestionTurnID sets the "suggestion_turn_id" field to the value that was provided on create.
+func (u *ConversationUpsertBulk) UpdateSuggestionTurnID() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateSuggestionTurnID()
+	})
+}
+
+// SetPromptSuggestion sets the "prompt_suggestion" field.
+func (u *ConversationUpsertBulk) SetPromptSuggestion(v string) *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetPromptSuggestion(v)
+	})
+}
+
+// UpdatePromptSuggestion sets the "prompt_suggestion" field to the value that was provided on create.
+func (u *ConversationUpsertBulk) UpdatePromptSuggestion() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdatePromptSuggestion()
 	})
 }
 

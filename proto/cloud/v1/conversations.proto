@@ -244,6 +244,8 @@ message Turn {
   string runtime_mode = 10;
   // Most recent execution start for an interruption awaiting review.
   int64 confirmation_sequence = 11;
+  // Total execution time across runs of the plan completed by this turn, in milliseconds.
+  optional int64 plan_duration_ms = 12;
 }
 
 // Summary of a tool call in the timeline.
@@ -595,6 +597,18 @@ message GetTimelineResponse {
   ConversationPlan pending_plan = 18;
   // Latest web message eligible for editing.
   EditableTurnInput editable_input = 19;
+  // Latest suggestion on the newest page, if available.
+  PromptSuggestion prompt_suggestion = 20;
+}
+
+// A proposed next message, separate from the conversation and its drafts.
+message PromptSuggestion {
+  // Completed turn that supplied the context.
+  string turn_id = 1;
+  // Text to insert into the composer on acceptance. Empty during prediction.
+  string text = 2;
+  // A prediction is in progress for this turn.
+  bool pending = 3;
 }
 
 message EditableTurnInput {
@@ -1016,6 +1030,10 @@ message ConversationPlan {
   string turn_id = 3;
   // Recorded verification summary or blocker.
   string summary = 4;
+  // Execution time across all runs through the last checkpoint, in milliseconds.
+  optional int64 duration_ms = 5;
+  // Unix milliseconds at the start of the uncounted interval. Zero while stopped or waiting.
+  int64 running_since = 6;
 }
 
 // Proposes the latest reply as a plan, resumes a plan, or discards it.

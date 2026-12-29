@@ -388,6 +388,34 @@ func (_u *ConversationUpdate) AddQueueVersion(v int64) *ConversationUpdate {
 	return _u
 }
 
+// SetSuggestionTurnID sets the "suggestion_turn_id" field.
+func (_u *ConversationUpdate) SetSuggestionTurnID(v string) *ConversationUpdate {
+	_u.mutation.SetSuggestionTurnID(v)
+	return _u
+}
+
+// SetNillableSuggestionTurnID sets the "suggestion_turn_id" field if the given value is not nil.
+func (_u *ConversationUpdate) SetNillableSuggestionTurnID(v *string) *ConversationUpdate {
+	if v != nil {
+		_u.SetSuggestionTurnID(*v)
+	}
+	return _u
+}
+
+// SetPromptSuggestion sets the "prompt_suggestion" field.
+func (_u *ConversationUpdate) SetPromptSuggestion(v string) *ConversationUpdate {
+	_u.mutation.SetPromptSuggestion(v)
+	return _u
+}
+
+// SetNillablePromptSuggestion sets the "prompt_suggestion" field if the given value is not nil.
+func (_u *ConversationUpdate) SetNillablePromptSuggestion(v *string) *ConversationUpdate {
+	if v != nil {
+		_u.SetPromptSuggestion(*v)
+	}
+	return _u
+}
+
 // SetLocked sets the "locked" field.
 func (_u *ConversationUpdate) SetLocked(v bool) *ConversationUpdate {
 	_u.mutation.SetLocked(v)
@@ -1190,6 +1218,12 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedQueueVersion(); ok {
 		_spec.AddField(conversation.FieldQueueVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SuggestionTurnID(); ok {
+		_spec.SetField(conversation.FieldSuggestionTurnID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PromptSuggestion(); ok {
+		_spec.SetField(conversation.FieldPromptSuggestion, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Locked(); ok {
 		_spec.SetField(conversation.FieldLocked, field.TypeBool, value)
@@ -2277,6 +2311,34 @@ func (_u *ConversationUpdateOne) AddQueueVersion(v int64) *ConversationUpdateOne
 	return _u
 }
 
+// SetSuggestionTurnID sets the "suggestion_turn_id" field.
+func (_u *ConversationUpdateOne) SetSuggestionTurnID(v string) *ConversationUpdateOne {
+	_u.mutation.SetSuggestionTurnID(v)
+	return _u
+}
+
+// SetNillableSuggestionTurnID sets the "suggestion_turn_id" field if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillableSuggestionTurnID(v *string) *ConversationUpdateOne {
+	if v != nil {
+		_u.SetSuggestionTurnID(*v)
+	}
+	return _u
+}
+
+// SetPromptSuggestion sets the "prompt_suggestion" field.
+func (_u *ConversationUpdateOne) SetPromptSuggestion(v string) *ConversationUpdateOne {
+	_u.mutation.SetPromptSuggestion(v)
+	return _u
+}
+
+// SetNillablePromptSuggestion sets the "prompt_suggestion" field if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillablePromptSuggestion(v *string) *ConversationUpdateOne {
+	if v != nil {
+		_u.SetPromptSuggestion(*v)
+	}
+	return _u
+}
+
 // SetLocked sets the "locked" field.
 func (_u *ConversationUpdateOne) SetLocked(v bool) *ConversationUpdateOne {
 	_u.mutation.SetLocked(v)
@@ -3109,6 +3171,12 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 	}
 	if value, ok := _u.mutation.AddedQueueVersion(); ok {
 		_spec.AddField(conversation.FieldQueueVersion, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.SuggestionTurnID(); ok {
+		_spec.SetField(conversation.FieldSuggestionTurnID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PromptSuggestion(); ok {
+		_spec.SetField(conversation.FieldPromptSuggestion, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Locked(); ok {
 		_spec.SetField(conversation.FieldLocked, field.TypeBool, value)

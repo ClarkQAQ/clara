@@ -44,6 +44,8 @@ func (Conversation) Fields() []ent.Field {
 		field.String("avatar_path").Default(""),
 		field.Bool("queue_paused").Default(false),
 		field.Int64("queue_version").Default(0),
+		field.String("suggestion_turn_id").Default(""),
+		field.String("prompt_suggestion").Default(""),
 		field.Bool("locked").Default(false),
 		field.Int64("read_sequence").Default(0),
 		field.Bool("temporary").Default(false),

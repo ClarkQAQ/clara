@@ -169,6 +169,16 @@ func QueueVersion(v int64) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldQueueVersion, v))
 }
 
+// SuggestionTurnID applies equality check predicate on the "suggestion_turn_id" field. It's identical to SuggestionTurnIDEQ.
+func SuggestionTurnID(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldSuggestionTurnID, v))
+}
+
+// PromptSuggestion applies equality check predicate on the "prompt_suggestion" field. It's identical to PromptSuggestionEQ.
+func PromptSuggestion(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldPromptSuggestion, v))
+}
+
 // Locked applies equality check predicate on the "locked" field. It's identical to LockedEQ.
 func Locked(v bool) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldLocked, v))
@@ -1117,6 +1127,136 @@ func QueueVersionLT(v int64) predicate.Conversation {
 // QueueVersionLTE applies the LTE predicate on the "queue_version" field.
 func QueueVersionLTE(v int64) predicate.Conversation {
 	return predicate.Conversation(sql.FieldLTE(FieldQueueVersion, v))
+}
+
+// SuggestionTurnIDEQ applies the EQ predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDNEQ applies the NEQ predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDNEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNEQ(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDIn applies the In predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldIn(FieldSuggestionTurnID, vs...))
+}
+
+// SuggestionTurnIDNotIn applies the NotIn predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDNotIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotIn(FieldSuggestionTurnID, vs...))
+}
+
+// SuggestionTurnIDGT applies the GT predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDGT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGT(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDGTE applies the GTE predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDGTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGTE(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDLT applies the LT predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDLT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLT(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDLTE applies the LTE predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDLTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLTE(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDContains applies the Contains predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDContains(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContains(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDHasPrefix applies the HasPrefix predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDHasPrefix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasPrefix(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDHasSuffix applies the HasSuffix predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDHasSuffix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasSuffix(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDEqualFold applies the EqualFold predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDEqualFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEqualFold(FieldSuggestionTurnID, v))
+}
+
+// SuggestionTurnIDContainsFold applies the ContainsFold predicate on the "suggestion_turn_id" field.
+func SuggestionTurnIDContainsFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContainsFold(FieldSuggestionTurnID, v))
+}
+
+// PromptSuggestionEQ applies the EQ predicate on the "prompt_suggestion" field.
+func PromptSuggestionEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionNEQ applies the NEQ predicate on the "prompt_suggestion" field.
+func PromptSuggestionNEQ(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNEQ(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionIn applies the In predicate on the "prompt_suggestion" field.
+func PromptSuggestionIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldIn(FieldPromptSuggestion, vs...))
+}
+
+// PromptSuggestionNotIn applies the NotIn predicate on the "prompt_suggestion" field.
+func PromptSuggestionNotIn(vs ...string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotIn(FieldPromptSuggestion, vs...))
+}
+
+// PromptSuggestionGT applies the GT predicate on the "prompt_suggestion" field.
+func PromptSuggestionGT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGT(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionGTE applies the GTE predicate on the "prompt_suggestion" field.
+func PromptSuggestionGTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGTE(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionLT applies the LT predicate on the "prompt_suggestion" field.
+func PromptSuggestionLT(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLT(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionLTE applies the LTE predicate on the "prompt_suggestion" field.
+func PromptSuggestionLTE(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLTE(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionContains applies the Contains predicate on the "prompt_suggestion" field.
+func PromptSuggestionContains(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContains(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionHasPrefix applies the HasPrefix predicate on the "prompt_suggestion" field.
+func PromptSuggestionHasPrefix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasPrefix(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionHasSuffix applies the HasSuffix predicate on the "prompt_suggestion" field.
+func PromptSuggestionHasSuffix(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldHasSuffix(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionEqualFold applies the EqualFold predicate on the "prompt_suggestion" field.
+func PromptSuggestionEqualFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEqualFold(FieldPromptSuggestion, v))
+}
+
+// PromptSuggestionContainsFold applies the ContainsFold predicate on the "prompt_suggestion" field.
+func PromptSuggestionContainsFold(v string) predicate.Conversation {
+	return predicate.Conversation(sql.FieldContainsFold(FieldPromptSuggestion, v))
 }
 
 // LockedEQ applies the EQ predicate on the "locked" field.

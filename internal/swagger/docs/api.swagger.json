@@ -9493,6 +9493,10 @@
         "disablePlanModeOnApproval": {
           "type": "boolean",
           "description": "Whether to turn off plan mode before executing an approved plan. Defaults to true when omitted."
+        },
+        "promptSuggestions": {
+          "type": "boolean",
+          "description": "Whether to predict the next user message after a reply. Defaults to true when omitted."
         }
       },
       "description": "Message composer preferences for the current account."
@@ -10293,6 +10297,16 @@
         "summary": {
           "type": "string",
           "description": "Recorded verification summary or blocker."
+        },
+        "durationMs": {
+          "type": "string",
+          "format": "int64",
+          "description": "Execution time across all runs through the last checkpoint, in milliseconds."
+        },
+        "runningSince": {
+          "type": "string",
+          "format": "int64",
+          "description": "Unix milliseconds at the start of the uncounted interval. Zero while stopped or waiting."
         }
       },
       "description": "A proposed or approved plan in an ordinary conversation."
@@ -12681,6 +12695,14 @@
           "allOf": [
             {
               "$ref": "#/definitions/v1EditableTurnInput"
+            }
+          ]
+        },
+        "promptSuggestion": {
+          "description": "Latest suggestion on the newest page, if available.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1PromptSuggestion"
             }
           ]
         }
@@ -15175,6 +15197,24 @@
         }
       },
       "description": "ProbeDeviceResponse returns the result of an SFTP probe to the destination."
+    },
+    "v1PromptSuggestion": {
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "type": "string",
+          "description": "Completed turn that supplied the context."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text to insert into the composer on acceptance. Empty during prediction."
+        },
+        "pending": {
+          "type": "boolean",
+          "description": "A prediction is in progress for this turn."
+        }
+      },
+      "description": "A proposed next message, separate from the conversation and its drafts."
     },
     "v1ProposedPlan": {
       "type": "object",
@@ -18395,6 +18435,11 @@
           "type": "string",
           "format": "int64",
           "description": "Most recent execution start for an interruption awaiting review."
+        },
+        "planDurationMs": {
+          "type": "string",
+          "format": "int64",
+          "description": "Total execution time across runs of the plan completed by this turn, in milliseconds."
         }
       },
       "description": "Status and timing of a conversation turn."

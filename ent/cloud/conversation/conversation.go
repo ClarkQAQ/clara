@@ -59,6 +59,10 @@ const (
 	FieldQueuePaused = "queue_paused"
 	// FieldQueueVersion holds the string denoting the queue_version field in the database.
 	FieldQueueVersion = "queue_version"
+	// FieldSuggestionTurnID holds the string denoting the suggestion_turn_id field in the database.
+	FieldSuggestionTurnID = "suggestion_turn_id"
+	// FieldPromptSuggestion holds the string denoting the prompt_suggestion field in the database.
+	FieldPromptSuggestion = "prompt_suggestion"
 	// FieldLocked holds the string denoting the locked field in the database.
 	FieldLocked = "locked"
 	// FieldReadSequence holds the string denoting the read_sequence field in the database.
@@ -265,6 +269,8 @@ var Columns = []string{
 	FieldAvatarPath,
 	FieldQueuePaused,
 	FieldQueueVersion,
+	FieldSuggestionTurnID,
+	FieldPromptSuggestion,
 	FieldLocked,
 	FieldReadSequence,
 	FieldTemporary,
@@ -320,6 +326,10 @@ var (
 	DefaultQueuePaused bool
 	// DefaultQueueVersion holds the default value on creation for the "queue_version" field.
 	DefaultQueueVersion int64
+	// DefaultSuggestionTurnID holds the default value on creation for the "suggestion_turn_id" field.
+	DefaultSuggestionTurnID string
+	// DefaultPromptSuggestion holds the default value on creation for the "prompt_suggestion" field.
+	DefaultPromptSuggestion string
 	// DefaultLocked holds the default value on creation for the "locked" field.
 	DefaultLocked bool
 	// DefaultReadSequence holds the default value on creation for the "read_sequence" field.
@@ -472,6 +482,16 @@ func ByQueuePaused(opts ...sql.OrderTermOption) OrderOption {
 // ByQueueVersion orders the results by the queue_version field.
 func ByQueueVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldQueueVersion, opts...).ToFunc()
+}
+
+// BySuggestionTurnID orders the results by the suggestion_turn_id field.
+func BySuggestionTurnID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSuggestionTurnID, opts...).ToFunc()
+}
+
+// ByPromptSuggestion orders the results by the prompt_suggestion field.
+func ByPromptSuggestion(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPromptSuggestion, opts...).ToFunc()
 }
 
 // ByLocked orders the results by the locked field.

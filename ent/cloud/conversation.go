@@ -67,6 +67,10 @@ type Conversation struct {
 	QueuePaused bool `json:"queue_paused,omitempty"`
 	// QueueVersion holds the value of the "queue_version" field.
 	QueueVersion int64 `json:"queue_version,omitempty"`
+	// SuggestionTurnID holds the value of the "suggestion_turn_id" field.
+	SuggestionTurnID string `json:"suggestion_turn_id,omitempty"`
+	// PromptSuggestion holds the value of the "prompt_suggestion" field.
+	PromptSuggestion string `json:"prompt_suggestion,omitempty"`
 	// Locked holds the value of the "locked" field.
 	Locked bool `json:"locked,omitempty"`
 	// ReadSequence holds the value of the "read_sequence" field.
@@ -304,7 +308,7 @@ func (*Conversation) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case conversation.FieldStreamFloor, conversation.FieldUpdatedAt, conversation.FieldContextFloor, conversation.FieldManualOrder, conversation.FieldQueueVersion, conversation.FieldReadSequence, conversation.FieldBranchAfterMessageSequence:
 			values[i] = new(sql.NullInt64)
-		case conversation.FieldID, conversation.FieldAccountID, conversation.FieldTitle, conversation.FieldKind, conversation.FieldCwd, conversation.FieldColor, conversation.FieldModelAlias, conversation.FieldReasoningEffort, conversation.FieldRuntimeMode, conversation.FieldGroupID, conversation.FieldAvatarPath, conversation.FieldBranchSourceID, conversation.FieldBranchSourceTitle:
+		case conversation.FieldID, conversation.FieldAccountID, conversation.FieldTitle, conversation.FieldKind, conversation.FieldCwd, conversation.FieldColor, conversation.FieldModelAlias, conversation.FieldReasoningEffort, conversation.FieldRuntimeMode, conversation.FieldGroupID, conversation.FieldAvatarPath, conversation.FieldSuggestionTurnID, conversation.FieldPromptSuggestion, conversation.FieldBranchSourceID, conversation.FieldBranchSourceTitle:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -458,6 +462,18 @@ func (_m *Conversation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field queue_version", values[i])
 			} else if value.Valid {
 				_m.QueueVersion = value.Int64
+			}
+		case conversation.FieldSuggestionTurnID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field suggestion_turn_id", values[i])
+			} else if value.Valid {
+				_m.SuggestionTurnID = value.String
+			}
+		case conversation.FieldPromptSuggestion:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field prompt_suggestion", values[i])
+			} else if value.Valid {
+				_m.PromptSuggestion = value.String
 			}
 		case conversation.FieldLocked:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -696,6 +712,12 @@ func (_m *Conversation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("queue_version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.QueueVersion))
+	builder.WriteString(", ")
+	builder.WriteString("suggestion_turn_id=")
+	builder.WriteString(_m.SuggestionTurnID)
+	builder.WriteString(", ")
+	builder.WriteString("prompt_suggestion=")
+	builder.WriteString(_m.PromptSuggestion)
 	builder.WriteString(", ")
 	builder.WriteString("locked=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Locked))

@@ -101,6 +101,54 @@ func (_u *ConversationPlanUpdate) SetNillableSummary(v *string) *ConversationPla
 	return _u
 }
 
+// SetDurationMs sets the "duration_ms" field.
+func (_u *ConversationPlanUpdate) SetDurationMs(v int64) *ConversationPlanUpdate {
+	_u.mutation.ResetDurationMs()
+	_u.mutation.SetDurationMs(v)
+	return _u
+}
+
+// SetNillableDurationMs sets the "duration_ms" field if the given value is not nil.
+func (_u *ConversationPlanUpdate) SetNillableDurationMs(v *int64) *ConversationPlanUpdate {
+	if v != nil {
+		_u.SetDurationMs(*v)
+	}
+	return _u
+}
+
+// AddDurationMs adds value to the "duration_ms" field.
+func (_u *ConversationPlanUpdate) AddDurationMs(v int64) *ConversationPlanUpdate {
+	_u.mutation.AddDurationMs(v)
+	return _u
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (_u *ConversationPlanUpdate) ClearDurationMs() *ConversationPlanUpdate {
+	_u.mutation.ClearDurationMs()
+	return _u
+}
+
+// SetRunningSince sets the "running_since" field.
+func (_u *ConversationPlanUpdate) SetRunningSince(v int64) *ConversationPlanUpdate {
+	_u.mutation.ResetRunningSince()
+	_u.mutation.SetRunningSince(v)
+	return _u
+}
+
+// SetNillableRunningSince sets the "running_since" field if the given value is not nil.
+func (_u *ConversationPlanUpdate) SetNillableRunningSince(v *int64) *ConversationPlanUpdate {
+	if v != nil {
+		_u.SetRunningSince(*v)
+	}
+	return _u
+}
+
+// AddRunningSince adds value to the "running_since" field.
+func (_u *ConversationPlanUpdate) AddRunningSince(v int64) *ConversationPlanUpdate {
+	_u.mutation.AddRunningSince(v)
+	return _u
+}
+
 // SetChecklist sets the "checklist" field.
 func (_u *ConversationPlanUpdate) SetChecklist(v jsontext.Value) *ConversationPlanUpdate {
 	_u.mutation.SetChecklist(v)
@@ -225,6 +273,21 @@ func (_u *ConversationPlanUpdate) sqlSave(ctx context.Context) (_node int, err e
 	}
 	if value, ok := _u.mutation.Summary(); ok {
 		_spec.SetField(conversationplan.FieldSummary, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DurationMs(); ok {
+		_spec.SetField(conversationplan.FieldDurationMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDurationMs(); ok {
+		_spec.AddField(conversationplan.FieldDurationMs, field.TypeInt64, value)
+	}
+	if _u.mutation.DurationMsCleared() {
+		_spec.ClearField(conversationplan.FieldDurationMs, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.RunningSince(); ok {
+		_spec.SetField(conversationplan.FieldRunningSince, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRunningSince(); ok {
+		_spec.AddField(conversationplan.FieldRunningSince, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Checklist(); ok {
 		_spec.SetField(conversationplan.FieldChecklist, field.TypeJSON, value)
@@ -361,6 +424,54 @@ func (_u *ConversationPlanUpdateOne) SetNillableSummary(v *string) *Conversation
 	if v != nil {
 		_u.SetSummary(*v)
 	}
+	return _u
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (_u *ConversationPlanUpdateOne) SetDurationMs(v int64) *ConversationPlanUpdateOne {
+	_u.mutation.ResetDurationMs()
+	_u.mutation.SetDurationMs(v)
+	return _u
+}
+
+// SetNillableDurationMs sets the "duration_ms" field if the given value is not nil.
+func (_u *ConversationPlanUpdateOne) SetNillableDurationMs(v *int64) *ConversationPlanUpdateOne {
+	if v != nil {
+		_u.SetDurationMs(*v)
+	}
+	return _u
+}
+
+// AddDurationMs adds value to the "duration_ms" field.
+func (_u *ConversationPlanUpdateOne) AddDurationMs(v int64) *ConversationPlanUpdateOne {
+	_u.mutation.AddDurationMs(v)
+	return _u
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (_u *ConversationPlanUpdateOne) ClearDurationMs() *ConversationPlanUpdateOne {
+	_u.mutation.ClearDurationMs()
+	return _u
+}
+
+// SetRunningSince sets the "running_since" field.
+func (_u *ConversationPlanUpdateOne) SetRunningSince(v int64) *ConversationPlanUpdateOne {
+	_u.mutation.ResetRunningSince()
+	_u.mutation.SetRunningSince(v)
+	return _u
+}
+
+// SetNillableRunningSince sets the "running_since" field if the given value is not nil.
+func (_u *ConversationPlanUpdateOne) SetNillableRunningSince(v *int64) *ConversationPlanUpdateOne {
+	if v != nil {
+		_u.SetRunningSince(*v)
+	}
+	return _u
+}
+
+// AddRunningSince adds value to the "running_since" field.
+func (_u *ConversationPlanUpdateOne) AddRunningSince(v int64) *ConversationPlanUpdateOne {
+	_u.mutation.AddRunningSince(v)
 	return _u
 }
 
@@ -518,6 +629,21 @@ func (_u *ConversationPlanUpdateOne) sqlSave(ctx context.Context) (_node *Conver
 	}
 	if value, ok := _u.mutation.Summary(); ok {
 		_spec.SetField(conversationplan.FieldSummary, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DurationMs(); ok {
+		_spec.SetField(conversationplan.FieldDurationMs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedDurationMs(); ok {
+		_spec.AddField(conversationplan.FieldDurationMs, field.TypeInt64, value)
+	}
+	if _u.mutation.DurationMsCleared() {
+		_spec.ClearField(conversationplan.FieldDurationMs, field.TypeInt64)
+	}
+	if value, ok := _u.mutation.RunningSince(); ok {
+		_spec.SetField(conversationplan.FieldRunningSince, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRunningSince(); ok {
+		_spec.AddField(conversationplan.FieldRunningSince, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Checklist(); ok {
 		_spec.SetField(conversationplan.FieldChecklist, field.TypeJSON, value)

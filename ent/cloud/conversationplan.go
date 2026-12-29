@@ -29,6 +29,10 @@ type ConversationPlan struct {
 	TurnID string `json:"turn_id,omitempty"`
 	// Summary holds the value of the "summary" field.
 	Summary string `json:"summary,omitempty"`
+	// DurationMs holds the value of the "duration_ms" field.
+	DurationMs *int64 `json:"duration_ms,omitempty"`
+	// RunningSince holds the value of the "running_since" field.
+	RunningSince int64 `json:"running_since,omitempty"`
 	// Checklist holds the value of the "checklist" field.
 	Checklist jsontext.Value `json:"checklist,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -66,7 +70,7 @@ func (*ConversationPlan) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case conversationplan.FieldChecklist:
 			values[i] = new([]byte)
-		case conversationplan.FieldCreatedAt:
+		case conversationplan.FieldDurationMs, conversationplan.FieldRunningSince, conversationplan.FieldCreatedAt:
 			values[i] = new(sql.NullInt64)
 		case conversationplan.FieldID, conversationplan.FieldConversationID, conversationplan.FieldMarkdown, conversationplan.FieldState, conversationplan.FieldTurnID, conversationplan.FieldSummary:
 			values[i] = new(sql.NullString)
@@ -120,6 +124,19 @@ func (_m *ConversationPlan) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field summary", values[i])
 			} else if value.Valid {
 				_m.Summary = value.String
+			}
+		case conversationplan.FieldDurationMs:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field duration_ms", values[i])
+			} else if value.Valid {
+				_m.DurationMs = new(int64)
+				*_m.DurationMs = value.Int64
+			}
+		case conversationplan.FieldRunningSince:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field running_since", values[i])
+			} else if value.Valid {
+				_m.RunningSince = value.Int64
 			}
 		case conversationplan.FieldChecklist:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -190,6 +207,14 @@ func (_m *ConversationPlan) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("summary=")
 	builder.WriteString(_m.Summary)
+	builder.WriteString(", ")
+	if v := _m.DurationMs; v != nil {
+		builder.WriteString("duration_ms=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("running_since=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RunningSince))
 	builder.WriteString(", ")
 	builder.WriteString("checklist=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Checklist))
