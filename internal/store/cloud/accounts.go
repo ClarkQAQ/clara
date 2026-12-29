@@ -9,7 +9,8 @@ import (
 	"clara/ent/cloud/account"
 	"clara/ent/cloud/apikey"
 	"clara/ent/cloud/session"
-	"clara/internal/cache"
+	cachepolicy "clara/internal/cache"
+	"clara/pkg/util/cache"
 	"fiatjaf.com/nostr"
 	"fiatjaf.com/nostr/nip19"
 )
@@ -74,9 +75,9 @@ type accountCaches struct {
 
 func (s *Store) initAccountCaches() {
 	s.accounts = accountCaches{
-		profiles: cache.New[string, AccountProfile](cache.Account),
-		sessions: cache.New[string, SessionIdentity](cache.Session),
-		apiKeys:  cache.New[string, string](cache.APIKey),
+		profiles: cache.New[string, AccountProfile](cachepolicy.Account),
+		sessions: cache.New[string, SessionIdentity](cachepolicy.Session),
+		apiKeys:  cache.New[string, string](cachepolicy.APIKey),
 	}
 	s.Account.Use(s.accounts.accountMutation)
 	s.Session.Use(credentialMutation(s.accounts.sessions, sessionIdentityChanged))

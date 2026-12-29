@@ -4,9 +4,18 @@ package cache
 import (
 	"context"
 	"sync/atomic"
+	"time"
 
 	"github.com/maypok86/otter/v2"
 )
+
+// Policy sets the time to live after a write and the cache capacity.
+// Set Size for New or Weight for NewWeighted, measured in the caller's weight units.
+type Policy struct {
+	TTL    time.Duration
+	Size   int
+	Weight uint64
+}
 
 type versionedKey[K comparable] struct {
 	key        K
@@ -19,17 +28,17 @@ type Cache[K comparable, V any] struct {
 }
 
 func New[K comparable, V any](policy Policy) *Cache[K, V] {
-	return newCache[K, V](policies[policy], nil, nil)
+	return newCache[K, V](policy, nil, nil)
 }
 
 func NewWeighted[K comparable, V any](policy Policy, weigh func(K, V) uint32) *Cache[K, V] {
-	return newCache(policies[policy], weigh, nil)
+	return newCache(policy, weigh, nil)
 }
 
-func newCache[K comparable, V any](limits limits, weigh func(K, V) uint32, clock otter.Clock) *Cache[K, V] {
+func newCache[K comparable, V any](policy Policy, weigh func(K, V) uint32, clock otter.Clock) *Cache[K, V] {
 	options := &otter.Options[versionedKey[K], V]{
-		MaximumSize: limits.size, MaximumWeight: limits.weight, Clock: clock,
-		ExpiryCalculator: otter.ExpiryWriting[versionedKey[K], V](limits.ttl),
+		MaximumSize: policy.Size, MaximumWeight: policy.Weight, Clock: clock,
+		ExpiryCalculator: otter.ExpiryWriting[versionedKey[K], V](policy.TTL),
 	}
 	if weigh != nil {
 		options.Weigher = func(key versionedKey[K], value V) uint32 {

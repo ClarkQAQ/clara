@@ -31,6 +31,7 @@ func TestPlatformClipboardReaders(t *testing.T) {
 		}
 	}
 }
+
 func TestTextFallbackAndUnavailableClipboard(t *testing.T) {
 	calls := 0
 	result, err := ReadWith(t.Context(), "linux", true, func(context.Context, string, ...string) ([]byte, error) {
@@ -44,7 +45,7 @@ func TestTextFallbackAndUnavailableClipboard(t *testing.T) {
 		t.Fatal(result, err)
 	}
 	_, err = ReadWith(t.Context(), "linux", false, func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("unavailable") })
-	if err == nil || !strings.Contains(err.Error(), "/attach") {
-		t.Fatal("missing fallback guidance", err)
+	if !errors.Is(err, ErrUnavailable) || !strings.Contains(err.Error(), "xclip") {
+		t.Fatal("missing platform error", err)
 	}
 }

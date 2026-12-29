@@ -25,8 +25,8 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/swagger"
-	"clara/internal/weborigin"
 	"clara/pkg/appwire"
+	"clara/pkg/util/weborigin"
 	"clara/web"
 
 	"connectrpc.com/connect"

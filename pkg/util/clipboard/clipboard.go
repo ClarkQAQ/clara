@@ -13,10 +13,13 @@ import (
 	"time"
 )
 
+var ErrUnavailable = errors.New("system clipboard is unavailable")
+
 type Content struct {
 	Image []byte
 	Text  string
 }
+
 type Runner func(context.Context, string, ...string) ([]byte, error)
 
 func command(ctx context.Context, name string, args ...string) ([]byte, error) {
@@ -38,15 +41,16 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	}
 	return b.Buffer.Write(p)
 }
-func Read(ctx context.Context) (Content, error) {
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+
+func Read(ctx context.Context, timeout time.Duration) (Content, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	return readPlatform(ctx)
 }
+
 func ReadWith(ctx context.Context, platform string, wayland bool, run Runner) (Content, error) {
 	switch platform {
 	case "darwin":
-
 		data, err := run(ctx, "/usr/bin/osascript", "-l", "JavaScript", "-e", darwinImageScript)
 		if err == nil && len(bytes.TrimSpace(data)) > 0 {
 			decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(data)))
@@ -62,7 +66,7 @@ func ReadWith(ctx context.Context, platform string, wayland bool, run Runner) (C
 		if textErr == nil {
 			return Content{Text: string(text)}, nil
 		}
-		return Content{}, errors.New("system clipboard is unavailable; use /attach PATH")
+		return Content{}, ErrUnavailable
 	case "linux":
 		name := "xclip"
 		imageArgs := []string{"-selection", "clipboard", "-t", "image/png", "-o"}
@@ -83,9 +87,9 @@ func ReadWith(ctx context.Context, platform string, wayland bool, run Runner) (C
 		if err == nil {
 			return Content{Text: string(text)}, nil
 		}
-		return Content{}, fmt.Errorf("clipboard unavailable; install %s for your display or use /attach PATH", name)
+		return Content{}, fmt.Errorf("%w; install %s for your display", ErrUnavailable, name)
 	default:
-		return Content{}, errors.New("system clipboard is unavailable; use /attach PATH")
+		return Content{}, ErrUnavailable
 	}
 }
 

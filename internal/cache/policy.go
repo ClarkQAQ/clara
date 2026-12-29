@@ -1,19 +1,10 @@
+// Package cache defines cache policies for Clara services.
 package cache
 
-import "time"
+import (
+	"time"
 
-type Policy uint8
-
-const (
-	Session Policy = iota
-	APIKey
-	Account
-	ModelCatalog
-	Model
-	Channel
-	Discovery
-	Blob
-	SpeechAddress
+	"clara/pkg/util/cache"
 )
 
 const (
@@ -21,20 +12,14 @@ const (
 	BlobMinWeight      = 4 << 10
 )
 
-type limits struct {
-	ttl    time.Duration
-	size   int
-	weight uint64
-}
-
-var policies = [...]limits{
-	Session:       {ttl: 30 * time.Second, size: 16_384},
-	APIKey:        {ttl: 30 * time.Second, size: 8_192},
-	Account:       {ttl: time.Minute, size: 4_096},
-	ModelCatalog:  {ttl: time.Minute, size: 2},
-	Model:         {ttl: time.Minute, size: 256},
-	Channel:       {ttl: time.Minute, size: 128},
-	Discovery:     {ttl: 5 * time.Minute, size: 24},
-	Blob:          {ttl: 5 * time.Minute, weight: 32 << 20},
-	SpeechAddress: {ttl: time.Minute, size: 128},
-}
+var (
+	Session       = cache.Policy{TTL: 30 * time.Second, Size: 16_384}
+	APIKey        = cache.Policy{TTL: 30 * time.Second, Size: 8_192}
+	Account       = cache.Policy{TTL: time.Minute, Size: 4_096}
+	ModelCatalog  = cache.Policy{TTL: time.Minute, Size: 2}
+	Model         = cache.Policy{TTL: time.Minute, Size: 256}
+	Channel       = cache.Policy{TTL: time.Minute, Size: 128}
+	Discovery     = cache.Policy{TTL: 5 * time.Minute, Size: 24}
+	Blob          = cache.Policy{TTL: 5 * time.Minute, Weight: 32 << 20}
+	SpeechAddress = cache.Policy{TTL: time.Minute, Size: 128}
+)

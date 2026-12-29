@@ -1,3 +1,4 @@
+// Package weborigin normalizes browser-facing HTTPS and local development origins.
 package weborigin
 
 import (
@@ -82,7 +83,8 @@ func normalize(scheme, authority string) *url.URL {
 		if err != nil || port == 0 {
 			return nil
 		}
-		if !(scheme == "https" && port == 443) && !(scheme == "http" && port == 80) {
+		defaultPort := scheme == "https" && port == 443 || scheme == "http" && port == 80
+		if !defaultPort {
 			authority = net.JoinHostPort(host, strconv.FormatUint(port, 10))
 		}
 	}

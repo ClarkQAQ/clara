@@ -1,4 +1,4 @@
-// Run explicitly with bun internal/emoji/generate-catalog.mjs to update the vendored Unicode data.
+// Run explicitly with bun pkg/util/emoji/generate-catalog.mjs to update the vendored Unicode data.
 import { writeFile } from 'node:fs/promises'
 
 const unicode = 'https://www.unicode.org/Public/18.0.0/emoji/emoji-test.txt'
@@ -70,5 +70,5 @@ const encodedAliases = JSON.stringify(aliases, null, 2)
 const catalog = `{"emoji":${JSON.stringify([...preferred.values()], null, 2)},"aliases":${encodedAliases}}\n`
 const pickerCatalog = `{"groups":[\n${encodedGroups.join(',\n')}\n],"aliases":${encodedAliases}}\n`
 await writeFile(new URL('catalog.json', import.meta.url), catalog)
-await writeFile(new URL('../../web/src/features/personal-agent/reactions/emoji-catalog.json', import.meta.url), pickerCatalog)
+await writeFile(new URL('../../../web/src/features/personal-agent/reactions/emoji-catalog.json', import.meta.url), pickerCatalog)
 await writeFile(new URL('LICENSE', import.meta.url), license)

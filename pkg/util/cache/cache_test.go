@@ -21,7 +21,7 @@ func TestExpiryUsesWriteTime(t *testing.T) {
 	t.Parallel()
 	clock := &manualClock{}
 	clock.nanos.Store(time.Now().UnixNano())
-	entries := newCache[string, int](limits{ttl: time.Minute, size: 2}, nil, clock)
+	entries := newCache[string, int](Policy{TTL: time.Minute, Size: 2}, nil, clock)
 	t.Cleanup(entries.Close)
 	entries.Set("policy", 1)
 	clock.nanos.Add(int64(59 * time.Second))
@@ -36,10 +36,10 @@ func TestExpiryUsesWriteTime(t *testing.T) {
 
 func TestCapacityEvictsBySizeOrWeight(t *testing.T) {
 	t.Parallel()
-	counted := newCache[int, int](limits{ttl: time.Minute, size: 3}, nil, nil)
-	weighted := newCache(limits{ttl: time.Minute, weight: 12}, func(_ int, value int) uint32 {
+	counted := New[int, int](Policy{TTL: time.Minute, Size: 3})
+	weighted := NewWeighted(Policy{TTL: time.Minute, Weight: 12}, func(_ int, value int) uint32 {
 		return uint32(value)
-	}, nil)
+	})
 	t.Cleanup(counted.Close)
 	t.Cleanup(weighted.Close)
 
@@ -69,7 +69,7 @@ func TestGetCoalescesAndRetriesAfterInvalidation(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				entries := New[string, string](Account)
+				entries := New[string, string](Policy{TTL: time.Minute, Size: 2})
 				defer entries.Close()
 				started := make(chan struct{})
 				release := make(chan struct{})
@@ -115,7 +115,7 @@ func TestGetCoalescesAndRetriesAfterInvalidation(t *testing.T) {
 
 func TestGetRetriesErrorsAndHonorsCancellation(t *testing.T) {
 	t.Parallel()
-	entries := New[string, string](Account)
+	entries := New[string, string](Policy{TTL: time.Minute, Size: 2})
 	t.Cleanup(entries.Close)
 
 	failed := errors.New("load failed")

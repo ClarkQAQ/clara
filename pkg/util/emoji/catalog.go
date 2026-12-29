@@ -1,3 +1,4 @@
+// Package emoji normalizes Unicode emoji sequences using the embedded catalog.
 package emoji
 
 import (

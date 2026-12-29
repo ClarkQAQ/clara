@@ -1,3 +1,4 @@
+// Package searchtext normalizes Unicode text and tokenizes it for indexing and search.
 package searchtext
 
 import (
