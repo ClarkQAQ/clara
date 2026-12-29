@@ -14,7 +14,8 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/goal"
+	"clara/pkg/tui"
 	"clara/pkg/util/id"
 )
 
@@ -23,7 +24,7 @@ func TestResumeHistoryReplaysAllTurns(t *testing.T) {
 		t.Run(entry, func(t *testing.T) {
 			a := testApp(t)
 			var output bytes.Buffer
-			a.view.output = &output
+			a.view.Output = &output
 			sessionID, command := saveResumeHistory(t, a)
 			if entry == "startup" {
 				draft := a.conv
@@ -38,7 +39,7 @@ func TestResumeHistoryReplaysAllTurns(t *testing.T) {
 				a.conv = nil
 				// Force eviction after the first saved turn, before the next boundary.
 				a.view.sourceBytes = 32 << 20
-				a.view.buf.WriteString("\x1b[?2004h")
+				a.view.Buffer.WriteString("\x1b[?2004h")
 				a.options.Resume = sessionID
 				a.startup()
 			} else {
@@ -67,7 +68,7 @@ func TestResumeHistoryReplaysAllTurns(t *testing.T) {
 
 			hidden := []string{
 				"Earlier display history omitted", "historical command output", "saved background output",
-				"stored questions output", "request_user_input failed", "resume-fixture.png",
+				"stored questions output", "clara__question__ask failed", "resume-fixture.png",
 			}
 			assertTextHistory := func(output string) {
 				t.Helper()
@@ -98,6 +99,17 @@ func TestResumeHistoryReplaysAllTurns(t *testing.T) {
 			if (entry == "startup" && a.view.archivedTurns != 1) || (entry == "slash command" && a.view.archivedTurns != 0) {
 				t.Fatalf("unexpected archived turn count %d", a.view.archivedTurns)
 			}
+			a.toggleOutputs()
+			a.handle(tui.Key{Code: "home"})
+			first := strings.Join(a.view.pager.index.Rows(), "\n")
+			if !strings.Contains(first, "Earlier prompt sentinel") || a.view.pager.index.Pages() < 2 {
+				t.Fatalf("pager lost the first saved turn: %q", first)
+			}
+			a.handle(tui.Key{Code: "end"})
+			if last := strings.Join(a.view.pager.index.Rows(), "\n"); !strings.Contains(last, "Saved reply") {
+				t.Fatalf("pager lost the last saved turn: %q", last)
+			}
+			a.toggleOutputs()
 			// A new command may reuse a saved task command's key.
 			command.Started = command.Started.Add(time.Second)
 			command.Output = "new command output"
@@ -105,7 +117,7 @@ func TestResumeHistoryReplaysAllTurns(t *testing.T) {
 				t.Fatal(err)
 			}
 			a.onToolActivity(command)
-			a.view.width = 100
+			a.view.Width = 100
 			a.reflow = true
 			output.Reset()
 			if err := a.draw(); err != nil {
@@ -122,12 +134,12 @@ func TestResumeHistoryReplaysAllTurns(t *testing.T) {
 			a.openRewind()
 			a.picker.detail = true
 			rows := strings.Join(a.rewindRows(), "\n")
-			for _, text := range []string{"stored questions output", "request_user_input failed", "resume-fixture.png"} {
+			for _, text := range []string{"stored questions output", "clara__question__ask failed", "resume-fixture.png"} {
 				if !strings.Contains(rows, text) {
 					t.Errorf("rewind detail lost %q in %q", text, rows)
 				}
 			}
-			a.handleTranscriptPicker(key{code: "left"})
+			a.handleTranscriptPicker(tui.Key{Code: "left"})
 			if rows := strings.Join(a.rewindRows(), "\n"); !strings.Contains(rows, "Earlier reply sentinel") {
 				t.Errorf("rewind detail lost truncated reply: %q", rows)
 			}
@@ -195,10 +207,10 @@ func saveResumeHistory(t *testing.T, a *app) (string, session.ToolActivity) {
 
 	command := session.ToolActivity{ID: "task:1:resume-command", CallID: "resume-command", Name: "exec_command", Detail: "saved command", Status: "succeeded", Started: start, Output: "historical command output"}
 	addEvent("tool.activity", command)
-	addEvent("tool.result", model.ToolResultContent{ToolName: "request_user_input", Result: model.ToolResultOutputContentText{
+	addEvent("tool.result", model.ToolResultContent{ToolName: "clara__question__ask", Result: model.ToolResultOutputContentText{
 		Text: `{"Questions":{"id":"Question"},"Answers":{"id":{"Answers":["stored questions output"]}}}`,
 	}})
-	addEvent("tool.result", model.ToolResultContent{ToolName: "request_user_input", Result: model.ToolResultOutputContentError{Error: errors.New("stored question failure")}})
+	addEvent("tool.result", model.ToolResultContent{ToolName: "clara__question__ask", Result: model.ToolResultOutputContentError{Error: errors.New("stored question failure")}})
 	addEvent(session.ContextCompactedKind, session.Compaction{DurationMS: new(int64(2000))})
 	addEvent("input.steering", "Extra direction")
 	call := model.Message{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: command.CallID, ToolName: command.Name, Input: `{}`}}}
@@ -212,7 +224,7 @@ func saveResumeHistory(t *testing.T, a *app) (string, session.ToolActivity) {
 	if err := store.UpdateCommand(background); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveGoal(tool.GoalState{Status: tool.GoalPaused, Objective: "Saved objective"}); err != nil {
+	if _, err := store.SaveGoal(goal.State{Status: goal.Paused, Objective: "Saved objective"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Close(); err != nil {

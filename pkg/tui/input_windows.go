@@ -1,4 +1,4 @@
-package terminal
+package tui
 
 import (
 	"context"
@@ -68,7 +68,7 @@ func takeConsoleText(data []uint16, final bool) (string, []uint16) {
 	return text, data[:len(data)-count]
 }
 
-func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan<- error, resizes chan<- os.Signal, raw *atomic.Bool) {
+func ReadInput(ctx context.Context, file *os.File, keys chan<- Key, failure chan<- error, resizes chan<- os.Signal, raw *atomic.Bool) {
 	defer close(keys)
 	type chunk struct {
 		data []byte
@@ -168,8 +168,8 @@ func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan
 		}
 	}()
 
-	parser := decoder{raw: raw}
-	emit := func(input key) {
+	parser := Decoder{raw: raw}
+	emit := func(input Key) {
 		select {
 		case keys <- input:
 		case <-ctx.Done():
@@ -184,10 +184,10 @@ func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan
 		case <-ctx.Done():
 			return
 		case <-timeout:
-			parser.feed(nil, true, emit)
+			parser.Feed(nil, true, emit)
 			timeout = nil
 		case part := <-chunks:
-			parser.feed(part.data, false, emit)
+			parser.Feed(part.data, false, emit)
 			if part.err != nil {
 				if !errors.Is(part.err, io.EOF) && ctx.Err() == nil {
 					failure <- part.err

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
 )
 
 func stepKey(c session.Cell) string {
@@ -101,7 +102,7 @@ func (a *app) chooseSteps() {
 			seen[id] = true
 		}
 		if t := cell.Tool; t != nil && t.Name == "codemode" && t.ScriptID != "" && !a.view.folded(id) {
-			add(scriptKey(*t), "  ", "Script · "+singleLine(t.Code()))
+			add(scriptKey(*t), "  ", "Script · "+tui.SingleLine(t.Code()))
 		}
 	}
 	a.view.eachHistory(func(cells []session.Cell) {
@@ -121,7 +122,7 @@ func (a *app) chooseSteps() {
 }
 
 func (p *painter) toolIndent(activity session.ToolActivity) string {
-	if activity.ParentToolCallID != "" && p.width >= 6 {
+	if activity.ParentToolCallID != "" && p.Width >= 6 {
 		return "  "
 	}
 	return ""
@@ -130,33 +131,33 @@ func (p *painter) toolIndent(activity session.ToolActivity) string {
 func (p *painter) foldedStepRows(title, status string, details ...string) []string {
 	marker, style := markerFor("activity")
 	prefix, arrow := marker+" ", " ▸"
-	if p.width < 5 {
+	if p.Width < 5 {
 		prefix, arrow = "", ""
 	}
-	available := p.width - widthOf(prefix) - widthOf(arrow)
-	title = singleLine(title)
+	available := p.Width - tui.Width(prefix) - tui.Width(arrow)
+	title = tui.SingleLine(title)
 	var metadata strings.Builder
 	if status != "" {
-		if widthOf(title+" · "+status) > available {
+		if tui.Width(title+" · "+status) > available {
 			title, details = status, nil
 		} else {
 			metadata.WriteString(" · " + status)
 		}
 	}
-	title = truncate(title, available)
-	available -= widthOf(title) + widthOf(metadata.String())
+	title = tui.Truncate(title, available)
+	available -= tui.Width(title) + tui.Width(metadata.String())
 	for _, detail := range details {
 		if detail == "" {
 			continue
 		}
 		part := " · " + detail
-		available -= widthOf(part)
+		available -= tui.Width(part)
 		if available < 0 {
 			break
 		}
 		metadata.WriteString(part)
 	}
-	return []string{p.style(style, prefix) + title + p.style(dim, metadata.String()+arrow), ""}
+	return []string{p.Style(style, prefix) + title + p.Style(tui.Dim, metadata.String()+arrow), ""}
 }
 
 func stepDuration(d time.Duration) string {
@@ -202,7 +203,7 @@ func (a *app) commitSteps(cells []session.Cell) {
 	if len(cells) == 0 {
 		return
 	}
-	if n := len(p.history); p.livePrefix > 0 || n > 0 && p.folded(stepKey(p.history[n-1])) {
+	if n := len(p.history); n > 0 && p.folded(stepKey(p.history[n-1])) {
 		a.reflow = true
 	}
 	for _, cell := range cells {

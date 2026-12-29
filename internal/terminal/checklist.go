@@ -6,7 +6,8 @@ import (
 	"time"
 
 	session "clara/internal/store/code"
-	"clara/pkg/tool"
+	plantool "clara/pkg/tool/plan"
+	"clara/pkg/tui"
 )
 
 const (
@@ -15,7 +16,7 @@ const (
 )
 
 func isChecklistTool(activity *session.ToolActivity) bool {
-	return activity != nil && activity.ParentToolCallID == "" && activity.Name == "update_plan" && (activity.Owner == "" || activity.Owner == "main")
+	return activity != nil && activity.ParentToolCallID == "" && activity.Name == "clara__plan__update" && (activity.Owner == "" || activity.Owner == "main")
 }
 
 func checklistOnlyScript(parent session.ToolActivity, calls []session.ToolActivity) bool {
@@ -30,14 +31,14 @@ func checklistOnlyScript(parent session.ToolActivity, calls []session.ToolActivi
 		return false
 	}
 	for _, call := range calls {
-		if call.Name != "update_plan" || !succeeded(call) {
+		if call.Name != "clara__plan__update" || !succeeded(call) {
 			return false
 		}
 	}
 	return true
 }
 
-func checklistLabel(plan *tool.PlanState) string {
+func checklistLabel(plan *plantool.State) string {
 	done := 0
 	for _, step := range plan.Steps {
 		if step.Status == "completed" {
@@ -47,7 +48,7 @@ func checklistLabel(plan *tool.PlanState) string {
 	return fmt.Sprintf("Checklist %d/%d", done, len(plan.Steps))
 }
 
-func (a *app) updateChecklist(plan *tool.PlanState) {
+func (a *app) updateChecklist(plan *plantool.State) {
 	if a.hint == noChecklistHint {
 		a.hint = ""
 	}
@@ -62,31 +63,31 @@ func (a *app) updateChecklist(plan *tool.PlanState) {
 	}
 }
 
-func (p *painter) checklistRows(plan *tool.PlanState, now time.Time) []string {
+func (p *painter) checklistRows(plan *plantool.State, now time.Time) []string {
 	var rows []string
 	indent := "  "
-	if p.width < 8 {
+	if p.Width < 8 {
 		indent = ""
 	}
 	for _, step := range plan.Steps {
 		mark, style := "○", ""
 		switch step.Status {
 		case "completed":
-			mark, style = "✓", dim
+			mark, style = "✓", tui.Dim
 		case "in_progress":
-			mark, style = "◌", accent
+			mark, style = "◌", tui.Accent
 			if !now.IsZero() {
 				mark = p.indicator(now)
 			}
 		}
 		lead := indent + mark + " "
-		if p.width < 4 {
+		if p.Width < 4 {
 			lead = ""
 		}
-		offset := widthOf(lead)
-		width := max(1, p.width-offset)
-		for _, line := range wrap(singleLine(step.Step), width) {
-			rows = append(rows, p.style(style, lead+truncate(line.text, width)))
+		offset := tui.Width(lead)
+		width := max(1, p.Width-offset)
+		for _, line := range tui.Wrap(tui.SingleLine(step.Step), width) {
+			rows = append(rows, p.Style(style, lead+tui.Truncate(line.Text, width)))
 			lead = strings.Repeat(" ", offset)
 		}
 	}
@@ -94,7 +95,7 @@ func (p *painter) checklistRows(plan *tool.PlanState, now time.Time) []string {
 }
 
 func (a *app) openChecklist() {
-	var versions []*tool.PlanState
+	var versions []*plantool.State
 	for _, cell := range a.view.history {
 		if cell.Checklist != nil {
 			versions = append(versions, cell.Checklist)
@@ -114,20 +115,20 @@ func (a *app) checklistPanelRows() []string {
 	version := fmt.Sprintf("%d/%d", p.selected+1, len(p.checklists))
 	label := checklistLabel(plan)
 	title := label + " · Version " + version
-	if widthOf(title) > v.width {
+	if tui.Width(title) > v.Width {
 		title = "v" + version + " · " + label
 	}
-	rows := []string{v.style(bold, truncate(title, v.width))}
+	rows := []string{v.Style(tui.Bold, tui.Truncate(title, v.Width))}
 	now := time.Time{}
 	if plan == a.checklist {
 		now = time.Now()
 	}
 	body := v.checklistRows(plan, now)
 	help := a.hints("←/→ Version  ↑/↓ Scroll  Esc Back")
-	if widthOf(help) > v.width {
+	if tui.Width(help) > v.Width {
 		help = a.hints("Esc  ←/→  ↑/↓")
 	}
-	available := v.contentHeight() - 1
+	available := v.ContentHeight() - 1
 	if available > 1 && help != "" {
 		available--
 	} else {
@@ -136,7 +137,7 @@ func (a *app) checklistPanelRows() []string {
 	p.scroll = min(max(0, p.scroll), max(0, len(body)-available))
 	rows = append(rows, body[p.scroll:min(len(body), p.scroll+available)]...)
 	if help != "" {
-		rows = append(rows, v.style(dim, truncate(help, v.width)))
+		rows = append(rows, v.Style(tui.Dim, tui.Truncate(help, v.Width)))
 	}
 	return rows
 }

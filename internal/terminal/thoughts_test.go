@@ -10,12 +10,13 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/tui"
 )
 
 func TestVisibleThoughtStreamAndTranscript(t *testing.T) {
 	a := testApp(t)
 	a.run = &core.Run{ID: "run"}
-	a.view.color = true
+	a.view.Color = true
 	at := time.Now()
 	a.activity.start()
 	emit := func(kind, delta string, summary ...string) {
@@ -32,19 +33,19 @@ func TestVisibleThoughtStreamAndTranscript(t *testing.T) {
 	emit("reasoning_start", "")
 	emit("reasoning_delta", "visible ")
 	emit("reasoning_delta", "paragraph")
-	screen := strings.Join(a.pane().rows, "\n")
-	if strings.Contains(screen, "Thinking") || strings.Count(screen, "to interrupt)") != 1 || !strings.Contains(screen, dim+"\x1b[3mvisible paragraph") || strings.Contains(screen, "private payload") || len(a.view.history) != 0 {
+	screen := strings.Join(a.pane().Rows, "\n")
+	if strings.Contains(screen, "Thinking") || strings.Count(screen, "to interrupt)") != 1 || !strings.Contains(screen, tui.Dim+"\x1b[3mvisible paragraph") || strings.Contains(screen, "private payload") || len(a.view.history) != 0 {
 		t.Fatalf("live paragraph: %q", screen)
 	}
 	emit("reasoning_delta", "overlap", "Updated summary")
-	screen = stripStyles(strings.Join(a.pane().rows, "\n"))
+	screen = tui.StripStyles(strings.Join(a.pane().Rows, "\n"))
 	if strings.Count(screen, "Updated summary") != 1 || strings.Contains(screen, "visible paragraph") || strings.Contains(screen, "overlap") {
 		t.Fatalf("live summary: %q", screen)
 	}
 	// Some providers batch a text token and the last reasoning chunk.
 	emit("text_start", "")
 	emit("text_delta", "answer")
-	if strings.Contains(strings.Join(a.pane().rows, "\n"), "Updated summary") {
+	if strings.Contains(strings.Join(a.pane().Rows, "\n"), "Updated summary") {
 		t.Fatal("stream preview stayed visible after answer text started")
 	}
 	at = at.Add(83 * time.Millisecond)
@@ -59,7 +60,7 @@ func TestVisibleThoughtStreamAndTranscript(t *testing.T) {
 		t.Fatalf("thought remained visible in compact history: %q", rows)
 	}
 	a.view.outputsExpanded = true
-	screen = stripStyles(strings.Join(a.view.cellRows(a.view.history[0]), "\n"))
+	screen = tui.StripStyles(strings.Join(a.view.cellRows(a.view.history[0]), "\n"))
 	if strings.TrimSpace(screen) != "Updated summary" {
 		t.Fatalf("committed thought: %q", screen)
 	}
@@ -78,19 +79,19 @@ func TestThoughtRowsRespectTerminalWidthAndColor(t *testing.T) {
 	cell := session.Cell{Kind: session.ThoughtKind, Text: "段落一\n\nparagraph two\nlast line\x1b[2J"}
 	for _, color := range []bool{true, false} {
 		for _, width := range []int{1, 4, 16, 120} {
-			p := painter{color: color, width: width}
+			p := painter{Screen: tui.Screen{Color: color, Width: width}}
 			rows := []string{p.thoughtPreview(cell.Text, time.Unix(10, 0), " (esc to interrupt)")}
 			for _, row := range rows {
-				if widthOf(stripStyles(row)) > width || strings.Contains(row, "\x1b[2J") || (!color && strings.Contains(row, "\x1b")) {
+				if tui.Width(tui.StripStyles(row)) > width || strings.Contains(row, "\x1b[2J") || (!color && strings.Contains(row, "\x1b")) {
 					t.Fatalf("width %d, color %t: %q", width, color, row)
 				}
 			}
-			if width >= 16 && !strings.Contains(stripStyles(rows[0]), "last line") {
+			if width >= 16 && !strings.Contains(tui.StripStyles(rows[0]), "last line") {
 				t.Fatalf("preview should follow the stream: %q", rows)
 			}
 			p.outputsExpanded = true
 			rows = p.cellRows(cell)
-			if width >= 16 && !strings.Contains(stripStyles(strings.Join(rows, "\n")), "段落一\n\n  paragraph two") {
+			if width >= 16 && !strings.Contains(tui.StripStyles(strings.Join(rows, "\n")), "段落一\n\n  paragraph two") {
 				t.Fatalf("paragraphs changed: %q", rows)
 			}
 		}
@@ -98,7 +99,7 @@ func TestThoughtRowsRespectTerminalWidthAndColor(t *testing.T) {
 }
 
 func TestThoughtPreviewFollowsLatestLine(t *testing.T) {
-	p := painter{width: 8}
+	p := painter{Screen: tui.Screen{Width: 8}}
 	now := time.Unix(100, 0)
 	for _, tc := range []struct{ text, want string }{
 		{"**short**", "⠋ short"},
@@ -126,7 +127,7 @@ func TestThoughtToggleWithoutTools(t *testing.T) {
 	a := testApp(t)
 	a.configureUI()
 	var out bytes.Buffer
-	a.view.output, a.view.width = &out, 46
+	a.view.Output, a.view.Width = &out, 46
 	start := time.Unix(100, 0)
 	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_start", At: start, Data: []byte(`{}`)}})
 	body, _ := json.Marshal(model.StreamPart{Delta: "First **line**\nSecond line\n\nFurther detail."})
@@ -137,24 +138,27 @@ func TestThoughtToggleWithoutTools(t *testing.T) {
 		if err := a.draw(); err != nil {
 			t.Fatal(err)
 		}
-		screen := stripStyles(out.String())
+		screen := tui.StripStyles(out.String())
 		if strings.Contains(screen, "Second line") != expanded || strings.Contains(screen, "Further detail.") != (live || expanded) ||
 			strings.Contains(screen, "First line") != expanded || strings.Contains(screen, "83ms") {
 			t.Fatalf("live=%t, expanded=%t, got %q", live, expanded, screen)
 		}
 	}
 	draw(true, false)
-	a.handle(key{code: "ctrl-o"})
+	a.handle(tui.Key{Code: "ctrl-o"})
 	draw(true, true)
 	a.finishThoughts(start.Add(83 * time.Millisecond))
-	draw(false, true)
-	a.handle(key{code: "ctrl-o"})
+	out.Reset()
+	if err := a.draw(); err != nil || out.Len() != 0 {
+		t.Fatalf("thought completion changed the snapshot: %v %q", err, out.String())
+	}
+	a.handle(tui.Key{Code: "ctrl-o"})
 	draw(false, false)
 	a.chooseSteps()
 	if a.picker != nil {
 		t.Fatal("thought-only history appeared in /run steps")
 	}
-	a.handle(key{code: "ctrl-o"})
+	a.handle(tui.Key{Code: "ctrl-o"})
 	draw(false, true)
 	if folded := strings.Join(a.view.sectionSummary(a.view.history), ""); strings.Contains(folded, "83ms") {
 		t.Fatalf("unexpected thought duration in %q", folded)
@@ -171,22 +175,17 @@ func TestResumedThoughtOnlyAppearsInExpandedHistory(t *testing.T) {
 		a.view.rememberCell(cell)
 	}
 	a.view.rebuild()
-	if screen := a.view.buf.String(); strings.Contains(screen, "Saved summary") || !strings.Contains(screen, "Done") {
+	if screen := a.view.Buffer.String(); strings.Contains(screen, "Saved summary") || !strings.Contains(screen, "Done") {
 		t.Fatalf("resumed transcript: %q", screen)
 	}
 	a.toggleOutputs()
-	a.view.rebuild()
-	if screen := a.view.buf.String(); strings.Count(screen, "Saved summary") != 1 {
+	if screen := strings.Join(a.view.pager.index.Rows(), "\n"); strings.Count(screen, "Saved summary") != 1 {
 		t.Fatalf("expanded transcript: %q", screen)
 	}
+	a.toggleOutputs()
 	a.toggleSteps(stepKey(turn.Cells[0]))
 	a.view.rebuild()
-	if !strings.Contains(a.view.buf.String(), "Thought") {
-		t.Fatal("missing folded thought in expanded history")
-	}
-	a.toggleOutputs()
-	a.view.rebuild()
-	if screen := a.view.buf.String(); strings.Contains(screen, "Thought") || strings.Contains(screen, "Saved summary") {
+	if screen := a.view.Buffer.String(); strings.Contains(screen, "Thought") || strings.Contains(screen, "Saved summary") {
 		t.Fatalf("folded summary leaked into compact history: %q", screen)
 	}
 }
@@ -199,11 +198,11 @@ func TestLiveThoughtStopsAtToolOrRetry(t *testing.T) {
 			turn := session.Turn{Prompt: "Inspect"}
 			turn.Thoughts.Observe(core.Event{Kind: "reasoning_delta"}, model.StreamPart{Delta: "Still streaming"})
 			a.reloadRunDisplay(&turn)
-			if !strings.Contains(strings.Join(a.pane().rows, "\n"), "Still streaming") {
+			if !strings.Contains(strings.Join(a.pane().Rows, "\n"), "Still streaming") {
 				t.Fatal("missing live preview after stream recovery")
 			}
 			a.onRunEvent(runEvent{event: core.Event{Kind: kind, Data: []byte(`{}`)}})
-			if strings.Contains(strings.Join(a.pane().rows, "\n"), "Still streaming") {
+			if strings.Contains(strings.Join(a.pane().Rows, "\n"), "Still streaming") {
 				t.Fatal("stale reasoning remained in the live pane")
 			}
 		})

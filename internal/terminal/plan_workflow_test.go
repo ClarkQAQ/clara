@@ -9,7 +9,8 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/goal"
+	"clara/pkg/tui"
 )
 
 func TestPlanModeAndPendingProposalRestore(t *testing.T) {
@@ -72,7 +73,7 @@ func TestContinueApprovedPlanBeforePersistentWork(t *testing.T) {
 	if a.run == nil || !a.runHasPlan || a.mode != prompt.Execute || a.editor.text != "Keep this draft" {
 		t.Fatal("approval should switch to execution and keep the draft")
 	}
-	a.handle(key{code: "backtab"})
+	a.handle(tui.Key{Code: "backtab"})
 	if a.mode != prompt.Execute || strings.Contains(a.statusLine(), "Executing") {
 		t.Fatal("active execution restored Plan mode or duplicated the activity indicator")
 	}
@@ -98,7 +99,7 @@ func TestContinueApprovedPlanBeforePersistentWork(t *testing.T) {
 	if a.run == nil || !a.runHasPlan || a.mode != prompt.Plan {
 		t.Fatal("resuming a blocked plan changed the input mode")
 	}
-	a.handle(key{code: "backtab"})
+	a.handle(tui.Key{Code: "backtab"})
 	finishGoalViewTurn(t, a)
 	if a.mode != prompt.Execute || a.conv.Store.Meta().Plan.Status != session.PlanPaused {
 		t.Fatal("manually leaving Plan mode should pause the approved plan")
@@ -107,7 +108,7 @@ func TestContinueApprovedPlanBeforePersistentWork(t *testing.T) {
 
 func TestLegacyGoalIsTranscriptOnly(t *testing.T) {
 	a := testApp(t)
-	if _, err := a.conv.Store.SaveGoal(tool.GoalState{Status: tool.GoalActive, Objective: "Legacy work"}); err != nil {
+	if _, err := a.conv.Store.SaveGoal(goal.State{Status: goal.Active, Objective: "Legacy work"}); err != nil {
 		t.Fatal(err)
 	}
 	a.submit("/run continue")
@@ -141,11 +142,11 @@ func TestProposePlanConvertsExistingReplyOnce(t *testing.T) {
 		t.Fatalf("missing approval for the existing reply %+v", a.picker)
 	}
 	a.view.rebuild()
-	rows := a.view.buf.String()
+	rows := a.view.Buffer.String()
 	if !strings.Contains(rows, "Proposed Plan") || strings.Count(rows, a.picker.preview) != 1 {
 		t.Fatalf("unexpected conversion %q", rows)
 	}
-	a.handle(key{code: "escape"})
+	a.handle(tui.Key{Code: "escape"})
 	for _, line := range []string{"/plan discard extra", "/plan\ndiscard"} {
 		a.submit(line)
 		if a.conv.Store.Meta().PendingPlan == nil || a.editor.text != line {

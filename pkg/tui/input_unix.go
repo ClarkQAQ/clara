@@ -1,6 +1,6 @@
 //go:build unix
 
-package terminal
+package tui
 
 import (
 	"context"
@@ -11,12 +11,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan<- error, _ chan<- os.Signal, raw *atomic.Bool) {
+func ReadInput(ctx context.Context, file *os.File, keys chan<- Key, failure chan<- error, _ chan<- os.Signal, raw *atomic.Bool) {
 	defer close(keys)
 	fd := int(file.Fd())
 	fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
 	var data [8192]byte
-	parser := decoder{raw: raw}
+	parser := Decoder{raw: raw}
 	for ctx.Err() == nil {
 		wait := 100
 		if len(parser.buffer) > 0 && !parser.pasting {
@@ -30,14 +30,14 @@ func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan
 			failure <- err
 			return
 		}
-		emit := func(input key) {
+		emit := func(input Key) {
 			select {
 			case keys <- input:
 			case <-ctx.Done():
 			}
 		}
 		if n == 0 {
-			parser.feed(nil, true, emit)
+			parser.Feed(nil, true, emit)
 			continue
 		}
 		size, err := unix.Read(fd, data[:])
@@ -51,6 +51,6 @@ func readInput(ctx context.Context, file *os.File, keys chan<- key, failure chan
 		if size == 0 {
 			return
 		}
-		parser.feed(data[:size], false, emit)
+		parser.Feed(data[:size], false, emit)
 	}
 }

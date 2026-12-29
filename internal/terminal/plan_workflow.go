@@ -59,7 +59,7 @@ func (a *app) continuePlan(allowPersistent bool) {
 	plan := meta.Plan
 	if !plan.Unfinished() {
 		if allowPersistent && a.mode == prompt.Execute && meta.RuntimeMode == core.Persistent {
-			a.start("Continue the unfinished task from this session. Check the previous progress and verify the result.", false)
+			a.start("Continue the unfinished task from this session. Check the previous progress and verify the result.")
 		} else {
 			a.notice(errors.New("no approved plan to continue"))
 		}

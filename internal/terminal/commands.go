@@ -7,17 +7,21 @@ import (
 	"slices"
 	"strings"
 
-	"clara/pkg/core/prompt"
-
 	"clara/internal/coding"
 	session "clara/internal/store/code"
+	"clara/pkg/core/prompt"
+	"clara/pkg/tui"
 	"clara/pkg/util/localtime"
 )
 
-func (a *app) handle(input key) bool {
+func (a *app) handle(input tui.Key) bool {
+	if a.view.pager != nil {
+		a.handlePager(input)
+		return false
+	}
 	input = a.bindKey(input)
 	if a.op != nil && a.compaction == nil {
-		if input.code == "escape" || input.code == "ctrl-c" {
+		if input.Code == "escape" || input.Code == "ctrl-c" {
 			a.stopOp()
 		} else {
 			a.operationDraft.key(input)
@@ -25,11 +29,11 @@ func (a *app) handle(input key) bool {
 		return false
 	}
 	if a.picker == nil && a.question == nil {
-		if input.code == "ctrl-v" {
+		if input.Code == "ctrl-v" {
 			a.loadAttachments(nil, "")
 			return false
 		}
-		if input.code == "ctrl-g" {
+		if input.Code == "ctrl-g" {
 			a.manageAttachments()
 			return false
 		}
@@ -37,7 +41,7 @@ func (a *app) handle(input key) bool {
 
 	if a.question != nil {
 		form := a.question
-		if (input.code == "escape" && !form.editingNotes()) || input.code == "ctrl-c" {
+		if (input.Code == "escape" && !form.editingNotes()) || input.Code == "ctrl-c" {
 			form.hidden = true
 			a.question = nil
 			a.syncQuestions(false, false)
@@ -52,12 +56,12 @@ func (a *app) handle(input key) bool {
 	if a.picker != nil {
 		return a.handlePicker(input)
 	}
-	if input.code == "ctrl-r" {
+	if input.Code == "ctrl-r" {
 		a.openHistorySearch()
 		return false
 	}
-	if a.historyAt >= 0 && (input.code == "up" || input.code == "down") {
-		a.recall(input.code)
+	if a.historyAt >= 0 && (input.Code == "up" || input.Code == "down") {
+		a.recall(input.Code)
 		return false
 	}
 	if a.handleSkillMenu(input) {
@@ -66,10 +70,10 @@ func (a *app) handle(input key) bool {
 	if handled, exit := a.handleCommandMenu(input); handled {
 		return exit
 	}
-	if input.code != "escape" && a.primed {
+	if input.Code != "escape" && a.primed {
 		a.primed, a.hint = false, ""
 	}
-	switch input.code {
+	switch input.Code {
 	case "tab":
 		if suffix := a.suggestionSuffix(); suffix != "" {
 			a.editor.insert(suffix)
@@ -133,16 +137,16 @@ func (a *app) handle(input key) bool {
 		a.hint = ""
 		return a.submit(line)
 	case "up", "down":
-		width := max(1, a.view.width-2)
-		if len(a.editor.images) > 0 || strings.Contains(a.editor.text, "\n") || len(wrap(a.editor.text, width)) > 1 {
+		width := max(1, a.view.Width-2)
+		if len(a.editor.images) > 0 || strings.Contains(a.editor.text, "\n") || len(tui.Wrap(a.editor.text, width)) > 1 {
 			direction := 1
-			if input.code == "up" {
+			if input.Code == "up" {
 				direction = -1
 			}
 			a.editor.vertical(direction, width)
 			return false
 		}
-		a.recall(input.code)
+		a.recall(input.Code)
 		return false
 	case "ctrl-o":
 		a.toggleOutputs()
@@ -209,7 +213,7 @@ func (a *app) submit(line string) bool {
 		}
 		keys := a.host.Config.TUI
 		lines = append(lines, keys.Hint("composer", "complete_command")+" completes a command or opens its subcommands.")
-		lines = append(lines, keys.Hint("composer", "toggle_steps")+" expands or collapses reasoning, scripts and tool output throughout the conversation.")
+		lines = append(lines, keys.Hint("composer", "toggle_steps")+" opens a read-only transcript. Scroll within a page. ←/→ turn pages. Esc returns to the composer.")
 		lines = append(lines, a.hints("Shift+Tab switches Agent/Plan. Esc interrupts. Esc Esc previews previous prompts. Alt+Enter adds a line."),
 			keys.Hint("composer", "paste_image")+" pastes an image; "+keys.Hint("composer", "attachments")+" manages attachments.")
 		if search := keys.Hint("composer", "history_search"); search != "" {
@@ -258,8 +262,6 @@ func (a *app) submit(line string) bool {
 		a.chooseSteps()
 	case "/run output":
 		a.chooseOutput()
-	case "/review":
-		a.start(line, true)
 	case "/model swarm", "/model persistent":
 		mode := strings.TrimPrefix(spec.name, "/model ")
 		if a.conv.Store.Meta().RuntimeMode == mode {
@@ -298,12 +300,12 @@ func (a *app) submit(line string) bool {
 		a.switchSession("", false, -1, "", "Cleared conversation")
 	case "/status":
 		a.showStatus()
+	case "/config":
+		a.editConfig(nil)
 	case "/terminal":
 		a.terminalCommand("list", "")
 	case "/pwd":
 		a.view.message("notice", a.space.Cwd)
-	case "/diff":
-		a.diffPage(0, 0)
 	case "/resume":
 		if arg == "" {
 			a.openResume(false)
@@ -369,7 +371,7 @@ func (a *app) steer(text string, follow bool) {
 		return
 	}
 	if a.run == nil {
-		a.start(text, false)
+		a.start(text)
 		return
 	}
 	accepted, err := a.conv.QueueAttachments(a.ctx, a.run, text, follow, a.attachments)
@@ -436,7 +438,7 @@ func resumeTitle(meta session.Meta) string {
 }
 
 func (a *app) openResume(startup bool) {
-	found, err := session.List(a.host.Config.Home, a.space.Root)
+	found, err := session.ListContext(a.host.Config.Timeouts.Context(a.ctx), a.host.Config.Home, a.space.Root)
 	if err != nil {
 		a.notice(err)
 	}

@@ -6,10 +6,10 @@ import (
 	"os"
 	"strings"
 
-	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/tool/mcp"
+	"clara/pkg/tui"
 )
 
 const planPicker = "plan-implementation"
@@ -74,10 +74,10 @@ func (a *app) implementPlan(source, id string) {
 
 func (a *app) planPickerRows() []string {
 	p, view := a.picker, &a.view
-	height := view.contentHeight()
+	height := view.ContentHeight()
 	var rows []string
 	if height > 1 {
-		rows = append(rows, view.style(bold, truncate("  "+p.title, view.width)))
+		rows = append(rows, view.Style(tui.Bold, tui.Truncate("  "+p.title, view.Width)))
 	}
 	if height >= 6 {
 		rows = append(rows, "")
@@ -88,35 +88,32 @@ func (a *app) planPickerRows() []string {
 		item := p.items[i]
 		prefix, style := "  ", ""
 		if i == p.selected {
-			prefix, style = "❯ ", accent
+			prefix, style = "❯ ", tui.Accent
 		}
 		label := fmt.Sprintf("%s%d. %s", prefix, i+1, item.label)
-		if view.width >= 60 {
-			label += strings.Repeat(" ", 39-widthOf(label))
-			descriptionStyle := dim
+		if view.Width >= 60 {
+			label += strings.Repeat(" ", 39-tui.Width(label))
+			descriptionStyle := tui.Dim
 			if i == p.selected {
-				descriptionStyle = accent
+				descriptionStyle = tui.Accent
 			}
-			rows = append(rows, view.style(style, label)+view.style(descriptionStyle, truncate(item.description, view.width-39)))
+			rows = append(rows, view.Style(style, label)+view.Style(descriptionStyle, tui.Truncate(item.description, view.Width-39)))
 		} else {
-			rows = append(rows, view.style(style, truncate(label, view.width)))
+			rows = append(rows, view.Style(style, tui.Truncate(label, view.Width)))
 		}
 	}
 	if help := a.hints("Press Enter to confirm or Esc to go back"); help != "" && len(rows) < height {
 		if len(rows)+1 < height {
 			rows = append(rows, "")
 		}
-		rows = append(rows, view.style(dim, truncate("  "+help, view.width)))
+		rows = append(rows, view.Style(tui.Dim, tui.Truncate("  "+help, view.Width)))
 	}
 	return rows
 }
 
 func (a *app) streamDisplayRows() []string {
-	if !a.runPlanning {
-		return a.view.messageRows("assistant", a.stream)
-	}
 	var rows []string
-	for _, cell := range session.PlanCells(a.stream, true) {
+	for _, cell := range a.streamCells(true) {
 		rows = append(rows, a.view.cellRows(cell)...)
 	}
 	return rows
@@ -124,22 +121,22 @@ func (a *app) streamDisplayRows() []string {
 
 func (p *painter) proposedPlanRows(text string) []string {
 	margin := 0
-	if p.width >= 8 {
+	if p.Width >= 8 {
 		margin = 2
 	}
 	indent := strings.Repeat(" ", margin)
-	width := p.width - margin*2
-	rows := []string{p.style(dim, "• ") + p.style(bold, truncate("Proposed Plan", p.width-2)), ""}
-	if p.width < 4 {
-		rows[0] = truncate("Proposed Plan", p.width)
+	width := p.Width - margin*2
+	rows := []string{p.Style(tui.Dim, "• ") + p.Style(tui.Bold, tui.Truncate("Proposed Plan", p.Width-2)), ""}
+	if p.Width < 4 {
+		rows[0] = tui.Truncate("Proposed Plan", p.Width)
 	}
 	var body []string
 	if p.markdown != nil && !*p.markdown {
-		for _, line := range wrap(text, width) {
-			body = append(body, truncate(line.text, width))
+		for _, line := range tui.Wrap(text, width) {
+			body = append(body, tui.Truncate(line.Text, width))
 		}
 	} else {
-		body = p.markdownRowsWithSyntax(text, width, true)
+		body = p.MarkdownWithSyntax(text, width, true)
 	}
 	background := "\x1b[48;5;237m"
 	if _, bg, ok := strings.Cut(os.Getenv("COLORFGBG"), ";"); ok && (bg == "7" || bg == "15") {
@@ -148,10 +145,10 @@ func (p *painter) proposedPlanRows(text string) []string {
 	body = append([]string{""}, body...)
 	body = append(body, "")
 	for _, line := range body {
-		if p.color {
-			padding := max(0, p.width-margin*2-widthOf(ansiStyle.ReplaceAllString(line, "")))
-			line = background + indent + strings.ReplaceAll(line, reset, reset+background) +
-				strings.Repeat(" ", padding+margin) + reset
+		if p.Color {
+			padding := max(0, p.Width-margin*2-tui.Width(tui.StripStyles(line)))
+			line = background + indent + strings.ReplaceAll(line, tui.Reset, tui.Reset+background) +
+				strings.Repeat(" ", padding+margin) + tui.Reset
 		} else if line != "" {
 			line = indent + line
 		}

@@ -2,11 +2,13 @@ package terminal
 
 import (
 	"errors"
+	"fmt"
 
 	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
-	"clara/pkg/tool"
+	"clara/pkg/tool/plan"
+	"clara/pkg/tui"
 )
 
 type choice struct {
@@ -16,38 +18,41 @@ type choice struct {
 }
 
 type picker struct {
-	outputs                []session.ToolActivity
-	previous               *picker
-	selection              appwire.Selection
-	skillState             *skillManager
-	history                *historySearch
-	matches                []appwire.SearchMatch
-	message                *appwire.MessagePage
-	checklists             []*tool.PlanState
-	kind, title            string
-	effortMode             prompt.Mode
-	items                  []choice
-	selected               int
-	startup, detail        bool
-	preview                string
-	scroll                 int
-	pageOffset, nextOffset int
-	previousPages          []int
-	more, followSelection  bool
-	followOutput           bool
+	outputs         []session.ToolActivity
+	previous        *picker
+	selection       appwire.Selection
+	config          *configMenu
+	number          *configNumber
+	skillState      *skillManager
+	history         *historySearch
+	matches         []appwire.SearchMatch
+	message         *appwire.MessagePage
+	checklists      []*plan.State
+	kind, title     string
+	effortMode      prompt.Mode
+	items           []choice
+	selected        int
+	startup, detail bool
+	preview         string
+	scroll          int
+	followSelection bool
+	followOutput    bool
 }
 
 func (p *picker) rows(view *painter, help string) []string {
+	if p.config != nil {
+		return listRows(view, p.configTitle(view.Width), p.items, p.selected, help, 0)
+	}
 	if p.kind == "effort" {
 		return p.effortRows(view, help)
 	}
 	if p.kind == "save-model" && p.preview != "" {
 		rows := listRows(view, p.title, p.items, p.selected, "", 1)
-		for _, line := range wrap(p.preview, max(1, view.width-4)) {
-			rows = append(rows, view.style(dim, truncate("    "+line.text, view.width)))
+		for _, line := range tui.Wrap(p.preview, max(1, view.Width-4)) {
+			rows = append(rows, view.Style(tui.Dim, tui.Truncate("    "+line.Text, view.Width)))
 		}
 		if help != "" {
-			rows = append(rows, view.style(dim, truncate(help, view.width)))
+			rows = append(rows, view.Style(tui.Dim, tui.Truncate(help, view.Width)))
 		}
 		return rows
 	}
@@ -55,24 +60,35 @@ func (p *picker) rows(view *painter, help string) []string {
 }
 
 func listRows(view *painter, title string, items []choice, selected int, help string, reserved int) []string {
-	lines := []string{view.style(bold, truncate(title, view.width))}
-	limit := min(8, max(1, view.contentHeight()-2-reserved))
+	lines := []string{view.Style(tui.Bold, tui.Truncate(title, view.Width))}
+	limit := min(8, max(1, view.ContentHeight()-2-reserved))
 	start := min(max(0, selected-limit+1), max(0, len(items)-limit))
 	for i := start; i < min(len(items), start+limit); i++ {
 		prefix, style := "  ", ""
 		if i == selected {
-			prefix, style = "❯ ", accent
+			prefix, style = "❯ ", tui.Accent
 		}
-		lines = append(lines, view.style(style, truncate(prefix+singleLine(items[i].label), view.width)))
+		label := tui.SingleLine(items[i].label)
+		if detail := tui.SingleLine(items[i].description); detail != "" {
+			width := min(23, max(1, view.Width-4-tui.Width(detail)))
+			label = fmt.Sprintf("%-*s  %s", width, tui.Truncate(label, width), detail)
+		}
+		lines = append(lines, view.Style(style, tui.Truncate(prefix+label, view.Width)))
 	}
-	if help != "" && view.contentHeight() > 2+reserved {
-		lines = append(lines, view.style(dim, truncate(help, view.width)))
+	if help != "" && view.ContentHeight() > 2+reserved {
+		lines = append(lines, view.Style(tui.Dim, tui.Truncate(help, view.Width)))
 	}
 	return lines
 }
 
-func (a *app) handlePicker(input key) bool {
+func (a *app) handlePicker(input tui.Key) bool {
 	p := a.picker
+	if p.config != nil && (input.Code == "tab" || input.Code == "backtab") {
+		if p.config.editor.HasProject {
+			a.editConfig(p)
+		}
+		return false
+	}
 	if p.history != nil {
 		a.handleHistorySearch(input)
 		return false
@@ -80,11 +96,11 @@ func (a *app) handlePicker(input key) bool {
 	if p.kind == "skills" || p.kind == "skill-toggle" {
 		return a.handleSkillPicker(input)
 	}
-	if p.message != nil || p.kind == "output" || p.kind == "rewind" || p.kind == "diff" || p.kind == checklistPicker {
+	if p.message != nil || p.kind == "output" || p.kind == "rewind" || p.kind == checklistPicker {
 		return a.handleTranscriptPicker(input)
 	}
-	if input.code == "escape" || input.code == "ctrl-c" {
-		if p.previous != nil && input.code == "escape" {
+	if input.Code == "escape" || input.Code == "ctrl-c" {
+		if p.previous != nil && input.Code == "escape" {
 			a.picker = p.previous
 			return false
 		}
@@ -94,7 +110,10 @@ func (a *app) handlePicker(input key) bool {
 	if len(p.items) == 0 {
 		return false
 	}
-	if p.kind == "attachments" && (input.code == "delete" || input.code == "backspace") {
+	if p.number != nil && p.editNumber(input) {
+		return false
+	}
+	if p.kind == "attachments" && (input.Code == "delete" || input.Code == "backspace") {
 		index := 0
 		for _, span := range a.editor.images {
 			if span.pending {
@@ -113,14 +132,14 @@ func (a *app) handlePicker(input key) bool {
 		}
 		return false
 	}
-	if (p.kind == "effort" || p.kind == planPicker) && input.code == "text" && len(input.text) == 1 && input.text[0] >= '1' && input.text[0] <= '9' {
-		index := int(input.text[0] - '1')
+	if (p.kind == "effort" || p.kind == planPicker) && input.Code == "text" && len(input.Text) == 1 && input.Text[0] >= '1' && input.Text[0] <= '9' {
+		index := int(input.Text[0] - '1')
 		if index < len(p.items) {
 			p.selected = index
-			return a.handlePicker(key{code: "enter"})
+			return a.handlePicker(tui.Key{Code: "enter"})
 		}
 	}
-	switch input.code {
+	switch input.Code {
 	case "up", "left":
 		p.selected = max(0, p.selected-1)
 	case "down", "right":
@@ -136,6 +155,10 @@ func (a *app) handlePicker(input key) bool {
 	case "enter":
 		selected := p.items[p.selected]
 		switch p.kind {
+		case "config":
+			a.picker = p.configValues()
+		case "config-value":
+			a.saveConfig(p, selected.id)
 		case "queue":
 			a.picker = nil
 			queue := a.inputQueue()

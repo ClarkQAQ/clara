@@ -11,6 +11,7 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tui"
 )
 
 func (a *app) showEfforts(sel appwire.Selection, mode prompt.Mode) {
@@ -128,36 +129,36 @@ func reasoningChoice(level string) (string, string) {
 }
 
 func (p *picker) effortRows(v *painter, help string) []string {
-	rows := []string{v.style(bold, truncate(p.title, v.width))}
-	limit := min(8, max(1, v.contentHeight()-2))
+	rows := []string{v.Style(tui.Bold, tui.Truncate(p.title, v.Width))}
+	limit := min(8, max(1, v.ContentHeight()-2))
 	start := min(max(0, p.selected-limit+1), max(0, len(p.items)-limit))
 	leftWidth := 0
 	for i, item := range p.items {
-		leftWidth = max(leftWidth, widthOf(fmt.Sprintf("  %d. %s", i+1, singleLine(item.label))))
+		leftWidth = max(leftWidth, tui.Width(fmt.Sprintf("  %d. %s", i+1, tui.SingleLine(item.label))))
 	}
-	leftWidth = min(leftWidth+2, max(12, v.width*3/5))
+	leftWidth = min(leftWidth+2, max(12, v.Width*3/5))
 	for i := start; i < min(len(p.items), start+limit); i++ {
 		item := p.items[i]
 		prefix, style := "  ", ""
 		if i == p.selected {
-			prefix, style = "❯ ", accent+bold
+			prefix, style = "❯ ", tui.Accent+tui.Bold
 		}
-		left := fmt.Sprintf("%s%d. %s", prefix, i+1, singleLine(item.label))
-		if v.width < 45 {
-			rows = append(rows, v.style(style, truncate(left, v.width)))
+		left := fmt.Sprintf("%s%d. %s", prefix, i+1, tui.SingleLine(item.label))
+		if v.Width < 45 {
+			rows = append(rows, v.Style(style, tui.Truncate(left, v.Width)))
 			continue
 		}
-		left = truncate(left, leftWidth)
-		left += strings.Repeat(" ", max(1, leftWidth-widthOf(left)))
-		description := truncate(singleLine(item.description), max(0, v.width-widthOf(left)))
+		left = tui.Truncate(left, leftWidth)
+		left += strings.Repeat(" ", max(1, leftWidth-tui.Width(left)))
+		description := tui.Truncate(tui.SingleLine(item.description), max(0, v.Width-tui.Width(left)))
 		if i == p.selected {
-			rows = append(rows, v.style(style, left+description))
+			rows = append(rows, v.Style(style, left+description))
 		} else {
-			rows = append(rows, left+v.style(dim, description))
+			rows = append(rows, left+v.Style(tui.Dim, description))
 		}
 	}
-	if help != "" && v.contentHeight() > 2 {
-		rows = append(rows, v.style(dim, truncate(help, v.width)))
+	if help != "" && v.ContentHeight() > 2 {
+		rows = append(rows, v.Style(tui.Dim, tui.Truncate(help, v.Width)))
 	}
 	return rows
 }

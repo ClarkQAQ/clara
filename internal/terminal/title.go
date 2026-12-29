@@ -41,7 +41,7 @@ func (a *app) updateTitle(now time.Time) error {
 	case a.run != nil || a.op != nil:
 		activity = titleWorking
 	}
-	return a.title.update(a.view.output, a.space.Root, activity, setting.Enabled(a.host.Config.TUI.Animations), now)
+	return a.title.update(a.view.Output, a.space.Root, activity, setting.Enabled(a.host.Config.TUI.Animations), now)
 }
 
 func (t *terminalTitle) update(out io.Writer, root string, activity titleActivity, animate bool, now time.Time) error {

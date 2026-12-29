@@ -1,4 +1,4 @@
-package terminal
+package tui
 
 import (
 	"bytes"
@@ -9,14 +9,14 @@ import (
 	"unicode/utf8"
 )
 
-type key struct {
-	code string
-	text string
+type Key struct {
+	Code string
+	Text string
 }
 
 var pasteEnd = []byte("\x1b[201~")
 
-func keyboardMode() (enable, restore string) {
+func KeyboardMode() (enable, restore string) {
 	if os.Getenv("TMUX") != "" {
 		// tmux requests extended keys per pane through modifyOtherKeys.
 		return "\x1b[>4;1m", "\x1b[>4m"
@@ -25,14 +25,16 @@ func keyboardMode() (enable, restore string) {
 	return "\x1b[>1u", "\x1b[<1u"
 }
 
-type decoder struct {
+// Decoder accepts arbitrarily split UTF-8 keys, escape sequences and bracketed pastes.
+type Decoder struct {
 	raw     *atomic.Bool
 	buffer  []byte
 	paste   []byte
 	pasting bool
 }
 
-func (d *decoder) feed(data []byte, timeout bool, emit func(key)) {
+// Feed emits complete keys. Set timeout after an input pause to flush lone escapes.
+func (d *Decoder) Feed(data []byte, timeout bool, emit func(Key)) {
 	d.buffer = append(d.buffer, data...)
 	if d.raw != nil && d.raw.Load() {
 		// Forward control bytes and escape sequences unchanged to the attached PTY.
@@ -50,21 +52,21 @@ func (d *decoder) feed(data []byte, timeout bool, emit func(key)) {
 			}
 		}
 		if end > 0 {
-			emit(key{"terminal", string(d.buffer[:end])})
+			emit(Key{Code: "terminal", Text: string(d.buffer[:end])})
 		}
 		d.buffer = d.buffer[end:]
 		if detach < 0 {
 			return
 		}
 		d.raw.Store(false)
-		emit(key{code: "detach"})
+		emit(Key{Code: "detach"})
 		d.buffer = d.buffer[1:]
 	}
 	for len(d.buffer) > 0 {
 		if d.pasting {
 			if end := bytes.Index(d.buffer, pasteEnd); end >= 0 {
 				d.addPaste(d.buffer[:end])
-				emit(key{"paste", string(d.paste)})
+				emit(Key{Code: "paste", Text: string(d.paste)})
 				d.paste, d.pasting = nil, false
 				d.buffer = d.buffer[end+len(pasteEnd):]
 				continue
@@ -84,18 +86,18 @@ func (d *decoder) feed(data []byte, timeout bool, emit func(key)) {
 			d.buffer = d.buffer[size:]
 			switch r {
 			case '\r':
-				emit(key{code: "enter"})
+				emit(Key{Code: "enter"})
 			case '\n':
-				emit(key{code: "newline"})
+				emit(Key{Code: "newline"})
 			case '\t':
-				emit(key{code: "tab"})
+				emit(Key{Code: "tab"})
 			case 0x7f, 0x08:
-				emit(key{code: "backspace"})
+				emit(Key{Code: "backspace"})
 			case 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x0b, 0x0c, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1a:
-				emit(key{code: "ctrl-" + string('a'+r-1)})
+				emit(Key{Code: "ctrl-" + string('a'+r-1)})
 			default:
 				if r >= ' ' {
-					emit(key{"text", string(r)})
+					emit(Key{Code: "text", Text: string(r)})
 				}
 			}
 			continue
@@ -105,13 +107,13 @@ func (d *decoder) feed(data []byte, timeout bool, emit func(key)) {
 		}
 		if len(d.buffer) >= 2 {
 			if d.buffer[1] >= 'a' && d.buffer[1] <= 'z' {
-				emit(key{code: "alt-" + string(d.buffer[1])})
+				emit(Key{Code: "alt-" + string(d.buffer[1])})
 				d.buffer = d.buffer[2:]
 				continue
 			}
 			switch d.buffer[1] {
 			case '\r', '\n':
-				emit(key{code: "newline"})
+				emit(Key{Code: "newline"})
 				d.buffer = d.buffer[2:]
 				continue
 			case '[', 'O':
@@ -128,18 +130,18 @@ func (d *decoder) feed(data []byte, timeout bool, emit func(key)) {
 					if sequence == "200~" {
 						d.pasting = true
 					} else if code := sequenceKey(sequence); code != "" {
-						emit(key{code: code})
+						emit(Key{Code: code})
 					}
 					continue
 				}
 			}
 		}
 		d.buffer = d.buffer[1:]
-		emit(key{code: "escape"})
+		emit(Key{Code: "escape"})
 	}
 }
 
-func (d *decoder) addPaste(data []byte) {
+func (d *Decoder) addPaste(data []byte) {
 	d.paste = append(d.paste, data...)
 }
 

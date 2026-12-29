@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"clara/internal/setting"
+	"clara/pkg/tui"
 )
 
 const (
@@ -55,8 +56,8 @@ func newSetupForm(config setting.Config) *setupForm {
 	return s
 }
 
-func (s *setupForm) layout(p *painter, hints func(string) string) layout {
-	height := p.contentHeight()
+func (s *setupForm) layout(p *painter, hints func(string) string) tui.Layout {
+	height := p.ContentHeight()
 	field := setupFields[s.step]
 	title := fmt.Sprintf("First-time setup %d/%d · %s", s.step+1, setupSteps, field.title)
 	help := "Enter Continue · Esc Cancel"
@@ -70,20 +71,20 @@ func (s *setupForm) layout(p *painter, hints func(string) string) layout {
 		help += " · Shift+Tab Back"
 	}
 	help = hints(help)
-	footerStyle := dim
+	footerStyle := tui.Dim
 	if s.validation != "" {
-		help, footerStyle = clean(s.validation), red
+		help, footerStyle = tui.Clean(s.validation), tui.Red
 	}
-	footer := p.style(footerStyle, truncate(help, p.width))
+	footer := p.Style(footerStyle, tui.Truncate(help, p.Width))
 	if s.step == setupProtocol {
 		rows := listRows(p, title, setupProtocols, s.protocol, "", 0)
 		if height == 1 {
-			return layout{rows: rows[1:]}
+			return tui.Layout{Rows: rows[1:]}
 		}
 		if len(rows) < height && footer != "" {
 			rows = append(rows, footer)
 		}
-		return layout{rows: rows}
+		return tui.Layout{Rows: rows}
 	}
 	e := s.drafts[s.step]
 	if s.step == setupKey {
@@ -96,10 +97,10 @@ func (s *setupForm) layout(p *painter, hints func(string) string) layout {
 	chrome := min(4, height-1)
 	view := p.inputBox(e, field.placeholder, "", min(4, height-chrome), max(0, chrome-2))
 	if height >= 2 {
-		view = view.prepend([]string{p.style(bold, truncate(title, p.width))})
+		view = view.Prepend([]string{p.Style(tui.Bold, tui.Truncate(title, p.Width))})
 	}
-	if len(view.rows) < height && footer != "" {
-		view.rows = append(view.rows, footer)
+	if len(view.Rows) < height && footer != "" {
+		view.Rows = append(view.Rows, footer)
 	}
 	return view
 }
@@ -147,14 +148,14 @@ func (s *setupForm) accept() string {
 	return ""
 }
 
-func (a *app) handleSetup(input key) bool {
+func (a *app) handleSetup(input tui.Key) bool {
 	s := a.setup
 	input = a.bindKey(input)
-	switch input.code {
+	switch input.Code {
 	case "ctrl-c":
 		return true
 	case "escape", "backtab":
-		if input.code == "escape" || s.step == 0 {
+		if input.Code == "escape" || s.step == 0 {
 			a.setup = nil
 			a.openSetup()
 			a.picker.selected = 1
@@ -180,13 +181,13 @@ func (a *app) handleSetup(input key) bool {
 		a.setup = nil
 	default:
 		if s.step == setupProtocol {
-			switch input.code {
+			switch input.Code {
 			case "up", "left", "home":
 				s.protocol = 0
 			case "down", "right", "end":
 				s.protocol = 1
 			}
-		} else if input.code != "newline" && s.drafts[s.step].key(input) {
+		} else if input.Code != "newline" && s.drafts[s.step].key(input) {
 			s.validation = ""
 		}
 	}

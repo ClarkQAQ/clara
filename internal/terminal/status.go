@@ -3,8 +3,10 @@ package terminal
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
+	"clara/pkg/tui"
 	"clara/pkg/util/localtime"
 )
 
@@ -90,13 +93,13 @@ func (a *app) status() string {
 	meta := a.conv.Store.Meta()
 	fields := a.host.Config.TUI.StatusLine
 	if fields == nil {
-		fields = []string{"state", "model", "context", "directory", "git_branch"}
+		fields = []string{"state", "model", "context", "directory"}
 	}
 	effort := runtimeLabel(meta.RuntimeMode, a.conv.ModeEffort(a.mode))
 	if a.run != nil && meta.RuntimeMode == core.Persistent {
 		effort = ""
 	}
-	labels := map[string]string{"state": state, "model": modelWithProvider(meta, effort), "context": a.contextLabel(), "directory": filepath.Base(a.space.Root), "git_branch": a.branch}
+	labels := map[string]string{"state": state, "model": modelWithProvider(meta, effort), "context": a.contextLabel(), "directory": filepath.Base(a.space.Root)}
 	labels["session_cache_efficiency"] = cacheLabel("Session cache", meta.SessionCache)
 	round := "Last round cache"
 	if a.run != nil {
@@ -109,7 +112,7 @@ func (a *app) status() string {
 			items = append(items, label)
 		}
 	}
-	return singleLine(strings.Join(items, " · "))
+	return tui.SingleLine(strings.Join(items, " · "))
 }
 
 func (a *app) runStatus(plan *session.Plan) string {
@@ -127,11 +130,11 @@ func (a *app) runStatus(plan *session.Plan) string {
 	}
 	elapsed := elapsedCompact(duration)
 	for _, name := range labels {
-		if right := name + " · " + elapsed; widthOf(right) <= a.view.width {
+		if right := name + " · " + elapsed; tui.Width(right) <= a.view.Width {
 			return right
 		}
 	}
-	return truncate(elapsed, a.view.width)
+	return tui.Truncate(elapsed, a.view.Width)
 }
 
 func (a *app) rightStatus() string {
@@ -162,36 +165,36 @@ func (a *app) rightStatus() string {
 	if label != "" && a.run == nil && a.op == nil {
 		right += " (/plan continue)"
 	}
-	if widthOf(right)+24 > p.width {
+	if tui.Width(right)+24 > p.Width {
 		right = compact
 	}
-	if a.mode == prompt.Plan && widthOf(right) > p.width {
+	if a.mode == prompt.Plan && tui.Width(right) > p.Width {
 		switch {
-		case label != "" && widthOf("Plan · "+label) <= p.width:
+		case label != "" && tui.Width("Plan · "+label) <= p.Width:
 			right = "Plan · " + label
-		case label != "" && widthOf(label) <= p.width:
+		case label != "" && tui.Width(label) <= p.Width:
 			right = label
-		case widthOf("Plan mode") <= p.width:
+		case tui.Width("Plan mode") <= p.Width:
 			right = "Plan mode"
 		default:
 			right = "Plan"
 		}
 	}
-	return truncate(right, p.width)
+	return tui.Truncate(right, p.Width)
 }
 
 func (a *app) statusLine() string {
 	p := &a.view
 	right := a.rightStatus()
-	available := max(0, p.width-widthOf(right))
+	available := max(0, p.Width-tui.Width(right))
 	gap := 0
 	if right != "" && available > 0 {
 		gap = min(2, available)
 		available -= gap
 	}
-	left := truncate("  "+a.status(), available)
-	spaces := max(gap, p.width-widthOf(left)-widthOf(right))
-	return p.style(dim, left) + strings.Repeat(" ", spaces) + p.style(purple, right)
+	left := tui.Truncate("  "+a.status(), available)
+	spaces := max(gap, p.Width-tui.Width(left)-tui.Width(right))
+	return p.Style(tui.Dim, left) + strings.Repeat(" ", spaces) + p.Style(tui.Purple, right)
 }
 
 func planStatusLabel(plan *session.Plan) string {
@@ -259,6 +262,15 @@ func (a *app) showStatus() {
 		"Local time  " + localtime.DateTime(now), "Time zone  " + localtime.Zone(now),
 		"Provider  " + provider, "Clara Cloud  " + cloud,
 		"Model  " + meta.Model,
+	}
+	if a.host.Config.Theme != "" {
+		lines = append(lines, "Theme  "+a.host.Config.Theme)
+	}
+	for _, kind := range slices.Sorted(maps.Keys(a.host.Config.Resources)) {
+		paths := a.host.Config.Resources[kind]
+		for _, name := range slices.Sorted(maps.Keys(paths)) {
+			lines = append(lines, kind+"/"+name+"  "+paths[name])
+		}
 	}
 	if !available {
 		lines = append(lines, "Model unavailable · /model")

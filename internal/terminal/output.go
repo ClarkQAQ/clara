@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
 )
 
 func (a *app) chooseOutput() {
@@ -40,7 +41,7 @@ func (a *app) chooseOutput() {
 
 func outputLabel(t session.ToolActivity) string {
 	if t.Name == "codemode" {
-		return t.Status + " · Script · " + singleLine(t.Code())
+		return t.Status + " · Script · " + tui.SingleLine(t.Code())
 	}
 	return t.Status + " · " + t.Detail
 }
@@ -95,7 +96,7 @@ func (a *app) showOutput(t session.ToolActivity) {
 
 func (a *app) copyOutput(text string) {
 	// OSC 52 requests a clipboard write from the terminal, including over SSH.
-	_, err := fmt.Fprintf(a.view.output, "\x1b]52;c;%s\x07", base64.StdEncoding.EncodeToString([]byte(text)))
+	_, err := fmt.Fprintf(a.view.Output, "\x1b]52;c;%s\x07", base64.StdEncoding.EncodeToString([]byte(text)))
 	if err != nil {
 		a.notice(err)
 	}

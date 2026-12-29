@@ -1,8 +1,6 @@
 package terminal
 
 import (
-	session "clara/internal/store/code"
-	wire "clara/pkg/appwire"
 	"context"
 	"encoding/json"
 	"strconv"
@@ -10,8 +8,11 @@ import (
 	"testing"
 	"time"
 
+	session "clara/internal/store/code"
+	wire "clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/tui"
 	"github.com/rivo/uniseg"
 )
 
@@ -147,8 +148,8 @@ func (s *screenState) lines() []string {
 func TestStreamingFramesKeepExactlyOneComposerGap(t *testing.T) {
 	a := testApp(t)
 	screen := newScreen(70, 24)
-	a.view.output = screen
-	a.view.width, a.view.height = 70, 24
+	a.view.Output = screen
+	a.view.Width, a.view.Height = 70, 24
 	a.run = &core.Run{ID: "spacing"}
 	a.stopRun = func() {}
 	a.activity.start()
@@ -203,8 +204,8 @@ func TestLongStreamGapSurvivesResizeToolAndInterruption(t *testing.T) {
 	a.activity.quiet = true
 	for _, size := range [][2]int{{60, 24}, {22, 12}, {60, 24}, {10, 6}, {3, 2}} {
 		screen := newScreen(size[0], size[1])
-		a.view.output = screen
-		a.view.width, a.view.height = size[0], size[1]
+		a.view.Output = screen
+		a.view.Width, a.view.Height = size[0], size[1]
 		a.reflow = true
 		a.stream = strings.Repeat("Long streamed message.\n", 30) + "last"
 		if err := a.draw(); err != nil {
@@ -219,8 +220,8 @@ func TestLongStreamGapSurvivesResizeToolAndInterruption(t *testing.T) {
 		}
 	}
 	screen := newScreen(60, 24)
-	a.view.output = screen
-	a.view.width, a.view.height = 60, 24
+	a.view.Output = screen
+	a.view.Width, a.view.Height = 60, 24
 	a.reflow = true
 	tool := session.NewToolActivity(model.ToolCallContent{ToolCallID: "read", ToolName: "read", Input: `{"path":"file.txt"}`}, time.Now())
 	a.onToolActivity(tool)
@@ -244,15 +245,15 @@ func TestTransientViewsShareOneBottomBlankLine(t *testing.T) {
 	a := testApp(t)
 	screen := newScreen(100, 12)
 	screen.y = screen.height - 1
-	a.view.output = screen
-	a.view.width, a.view.height = screen.width, screen.height
+	a.view.Output = screen
+	a.view.Width, a.view.Height = screen.width, screen.height
 
 	assertBottom := func(lastText string) {
 		t.Helper()
 		if err := a.draw(); err != nil {
 			t.Fatal(err)
 		}
-		last := screen.y - a.view.cursorRow + a.view.rows - 1
+		last := screen.y - a.view.CursorRow() + a.view.FrameRows() - 1
 		lines := screen.lines()
 		if last < 1 || last >= len(lines) || lines[last] != "" || !strings.Contains(lines[last-1], lastText) {
 			t.Fatalf("expected one blank after %q:\n%s", lastText, strings.Join(lines, "\n"))
@@ -262,9 +263,9 @@ func TestTransientViewsShareOneBottomBlankLine(t *testing.T) {
 	a.question = newQuestionForm(wire.QuestionSet{Items: []wire.Question{
 		{Text: "Pick an option", Options: []wire.QuestionOption{{Label: "First"}}},
 	}})
-	a.handle(key{code: "tab"})
+	a.handle(tui.Key{Code: "tab"})
 	assertBottom("enter to submit answer")
-	a.handle(key{code: "escape"})
+	a.handle(tui.Key{Code: "escape"})
 	assertBottom("enter to submit answer")
 	a.question = nil
 	a.picker = &picker{kind: "model", title: "Select model", items: []choice{{label: "demo"}}}

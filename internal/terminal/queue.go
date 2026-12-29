@@ -13,7 +13,8 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	questiontool "clara/pkg/tool/question"
+	"clara/pkg/tui"
 )
 
 // Manual compaction replaces the session. Keep new inputs in the UI until
@@ -77,7 +78,7 @@ func (a *app) finishCompaction(err error) {
 func queueText(item core.QueuedInput) string {
 	text := session.Text(item.Message)
 	if meta := item.Message.Metadata; meta != nil && meta.QuestionID != "" {
-		return tool.ParseQuestionReplies(text).Display()
+		return questiontool.ParseReplies(text).Display()
 	}
 	if text == "" {
 		return "[attachment]"
@@ -102,9 +103,9 @@ func (a *app) queueRows() []string {
 				images++
 			}
 		}
-		label := truncate("  "+singleLine(queueLabel(item)), a.view.width)
+		label := tui.Truncate("  "+tui.SingleLine(queueLabel(item)), a.view.Width)
 		spans := a.view.promptSpans(label, images)
-		rows = append(rows, a.view.inlineRow(row{text: label, end: len(label)}, spans, dim))
+		rows = append(rows, a.view.HighlightRow(tui.Row{Text: label, End: len(label)}, spans, tui.Dim))
 	}
 	return rows
 }
@@ -169,7 +170,7 @@ func (a *app) restoreInput(item core.QueuedInput, version uint64) bool {
 		a.syncQuestions(true, false)
 		if form := a.questionForms[meta.QuestionID]; form != nil {
 			for i, question := range form.request.Items {
-				for _, reply := range tool.ParseQuestionReplies(session.Text(item.Message)) {
+				for _, reply := range questiontool.ParseReplies(session.Text(item.Message)) {
 					if question.ID == reply.QuestionItemID {
 						form.drafts[i].notes.replace(reply.Answer)
 						form.drafts[i].answered = true

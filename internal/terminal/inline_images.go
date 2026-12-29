@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
 )
 
 type imageSpan struct {
@@ -34,7 +35,7 @@ func (e *editor) insertPending(original string) {
 	}
 	start := e.at
 	e.insert(text)
-	if e.at-start == len(clean(text)) {
+	if e.at-start == len(tui.Clean(text)) {
 		e.images = append(e.images, imageSpan{start: start, end: e.at, pending: true, original: original})
 	}
 }
@@ -117,8 +118,8 @@ func (e *editor) appendDraft(other editor) {
 		e.images = append(e.images, span)
 	}
 	for _, span := range other.skills {
-		span.start += offset
-		span.end += offset
+		span.Start += offset
+		span.End += offset
 		e.skills = append(e.skills, span)
 	}
 	e.at = len(e.text)

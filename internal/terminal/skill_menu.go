@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"clara/internal/coding"
+	"clara/pkg/tui"
 )
 
 type skillMenu struct {
@@ -72,7 +73,7 @@ func (a *app) skillMatches() bool {
 		return false
 	}
 	for _, span := range a.editor.skills {
-		if start == span.start && a.editor.at <= span.end {
+		if start == span.Start && a.editor.at <= span.End {
 			m.active = false
 			return false
 		}
@@ -108,60 +109,60 @@ func (a *app) skillRows(available int) []string {
 	}
 	m, p := &a.skillMenu, &a.view
 	if m.error != "" {
-		return []string{p.style(dim, truncate("  Skills unavailable: "+singleLine(m.error), p.width))}
+		return []string{p.Style(tui.Dim, tui.Truncate("  Skills unavailable: "+tui.SingleLine(m.error), p.Width))}
 	}
 	if len(m.matches) == 0 {
-		return []string{p.style(dim, truncate("  No matching enabled skills", p.width))}
+		return []string{p.Style(tui.Dim, tui.Truncate("  No matching enabled skills", p.Width))}
 	}
 	limit := min(8, max(1, available-2))
 	start := min(max(0, m.selected-limit+1), max(0, len(m.matches)-limit))
 	nameWidth := 0
 	for _, skill := range m.matches {
-		nameWidth = max(nameWidth, widthOf(singleLine(skill.Name)))
+		nameWidth = max(nameWidth, tui.Width(tui.SingleLine(skill.Name)))
 	}
-	nameWidth = min(nameWidth, max(8, p.width/3))
+	nameWidth = min(nameWidth, max(8, p.Width/3))
 	var rows []string
 	for i := start; i < min(len(m.matches), start+limit); i++ {
 		skill := m.matches[i]
-		style := dim
+		style := tui.Dim
 		if i == m.selected {
-			style = accent + bold
+			style = tui.Accent + tui.Bold
 		}
-		left := "  " + truncate(singleLine(skill.Name), nameWidth)
-		left += strings.Repeat(" ", max(2, nameWidth+4-widthOf(left)))
+		left := "  " + tui.Truncate(tui.SingleLine(skill.Name), nameWidth)
+		left += strings.Repeat(" ", max(2, nameWidth+4-tui.Width(left)))
 		if i == m.selected {
-			rows = append(rows, p.style(style, truncate(left+"[Skill] "+singleLine(skill.Description), p.width)))
+			rows = append(rows, p.Style(style, tui.Truncate(left+"[Skill] "+tui.SingleLine(skill.Description), p.Width)))
 		} else {
-			left = truncate(left, p.width)
-			description := truncate("[Skill] "+singleLine(skill.Description), max(0, p.width-widthOf(left)))
-			rows = append(rows, left+p.style(dim, description))
+			left = tui.Truncate(left, p.Width)
+			description := tui.Truncate("[Skill] "+tui.SingleLine(skill.Description), max(0, p.Width-tui.Width(left)))
+			rows = append(rows, left+p.Style(tui.Dim, description))
 		}
 	}
 	if len(rows)+2 <= available {
-		rows = append(rows, "", p.style(dim, truncate(a.hints("  Press Enter to insert or Esc to close"), p.width)))
+		rows = append(rows, "", p.Style(tui.Dim, tui.Truncate(a.hints("  Press Enter to insert or Esc to close"), p.Width)))
 	}
 	return rows
 }
 
-func (a *app) handleSkillMenu(input key) bool {
+func (a *app) handleSkillMenu(input tui.Key) bool {
 	if !a.skillMatches() {
 		return false
 	}
 	m := &a.skillMenu
-	switch input.code {
+	switch input.Code {
 	case "escape":
 		m.hidden = true
 	case "up", "down":
 		if len(m.matches) > 0 {
 			delta := 1
-			if input.code == "up" {
+			if input.Code == "up" {
 				delta = -1
 			}
 			m.selected = (m.selected + delta + len(m.matches)) % len(m.matches)
 		}
 	case "enter", "tab":
 		if len(m.matches) == 0 {
-			return input.code == "tab"
+			return input.Code == "tab"
 		}
 		end := m.end
 		if end < len(a.editor.text) && a.editor.text[end] == ' ' {

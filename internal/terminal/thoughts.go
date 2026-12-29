@@ -5,6 +5,7 @@ import (
 	"time"
 
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
 	"github.com/rivo/uniseg"
 )
 
@@ -19,25 +20,25 @@ func (p *painter) hiddenThought(cell session.Cell) bool {
 }
 
 func (p *painter) thoughtRows(cell session.Cell) []string {
-	text := strings.TrimSpace(clean(cell.ThoughtText(p.home)))
+	text := strings.TrimSpace(tui.Clean(cell.ThoughtText(p.home)))
 	if text == "" {
 		return nil
 	}
 	indent := "  "
-	if p.width < 4 {
+	if p.Width < 4 {
 		indent = ""
 	}
-	width := max(1, p.width-len(indent))
+	width := max(1, p.Width-len(indent))
 	var rows []string
 	for line := range strings.SplitSeq(text, "\n") {
-		spans := []span{{text: line}}
+		spans := []tui.Span{{Text: line}}
 		if p.markdown == nil || *p.markdown {
-			spans = inlineSpans(line)
+			spans = tui.InlineSpans(line)
 		}
 		for i := range spans {
-			spans[i].style = dim + "\x1b[3m" + spans[i].style
+			spans[i].Style = tui.Dim + "\x1b[3m" + spans[i].Style
 		}
-		for _, row := range p.spanRows(spans, width) {
+		for _, row := range p.SpanRows(spans, width) {
 			if row != "" {
 				row = indent + row
 			}
@@ -49,24 +50,24 @@ func (p *painter) thoughtRows(cell session.Cell) []string {
 
 func (p *painter) thoughtPreview(text string, now time.Time, hint string) string {
 	text = strings.TrimSpace(text)
-	line := strings.TrimSpace(clean(text[strings.LastIndexByte(text, '\n')+1:]))
+	line := strings.TrimSpace(tui.Clean(text[strings.LastIndexByte(text, '\n')+1:]))
 	if p.markdown == nil || *p.markdown {
 		var plain strings.Builder
-		for _, part := range inlineSpans(line) {
-			plain.WriteString(part.text)
+		for _, part := range tui.InlineSpans(line) {
+			plain.WriteString(part.Text)
 		}
 		line = plain.String()
 	}
 	prefix := p.indicator(now) + " "
-	if p.width < 4 {
+	if p.Width < 4 {
 		prefix = ""
 	}
-	width := p.width - widthOf(prefix)
-	if widthOf(hint) > width/2 {
+	width := p.Width - tui.Width(prefix)
+	if tui.Width(hint) > width/2 {
 		hint = ""
 	}
-	width -= widthOf(hint)
-	if excess := widthOf(line) - width; excess > 0 {
+	width -= tui.Width(hint)
+	if excess := tui.Width(line) - width; excess > 0 {
 		// Follow the newest text without splitting a grapheme at the left edge.
 		it := uniseg.NewGraphemes(line)
 		for excess >= 0 && it.Next() {
@@ -75,5 +76,5 @@ func (p *painter) thoughtPreview(text string, now time.Time, hint string) string
 		_, end := it.Positions()
 		line = "…" + line[end:]
 	}
-	return p.style(dim, prefix) + p.style(dim+"\x1b[3m", line) + p.style(dim, hint)
+	return p.Style(tui.Dim, prefix) + p.Style(tui.Dim+"\x1b[3m", line) + p.Style(tui.Dim, hint)
 }

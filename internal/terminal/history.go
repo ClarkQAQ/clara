@@ -73,7 +73,7 @@ func (a *app) readMessage(results *picker, anchor *appwire.MessagePosition) {
 func (a *app) inspectContext() {
 	mode := a.mode
 	a.operation("Inspecting model context", func(ctx context.Context) operationResult {
-		snapshot, err := a.conv.InspectContext(ctx, mode, false)
+		snapshot, err := a.conv.InspectContext(ctx, mode)
 		if err != nil {
 			return operationResult{err: err}
 		}

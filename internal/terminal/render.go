@@ -1,40 +1,26 @@
 package terminal
 
 import (
-	"bytes"
 	"fmt"
-	"io"
 	"os"
-	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	session "clara/internal/store/code"
-	"github.com/rivo/uniseg"
+	"clara/pkg/tui"
 )
 
 type painter struct {
+	tui.Screen
 	outputsExpanded bool
-	outputKey       string
+	pager           *transcriptPager
+	visibleHistory  []string
 	home            string
-	visible         int
-	livePrefix      int
 	liveTools       map[string]liveToolRows
 	interruptHint   string
 	writeErr        error
 	stepIDs         map[string]string
 	folds           map[string]bool
-	output          io.Writer
-	buf             bytes.Buffer
-	width           int
-	height          int
-	rows            int
-	cursorRow       int
-	cursorHidden    bool
-	lastFrame       paintedFrame
-	color           bool
 	markdown        *bool
 	previewLines    *int
 	animate         *bool
@@ -48,23 +34,12 @@ type painter struct {
 	droppedCells    int
 }
 
-type paintedFrame struct {
-	rows          []string
-	cursor        cursorPosition
-	width, height int
-}
-
 type banner struct{ version, model, directory string }
 
 func (p *painter) clearScreen() {
-	p.buf.Reset()
-	p.buf.WriteString("\x1b[0m\x1b[r\x1b[H\x1b[2J\x1b[3J")
-	p.rows = 0
-	p.visible = 0
-	p.livePrefix = 0
+	p.Clear()
+	p.visibleHistory = nil
 	p.liveTools = nil
-	p.cursorRow = 0
-	p.lastFrame = paintedFrame{}
 }
 
 func (p *painter) rebuild() {
@@ -98,131 +73,45 @@ func (p *painter) remember(kind, text string) {
 	p.sourceBytes += len(text)
 }
 
-const (
-	reset        = "\x1b[0m"
-	dim          = "\x1b[2m"
-	bold         = "\x1b[1m"
-	accent       = "\x1b[36m"
-	purple       = "\x1b[95m"
-	red          = "\x1b[31m"
-	reverseVideo = "\x1b[7m"
-)
-
-func (p *painter) style(code, text string) string {
-	if !p.color || code == "" || text == "" {
-		return text
+// Only committed rows still above the live frame can be covered by the pager.
+func (p *painter) keepVisibleHistory(available int) {
+	if n := len(p.visibleHistory) - max(0, available); n > 0 {
+		clear(p.visibleHistory[:n])
+		p.visibleHistory = p.visibleHistory[n:]
 	}
-	return code + text + reset
-}
-
-func (p *painter) erase() {
-	p.lastFrame = paintedFrame{}
-	if p.rows == 0 {
-		return
-	}
-	p.buf.WriteByte('\r')
-	if p.cursorRow > 0 {
-		fmt.Fprintf(&p.buf, "\x1b[%dA", min(p.cursorRow, max(p.height-1, 0)))
-	}
-	// Erasing from the top-left sends the whole live frame to tmux scrollback.
-	p.buf.WriteString("\x1b[K")
-	if p.rows > 1 && p.height > 1 {
-		p.buf.WriteString("\x1b[B\x1b[J\x1b[A")
-	}
-	p.rows = 0
-	p.cursorRow = 0
 }
 
 func (p *painter) commit(lines ...string) {
-	p.erase()
-	p.visible = min(p.visible+len(lines), p.contentHeight())
+	p.Erase()
+	available := max(0, p.Height-1)
+	p.keepVisibleHistory(available - len(lines))
+	p.visibleHistory = append(p.visibleHistory, lines[max(0, len(lines)-available):]...)
 	for _, line := range lines {
-		p.buf.WriteString(line)
-		p.buf.WriteString("\r\n")
+		p.Buffer.WriteString(line)
+		p.Buffer.WriteString("\r\n")
 		// Stream long replays in batches. The size is a flush threshold, not a row or output limit.
-		if p.buf.Len() >= 64<<10 && p.output != nil {
+		if p.Buffer.Len() >= 64<<10 && p.Output != nil {
+			// Defer large background writes until the frozen page closes.
+			if p.pager != nil {
+				p.pager.replay = true
+				p.Buffer.Reset()
+				return
+			}
 			if p.writeErr != nil {
 				return
 			}
-			_, p.writeErr = p.buf.WriteTo(p.output)
+			_, p.writeErr = p.Buffer.WriteTo(p.Output)
 		}
 	}
 }
 
-func (p *painter) setCursorVisible(visible bool) {
-	if visible == !p.cursorHidden {
-		return
-	}
-	if visible {
-		p.buf.WriteString("\x1b[?25h")
-	} else {
-		p.buf.WriteString("\x1b[?25l")
-	}
-	p.cursorHidden = !visible
-}
-
-func (p *painter) contentHeight() int {
-	return max(1, p.height-1)
-}
-
-func (p *painter) frame(view layout) error {
+func (p *painter) frame(view tui.Layout) error {
 	if p.writeErr != nil {
 		return p.writeErr
 	}
-	view = view.slice(0, p.contentHeight())
-	if p.height > 1 {
-		minRows := 0
-		if view.cursor != nil {
-			minRows = view.cursor.row + 1
-		}
-		for len(view.rows) > minRows && view.rows[len(view.rows)-1] == "" {
-			view.rows = view.rows[:len(view.rows)-1]
-		}
-		view.rows = append(view.rows, "")
-	}
-	visible := view.cursor != nil && view.cursor.column >= 0 && view.cursor.column < p.width
-	cursor := cursorPosition{column: -1}
-	if visible {
-		cursor = *view.cursor
-	}
-	last := p.lastFrame
-	if p.buf.Len() == 0 && p.width == last.width && p.height == last.height && cursor == last.cursor && slices.Equal(view.rows, last.rows) {
-		return nil
-	}
-	p.erase()
-	for index, line := range view.rows {
-		if index > 0 {
-			p.buf.WriteString("\r\n")
-		}
-		p.buf.WriteString(line)
-		p.buf.WriteString("\x1b[K")
-	}
-	p.rows = len(view.rows)
-	p.visible = min(p.visible, max(0, p.height-p.rows))
-	p.cursorRow = max(0, p.rows-1)
-	if visible {
-		p.buf.WriteByte('\r')
-		if up := p.cursorRow - cursor.row; up > 0 {
-			fmt.Fprintf(&p.buf, "\x1b[%dA", up)
-		}
-		fmt.Fprintf(&p.buf, "\x1b[%dG", cursor.column+1)
-		p.cursorRow = cursor.row
-	}
-	p.setCursorVisible(visible)
-	if _, err := p.buf.WriteTo(p.output); err != nil {
-		return err
-	}
-	p.lastFrame = paintedFrame{rows: slices.Clone(view.rows), cursor: cursor, width: p.width, height: p.height}
-	return nil
-}
-
-func (p *painter) finish(restoreKeys string) error {
-	p.erase()
-	p.buf.WriteString(restoreKeys)
-	p.buf.WriteString("\x1b[0m\x1b[?2004l\x1b[?25h")
-	p.cursorHidden = false
-	_, err := p.buf.WriteTo(p.output)
-	return err
+	view = p.Fit(view)
+	p.keepVisibleHistory(p.Height - len(view.Rows))
+	return p.Paint(view)
 }
 
 func (p *painter) welcome(version, model, directory string) {
@@ -238,42 +127,42 @@ func (p *painter) paintWelcome(version, model, directory string) {
 			directory = "~"
 		}
 	}
-	if p.width < 30 {
-		p.commit(truncate("Clara Code "+version, p.width), "")
+	if p.Width < 30 {
+		p.commit(tui.Truncate("Clara Code "+version, p.Width), "")
 		return
 	}
-	directory = singleLine(directory)
+	directory = tui.SingleLine(directory)
 	const labelWidth = 13
 	const modelHint = "   /model to change"
-	width := min(p.width, max(48, 4+labelWidth+widthOf(directory), 4+labelWidth+len(modelHint)+widthOf(model)))
-	title := p.style(dim, ">_< ") + p.style(bold, "Clara Code ") + p.style(dim, "("+version+")")
+	width := min(p.Width, max(48, 4+labelWidth+tui.Width(directory), 4+labelWidth+len(modelHint)+tui.Width(model)))
+	title := p.Style(tui.Dim, ">_< ") + p.Style(tui.Bold, "Clara Code ") + p.Style(tui.Dim, "("+version+")")
 	var lines []string
-	lines = append(lines, p.style(dim, "╭"+strings.Repeat("─", width-2)+"╮"))
+	lines = append(lines, p.Style(tui.Dim, "╭"+strings.Repeat("─", width-2)+"╮"))
 	inside := func(value string, cells int) {
-		lines = append(lines, p.style(dim, "│")+" "+value+strings.Repeat(" ", max(0, width-4-cells))+" "+p.style(dim, "│"))
+		lines = append(lines, p.Style(tui.Dim, "│")+" "+value+strings.Repeat(" ", max(0, width-4-cells))+" "+p.Style(tui.Dim, "│"))
 	}
-	inside(title, widthOf(">_< Clara Code ("+version+")"))
+	inside(title, tui.Width(">_< Clara Code ("+version+")"))
 	inside("", 0)
 	label := func(name, value string) {
 		label := fmt.Sprintf("%-*s", labelWidth, name)
-		value = truncate(value, width-4-len(label))
-		inside(p.style(dim, label)+value, len(label)+widthOf(value))
+		value = tui.Truncate(value, width-4-len(label))
+		inside(p.Style(tui.Dim, label)+value, len(label)+tui.Width(value))
 	}
-	value := clean(model)
+	value := tui.Clean(model)
 	label("model:", value)
 	// The wide layout has room for the same model-switch hint as the reference.
-	if widthOf(value)+labelWidth+len(modelHint) <= width-4 {
+	if tui.Width(value)+labelWidth+len(modelHint) <= width-4 {
 		lines = lines[:len(lines)-1]
-		inside(p.style(dim, fmt.Sprintf("%-*s", labelWidth, "model:"))+value+"   "+p.style(accent, "/model")+p.style(dim, " to change"),
-			labelWidth+widthOf(value)+len(modelHint))
+		inside(p.Style(tui.Dim, fmt.Sprintf("%-*s", labelWidth, "model:"))+value+"   "+p.Style(tui.Accent, "/model")+p.Style(tui.Dim, " to change"),
+			labelWidth+tui.Width(value)+len(modelHint))
 	}
-	label("directory:", clean(directory))
-	lines = append(lines, p.style(dim, "╰"+strings.Repeat("─", width-2)+"╯"), "")
+	label("directory:", tui.Clean(directory))
+	lines = append(lines, p.Style(tui.Dim, "╰"+strings.Repeat("─", width-2)+"╯"), "")
 	p.commit(lines...)
 }
 
 func (p *painter) message(kind, text string) {
-	text = strings.TrimRight(clean(text), "\n")
+	text = strings.TrimRight(tui.Clean(text), "\n")
 	if text == "" {
 		return
 	}
@@ -282,7 +171,7 @@ func (p *painter) message(kind, text string) {
 }
 
 func (p *painter) messageRows(kind, text string, images ...session.Attachment) []string {
-	text = strings.TrimRight(clean(text), "\n")
+	text = strings.TrimRight(tui.Clean(text), "\n")
 	if text == "" {
 		return nil
 	}
@@ -292,7 +181,7 @@ func (p *painter) messageRows(kind, text string, images ...session.Attachment) [
 		kind = "error"
 		text = "Conversation interrupted - tell the model what to do differently."
 	}
-	width := max(1, p.width-2)
+	width := max(1, p.Width-2)
 	var body []string
 	switch kind {
 	case session.ProposedPlanKind:
@@ -300,52 +189,41 @@ func (p *painter) messageRows(kind, text string, images ...session.Attachment) [
 	case session.ContextCompactedKind, session.GoalUpdatedKind:
 		return p.transcriptNoteRows("· ", text)
 	case planCompletedKind:
-		return []string{p.style(accent, truncate("● "+text, p.width)), ""}
+		return []string{p.Style(tui.Accent, tui.Truncate("● "+text, p.Width)), ""}
 	case threadForkedKind:
 		return p.dividerRows("Forked from " + text)
 	case modelChangedKind:
 		return p.dividerRows(text)
 	case "user":
-		body = p.inlineRows(wrap(text, width), p.promptSpans(text, len(images)), width)
+		body = p.HighlightRows(tui.Wrap(text, width), p.promptSpans(text, len(images)), width)
 	case "assistant":
 		if p.markdown != nil && !*p.markdown {
-			for _, row := range wrap(text, width) {
-				body = append(body, row.text)
+			for _, row := range tui.Wrap(text, width) {
+				body = append(body, row.Text)
 			}
 		} else {
-			body = p.markdownRows(text, width)
-		}
-	case "diff":
-		for _, row := range wrap(text, width) {
-			style := ""
-			if strings.HasPrefix(row.text, "+") {
-				style = "\x1b[32m"
-			}
-			if strings.HasPrefix(row.text, "-") {
-				style = red
-			}
-			body = append(body, p.style(style, truncate(row.text, width)))
+			body = p.Markdown(text, width)
 		}
 	default:
-		for _, row := range wrap(text, width) {
-			body = append(body, truncate(row.text, width))
+		for _, row := range tui.Wrap(text, width) {
+			body = append(body, tui.Truncate(row.Text, width))
 		}
 	}
 	marker, style := markerFor(kind)
 	if !interrupted {
-		marker = p.style(style, marker)
+		marker = p.Style(style, marker)
 	}
 	for i := range body {
 		prefix := "  "
 		if i == 0 {
 			prefix = marker + " "
 		}
-		if p.width < 4 {
+		if p.Width < 4 {
 			prefix = ""
 		}
 		body[i] = prefix + body[i]
 		if interrupted {
-			body[i] = p.style(style, body[i])
+			body[i] = p.Style(style, body[i])
 		}
 	}
 	return append(body, "")
@@ -358,89 +236,26 @@ func (p *painter) paintMessage(kind, text string) {
 func markerFor(kind string) (string, string) {
 	switch kind {
 	case "user":
-		return "❯", bold
+		return "❯", tui.Bold
 	case "assistant":
-		return "●", dim
+		return "●", tui.Dim
 	case "activity":
-		return "↳", dim
+		return "↳", tui.Dim
 	case "error":
-		return "■", red
+		return "■", tui.Red
 	case "warning":
 		return "·", "\x1b[33m"
 	default:
-		return "·", accent
+		return "·", tui.Accent
 	}
-}
-
-func clean(text string) string {
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	text = strings.ReplaceAll(text, "\t", "    ")
-	return strings.Map(func(r rune) rune {
-		if r == '\n' || !unicode.IsControl(r) {
-			return r
-		}
-		return -1
-	}, text)
-}
-
-func singleLine(text string) string {
-	return strings.Join(strings.Fields(clean(text)), " ")
-}
-
-func widthOf(text string) int { return uniseg.StringWidth(text) }
-
-func truncate(text string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	if widthOf(text) <= width {
-		return text
-	}
-	if width == 1 {
-		return "…"
-	}
-	it := uniseg.NewGraphemes(text)
-	var result strings.Builder
-	for it.Next() && it.Width() <= width-1 {
-		result.WriteString(it.Str())
-		width -= it.Width()
-	}
-	return result.String() + "…"
-}
-
-type row struct {
-	text       string
-	start, end int
-}
-
-func wrap(text string, width int) []row {
-	width = max(1, width)
-	var rows []row
-	iterator := uniseg.NewGraphemes(text)
-	start, cells := 0, 0
-	for iterator.Next() {
-		from, to := iterator.Positions()
-		if iterator.Str() == "\n" {
-			rows = append(rows, row{text[start:from], start, from})
-			start, cells = to, 0
-			continue
-		}
-		if cells > 0 && cells+iterator.Width() > width {
-			rows = append(rows, row{text[start:from], start, from})
-			start, cells = from, 0
-		}
-		cells += iterator.Width()
-	}
-	return append(rows, row{text[start:], start, len(text)})
 }
 
 type editor struct {
-	images         []imageSpan
-	skills         []inlineSpan
-	text           string
-	at             int
-	verticalColumn int
-	verticalSet    bool
+	images []imageSpan
+	skills []tui.Range
+	text   string
+	at     int
+	motion tui.VerticalMotion
 }
 
 func (e *editor) replace(text string) {
@@ -451,8 +266,8 @@ func (e *editor) replace(text string) {
 }
 
 func (e *editor) insert(text string) {
-	e.verticalSet = false
-	text = clean(text)
+	e.motion.Reset()
+	text = tui.Clean(text)
 	for i := range e.images {
 		if e.images[i].start >= e.at {
 			e.images[i].start += len(text)
@@ -467,45 +282,25 @@ func (e *editor) insert(text string) {
 
 func (e *editor) boundary(at, direction int) int {
 	for _, span := range e.inlineSpans() {
-		if span.start < at && at < span.end {
+		if span.Start < at && at < span.End {
 			if direction < 0 {
-				return span.start
+				return span.Start
 			}
-			return span.end
+			return span.End
 		}
 	}
-	it := uniseg.NewGraphemes(e.text)
-	for it.Next() {
-		start, end := it.Positions()
-		if start < at && at < end {
-			if direction < 0 {
-				return start
-			}
-			return end
-		}
-	}
-	return at
+	return tui.GraphemeBoundary(e.text, at, direction)
 }
 
 func (e *editor) next(direction int) int {
-	iterator := uniseg.NewGraphemes(e.text)
-	for iterator.Next() {
-		start, end := iterator.Positions()
-		if direction < 0 && end >= e.at {
-			return e.boundary(start, -1)
-		}
-		if direction > 0 && end > e.at {
-			return e.boundary(end, 1)
-		}
-	}
-	return e.at
+	return e.boundary(tui.MoveGrapheme(e.text, e.at, direction), direction)
 }
 
 func (e *editor) delete(start, end int) {
-	e.verticalSet = false
+	e.motion.Reset()
 	for _, span := range e.inlineSpans() {
-		if start < span.end && end > span.start {
-			start, end = min(start, span.start), max(end, span.end)
+		if start < span.End && end > span.Start {
+			start, end = min(start, span.Start), max(end, span.End)
 		}
 	}
 	images := e.images[:0]
@@ -522,12 +317,12 @@ func (e *editor) delete(start, end int) {
 	e.images = images
 	skills := e.skills[:0]
 	for _, span := range e.skills {
-		if start < span.end && end > span.start {
+		if start < span.End && end > span.Start {
 			continue
 		}
-		if span.start >= end {
-			span.start -= end - start
-			span.end -= end - start
+		if span.Start >= end {
+			span.Start -= end - start
+			span.End -= end - start
 		}
 		skills = append(skills, span)
 	}
@@ -537,47 +332,14 @@ func (e *editor) delete(start, end int) {
 }
 
 func (e *editor) word(direction int) int {
-	at := e.at
-	space := func(r rune) bool { return unicode.IsSpace(r) }
-	if direction < 0 {
-		for at > 0 {
-			r, size := utf8.DecodeLastRuneInString(e.text[:at])
-			if !space(r) {
-				break
-			}
-			at -= size
-		}
-		for at > 0 {
-			r, size := utf8.DecodeLastRuneInString(e.text[:at])
-			if space(r) {
-				break
-			}
-			at -= size
-		}
-	} else {
-		for at < len(e.text) {
-			r, size := utf8.DecodeRuneInString(e.text[at:])
-			if space(r) {
-				break
-			}
-			at += size
-		}
-		for at < len(e.text) {
-			r, size := utf8.DecodeRuneInString(e.text[at:])
-			if !space(r) {
-				break
-			}
-			at += size
-		}
-	}
-	return e.boundary(at, direction)
+	return e.boundary(tui.MoveWord(e.text, e.at, direction), direction)
 }
 
-func (e *editor) key(input key) bool {
-	e.verticalSet = false
-	switch input.code {
+func (e *editor) key(input tui.Key) bool {
+	e.motion.Reset()
+	switch input.Code {
 	case "text", "paste":
-		e.insert(input.text)
+		e.insert(input.Text)
 	case "newline":
 		e.insert("\n")
 	case "left":
@@ -621,34 +383,8 @@ func (e *editor) key(input key) bool {
 }
 
 func (e *editor) vertical(direction, width int) {
-	rows := wrap(e.text, max(1, width))
-	if last := rows[len(rows)-1]; e.at == last.end && widthOf(last.text) >= width {
-		rows = append(rows, row{start: e.at, end: e.at})
-	}
-	current := 0
-	for i, line := range rows {
-		if line.start <= e.at {
-			current = i
-		}
-	}
-	if !e.verticalSet {
-		e.verticalColumn = widthOf(e.text[rows[current].start:e.at])
-		e.verticalSet = true
-	}
-	target := min(max(0, current+direction), len(rows)-1)
-	line := rows[target]
-	e.at = line.start
-	column := 0
-	it := uniseg.NewGraphemes(line.text)
-	for it.Next() {
-		if column+it.Width() > e.verticalColumn {
-			break
-		}
-		_, end := it.Positions()
-		e.at = line.start + end
-		column += it.Width()
-	}
-	e.at = e.boundary(e.at, direction)
+	at := e.motion.Move(e.text, e.at, direction, width)
+	e.at = e.boundary(at, direction)
 }
 
 func (p *painter) cellRows(cell session.Cell) []string {
@@ -690,7 +426,7 @@ func (p *painter) rememberCell(cell session.Cell) bool {
 		return false
 	}
 	if cell.Tool == nil {
-		p.remember(cell.Kind, strings.TrimRight(clean(transcriptCellText(cell)), "\n"))
+		p.remember(cell.Kind, strings.TrimRight(tui.Clean(transcriptCellText(cell)), "\n"))
 		return false
 	}
 	activity := *cell.Tool

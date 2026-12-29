@@ -11,7 +11,19 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tui"
 )
+
+func TestStatusListsConfigurationResources(t *testing.T) {
+	a := testApp(t)
+	a.host.Config.Theme = "ocean"
+	a.host.Config.Resources = map[string]map[string]string{"themes": {"ocean": "/work/.clara/themes/ocean.json"}}
+	a.showStatus()
+	text := a.view.history[len(a.view.history)-1].Text
+	if !strings.Contains(text, "Theme  ocean") || !strings.Contains(text, "themes/ocean  /work/.clara/themes/ocean.json") {
+		t.Fatal(text)
+	}
+}
 
 func TestExecutionTimersStayInFooter(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -30,22 +42,22 @@ func TestExecutionTimersStayInFooter(t *testing.T) {
 			}
 			a.run, a.runHasPlan = &core.Run{ID: "active"}, tc.tracked
 			a.activity.start()
-			a.view.width = 110
+			a.view.Width = 110
 			time.Sleep(65 * time.Second)
 			a.onRunEvent(runEvent{event: core.Event{Kind: "model.started"}})
-			rows := a.pane().rows
+			rows := a.pane().Rows
 			if !strings.Contains(rows[0], a.activity.header+" (esc to interrupt)") {
 				t.Fatalf("missing activity while waiting for the model: %q", rows)
 			}
 			line := rows[len(rows)-1]
-			if !strings.HasSuffix(line, tc.label+" · 1m 05s") || widthOf(line) != a.view.width ||
+			if !strings.HasSuffix(line, tc.label+" · 1m 05s") || tui.Width(line) != a.view.Width ||
 				strings.Count(strings.Join(rows, "\n"), tc.label) != 1 || strings.ContainsAny(strings.Join(rows, "\n"), "💡∞") {
 				t.Fatalf("execution footer: %q", rows)
 			}
 			for _, width := range []int{1, 7, 16, 23, 40} {
-				a.view.width = width
+				a.view.Width = width
 				line := a.statusLine()
-				if widthOf(line) != width || strings.Contains(line, "∞") || width >= 7 && !strings.HasSuffix(line, "1m 05s") {
+				if tui.Width(line) != width || strings.Contains(line, "∞") || width >= 7 && !strings.HasSuffix(line, "1m 05s") {
 					t.Fatalf("width %d: %q", width, line)
 				}
 			}
@@ -84,7 +96,7 @@ func TestConfiguredStatusFieldsAndCacheEfficiency(t *testing.T) {
 	if err := a.conv.ChangeModel(ctx, "demo", ""); err != nil {
 		t.Fatal(err)
 	}
-	run, err := a.conv.Start(ctx, prompt.Execute, "first", false)
+	run, err := a.conv.Start(ctx, prompt.Execute, "first")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +111,7 @@ func TestConfiguredStatusFieldsAndCacheEfficiency(t *testing.T) {
 	if err := a.conv.ChangeModel(ctx, "demo", ""); err != nil {
 		t.Fatal(err)
 	}
-	a.run, err = a.conv.Start(ctx, prompt.Execute, "second", false)
+	a.run, err = a.conv.Start(ctx, prompt.Execute, "second")
 	if err != nil {
 		t.Fatal(err)
 	}

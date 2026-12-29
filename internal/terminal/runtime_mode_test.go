@@ -7,6 +7,7 @@ import (
 	"clara/internal/setting"
 	"clara/pkg/appwire"
 	"clara/pkg/model"
+	"clara/pkg/tui"
 )
 
 func TestModelDividersMatchSavedTranscript(t *testing.T) {
@@ -59,7 +60,7 @@ func TestModelCommandSelectsSwarmAndRestoresProviderEffort(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.submit("/model set demo swarm")
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if !strings.Contains(a.status(), "demo Swarm") {
 		t.Fatal(a.status())
 	}
@@ -73,7 +74,7 @@ func TestModelCommandSelectsSwarmAndRestoresProviderEffort(t *testing.T) {
 	}
 	a.submit("/model persistent")
 	a.submit("/model set demo low")
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if meta := a.conv.Store.Meta(); meta.RuntimeMode != "" || meta.Effort != "low" || meta.PlanEffort != "low" {
 		t.Fatalf("ordinary effort did not replace Persistent: %+v", meta)
 	}

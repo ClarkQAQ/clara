@@ -7,18 +7,15 @@ import (
 	"unicode/utf8"
 
 	"clara/internal/coding"
+	"clara/pkg/tui"
 )
 
-type inlineSpan struct {
-	start, end int
-}
-
-func (e editor) inlineSpans() []inlineSpan {
+func (e editor) inlineSpans() []tui.Range {
 	spans := slices.Clone(e.skills)
 	for _, image := range e.images {
-		spans = append(spans, inlineSpan{start: image.start, end: image.end})
+		spans = append(spans, tui.Range{Start: image.start, End: image.end})
 	}
-	slices.SortFunc(spans, func(a, b inlineSpan) int { return a.start - b.start })
+	slices.SortFunc(spans, func(a, b tui.Range) int { return a.Start - b.Start })
 	return spans
 }
 
@@ -27,15 +24,15 @@ func (e *editor) insertSkill(name string) {
 	text := "$" + name
 	e.insert(text)
 	if e.at-start == len(text) {
-		e.skills = append(e.skills, inlineSpan{start: start, end: e.at})
+		e.skills = append(e.skills, tui.Range{Start: start, End: e.at})
 	}
 }
 
 func (e *editor) shiftSkills(from, delta int) {
 	for i := range e.skills {
-		if e.skills[i].start >= from {
-			e.skills[i].start += delta
-			e.skills[i].end += delta
+		if e.skills[i].Start >= from {
+			e.skills[i].Start += delta
+			e.skills[i].End += delta
 		}
 	}
 }
@@ -84,7 +81,7 @@ func (e *editor) restoreSkills(names []string) {
 			if skillNameRune(next) {
 				continue
 			}
-			e.skills = append(e.skills, inlineSpan{start: start, end: end})
+			e.skills = append(e.skills, tui.Range{Start: start, End: end})
 			at = end
 			break
 		}

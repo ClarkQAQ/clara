@@ -1,11 +1,11 @@
 package terminal
 
 import (
-	"context"
 	"fmt"
 	"time"
 
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
 )
 
 func (a *app) chooseSkill() {
@@ -16,50 +16,25 @@ func (a *app) chooseSkill() {
 	a.skillMenu = skillMenu{}
 }
 
-func (a *app) diffPage(section, offset int) {
-	var previous []int
-	if current := a.picker; current != nil && current.kind == "diff" && current.selected == section {
-		previous = append(previous, current.previousPages...)
-		if offset > current.pageOffset {
-			previous = append(previous, current.pageOffset)
-		} else if offset < current.pageOffset && len(previous) > 0 {
-			previous = previous[:len(previous)-1]
-		}
-	}
-	a.picker = nil
-	a.operation("Loading diff", func(ctx context.Context) operationResult {
-		kind := []string{"staged", "unstaged", "untracked"}[section]
-		text, more, err := a.space.DiffPage(ctx, kind, offset)
-		if err != nil {
-			return operationResult{err: err}
-		}
-		if text == "" {
-			text = "No " + kind + " changes."
-		}
-		return operationResult{picker: &picker{kind: "diff", title: "Git diff · " + kind, preview: text, selected: section, pageOffset: offset, previousPages: previous, more: more, nextOffset: offset + len(text)}}
-	})
-}
-
 func (a *app) previewRows() []string {
 	p, v := a.picker, &a.view
-	lines := []string{v.style(bold, truncate(p.title, v.width))}
+	lines := []string{v.Style(tui.Bold, tui.Truncate(p.title, v.Width))}
 	rows := v.messageRows(p.kind, p.preview)
-	height := max(1, v.contentHeight()-2)
+	height := max(1, v.ContentHeight()-2)
 	if p.followOutput {
 		p.scroll = len(rows)
 	}
 	p.scroll = min(max(0, p.scroll), max(0, len(rows)-height))
 	lines = append(lines, rows[p.scroll:min(len(rows), p.scroll+height)]...)
-	help := "↑/↓ Scroll  Tab Section  n/p Page  Esc Back"
+	help := "↑/↓ Scroll  Esc Back"
 	if p.kind == "output" {
 		help = "↑/↓ Scroll  y Copy  Esc Back"
 	} else if p.message != nil {
 		help = "↑/↓ Scroll  ←/→ Message  n/p Page  Esc Results"
-	} else if p.more {
-		help = "More changes · " + help
+
 	}
-	lines = append(lines, v.style(dim, truncate(a.hints(help), v.width)))
-	return lines[:min(len(lines), v.contentHeight())]
+	lines = append(lines, v.Style(tui.Dim, tui.Truncate(a.hints(help), v.Width)))
+	return lines[:min(len(lines), v.ContentHeight())]
 }
 
 func (a *app) rewindRows() []string {
@@ -80,7 +55,7 @@ func (a *app) rewindRows() []string {
 		}
 		turn, err := a.conv.Store.ReadTurn(i)
 		if err != nil {
-			lines = append(lines, v.style(dim, truncate("[Unavailable turn]", v.width)))
+			lines = append(lines, v.Style(tui.Dim, tui.Truncate("[Unavailable turn]", v.Width)))
 			continue
 		}
 		start := len(lines)
@@ -91,7 +66,7 @@ func (a *app) rewindRows() []string {
 		if i == selectedTurn {
 			selectedStart = start
 			for j := start; j < len(lines); j++ {
-				lines[j] = v.style(accent+bold, stripStyles(lines[j]))
+				lines[j] = v.Style(tui.Accent+tui.Bold, tui.StripStyles(lines[j]))
 			}
 		}
 		var cells []session.Cell
@@ -110,7 +85,7 @@ func (a *app) rewindRows() []string {
 			selectedEnd = len(lines)
 		}
 	}
-	height := max(1, v.contentHeight()-2)
+	height := max(1, v.ContentHeight()-2)
 	if p.followSelection {
 		p.scroll = max(0, selectedStart-min(2, height/4))
 		if selectedEnd-selectedStart < height {
@@ -119,10 +94,10 @@ func (a *app) rewindRows() []string {
 		p.followSelection = false
 	}
 	p.scroll = min(max(0, p.scroll), max(0, len(lines)-height))
-	result := []string{v.style(dim, truncate(fmt.Sprintf("Edit a previous message · %d/%d", p.selected+1, len(a.prompts)), v.width))}
+	result := []string{v.Style(tui.Dim, tui.Truncate(fmt.Sprintf("Edit a previous message · %d/%d", p.selected+1, len(a.prompts)), v.Width))}
 	result = append(result, lines[p.scroll:min(len(lines), p.scroll+height)]...)
-	result = append(result, v.style(dim, truncate(a.hints("←/→ Message  ↑/↓ Scroll  Ctrl+T Details  Enter Edit  Esc Cancel"), v.width)))
-	return result[:min(len(result), v.contentHeight())]
+	result = append(result, v.Style(tui.Dim, tui.Truncate(a.hints("←/→ Message  ↑/↓ Scroll  Ctrl+T Details  Enter Edit  Esc Cancel"), v.Width)))
+	return result[:min(len(result), v.ContentHeight())]
 }
 
 func (a *app) reloadRunDisplay(turn *session.Turn) {
@@ -173,19 +148,19 @@ func (a *app) reloadRunDisplay(turn *session.Turn) {
 	a.view.rebuild()
 }
 
-func (a *app) handleTranscriptPicker(input key) bool {
+func (a *app) handleTranscriptPicker(input tui.Key) bool {
 	p := a.picker
 	if p.kind == "output" {
-		switch input.code {
+		switch input.Code {
 		case "end":
 			p.followOutput = true
 		case "up", "page-up", "home":
 			p.followOutput = false
 		}
 	}
-	if input.code == "escape" || input.code == "ctrl-c" {
+	if input.Code == "escape" || input.Code == "ctrl-c" {
 		a.picker = nil
-		if (p.message != nil || p.kind == "output") && input.code == "escape" {
+		if (p.message != nil || p.kind == "output") && input.Code == "escape" {
 			a.picker = p.previous
 		}
 		if p.kind == "rewind" {
@@ -193,15 +168,15 @@ func (a *app) handleTranscriptPicker(input key) bool {
 		}
 		return false
 	}
-	switch input.code {
+	switch input.Code {
 	case "up":
 		p.scroll = max(0, p.scroll-1)
 	case "down":
 		p.scroll++
 	case "page-up":
-		p.scroll = max(0, p.scroll-max(1, a.view.contentHeight()-3))
+		p.scroll = max(0, p.scroll-max(1, a.view.ContentHeight()-3))
 	case "page-down":
-		p.scroll += max(1, a.view.contentHeight()-3)
+		p.scroll += max(1, a.view.ContentHeight()-3)
 	case "home":
 		p.scroll = 0
 	case "end":
@@ -209,13 +184,13 @@ func (a *app) handleTranscriptPicker(input key) bool {
 	case "left", "right":
 		if p.message != nil {
 			anchor := p.message.Next
-			if input.code == "left" {
+			if input.Code == "left" {
 				anchor = p.message.Previous
 			}
 			a.readMessage(p.previous, anchor)
 		} else if p.kind == "rewind" || p.kind == checklistPicker {
 			delta := 1
-			if input.code == "left" {
+			if input.Code == "left" {
 				delta = -1
 			}
 			if p.kind == checklistPicker {
@@ -231,32 +206,17 @@ func (a *app) handleTranscriptPicker(input key) bool {
 			p.detail = !p.detail
 			p.followSelection = true
 		}
-	case "tab", "backtab":
-		if p.kind == "diff" {
-			next := (p.selected + 1) % 3
-			if input.code == "backtab" {
-				next = (p.selected + 2) % 3
-			}
-			a.diffPage(next, 0)
-		}
 	case "text":
-		if p.kind == "output" && input.text == "y" {
+		if p.kind == "output" && input.Text == "y" {
 			a.copyOutput(p.preview)
 			break
 		}
 		if p.message != nil {
-			switch input.text {
+			switch input.Text {
 			case "n":
 				a.readMessage(p.previous, p.message.Continue)
 			case "p":
 				a.readMessage(p.previous, p.message.Earlier)
-			}
-		} else if p.kind == "diff" {
-			if input.text == "n" && p.more {
-				a.diffPage(p.selected, p.nextOffset)
-			}
-			if input.text == "p" && len(p.previousPages) > 0 {
-				a.diffPage(p.selected, p.previousPages[len(p.previousPages)-1])
 			}
 		}
 	case "enter":
@@ -271,8 +231,4 @@ func (a *app) handleTranscriptPicker(input key) bool {
 		}
 	}
 	return false
-}
-
-func stripStyles(text string) string {
-	return ansiStyle.ReplaceAllString(text, "")
 }

@@ -8,27 +8,28 @@ import (
 	"time"
 
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
 )
 
 var shellToken = regexp.MustCompile(`'[^']*'|"(?:\\.|[^"])*"|\$[a-zA-Z_][a-zA-Z0-9_]*|\$\{[^}]*\}|&&|\|\||[|;<>]|--?[a-zA-Z][a-zA-Z0-9_-]*`)
 
-func shellSpans(command string) []span {
-	var spans []span
+func shellSpans(command string) []tui.Span {
+	var spans []tui.Span
 	at := 0
 	for _, match := range shellToken.FindAllStringIndex(command, -1) {
-		spans = append(spans, span{text: command[at:match[0]]})
+		spans = append(spans, tui.Span{Text: command[at:match[0]]})
 		token := command[match[0]:match[1]]
-		color := accent
+		color := tui.Accent
 		if strings.HasPrefix(token, "'") || strings.HasPrefix(token, "\"") {
 			color = "\x1b[32m"
 		}
 		if strings.HasPrefix(token, "-") {
 			color = "\x1b[33m"
 		}
-		spans = append(spans, span{text: token, style: color})
+		spans = append(spans, tui.Span{Text: token, Style: color})
 		at = match[1]
 	}
-	return append(spans, span{text: command[at:]})
+	return append(spans, tui.Span{Text: command[at:]})
 }
 
 func indicator(now time.Time) string {
@@ -42,35 +43,33 @@ var toolPresentations = map[string]struct {
 	title    string
 	argument string
 }{
-	"codemode":          {title: scriptTitle},
-	"stat":              {title: "Stat", argument: "path"},
-	"fs_instructions":   {title: "Instructions", argument: "path"},
-	"review_changes":    {title: "ReviewChanges", argument: "kind"},
-	"get_plan":          {title: "Plan"},
-	"update_plan":       {title: "UpdatePlan"},
-	"get_goal":          {title: "Goal"},
-	"update_goal":       {title: "UpdateGoal", argument: "status"},
-	"spawn_agent":       {title: "SpawnAgent", argument: "task_name"},
-	"subagent_task":     {title: "SubagentTask", argument: "task_name"},
-	"list_agents":       {title: "ListAgents"},
-	"send_message":      {title: "SendMessage", argument: "target"},
-	"followup_task":     {title: "FollowupTask", argument: "target"},
-	"wait_agent":        {title: "WaitAgent", argument: "target"},
-	"interrupt_agent":   {title: "InterruptAgent", argument: "target"},
-	"close_agent":       {title: "CloseAgent", argument: "target"},
-	"list_acp_sessions": {title: "ListACPSessions", argument: "role"},
+	"codemode":                   {title: scriptTitle},
+	"clara__context__list":       {title: "ContextList", argument: "query"},
+	"clara__context__compress":   {title: "ContextCompress"},
+	"clara__context__fold":       {title: "ContextFold"},
+	"clara__session__list":       {title: "SessionList", argument: "query"},
+	"clara__model__list":         {title: "ModelList"},
+	"clara__web__search":         {title: "WebSearch", argument: "query"},
+	"clara__web__fetch":          {title: "WebFetch", argument: "url"},
+	"clara__library__stat":       {title: "LibraryStat", argument: "path"},
+	"clara__plan__get":           {title: "PlanGet"},
+	"clara__plan__update":        {title: "PlanUpdate"},
+	"clara__subagent__spawn":     {title: "SubagentSpawn", argument: "name"},
+	"clara__subagent__list":      {title: "SubagentList", argument: "role"},
+	"clara__subagent__send":      {title: "SubagentSend", argument: "to"},
+	"clara__subagent__answer":    {title: "SubagentAnswer", argument: "name"},
+	"clara__subagent__config":    {title: "SubagentConfig", argument: "name"},
+	"clara__subagent__configure": {title: "SubagentConfigure", argument: "name"},
+	"clara__subagent__wait":      {title: "SubagentWait", argument: "target"},
+	"clara__subagent__stop":      {title: "SubagentStop", argument: "name"},
+	"clara__subagent__close":     {title: "SubagentClose", argument: "target"},
 }
 
 func toolTitle(activity session.ToolActivity) string {
 	if presentation, ok := toolPresentations[activity.Name]; ok {
 		return presentation.title
 	}
-	switch activity.Name {
-	case "read_skill", "read_skill_resource":
-		return "Skill"
-	default:
-		return cmp.Or(activity.Title, activity.Name)
-	}
+	return cmp.Or(activity.Title, activity.Name)
 }
 
 func toolArgument(arguments, key string) string {
@@ -85,32 +84,14 @@ func toolArgument(arguments, key string) string {
 	if json.Unmarshal(args[key], &value) != nil {
 		return ""
 	}
-	return singleLine(value)
+	return tui.SingleLine(value)
 }
 
 func toolDetail(activity session.ToolActivity) string {
 	if presentation, ok := toolPresentations[activity.Name]; ok {
 		return toolArgument(activity.Arguments, presentation.argument)
 	}
-	switch activity.Name {
-	case "read_skill", "read_skill_resource":
-		var args struct {
-			Name string `json:"name"`
-			Path string `json:"path"`
-		}
-		if json.Unmarshal([]byte(activity.Arguments), &args) != nil {
-			return ""
-		}
-		name := singleLine(args.Name)
-		if name != "" && activity.Name == "read_skill_resource" {
-			if path := singleLine(args.Path); path != "" {
-				return name + "/" + path
-			}
-		}
-		return name
-	default:
-		return activity.Detail
-	}
+	return activity.Detail
 }
 
 func (a *app) onToolActivity(activity session.ToolActivity) {

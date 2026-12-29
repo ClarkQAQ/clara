@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
+	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-
-	session "clara/internal/store/code"
+	"clara/pkg/tui"
 )
 
 func TestToolGroupUpdatesInPlaceAndCommitsOnce(t *testing.T) {
@@ -39,7 +39,7 @@ func TestToolGroupUpdatesInPlaceAndCommitsOnce(t *testing.T) {
 		t.Fatalf("tool group %+v history %+v", a.toolGroup, a.view.history)
 	}
 	rows := strings.Join(a.view.cellRows(a.view.history[0]), "\n")
-	if !strings.Contains(stripStyles(rows), "Shell(printf first) · exit 3") || !strings.Contains(rows, "└ command output") {
+	if !strings.Contains(tui.StripStyles(rows), "Shell(printf first) · exit 3") || !strings.Contains(rows, "└ command output") {
 		t.Fatalf("tool layout %q", rows)
 	}
 	// A later update of a retained command changes that cell instead of adding a result message.
@@ -49,9 +49,9 @@ func TestToolGroupUpdatesInPlaceAndCommitsOnce(t *testing.T) {
 		t.Fatal("tool update duplicated its source cell")
 	}
 	for _, width := range []int{100, 32, 12, 2} {
-		a.view.width = width
+		a.view.Width = width
 		for _, row := range a.view.toolRows(first, time.Now()) {
-			if widthOf(stripStyles(row)) > width {
+			if tui.Width(tui.StripStyles(row)) > width {
 				t.Fatalf("tool row exceeds width %d: %q", width, row)
 			}
 		}
@@ -61,7 +61,7 @@ func TestToolGroupUpdatesInPlaceAndCommitsOnce(t *testing.T) {
 func TestLiveToolSharesInterruptHint(t *testing.T) {
 	a := testApp(t)
 	a.run = &core.Run{ID: "run"}
-	a.view.color = true
+	a.view.Color = true
 	a.host.Config.TUI.Keymap = map[string]map[string]string{"composer": {"cancel": "ctrl-x"}}
 	start := time.Now().Add(-time.Second)
 	first := session.NewToolActivity(model.ToolCallContent{ToolCallID: "read", ToolName: "read", Input: `{"path":"file.go"}`}, start)
@@ -69,7 +69,7 @@ func TestLiveToolSharesInterruptHint(t *testing.T) {
 	last.Output = "live output"
 	a.onToolActivity(first)
 	a.onToolActivity(last)
-	screen := func() string { return stripStyles(strings.Join(a.pane().rows, "\n")) }
+	screen := func() string { return tui.StripStyles(strings.Join(a.pane().Rows, "\n")) }
 	for _, expanded := range []bool{false, true} {
 		a.view.outputsExpanded = expanded
 		live := screen()
@@ -90,7 +90,7 @@ func TestLiveToolSharesInterruptHint(t *testing.T) {
 	}
 	first.Status = "succeeded"
 	a.onToolActivity(first)
-	if history := stripStyles(a.view.buf.String()); strings.Contains(history, "to interrupt") || !strings.Contains(history, "Shell(") {
+	if history := tui.StripStyles(a.view.Buffer.String()); strings.Contains(history, "to interrupt") || !strings.Contains(history, "Shell(") {
 		t.Fatalf("unexpected committed activity:\n%s", history)
 	}
 }
@@ -101,87 +101,18 @@ func TestLiveToolHintWithinWidth(t *testing.T) {
 		command := strings.Repeat("echo 检查 && ", 25)
 		group := []session.ToolActivity{{Name: name, Status: "running", CallID: name, Started: now.Add(-time.Second), Detail: command, Arguments: command}}
 		for _, width := range []int{1, 4, 16, 26, 48, 80} {
-			p := painter{width: width, color: true}
+			p := painter{Screen: tui.Screen{Width: width, Color: true}}
 			rows, active := p.toolGroupRows(group, now, " (esc to interrupt)")
-			live := stripStyles(strings.Join(rows, "\n"))
+			live := tui.StripStyles(strings.Join(rows, "\n"))
 			if !active || width >= 48 && strings.Count(live, "1.0s (esc to interrupt)") != 1 {
 				t.Fatalf("%s, width %d: %q", name, width, live)
 			}
 			for _, row := range rows {
-				if widthOf(stripStyles(row)) > width {
+				if tui.Width(tui.StripStyles(row)) > width {
 					t.Fatalf("%s, width %d: overflowed %q", name, width, row)
 				}
 			}
 		}
-	}
-}
-
-func TestSkillToolActivity(t *testing.T) {
-	a := testApp(t)
-	a.run = &core.Run{ID: "run"}
-	now := time.Now()
-	activity := session.NewToolActivity(model.ToolCallContent{
-		ToolCallID: "skill",
-		ToolName:   "read_skill",
-		Input:      `{"name":"git-commit"}`,
-	}, now)
-	a.onToolActivity(activity)
-	rows := stripStyles(strings.Join(a.view.toolRows(a.toolGroup[0], now), "\n"))
-	if !strings.Contains(rows, "Skill(git-commit)") {
-		t.Fatalf("running tool rows %q", rows)
-	}
-	summary := stripStyles(strings.Join(a.pane().rows, "\n"))
-	if !strings.Contains(summary, "Skill(git-commit)") || strings.Contains(summary, "Running Skill") || strings.Count(summary, "(esc to interrupt)") != 1 {
-		t.Fatalf("running tool summary %q", summary)
-	}
-	activity.Status = "succeeded"
-	activity.Output = "Skill instructions"
-	a.onToolActivity(activity)
-	rows = stripStyles(strings.Join(a.view.cellRows(a.view.history[0]), "\n"))
-	if !strings.Contains(rows, "Skill(git-commit)") || !strings.Contains(rows, "└ Skill instructions") {
-		t.Fatalf("completed tool rows %q", rows)
-	}
-
-	var restored session.Cell
-	if err := json.Unmarshal([]byte(`{
-		"Kind":"tool",
-		"Tool":{
-			"name":"read_skill_resource",
-			"title":"read_skill_resource",
-			"detail":"git-commit references/style.md",
-			"arguments":"{\"name\":\"git-commit\",\"path\":\"references/style.md\"}",
-			"status":"failed",
-			"error":"resource missing"
-		}
-	}`), &restored); err != nil {
-		t.Fatal(err)
-	}
-	rows = stripStyles(strings.Join(a.view.cellRows(restored), "\n"))
-	if !strings.Contains(rows, "Skill(git-commit/references/style.md) · failed") || !strings.Contains(rows, "└ resource missing") {
-		t.Fatalf("restored tool rows %q", rows)
-	}
-}
-
-func TestSkillToolActivityArgumentFallbacks(t *testing.T) {
-	a := testApp(t)
-	now := time.Now()
-	for _, test := range []struct {
-		name, tool, input, want string
-	}{
-		{"missing name", "read_skill", `{}`, "Skill"},
-		{"missing resource name", "read_skill_resource", `{"path":"style.md"}`, "Skill"},
-		{"missing resource path", "read_skill_resource", `{"name":"git-commit"}`, "Skill(git-commit)"},
-		{"no arguments", "read_skill", "", "Skill"},
-		{"malformed arguments", "read_skill_resource", `{"name":"git-commit"`, "Skill"},
-		{"invalid argument type", "read_skill_resource", `{"name":"git-commit","path":2}`, "Skill"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			activity := session.NewToolActivity(model.ToolCallContent{ToolName: test.tool, Input: test.input}, now)
-			_, heading, _ := strings.Cut(stripStyles(a.view.toolRows(activity, now)[0]), " ")
-			if heading != test.want {
-				t.Fatalf("tool heading %q, want %q", heading, test.want)
-			}
-		})
 	}
 }
 
@@ -192,36 +123,41 @@ func TestStandardToolActivityLabels(t *testing.T) {
 	for _, test := range []struct {
 		tool, input, title, detail string
 	}{
-		{"stat", `{"path":"src/main.go"}`, "Stat", "src/main.go"},
-		{"fs_instructions", `{"path":"src"}`, "Instructions", "src"},
-		{"review_changes", `{"kind":"staged","offset":20}`, "ReviewChanges", "staged"},
-		{"get_plan", `{}`, "Plan", ""},
-		{"update_plan", `{"plan":[{"step":"Write code","status":"pending"}]}`, "UpdatePlan", ""},
-		{"get_goal", `{}`, "Goal", ""},
-		{"update_goal", `{"status":"completed","summary":"Verified the changes"}`, "UpdateGoal", "completed"},
-		{"spawn_agent", `{"task_name":"repo_survey","message":"Inspect the repo"}`, "SpawnAgent", "repo_survey"},
-		{"subagent_task", `{"task_name":"repo_survey"}`, "SubagentTask", "repo_survey"},
-		{"list_agents", `{}`, "ListAgents", ""},
-		{"send_message", `{"target":"task_1","message":"Inspect the repo"}`, "SendMessage", "task_1"},
-		{"followup_task", `{"target":"task_1"}`, "FollowupTask", "task_1"},
-		{"wait_agent", `{"target":"task_1","timeout_ms":1000}`, "WaitAgent", "task_1"},
-		{"interrupt_agent", `{"target":"task_1"}`, "InterruptAgent", "task_1"},
-		{"close_agent", `{"target":"task_1"}`, "CloseAgent", "task_1"},
-		{"list_acp_sessions", `{"role":"external","cursor":"page-2"}`, "ListACPSessions", "external"},
-		{"stat", `{}`, "Stat", ""},
-		{"wait_agent", `{"target":42}`, "WaitAgent", ""},
-		{"spawn_agent", `{"task_name":"repo_survey"`, "SpawnAgent", ""},
+		{"read", `{"ref":"output-23"}`, "Read", "output-23"},
+		{"clara__context__list", `{"query":"rotation"}`, "ContextList", "rotation"},
+		{"clara__context__compress", `{}`, "ContextCompress", ""},
+		{"clara__context__fold", `{}`, "ContextFold", ""},
+		{"clara__session__list", `{"query":"draft"}`, "SessionList", "draft"},
+		{"clara__model__list", `{}`, "ModelList", ""},
+		{"clara__web__search", `{"query":"go"}`, "WebSearch", "go"},
+		{"clara__web__fetch", `{"url":"https://go.dev"}`, "WebFetch", "https://go.dev"},
+		{"clara__library__stat", `{"path":"src/main.go"}`, "LibraryStat", "src/main.go"},
+		{"clara__plan__get", `{}`, "PlanGet", ""},
+		{"clara__plan__update", `{"plan":[{"step":"Write code","status":"pending"}]}`, "PlanUpdate", ""},
+		{"clara__subagent__spawn", `{"name":"repo_survey","task":"Inspect the repo"}`, "SubagentSpawn", "repo_survey"},
+		{"clara__subagent__list", `{}`, "SubagentList", ""},
+		{"clara__subagent__send", `{"to":"task_1","message":"Inspect the repo"}`, "SubagentSend", "task_1"},
+		{"clara__subagent__answer", `{"name":"task_1"}`, "SubagentAnswer", "task_1"},
+		{"clara__subagent__config", `{"name":"task_1"}`, "SubagentConfig", "task_1"},
+		{"clara__subagent__configure", `{"name":"task_1","reasoning":"high"}`, "SubagentConfigure", "task_1"},
+		{"clara__subagent__wait", `{"target":"task_1","timeout_ms":1000}`, "SubagentWait", "task_1"},
+		{"clara__subagent__stop", `{"name":"task_1"}`, "SubagentStop", "task_1"},
+		{"clara__subagent__close", `{"target":"task_1"}`, "SubagentClose", "task_1"},
+		{"clara__subagent__list", `{"role":"external","cursor":"page-2"}`, "SubagentList", "external"},
+		{"clara__library__stat", `{}`, "LibraryStat", ""},
+		{"clara__subagent__wait", `{"target":42}`, "SubagentWait", ""},
+		{"clara__subagent__spawn", `{"name":"repo_survey"`, "SubagentSpawn", ""},
 	} {
 		t.Run(test.tool, func(t *testing.T) {
 			activity := session.NewToolActivity(model.ToolCallContent{ToolName: test.tool, Input: test.input}, now)
 			a.toolGroup = []session.ToolActivity{activity}
-			summary := stripStyles(strings.Join(a.pane().rows, "\n"))
+			summary := tui.StripStyles(strings.Join(a.pane().Rows, "\n"))
 			if !strings.Contains(summary, test.title+"(") || strings.Contains(summary, "Running "+test.title) || strings.Count(summary, "(esc to interrupt)") != 1 {
 				t.Fatalf("running tool summary %q", summary)
 			}
 			activity.Status = "succeeded"
 			rows := a.view.cellRows(session.Cell{Kind: "tool", Tool: &activity})
-			_, heading, _ := strings.Cut(stripStyles(rows[0]), " ")
+			_, heading, _ := strings.Cut(tui.StripStyles(rows[0]), " ")
 			want := test.title + "(" + test.detail + ")"
 			if heading != want {
 				t.Fatalf("tool heading %q, want %q", heading, want)
@@ -237,7 +173,7 @@ func TestActivityHintRetryAndPublicSummary(t *testing.T) {
 	a.activity.start()
 	a.activity.header = "Proofing"
 	rows := strings.Join(a.activityRows(now), "\n")
-	if !strings.Contains(stripStyles(rows), "Proofing (esc to interrupt)") {
+	if !strings.Contains(tui.StripStyles(rows), "Proofing (esc to interrupt)") {
 		t.Fatalf("activity row %q", rows)
 	}
 	retry := session.RetryStatus{Attempt: 2, Limit: 3, DelayMS: 3000, Kind: "server", Message: "HTTP 503"}
@@ -250,13 +186,13 @@ func TestActivityHintRetryAndPublicSummary(t *testing.T) {
 	summary := model.StreamPart{ID: "reasoning", ProviderMetadata: model.ProviderMetadata{ReasoningSummary: []string{"**Inspecting the workspace**\nCheck the project layout."}}}
 	body, _ = json.Marshal(summary)
 	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_delta", Data: body}})
-	rows = strings.Join(a.pane().rows, "\n")
+	rows = strings.Join(a.pane().Rows, "\n")
 	if a.activity.retry != nil || strings.Count(rows, "Check the project layout.") != 1 || strings.Contains(rows, "Inspecting the workspace") {
 		t.Fatalf("summary did not restore activity: %q", rows)
 	}
 	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_end", Data: body}})
 	a.onRunEvent(runEvent{event: core.Event{Kind: "reasoning_end", Data: body}})
-	if rows = strings.Join(a.pane().rows, "\n"); strings.Contains(rows, "Check the project layout.") {
+	if rows = strings.Join(a.pane().Rows, "\n"); strings.Contains(rows, "Check the project layout.") {
 		t.Fatalf("summary remained after the stream ended: %q", rows)
 	}
 	if elapsedCompact(2*time.Hour+3*time.Minute+4*time.Second) != "2h 03m 04s" {
@@ -264,7 +200,7 @@ func TestActivityHintRetryAndPublicSummary(t *testing.T) {
 	}
 	a.host.Config.TUI.ShowTooltips = new(false)
 	a.activity.header = "Proofing"
-	if got := stripStyles(a.activityRows(now.Add(65 * time.Second))[0]); !strings.HasSuffix(got, " Proofing") {
+	if got := tui.StripStyles(a.activityRows(now.Add(65 * time.Second))[0]); !strings.HasSuffix(got, " Proofing") {
 		t.Fatalf("activity with hints disabled: %q", got)
 	}
 	a.run = nil
@@ -330,7 +266,7 @@ func TestStreamResetRebuildsOnlyTheCurrentAttempt(t *testing.T) {
 			a.mode = mode
 			a.run = &core.Run{ID: "run"}
 			var screen bytes.Buffer
-			a.view.output = &screen
+			a.view.Output = &screen
 			emit := func(kind string, data any) {
 				body, err := json.Marshal(data)
 				if err != nil {

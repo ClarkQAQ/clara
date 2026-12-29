@@ -7,7 +7,9 @@ import (
 
 	session "clara/internal/store/code"
 	"clara/pkg/appwire"
-	"clara/pkg/tool"
+	"clara/pkg/tool/run"
+	"clara/pkg/tool/subagent"
+	"clara/pkg/tui"
 )
 
 const (
@@ -59,14 +61,14 @@ func compactionCell() session.Cell {
 
 func activityLabel(kind, text string) string {
 	if kind == "runtime" {
-		var state tool.RuntimeState
+		var state run.State
 		if json.Unmarshal([]byte(text), &state) == nil {
 			return persistentLabel + " · " + strings.ReplaceAll(state.Phase, "_", " ")
 		}
 	} else {
-		var e tool.TaskEvent
+		var e subagent.Event
 		if json.Unmarshal([]byte(text), &e) == nil && e.Kind != "result" {
-			return singleLine(strings.TrimSpace(e.Name + " · " + e.Kind + " " + e.Tool))
+			return tui.SingleLine(strings.TrimSpace(e.Name + " · " + e.Kind + " " + e.Tool))
 		}
 	}
 	return ""
@@ -112,10 +114,10 @@ func modelChangeCells(previous, current appwire.Selection) []session.Cell {
 }
 
 func transcriptBoundaries(meta session.Meta, compactions []session.CompactionMarker, goals []session.GoalMarker, changes []appwire.ModelChange) func(int) []session.Cell {
-	forkAt, source := 0, singleLine(meta.Parent)
+	forkAt, source := 0, tui.SingleLine(meta.Parent)
 	if source != "" && meta.ForkPoint != nil {
 		forkAt = meta.ForkPoint.AfterTurn
-		if title := singleLine(meta.ForkPoint.Title); title != "" {
+		if title := tui.SingleLine(meta.ForkPoint.Title); title != "" {
 			source = title
 		}
 	}
@@ -144,26 +146,26 @@ func transcriptBoundaries(meta session.Meta, compactions []session.CompactionMar
 }
 
 func (p *painter) transcriptNoteRows(prefix, text string) []string {
-	margin := widthOf(prefix)
-	if p.width <= margin {
+	margin := tui.Width(prefix)
+	if p.Width <= margin {
 		prefix, margin = "", 0
 	}
 	var rows []string
-	for i, line := range wrap(text, p.width-margin) {
+	for i, line := range tui.Wrap(text, p.Width-margin) {
 		if i > 0 {
 			prefix = strings.Repeat(" ", margin)
 		}
-		rows = append(rows, p.style(dim, prefix+truncate(line.text, max(1, p.width-margin))))
+		rows = append(rows, p.Style(tui.Dim, prefix+tui.Truncate(line.Text, max(1, p.Width-margin))))
 	}
 	return append(rows, "")
 }
 
 func (p *painter) dividerRows(text string) []string {
-	text = singleLine(text)
-	if widthOf(text)+6 > p.width {
+	text = tui.SingleLine(text)
+	if tui.Width(text)+6 > p.Width {
 		return p.transcriptNoteRows("", text)
 	}
-	rule := p.width - widthOf(text) - 2
+	rule := p.Width - tui.Width(text) - 2
 	line := strings.Repeat("─", rule/2) + " " + text + " " + strings.Repeat("─", rule-rule/2)
-	return []string{p.style(dim, line), ""}
+	return []string{p.Style(tui.Dim, line), ""}
 }

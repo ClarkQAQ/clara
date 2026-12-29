@@ -1,4 +1,4 @@
-package terminal
+package tui
 
 import (
 	"regexp"
@@ -7,36 +7,36 @@ import (
 	"github.com/rivo/uniseg"
 )
 
-type span struct{ text, style string }
+type Span struct{ Text, Style string }
 
 var ansiStyle = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 var listMarker = regexp.MustCompile(`^( *)([-+*]|[0-9]+[.)]) `)
 
 var inlineMarkdown = regexp.MustCompile("(`[^`\n]+`|\\*\\*[^*\n]+\\*\\*|\\*[^*\n]+\\*|\\[[^]\\n]+\\]\\([^ )\\n]+\\))")
 
-func inlineSpans(text string) []span {
-	var spans []span
+func InlineSpans(text string) []Span {
+	var spans []Span
 	at := 0
 	for _, match := range inlineMarkdown.FindAllStringIndex(text, -1) {
-		spans = append(spans, span{text[at:match[0]], ""})
+		spans = append(spans, Span{Text: text[at:match[0]]})
 		part := text[match[0]:match[1]]
 		switch {
 		case strings.HasPrefix(part, "`"):
-			spans = append(spans, span{part[1 : len(part)-1], accent})
+			spans = append(spans, Span{Text: part[1 : len(part)-1], Style: Accent})
 		case strings.HasPrefix(part, "**"):
-			spans = append(spans, span{part[2 : len(part)-2], bold})
+			spans = append(spans, Span{Text: part[2 : len(part)-2], Style: Bold})
 		case strings.HasPrefix(part, "*"):
-			spans = append(spans, span{part[1 : len(part)-1], "\x1b[3m"})
+			spans = append(spans, Span{Text: part[1 : len(part)-1], Style: "\x1b[3m"})
 		case strings.HasPrefix(part, "["):
 			end := strings.Index(part, "](")
-			spans = append(spans, span{part[1:end], accent + "\x1b[4m"}, span{" (" + part[end+2:len(part)-1] + ")", dim})
+			spans = append(spans, Span{Text: part[1:end], Style: Accent + "\x1b[4m"}, Span{Text: " (" + part[end+2:len(part)-1] + ")", Style: Dim})
 		}
 		at = match[1]
 	}
-	return append(spans, span{text[at:], ""})
+	return append(spans, Span{Text: text[at:]})
 }
 
-func (p *painter) spanRows(spans []span, width int) []string {
+func (p *Screen) SpanRows(spans []Span, width int) []string {
 	width = max(1, width)
 	var rows []string
 	var line strings.Builder
@@ -44,10 +44,10 @@ func (p *painter) spanRows(spans []span, width int) []string {
 	for _, item := range spans {
 		var segment strings.Builder
 		flush := func() {
-			line.WriteString(p.style(item.style, segment.String()))
+			line.WriteString(p.Style(item.Style, segment.String()))
 			segment.Reset()
 		}
-		it := uniseg.NewGraphemes(item.text)
+		it := uniseg.NewGraphemes(item.Text)
 		for it.Next() {
 			if cells > 0 && cells+it.Width() > width {
 				flush()
@@ -68,8 +68,8 @@ func (p *painter) spanRows(spans []span, width int) []string {
 	return append(rows, line.String())
 }
 
-func (p *painter) markdownRows(text string, width int) []string {
-	return p.markdownRowsWithSyntax(text, width, false)
+func (p *Screen) Markdown(text string, width int) []string {
+	return p.MarkdownWithSyntax(text, width, false)
 }
 
 func startsFence(line string) bool {
@@ -84,18 +84,18 @@ func headingLevel(line string) int {
 	return len(line) - len(text)
 }
 
-func (p *painter) appendCodeRows(rows []string, text string, width int) []string {
+func (p *Screen) appendCodeRows(rows []string, text string, width int) []string {
 	prefix := ""
 	if width >= 3 {
 		prefix = "│ "
 	}
-	for _, line := range wrap(text, max(1, width-2)) {
-		rows = append(rows, p.style(dim, prefix)+p.style(accent, truncate(line.text, width-widthOf(prefix))))
+	for _, line := range Wrap(text, max(1, width-2)) {
+		rows = append(rows, p.Style(Dim, prefix)+p.Style(Accent, Truncate(line.Text, width-Width(prefix))))
 	}
 	return rows
 }
 
-func (p *painter) markdownRowsWithSyntax(text string, width int, keepSyntax bool) []string {
+func (p *Screen) MarkdownWithSyntax(text string, width int, keepSyntax bool) []string {
 	var rows []string
 	var fence string
 	lines := strings.Split(text, "\n")
@@ -105,7 +105,7 @@ func (p *painter) markdownRowsWithSyntax(text string, width int, keepSyntax bool
 		if fence != "" {
 			if strings.HasPrefix(trim, fence) && strings.Trim(trim, fence[:1]) == "" {
 				fence = ""
-				rows = append(rows, p.style(dim, truncate("└", width)))
+				rows = append(rows, p.Style(Dim, Truncate("└", width)))
 				continue
 			}
 			rows = p.appendCodeRows(rows, line, width)
@@ -118,18 +118,18 @@ func (p *painter) markdownRowsWithSyntax(text string, width int, keepSyntax bool
 			if language == "" {
 				language = "code"
 			}
-			rows = append(rows, p.style(dim, truncate("┌ "+language, width)))
+			rows = append(rows, p.Style(Dim, Truncate("┌ "+language, width)))
 			continue
 		}
 		if level := headingLevel(trim); level > 0 {
-			style := bold
+			style := Bold
 			if level == 1 {
 				style += "\x1b[4m"
 			}
 			if !keepSyntax {
 				trim = strings.TrimSpace(trim[level:])
 			}
-			rows = append(rows, p.spanRows([]span{{trim, style}}, width)...)
+			rows = append(rows, p.SpanRows([]Span{{Text: trim, Style: style}}, width)...)
 			continue
 		}
 		if table, n := p.markdownTable(lines[i:], width); n > 0 {
@@ -142,7 +142,7 @@ func (p *painter) markdownRowsWithSyntax(text string, width int, keepSyntax bool
 	return rows
 }
 
-func (p *painter) markdownLine(line string, width int, keepSyntax bool) []string {
+func (p *Screen) markdownLine(line string, width int, keepSyntax bool) []string {
 	var prefix, continuation string
 	if quote, ok := strings.CutPrefix(strings.TrimLeft(line, " "), "> "); ok {
 		prefix, continuation, line = "│ ", "│ ", quote
@@ -157,16 +157,20 @@ func (p *painter) markdownLine(line string, width int, keepSyntax bool) []string
 				prefix, line = marker[1]+"☑ ", line[4:]
 			}
 		}
-		continuation = strings.Repeat(" ", widthOf(prefix))
+		continuation = strings.Repeat(" ", Width(prefix))
 	}
-	space := width - widthOf(prefix)
+	space := width - Width(prefix)
 	if prefix == "" || space < 2 {
-		return p.spanRows(inlineSpans(prefix+line), width)
+		return p.SpanRows(InlineSpans(prefix+line), width)
 	}
-	rows := p.spanRows(inlineSpans(line), space)
+	rows := p.SpanRows(InlineSpans(line), space)
 	for i, row := range rows {
 		rows[i] = prefix + row
 		prefix = continuation
 	}
 	return rows
+}
+
+func StripStyles(text string) string {
+	return ansiStyle.ReplaceAllString(text, "")
 }

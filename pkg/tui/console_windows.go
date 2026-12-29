@@ -1,4 +1,4 @@
-package terminal
+package tui
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"golang.org/x/term"
 )
 
-func setupTerminal(in, out *os.File) (func() error, error) {
+func SetupTerminal(in, out *os.File) (func() error, error) {
 	state, err := term.MakeRaw(int(in.Fd()))
 	if err != nil {
 		return nil, err
@@ -35,6 +35,6 @@ func setupTerminal(in, out *os.File) (func() error, error) {
 	}, nil
 }
 
-func resizeEvents(_ chan os.Signal) func() {
-	return func() {} // readInput receives resize records from the console.
+func ResizeEvents(_ chan os.Signal) func() {
+	return func() {} // ReadInput receives resize records from the console.
 }

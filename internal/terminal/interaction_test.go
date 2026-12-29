@@ -14,7 +14,8 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
+	"clara/pkg/tui"
 )
 
 func TestStructuredQuestionAndLegacyOptions(t *testing.T) {
@@ -22,32 +23,32 @@ func TestStructuredQuestionAndLegacyOptions(t *testing.T) {
 		`{"questions":[{"id":"choice","header":"Display","question":"Is this working?","options":[{"label":"Yes","description":"Works as expected."},{"label":"No","description":"Needs changes."}]}]}`,
 		`{"questions":[{"id":"choice","text":"Is this working?","options":["Yes","No"]}]}`,
 	} {
-		result, err := tool.QuestionTools()[0].Run(t.Context(), model.ToolCall{ID: "call", Input: input})
+		result, err := question.Tools()[0].Run(t.Context(), model.ToolCall{ID: "call", Input: input})
 		if err != nil || result.IsError || !result.StopTurn {
 			t.Fatalf("post: %+v %v", result, err)
 		}
-		batch := tool.CollectQuestions([]model.Message{
-			{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "call", ToolName: tool.QuestionTool, Input: input}}},
+		batch := question.Collect([]model.Message{
+			{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.ToolCallPart{ToolCallID: "call", ToolName: question.Ask, Input: input}}},
 			{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: "call", Output: model.ToolResultOutputContentText{Text: result.Content}}}},
 		})
 		request := coding.FormQuestions(*batch)
 		form := newQuestionForm(request)
-		p := painter{width: 100, height: 24, color: true}
-		if rows := strings.Join(form.layout(&p).rows, "\n"); !strings.Contains(rows, "Question 1/1 (1 unanswered)") || !strings.Contains(rows, "1. Yes") || !strings.Contains(rows, "None of the above") {
+		p := painter{Screen: tui.Screen{Width: 100, Height: 24, Color: true}}
+		if rows := strings.Join(form.layout(&p).Rows, "\n"); !strings.Contains(rows, "Question 1/1 (1 unanswered)") || !strings.Contains(rows, "1. Yes") || !strings.Contains(rows, "None of the above") {
 			t.Fatalf("question layout %q", rows)
 		}
-		form.key(key{code: "down"})
-		form.key(key{code: "tab"})
-		form.key(key{code: "paste", text: "Please adjust the layout."})
+		form.key(tui.Key{Code: "down"})
+		form.key(tui.Key{Code: "tab"})
+		form.key(tui.Key{Code: "paste", Text: "Please adjust the layout."})
 		for _, width := range []int{100, 34, 18} {
-			p.width = width
-			for _, row := range form.layout(&p).rows {
-				if widthOf(stripStyles(row)) > width {
+			p.Width = width
+			for _, row := range form.layout(&p).Rows {
+				if tui.Width(tui.StripStyles(row)) > width {
 					t.Fatalf("row exceeds %d cells: %q", width, row)
 				}
 			}
 		}
-		if !form.key(key{code: "enter"}) {
+		if !form.key(tui.Key{Code: "enter"}) {
 			t.Fatal("did not submit answer")
 		}
 		if form.answers["choice"] != "No\nPlease adjust the layout." {
@@ -66,24 +67,24 @@ func TestQuestionNoteCancellationReturnsToSelection(t *testing.T) {
 			}}
 			form := newQuestionForm(request)
 			a.question = form
-			a.handle(key{code: "down"})
-			a.handle(key{code: "tab"})
+			a.handle(tui.Key{Code: "down"})
+			a.handle(tui.Key{Code: "tab"})
 			view := form.layout(&a.view)
-			rows := strings.Join(view.rows, "\n")
-			border := "  " + strings.Repeat("─", a.view.width-2)
-			if view.cursor == nil || !strings.Contains(rows, border+"\n  ❯ Add notes\n"+border) || !strings.Contains(rows, "tab or esc to clear notes | enter to submit answer") {
+			rows := strings.Join(view.Rows, "\n")
+			border := "  " + strings.Repeat("─", a.view.Width-2)
+			if view.Cursor == nil || !strings.Contains(rows, border+"\n  ❯ Add notes\n"+border) || !strings.Contains(rows, "tab or esc to clear notes | enter to submit answer") {
 				t.Fatalf("missing notes editor or help: %q", rows)
 			}
-			a.handle(key{code: "paste", text: "discard this"})
-			a.handle(key{code: cancel})
+			a.handle(tui.Key{Code: "paste", Text: "discard this"})
+			a.handle(tui.Key{Code: cancel})
 			if a.question != form || form.notesMode || form.drafts[0].selected != 1 || form.drafts[0].notes.text != "" {
 				t.Fatalf("%s did not return to the same selection", cancel)
 			}
 			view = form.layout(&a.view)
-			if view.cursor != nil || !strings.Contains(strings.Join(view.rows, "\n"), "› 2. Second") {
+			if view.Cursor != nil || !strings.Contains(strings.Join(view.Rows, "\n"), "› 2. Second") {
 				t.Fatalf("selection view was not restored: %+v", view)
 			}
-			a.handle(key{code: "enter"})
+			a.handle(tui.Key{Code: "enter"})
 			if a.question != nil || form.answers["pick"] != "Second" {
 				t.Fatalf("submitted %v", form.answers)
 			}
@@ -102,13 +103,13 @@ func TestNoneOfTheAboveKeepsNotesOpenOnlyAfterEditing(t *testing.T) {
 				{Text: "First question", Options: options},
 				{Text: "Second question", Options: []wire.QuestionOption{{Label: "Next"}}},
 			}})
-			a := &app{question: form, run: &core.Run{ID: "question"}, view: painter{width: 100, height: 24}}
-			press := func(code string) { a.handle(key{code: code}) }
+			a := &app{question: form, run: &core.Run{ID: "question"}, view: painter{Screen: tui.Screen{Width: 100, Height: 24}}}
+			press := func(code string) { a.handle(tui.Key{Code: code}) }
 			assertNotes := func(open bool) {
 				t.Helper()
 				view := form.layout(&a.view)
-				rows := strings.Join(view.rows, "\n")
-				if a.question != form || view.cursor != nil || !strings.Contains(rows, "› 2. "+label) || strings.Contains(rows, "Add notes") != open {
+				rows := strings.Join(view.Rows, "\n")
+				if a.question != form || view.Cursor != nil || !strings.Contains(rows, "› 2. "+label) || strings.Contains(rows, "Add notes") != open {
 					t.Fatalf("expected selected option with notes open=%t: %q", open, rows)
 				}
 			}
@@ -116,10 +117,10 @@ func TestNoneOfTheAboveKeepsNotesOpenOnlyAfterEditing(t *testing.T) {
 			assertNotes(false)
 			for _, cancel := range []string{"tab", "escape"} {
 				press("tab")
-				if form.layout(&a.view).cursor == nil {
+				if form.layout(&a.view).Cursor == nil {
 					t.Fatal("Tab did not focus notes")
 				}
-				a.handle(key{code: "paste", text: "discard this"})
+				a.handle(tui.Key{Code: "paste", Text: "discard this"})
 				press(cancel)
 				assertNotes(true)
 			}
@@ -130,10 +131,10 @@ func TestNoneOfTheAboveKeepsNotesOpenOnlyAfterEditing(t *testing.T) {
 			press("left")
 			assertNotes(true)
 			press("up")
-			if rows := strings.Join(form.layout(&a.view).rows, "\n"); strings.Contains(rows, "Add notes") {
+			if rows := strings.Join(form.layout(&a.view).Rows, "\n"); strings.Contains(rows, "Add notes") {
 				t.Fatalf("notes stayed open on another option: %q", rows)
 			}
-			a.handle(key{code: "text", text: "2"})
+			a.handle(tui.Key{Code: "text", Text: "2"})
 			assertNotes(false)
 		})
 	}
@@ -146,19 +147,19 @@ func TestQuestionNumbersAdvanceUntilExplicitSubmit(t *testing.T) {
 		{ID: "second", Options: options},
 		{ID: "third", Options: options},
 	}})
-	q.key(key{code: "right"})
-	q.key(key{code: "ctrl-s"})
-	if q.key(key{code: "text", text: "1"}) || q.index != 0 {
+	q.key(tui.Key{Code: "right"})
+	q.key(tui.Key{Code: "ctrl-s"})
+	if q.key(tui.Key{Code: "text", Text: "1"}) || q.index != 0 {
 		t.Fatal("number did not wrap to the earlier unanswered question")
 	}
-	q.key(key{code: "right"})
-	if q.key(key{code: "text", text: "2"}) || q.index != 0 {
+	q.key(tui.Key{Code: "right"})
+	if q.key(tui.Key{Code: "text", Text: "2"}) || q.index != 0 {
 		t.Fatal("replacing a skip did not advance past an answered question")
 	}
-	if q.key(key{code: "text", text: "2"}) || q.index != 0 || q.answers != nil {
+	if q.key(tui.Key{Code: "text", Text: "2"}) || q.index != 0 || q.answers != nil {
 		t.Fatal("last choice must wait for explicit submission")
 	}
-	if !q.key(key{code: "enter"}) || q.answers["first"] != "B" || q.answers["second"] != "B" || q.answers["third"] != "A" {
+	if !q.key(tui.Key{Code: "enter"}) || q.answers["first"] != "B" || q.answers["second"] != "B" || q.answers["third"] != "A" {
 		t.Fatalf("submitted %v", q.answers)
 	}
 }
@@ -169,25 +170,25 @@ func TestMultipleQuestionsRetainAnswersAndNotes(t *testing.T) {
 		{ID: "two", Text: "Second"},
 	}}
 	q := newQuestionForm(request)
-	if q.key(key{code: "text", text: "2"}) || q.index != 1 {
+	if q.key(tui.Key{Code: "text", Text: "2"}) || q.index != 1 {
 		t.Fatal("number did not advance to the free-text question")
 	}
-	q.key(key{code: "left"})
-	q.key(key{code: "tab"})
-	q.key(key{code: "paste", text: "first note"})
-	if q.key(key{code: "enter"}) {
+	q.key(tui.Key{Code: "left"})
+	q.key(tui.Key{Code: "tab"})
+	q.key(tui.Key{Code: "paste", Text: "first note"})
+	if q.key(tui.Key{Code: "enter"}) {
 		t.Fatal("submitted with unanswered question")
 	}
-	q.key(key{code: "paste", text: "free answer"})
-	q.key(key{code: "tab"})
-	q.key(key{code: "left"})
+	q.key(tui.Key{Code: "paste", Text: "free answer"})
+	q.key(tui.Key{Code: "tab"})
+	q.key(tui.Key{Code: "left"})
 	if q.drafts[0].selected != 1 || q.drafts[0].notes.text != "first note" {
 		t.Fatal("lost first question draft")
 	}
-	if q.key(key{code: "enter"}) {
+	if q.key(tui.Key{Code: "enter"}) {
 		t.Fatal("submitted with unanswered question")
 	}
-	if !q.key(key{code: "enter"}) {
+	if !q.key(tui.Key{Code: "enter"}) {
 		t.Fatal("did not submit all questions")
 	}
 	result := q.answers
@@ -198,15 +199,15 @@ func TestMultipleQuestionsRetainAnswersAndNotes(t *testing.T) {
 
 func TestResizeRebuildUsesSourcesAndRetainsQuestionState(t *testing.T) {
 	var output bytes.Buffer
-	a := &app{ctx: t.Context(), view: painter{output: &output, width: 100, height: 24}}
+	a := &app{ctx: t.Context(), view: painter{Screen: tui.Screen{Output: &output, Width: 100, Height: 24}}}
 	a.view.welcome("test", "demo", "/workspace")
 	a.view.message("user", "Original prompt with a long line that must reflow when the terminal narrows.")
 	a.view.message("assistant", "## Result\nA **long reply** with `code` and [a link](https://example.test).")
 	a.question = newQuestionForm(wire.QuestionSet{Items: []wire.Question{{ID: "pick", Text: "Resize question", Options: []wire.QuestionOption{{Label: "First", Description: "A long option description that wraps."}, {Label: "Second"}}}}})
-	a.question.key(key{code: "down"})
+	a.question.key(tui.Key{Code: "down"})
 	for _, width := range []int{100, 44, 27, 80} {
 		output.Reset()
-		a.view.width = width
+		a.view.Width = width
 		a.reflow = true
 		if err := a.draw(); err != nil {
 			t.Fatal(err)
@@ -224,8 +225,8 @@ func TestResizeRebuildUsesSourcesAndRetainsQuestionState(t *testing.T) {
 		if len(a.view.history) != 2 {
 			t.Fatal("transient question entered history")
 		}
-		for _, line := range a.question.layout(&a.view).rows {
-			if widthOf(stripStyles(line)) > width {
+		for _, line := range a.question.layout(&a.view).Rows {
+			if tui.Width(tui.StripStyles(line)) > width {
 				t.Fatalf("overflow at %d: %q", width, line)
 			}
 		}
@@ -255,7 +256,7 @@ func testApp(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	a := &app{ctx: t.Context(), host: host, space: space, conv: conversation, options: Options{Workspace: space, Version: "test"},
-		mode: prompt.Execute, promptTip: PromptTips(setting.TUI{})[0], view: painter{output: io.Discard, width: 140, height: 24}, historyAt: -1}
+		mode: prompt.Execute, promptTip: PromptTips(setting.TUI{})[0], view: painter{Screen: tui.Screen{Output: io.Discard, Width: 140, Height: 24}}, historyAt: -1}
 	t.Cleanup(func() { a.conv.Close() })
 	return a
 }
@@ -266,8 +267,8 @@ func TestCommandMenuAndClearKeepSavedSession(t *testing.T) {
 	if got := a.menuMatches(); len(got) == 0 || got[0].name != "/model" {
 		t.Fatalf("menu %v", got)
 	}
-	a.handle(key{code: "down"})
-	a.handle(key{code: "tab"})
+	a.handle(tui.Key{Code: "down"})
+	a.handle(tui.Key{Code: "tab"})
 	if a.editor.text != "/status" {
 		t.Fatalf("completion %q", a.editor.text)
 	}
@@ -276,11 +277,11 @@ func TestCommandMenuAndClearKeepSavedSession(t *testing.T) {
 	if len(matches) != 1 || matches[0].name != "/resume" {
 		t.Fatalf("filter %v", matches)
 	}
-	a.handle(key{code: "escape"})
+	a.handle(tui.Key{Code: "escape"})
 	if len(a.menuMatches()) != 0 || a.editor.text != "/res" {
 		t.Fatal("escape did not preserve command draft")
 	}
-	run, err := a.conv.Start(t.Context(), prompt.Execute, "Saved message", false)
+	run, err := a.conv.Start(t.Context(), prompt.Execute, "Saved message")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +290,7 @@ func TestCommandMenuAndClearKeepSavedSession(t *testing.T) {
 	}
 	a.editor.replace("/clear")
 	parent := a.conv.Session.ID()
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	result := <-a.op
 	a.stopOp()
 	a.op = nil
@@ -312,7 +313,7 @@ func TestContextLabelUsesCompactedEstimateUntilNextResponse(t *testing.T) {
 	a := testApp(t)
 	run := func(input string) {
 		t.Helper()
-		active, err := a.conv.Start(t.Context(), prompt.Execute, input, false)
+		active, err := a.conv.Start(t.Context(), prompt.Execute, input)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -347,7 +348,7 @@ func TestContextAndRightAlignedMode(t *testing.T) {
 		t.Fatal("baseline context percentage differs from Codex")
 	}
 	a := testApp(t)
-	run, err := a.conv.Start(t.Context(), prompt.Execute, "hello", false)
+	run, err := a.conv.Start(t.Context(), prompt.Execute, "hello")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,8 +359,8 @@ func TestContextAndRightAlignedMode(t *testing.T) {
 		t.Fatalf("context %q", label)
 	}
 	a.mode = prompt.Plan
-	line := stripStyles(a.statusLine())
-	if !strings.HasSuffix(line, "Plan mode (Shift+Tab to cycle)") || widthOf(line) != a.view.width {
+	line := tui.StripStyles(a.statusLine())
+	if !strings.HasSuffix(line, "Plan mode (Shift+Tab to cycle)") || tui.Width(line) != a.view.Width {
 		t.Fatalf("mode not right aligned: %q", line)
 	}
 	if err := a.conv.Store.InvalidateContext(); err != nil {
@@ -372,7 +373,7 @@ func TestContextAndRightAlignedMode(t *testing.T) {
 
 func TestLateInputStartsTheNextTurn(t *testing.T) {
 	a := testApp(t)
-	run, err := a.conv.Start(t.Context(), prompt.Execute, "initial", false)
+	run, err := a.conv.Start(t.Context(), prompt.Execute, "initial")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,25 +399,6 @@ func TestLateInputStartsTheNextTurn(t *testing.T) {
 	}
 }
 
-func TestMarkdownPreservesCodeAndFormatsLinks(t *testing.T) {
-	p := painter{width: 50, height: 20, color: true}
-	rows := p.markdownRows("## Heading\nA **bold** word and `code`.\n[label](https://example.test)\n```go\nfmt.Println(\"x\")\n```", 48)
-	text := stripStyles(strings.Join(rows, "\n"))
-	for _, expected := range []string{"Heading", "bold", "code", "label (https://example.test)", "fmt.Println(\"x\")"} {
-		if !strings.Contains(text, expected) {
-			t.Fatalf("missing %q from %q", expected, text)
-		}
-	}
-	if strings.Contains(text, "**bold**") || strings.Contains(text, "## Heading") {
-		t.Fatalf("markdown markers retained: %q", text)
-	}
-	for _, row := range rows {
-		if widthOf(stripStyles(row)) > 48 {
-			t.Fatalf("markdown overflow %q", row)
-		}
-	}
-}
-
 func TestMultilineCursorPreservesDisplayColumn(t *testing.T) {
 	var input editor
 	input.replace("你好abcd\nx\n12345678")
@@ -434,7 +416,7 @@ func TestMultilineCursorPreservesDisplayColumn(t *testing.T) {
 	if input.at != len("你好abcd") {
 		t.Fatalf("return column %d", input.at)
 	}
-	input.key(key{code: "left"})
+	input.key(tui.Key{Code: "left"})
 	input.vertical(1, 20)
 	input.vertical(1, 20)
 	if got := input.text[input.at:]; got != "8" {

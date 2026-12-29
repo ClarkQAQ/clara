@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/x/ansi"
+	"clara/pkg/tui"
 	"github.com/hinshun/vt10x"
 )
 
@@ -32,7 +32,7 @@ type windowInfo struct {
 
 func (w windowInfo) title() string {
 	title := fmt.Sprintf("Terminal %d", w.Window)
-	if name := singleLine(w.Name); name != "" {
+	if name := tui.SingleLine(w.Name); name != "" {
 		title = fmt.Sprintf("#%d %s", w.Window, name)
 	}
 	title += " · " + w.Status
@@ -40,7 +40,7 @@ func (w windowInfo) title() string {
 		title += fmt.Sprintf(" (%d)", *w.ExitCode)
 	}
 	if w.Foreground != "" {
-		title += " · " + singleLine(w.Foreground)
+		title += " · " + tui.SingleLine(w.Foreground)
 	}
 	return title
 }
@@ -83,7 +83,7 @@ func (a *app) terminalCommand(op, arg string) {
 }
 
 func (a *app) windowSize() (int, int) {
-	return max(a.view.width, 1), max(a.view.contentHeight()-1, 1)
+	return max(a.view.Width, 1), max(a.view.ContentHeight()-1, 1)
 }
 
 func (a *app) requestWindow(action windowAction) {
@@ -125,7 +125,7 @@ func (a *app) acceptWindow(update windowUpdate) {
 	case "list":
 		lines := make([]string, 0, len(update.Windows))
 		for _, w := range update.Windows {
-			title := w.title() + " · " + w.Opener + " · " + singleLine(w.Cwd)
+			title := w.title() + " · " + w.Opener + " · " + tui.SingleLine(w.Cwd)
 			if w.Unread {
 				title += " · unread"
 			}
@@ -139,12 +139,12 @@ func (a *app) acceptWindow(update windowUpdate) {
 	case "rename":
 		a.view.message("notice", "Renamed · "+update.title())
 	case "capture":
-		a.view.message("notice", update.title()+"\n"+clean(update.Output))
+		a.view.message("notice", update.title()+"\n"+tui.Clean(update.Output))
 	default:
 		attaching := a.window == nil
 		if attaching {
-			_, restore := keyboardMode()
-			a.view.buf.WriteString(restore + "\x1b[?2004l")
+			_, restore := tui.KeyboardMode()
+			a.view.Buffer.WriteString(restore + "\x1b[?2004l")
 			a.window = &terminalPane{screen: vt10x.New(vt10x.WithSize(max(1, update.Cols), max(1, update.Rows)))}
 			a.windowRaw.Store(true)
 		}
@@ -201,9 +201,9 @@ func (a *app) pollWindow(now time.Time) {
 	a.requestWindow(action)
 }
 
-func (a *app) windowKey(input key) {
+func (a *app) windowKey(input tui.Key) {
 	pane := a.window
-	switch input.code {
+	switch input.Code {
 	case "detach":
 		if pane.input.Len() > 0 && pane.Running {
 			pane.detaching = true
@@ -218,7 +218,7 @@ func (a *app) windowKey(input key) {
 				a.notice(err)
 				return
 			}
-			pane.input.WriteString(input.text)
+			pane.input.WriteString(input.Text)
 			a.pollWindow(time.Now())
 		} else {
 			a.detachWindow()
@@ -233,67 +233,20 @@ func (a *app) detachWindow() {
 	a.windowRaw.Store(false)
 	a.window = nil
 	a.windowUpdates = nil
-	enable, _ := keyboardMode()
-	a.view.buf.WriteString(enable + "\x1b[?2004h")
+	enable, _ := tui.KeyboardMode()
+	a.view.Buffer.WriteString(enable + "\x1b[?2004h")
 	a.dirty = true
 }
 
-func (a *app) windowLayout() layout {
+func (a *app) windowLayout() tui.Layout {
 	pane := a.window
 	title := fmt.Sprintf("%s · %d×%d · Ctrl+] detach", pane.title(), pane.Cols, pane.Rows)
 	if !pane.Running {
 		title = pane.title() + " · Press any key to return"
 	}
-	out := a.view.terminalScreen(pane.screen, pane.Running)
-	if a.view.contentHeight() > 1 {
-		out = out.prepend([]string{a.view.style(accent, truncate(title, a.view.width))})
+	out := a.view.Terminal(pane.screen, pane.Running)
+	if a.view.ContentHeight() > 1 {
+		out = out.Prepend([]string{a.view.Style(tui.Accent, tui.Truncate(title, a.view.Width))})
 	}
 	return out
-}
-
-func (p *painter) terminalScreen(screen vt10x.Terminal, running bool) layout {
-	screen.Lock()
-	defer screen.Unlock()
-	cols, rows := screen.Size()
-	cursor := screen.Cursor()
-	out := layout{rows: make([]string, rows)}
-	for y := range rows {
-		var line strings.Builder
-		fg, bg := vt10x.DefaultFG, vt10x.DefaultBG
-		for x := range cols {
-			if running && screen.CursorVisible() && x == cursor.X && y == cursor.Y {
-				out.cursor = &cursorPosition{row: y, column: ansi.StringWidth(line.String())}
-			}
-			cell := screen.Cell(x, y)
-			if p.color && (fg != cell.FG || bg != cell.BG) {
-				if fg != vt10x.DefaultFG || bg != vt10x.DefaultBG {
-					line.WriteString(reset)
-				}
-				fg, bg = cell.FG, cell.BG
-				writeCellColors(&line, fg, bg)
-			}
-			line.WriteRune(cell.Char)
-		}
-		if fg != vt10x.DefaultFG || bg != vt10x.DefaultBG {
-			line.WriteString(reset)
-		}
-		out.rows[y] = ansi.Truncate(strings.TrimRight(line.String(), " "), p.width, "")
-	}
-	return out
-}
-
-func writeCellColors(line *strings.Builder, fg, bg vt10x.Color) {
-	if fg == vt10x.DefaultBG || bg == vt10x.DefaultFG {
-		line.WriteString(reverseVideo)
-		fg, bg = bg, fg
-	}
-	for i, color := range [...]vt10x.Color{fg, bg} {
-		code := 38 + i*10
-		switch {
-		case color < 256:
-			fmt.Fprintf(line, "\x1b[%d;5;%dm", code, color)
-		case color < vt10x.DefaultFG:
-			fmt.Fprintf(line, "\x1b[%d;2;%d;%d;%dm", code, color>>16, color>>8&255, color&255)
-		}
-	}
 }

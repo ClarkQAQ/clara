@@ -1,6 +1,7 @@
 package terminal
 
 import (
+	"cmp"
 	"context"
 	"reflect"
 	"slices"
@@ -43,7 +44,7 @@ func (a *app) recordInput(text string) {
 		}
 	}
 	a.inputHistory = append(a.inputHistory, entry)
-	ctx, cancel := context.WithTimeout(a.ctx, 2*time.Second)
+	ctx, cancel := context.WithTimeout(a.ctx, cmp.Or(a.host.Config.Timeouts.SessionWrite(), 2*time.Second))
 	defer cancel()
 	if err := session.AppendInputHistory(ctx, a.host.Config.Home, entry); err != nil {
 		a.notice(err)

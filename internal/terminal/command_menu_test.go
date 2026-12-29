@@ -7,6 +7,7 @@ import (
 
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
+	"clara/pkg/tui"
 )
 
 func TestCommandMenuLevels(t *testing.T) {
@@ -26,42 +27,42 @@ func TestCommandMenuLevels(t *testing.T) {
 		}
 	}
 	want := []string{
-		"/model", "/status", "/new", "/resume", "/fork", "/search", "/clear",
-		"/plan", "/run", "/queue", "/context", "/compact", "/fold", "/pwd", "/diff", "/review",
+		"/model", "/status", "/config", "/new", "/resume", "/fork", "/search", "/clear",
+		"/plan", "/run", "/queue", "/context", "/compact", "/fold", "/pwd",
 		"/terminal", "/cloud", "/skills", "/mcp", "/attach", "/help", "/exit",
 	}
 	if !slices.Equal(root, want) {
 		t.Fatalf("root commands: %v", root)
 	}
 	a.editor.replace("/plan")
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if a.mode != prompt.Plan {
 		t.Fatal("enter on /plan should still start Plan mode")
 	}
 	a.editor.replace("/pl")
-	a.handle(key{code: "tab"})
+	a.handle(tui.Key{Code: "tab"})
 	want = []string{"/plan checklist", "/plan propose", "/plan pause", "/plan continue", "/plan discard", "/plan off"}
 	if a.editor.text != "/plan " || !slices.Equal(names(), want) {
 		t.Fatalf("plan menu %q: %v", a.editor.text, names())
 	}
-	a.handle(key{code: "up"})
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "up"})
+	a.handle(tui.Key{Code: "enter"})
 	if a.mode != prompt.Execute || a.editor.text != "" {
 		t.Fatal("selected /plan off did not leave Plan mode")
 	}
 	a.editor.replace("/plan  d")
-	a.handle(key{code: "tab"})
+	a.handle(tui.Key{Code: "tab"})
 	if a.editor.text != "/plan discard" || len(names()) != 0 {
 		t.Fatalf("completion did not leave the command for confirmation: %q", a.editor.text)
 	}
 	a.editor.replace("/term")
-	a.handle(key{code: "tab"})
+	a.handle(tui.Key{Code: "tab"})
 	want = []string{"/terminal list", "/terminal open", "/terminal attach", "/terminal rename", "/terminal capture", "/terminal restart", "/terminal close", "/terminal close-all"}
 	if a.editor.text != "/terminal " || !slices.Equal(names(), want) {
 		t.Fatalf("terminal menu %q: %v", a.editor.text, names())
 	}
 	a.editor.replace("/terminal ren")
-	a.handle(key{code: "tab"})
+	a.handle(tui.Key{Code: "tab"})
 	if a.editor.text != "/terminal rename " {
 		t.Fatalf("missing space for arguments: %q", a.editor.text)
 	}
@@ -77,19 +78,19 @@ func TestCommandMenuPlanBusyAndPersistent(t *testing.T) {
 	a := testApp(t)
 	a.run = &core.Run{}
 	a.editor.replace("/plan con")
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if !strings.Contains(a.hint, "/plan continue") || a.editor.text != "/plan con" {
 		t.Fatalf("blocked completion lost its draft or hint: %q %q", a.editor.text, a.hint)
 	}
 	a.editor.replace("/plan checklist")
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if a.hint != noChecklistHint || a.editor.text != "" {
 		t.Fatalf("checklist was blocked: %q %q", a.editor.text, a.hint)
 	}
 	a.run = nil
 	a.submit("/model persistent")
 	a.submit("/plan continue")
-	if a.run != nil || !strings.Contains(a.view.buf.String(), "no approved plan to continue") {
+	if a.run != nil || !strings.Contains(a.view.Buffer.String(), "no approved plan to continue") {
 		t.Fatal("/plan continue must not start unrelated Persistent work")
 	}
 }
@@ -104,7 +105,7 @@ func TestOldCommandsAreNotDispatched(t *testing.T) {
 		}
 	}
 	for _, old := range []string{
-		"/agent", "/checklist", "/propose-plan", "/discard-plan", "/pause", "/continue",
+		"/diff", "/review", "/agent", "/checklist", "/propose-plan", "/discard-plan", "/pause", "/continue",
 		"/session", "/session new", "/session resume", "/session fork", "/session clear", "/session status", "/session search",
 		"/tools", "/tools skills", "/tools mcp", "/workspace", "/workspace diff", "/workspace pwd", "/workspace review",
 		"/cancel", "/steps", "/output", "/answer", "/follow", "/withdraw", "/edit-queued",
@@ -115,7 +116,7 @@ func TestOldCommandsAreNotDispatched(t *testing.T) {
 		if matches := a.menuMatches(); len(matches) != 0 {
 			t.Fatalf("obsolete command %q matched %v", old, matches)
 		}
-		if a.handle(key{code: "enter"}) || a.editor.text != old || a.run != nil || a.op != nil || a.picker != nil || a.windowUpdates != nil {
+		if a.handle(tui.Key{Code: "enter"}) || a.editor.text != old || a.run != nil || a.op != nil || a.picker != nil || a.windowUpdates != nil {
 			t.Fatalf("obsolete command %q exited, ran or lost the draft", old)
 		}
 		if last := a.view.history[len(a.view.history)-1]; !strings.Contains(last.Text, "unknown command") {
@@ -127,13 +128,13 @@ func TestOldCommandsAreNotDispatched(t *testing.T) {
 func TestContextIsStandalone(t *testing.T) {
 	a := testApp(t)
 	a.editor.replace("/cont")
-	a.handle(key{code: "tab"})
+	a.handle(tui.Key{Code: "tab"})
 	if a.editor.text != "/context" || len(a.menuMatches()) != 0 {
 		t.Fatalf("unexpected context completion %q", a.editor.text)
 	}
 	for _, old := range []string{"/context compact", "/context fold"} {
 		a.editor.replace(old)
-		a.handle(key{code: "enter"})
+		a.handle(tui.Key{Code: "enter"})
 		if a.editor.text != old || a.op != nil || len(a.inputHistory) != 0 {
 			t.Fatalf("unexpected dispatch of %s", old)
 		}
@@ -146,7 +147,6 @@ func TestCommandPathsPreserveArguments(t *testing.T) {
 		{"/MoDel  Set --provider A B/C high", "/model set", "--provider A B/C high"},
 		{"/terminal rename 1 Build Logs", "/terminal rename", "1 Build Logs"},
 		{"/queue follow first line\n  /plan discard", "/queue follow", "first line\n  /plan discard"},
-		{"/review /tmp/Test.go", "/review", "/tmp/Test.go"},
 		{"/plan continue", "/plan continue", ""},
 	} {
 		spec, args, found := parseCommand(test.input)
@@ -163,7 +163,7 @@ func TestCommandGroupsAndRequiredArguments(t *testing.T) {
 			continue
 		}
 		a.editor.replace(spec.name)
-		a.handle(key{code: "enter"})
+		a.handle(tui.Key{Code: "enter"})
 		if a.editor.text != spec.name+" " || a.run != nil || a.op != nil || len(a.inputHistory) != 0 {
 			t.Fatalf("unexpected dispatch of %s: %q", spec.name, a.editor.text)
 		}
@@ -173,8 +173,8 @@ func TestCommandGroupsAndRequiredArguments(t *testing.T) {
 		}
 	}
 	a.editor.replace("/run")
-	a.handle(key{code: "enter"})
-	a.handle(key{code: "escape"})
+	a.handle(tui.Key{Code: "enter"})
+	a.handle(tui.Key{Code: "escape"})
 	if len(a.menuMatches()) != 0 || a.editor.text != "/run " {
 		t.Fatal("dismissal did not preserve the submenu draft")
 	}

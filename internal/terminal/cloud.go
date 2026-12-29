@@ -20,7 +20,7 @@ func (a *app) cloudCommand(command, arg string) {
 		a.notice(errors.New("usage: /cloud login [INSTANCE]"))
 		return
 	}
-	home, conv := a.host.Config.Home, a.conv
+	home, conv, timeouts := a.host.Config.Home, a.conv, a.host.Config.Timeouts
 	label := "Refreshing Cloud models"
 	switch command {
 	case "/cloud login":
@@ -31,6 +31,7 @@ func (a *app) cloudCommand(command, arg string) {
 	links := make(chan string, 1)
 	a.loginLink = links
 	a.operation(label, func(ctx context.Context) operationResult {
+		ctx = timeouts.Context(ctx)
 		result := operationResult{cloudCommand: command, draft: arg}
 		switch command {
 		case "/cloud login":

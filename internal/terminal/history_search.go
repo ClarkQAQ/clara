@@ -1,24 +1,32 @@
 package terminal
 
-import "strings"
+import (
+	"strings"
+
+	session "clara/internal/store/code"
+	"clara/pkg/tui"
+	"clara/pkg/util/searchtext"
+)
 
 type historySearch struct {
 	query   editor
 	matches []int
 }
 
+func historyText(entry session.InputHistoryEntry) string { return entry.Text }
+
 func (a *app) openHistorySearch() {
 	if err := a.loadInputHistory(); err != nil {
 		a.notice(err)
 	}
 	a.primed, a.hint = false, ""
-	a.picker = &picker{history: &historySearch{matches: matchInputHistory(a.inputHistory, "")}}
+	a.picker = &picker{history: &historySearch{matches: searchtext.MatchHistory(a.inputHistory, "", historyText)}}
 }
 
-func (a *app) handleHistorySearch(input key) {
+func (a *app) handleHistorySearch(input tui.Key) {
 	p := a.picker
 	search := p.history
-	switch input.code {
+	switch input.Code {
 	case "escape", "ctrl-c":
 		a.picker = nil
 	case "enter":
@@ -34,23 +42,23 @@ func (a *app) handleHistorySearch(input key) {
 	case "newline":
 		return
 	default:
-		if input.code == "paste" {
-			input.text = strings.ReplaceAll(clean(input.text), "\n", " ")
+		if input.Code == "paste" {
+			input.Text = strings.ReplaceAll(tui.Clean(input.Text), "\n", " ")
 		}
 		before := search.query.text
 		search.query.key(input)
 		if search.query.text != before {
-			search.matches = matchInputHistory(a.inputHistory, search.query.text)
+			search.matches = searchtext.MatchHistory(a.inputHistory, search.query.text, historyText)
 			p.selected = 0
 		}
 	}
 }
 
-func (a *app) historySearchLayout() layout {
+func (a *app) historySearchLayout() tui.Layout {
 	p, view := a.picker, &a.view
 	search := p.history
 	pane := view.inputLayout(search.query, "Search input history", 1)
-	available := view.contentHeight() - len(pane.rows)
+	available := view.ContentHeight() - len(pane.Rows)
 	if available <= 0 {
 		return pane
 	}
@@ -63,32 +71,32 @@ func (a *app) historySearchLayout() layout {
 	start := min(max(0, p.selected-limit+1), max(0, len(search.matches)-limit))
 	for i := start; i < min(len(search.matches), start+limit); i++ {
 		entry := a.inputHistory[search.matches[i]]
-		label := singleLine(entry.Text)
+		label := tui.SingleLine(entry.Text)
 		if label == "" && len(entry.Attachments) > 0 {
 			label = "Image attachment"
-			if name := singleLine(entry.Attachments[0].Filename); name != "" {
+			if name := tui.SingleLine(entry.Attachments[0].Filename); name != "" {
 				label += " · " + name
 			}
 		}
-		row := truncate("  "+label, view.width)
+		row := tui.Truncate("  "+label, view.Width)
 		if i == p.selected {
-			if view.color {
-				row = view.style(accent, row)
+			if view.Color {
+				row = view.Style(tui.Accent, row)
 			} else {
-				row = reverseVideo + row + reset
+				row = tui.ReverseVideo + row + tui.Reset
 			}
 		}
-		pane.rows = append(pane.rows, row)
+		pane.Rows = append(pane.Rows, row)
 	}
 	if len(search.matches) == 0 {
 		message := "  No matching history"
 		if len(a.inputHistory) == 0 {
 			message = "  No input history"
 		}
-		pane.rows = append(pane.rows, view.style(dim, truncate(message, view.width)))
+		pane.Rows = append(pane.Rows, view.Style(tui.Dim, tui.Truncate(message, view.Width)))
 	}
 	if showHelp {
-		pane.rows = append(pane.rows, view.style(dim, truncate(help, view.width)))
+		pane.Rows = append(pane.Rows, view.Style(tui.Dim, tui.Truncate(help, view.Width)))
 	}
 	return pane
 }

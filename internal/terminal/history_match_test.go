@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	session "clara/internal/store/code"
+	"clara/pkg/util/searchtext"
 )
 
 func TestMatchInputHistoryOrder(t *testing.T) {
@@ -16,30 +17,8 @@ func TestMatchInputHistoryOrder(t *testing.T) {
 		{Text: "tests fix", Kind: "prompt"},
 		{Text: "fix more tests", Kind: "prompt"},
 	}
-	if got, want := matchInputHistory(entries, " \u00a0fIx  tEsTs \n"), []int{1, 0, 5, 2}; !slices.Equal(got, want) {
+	if got, want := searchtext.MatchHistory(entries, " \u00a0fIx  tEsTs \n", historyText), []int{1, 0, 5, 2}; !slices.Equal(got, want) {
 		t.Fatalf("matches = %v, want %v", got, want)
-	}
-}
-
-func TestMatchInputHistoryUnicode(t *testing.T) {
-	entries := []session.InputHistoryEntry{
-		{Text: "修复旧记录\n和测试"},
-		{Text: "解析 ς K K"},
-		{Text: "解析 σ alone"},
-		{Text: "解析 Α Σ K K"},
-	}
-	for _, test := range []struct {
-		query string
-		want  []int
-	}{
-		{query: "修旧测", want: []int{0}},
-		{query: "测修"},
-		{query: "Σ k K", want: []int{3, 1}},
-		{query: "解析σKk", want: []int{3, 1}},
-	} {
-		if got := matchInputHistory(entries, test.query); !slices.Equal(got, test.want) {
-			t.Errorf("query %q matched %v, want %v", test.query, got, test.want)
-		}
 	}
 }
 
@@ -59,7 +38,7 @@ func TestMatchInputHistoryIncludesExistingKinds(t *testing.T) {
 		{query: "legacy", want: []int{1}},
 		{query: "missing"},
 	} {
-		if got := matchInputHistory(entries, test.query); !slices.Equal(got, test.want) {
+		if got := searchtext.MatchHistory(entries, test.query, historyText); !slices.Equal(got, test.want) {
 			t.Errorf("query %q matched %v, want %v", test.query, got, test.want)
 		}
 	}

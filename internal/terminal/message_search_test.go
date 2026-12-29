@@ -7,6 +7,7 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
+	"clara/pkg/tui"
 )
 
 func awaitPicker(t *testing.T, a *app) *picker {
@@ -30,7 +31,7 @@ func awaitPicker(t *testing.T, a *app) *picker {
 func TestSearchReadsOriginalAndReturnsToSelection(t *testing.T) {
 	a := testApp(t)
 	for _, text := range []string{"标记 once 标记 twice", "Corrected decision"} {
-		run, err := a.conv.Start(t.Context(), prompt.Execute, text, false)
+		run, err := a.conv.Start(t.Context(), prompt.Execute, text)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,16 +44,16 @@ func TestSearchReadsOriginalAndReturnsToSelection(t *testing.T) {
 	if len(results.matches) != 4 {
 		t.Fatalf("missing hits: %+v", results.matches)
 	}
-	a.handle(key{code: "end"})
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "end"})
+	a.handle(tui.Key{Code: "enter"})
 	if p := awaitPicker(t, a); p.message == nil || p.message.Message.Role != "assistant" || !strings.Contains(strings.Join(a.previewRows(), " "), "once 标记 twice") {
 		t.Fatalf("missing original: %+v", p)
 	}
-	a.handle(key{code: "right"})
+	a.handle(tui.Key{Code: "right"})
 	if p := awaitPicker(t, a); p.message.Message.Text != "Corrected decision" {
 		t.Fatalf("wrong next message: %+v", p.message)
 	}
-	a.handle(key{code: "escape"})
+	a.handle(tui.Key{Code: "escape"})
 	if a.picker != results || results.selected != 3 {
 		t.Fatal("lost the selected search result")
 	}

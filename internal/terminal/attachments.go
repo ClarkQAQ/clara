@@ -8,10 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/clipboard"
 	"clara/internal/coding"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
+	"clara/pkg/util/clipboard"
 )
 
 type attachmentResult struct {
@@ -45,17 +46,20 @@ func (a *app) loadAttachments(paths []string, original string) bool {
 		a.hint = "An image is already loading"
 		return false
 	}
-	home, cwd, limits := a.host.Config.Home, a.space.Cwd, a.host.Config.Images.Defaults()
+	home, cwd, limits := a.host.Config.Home, a.space.Cwd, a.conv.ImageLimits()
 	owner := a.conv.Store.Meta().ID
 	out := make(chan attachmentResult, 1)
 	a.attachmentResults = out
 	ctx := a.ctx
+	timeout := a.host.Config.Timeouts.Clipboard()
 	a.editor.insertPending(original)
 	go func() {
 		result := attachmentResult{owner: owner}
 		if len(paths) == 0 {
-			content, err := clipboard.Read(ctx)
-			if err != nil {
+			content, err := clipboard.Read(ctx, timeout)
+			if errors.Is(err, clipboard.ErrUnavailable) {
+				result.err = fmt.Errorf("%w; use /attach PATH", err)
+			} else if err != nil {
 				result.err = err
 			} else {
 				result.paste(ctx, home, limits, content)
@@ -103,7 +107,7 @@ func (a *app) acceptAttachments(result attachmentResult) {
 	}
 	span := a.editor.images[pending]
 	if result.err == nil && len(result.items) > 0 {
-		result.err = coding.CheckDraftImages(a.host.Config.Home, a.host.Config.Images, a.attachments, result.items)
+		result.err = coding.CheckDraftImages(a.host.Config.Home, a.conv.ImageLimits(), a.attachments, result.items)
 		if result.err == nil && !a.conv.SupportsImages() {
 			result.err = errors.New("this model does not support image inputs; switch models and attach again")
 		}
@@ -146,7 +150,7 @@ func (a *app) manageAttachments() {
 func (p *painter) attachmentHistory(items []session.Attachment) []string {
 	var rows []string
 	for i, item := range items {
-		rows = append(rows, p.style(dim, truncate(fmt.Sprintf("  [Image #%d] %s · %dx%d", i+1, item.Filename, item.Width, item.Height), p.width)))
+		rows = append(rows, p.Style(tui.Dim, tui.Truncate(fmt.Sprintf("  [Image #%d] %s · %dx%d", i+1, item.Filename, item.Width, item.Height), p.Width)))
 	}
 	if len(rows) > 0 {
 		rows = append(rows, "")
@@ -180,18 +184,17 @@ func (a *app) keyContext() string {
 func (a *app) configureUI() {
 	t := a.host.Config.TUI
 	a.view.home = a.host.Config.Home
-	a.view.outputKey = t.Hint("composer", "toggle_steps")
 	a.view.markdown = t.Markdown
 	a.view.previewLines = t.ToolOutputLines
 	a.view.animate = t.Animations
 	switch t.Color {
 	case "", "auto":
 		_, disabled := os.LookupEnv("NO_COLOR")
-		a.view.color = !disabled
+		a.view.Color = !disabled
 	case "always":
-		a.view.color = true
+		a.view.Color = true
 	case "never":
-		a.view.color = false
+		a.view.Color = false
 	}
 }
 func (a *app) hints(text string) string {
@@ -245,9 +248,9 @@ func (a *app) restoreDraft(text string, items []session.Attachment) {
 		a.syncDraftImages()
 	}
 }
-func (a *app) bindKey(input key) key {
-	if input.code != "text" && input.code != "paste" {
-		input.code = a.host.Config.TUI.Dispatch(a.keyContext(), input.code)
+func (a *app) bindKey(input tui.Key) tui.Key {
+	if input.Code != "text" && input.Code != "paste" {
+		input.Code = a.host.Config.TUI.Dispatch(a.keyContext(), input.Code)
 	}
 	return input
 }

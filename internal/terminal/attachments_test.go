@@ -12,12 +12,13 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/clipboard"
 	"clara/internal/coding"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tui"
+	"clara/pkg/util/clipboard"
 )
 
 func TestSubmitSavedImagesOnce(t *testing.T) {
@@ -45,7 +46,7 @@ func TestSubmitSavedImagesOnce(t *testing.T) {
 		}
 	}
 	items := a.attachments
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	finishGoalViewTurn(t, a)
 	turn, err := a.conv.Store.ReadTurn(0)
 	if err != nil || len(turn.Attachments) != len(items) {
@@ -77,7 +78,7 @@ func TestDraftDefersBlobVerificationUntilSubmit(t *testing.T) {
 		t.Fatal("adding an image reopened an existing attachment")
 	}
 	text := a.editor.text
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if a.run != nil || a.editor.text != text || len(a.attachments) != 2 || a.attachments[0] != missing {
 		t.Fatal("a failed image submission changed the draft")
 	}
@@ -105,15 +106,15 @@ func TestPastedImagePathsStayText(t *testing.T) {
 	} {
 		a.editor.replace("前后")
 		a.editor.at = len("前")
-		a.handle(key{code: "paste", text: text})
+		a.handle(tui.Key{Code: "paste", Text: text})
 		if a.attachmentResults != nil || len(a.editor.images) != 0 || len(a.attachments) != 0 ||
 			a.editor.text != "前"+text+"后" || a.editor.at != len("前"+text) || len(a.view.history) != 0 {
 			t.Fatalf("path paste %q changed the draft or started loading: %+v", text, a.editor)
 		}
 	}
 	a.editor.replace("")
-	a.handle(key{code: "paste", text: path})
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "paste", Text: path})
+	a.handle(tui.Key{Code: "enter"})
 	finishGoalViewTurn(t, a)
 	turn, err := a.conv.Store.ReadTurn(0)
 	if err != nil || turn.Prompt != path || len(turn.Attachments) != 0 {
@@ -125,13 +126,13 @@ func TestAttachDraftDeleteAndCapabilityChange(t *testing.T) {
 	a := testApp(t)
 	path := writeTestImage(t, a)
 	a.editor.replace(`/attach "` + path + `"`)
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if a.attachmentResults == nil {
 		t.Fatal("/attach did not start loading")
 	}
-	a.handle(key{code: "text", text: "after"})
-	a.handle(key{code: "home"})
-	a.handle(key{code: "text", text: "Explain this: "})
+	a.handle(tui.Key{Code: "text", Text: "after"})
+	a.handle(tui.Key{Code: "home"})
+	a.handle(tui.Key{Code: "text", Text: "Explain this: "})
 	select {
 	case result := <-a.attachmentResults:
 		a.acceptAttachments(result)
@@ -141,12 +142,12 @@ func TestAttachDraftDeleteAndCapabilityChange(t *testing.T) {
 	if a.editor.text != "Explain this: [Image #1]after" || len(a.attachments) != 1 {
 		t.Fatal("image conversion lost draft", a.editor.text, a.attachments)
 	}
-	if rows := a.pane().rows; !strings.Contains(strings.Join(rows, "\n"), "❯ Explain this: [Image #1]after") {
+	if rows := a.pane().Rows; !strings.Contains(strings.Join(rows, "\n"), "❯ Explain this: [Image #1]after") {
 		t.Fatal(rows)
 	}
 	original := append([]session.Attachment(nil), a.attachments...)
 	a.manageAttachments()
-	a.handle(key{code: "delete"})
+	a.handle(tui.Key{Code: "delete"})
 	if len(a.attachments) != 0 || a.picker != nil {
 		t.Fatal("attachment deletion failed")
 	}
@@ -159,7 +160,7 @@ func TestAttachDraftDeleteAndCapabilityChange(t *testing.T) {
 	if err := a.conv.ChangeModel(t.Context(), "text", ""); err != nil {
 		t.Fatal(err)
 	}
-	a.start(a.editor.text, false)
+	a.start(a.editor.text)
 	if a.run != nil || len(a.attachments) != 1 || a.editor.text != "Explain this: [Image #1]after" {
 		t.Fatal("unsupported submit destroyed the draft")
 	}
@@ -175,17 +176,17 @@ func TestConfiguredKeysKeepPasteAndAttachmentActionsDistinct(t *testing.T) {
 	if err := a.host.Config.TUI.ValidateKeys(); err != nil {
 		t.Fatal(err)
 	}
-	if got := a.bindKey(key{code: "ctrl-v"}); got.code != "unbound" {
+	if got := a.bindKey(tui.Key{Code: "ctrl-v"}); got.Code != "unbound" {
 		t.Fatal(got)
 	}
-	if got := a.bindKey(key{code: "alt-v"}); got.code != "ctrl-v" {
+	if got := a.bindKey(tui.Key{Code: "alt-v"}); got.Code != "ctrl-v" {
 		t.Fatal(got)
 	}
-	if got := a.bindKey(key{code: "paste", text: "你好"}); got.code != "paste" || got.text != "你好" {
+	if got := a.bindKey(tui.Key{Code: "paste", Text: "你好"}); got.Code != "paste" || got.Text != "你好" {
 		t.Fatal(got)
 	}
 	a.picker = &picker{kind: "attachments"}
-	if got := a.bindKey(key{code: "ctrl-x"}); got.code != "delete" {
+	if got := a.bindKey(tui.Key{Code: "ctrl-x"}); got.Code != "delete" {
 		t.Fatal(got)
 	}
 	if hint := a.hints("↑/↓ Select Enter Confirm Esc Back"); !strings.Contains(hint, "Enter Confirm") {
@@ -197,7 +198,7 @@ func TestNoReasoningModelStillHasSelectableDefault(t *testing.T) {
 	a := testApp(t)
 	a.host.Config.Models["text"] = setting.Model{ID: "text", SupportedReasoningLevels: []model.ReasoningEffort{}}
 	a.picker = &picker{kind: "model", items: []choice{{id: "text", label: "text"}}}
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if a.picker == nil || a.picker.kind != "effort" || len(a.picker.items) != 3 || a.picker.items[0].id != "" || a.picker.items[1].id != "swarm" || a.picker.items[2].id != "persistent" {
 		t.Fatal("model with no reasoning could not be selected")
 	}
@@ -237,7 +238,7 @@ func TestLateImageSubmissionKeepsTheNextComposerDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := a.conv.Start(t.Context(), prompt.Execute, "initial", false)
+	run, err := a.conv.Start(t.Context(), prompt.Execute, "initial")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +248,7 @@ func TestLateImageSubmissionKeepsTheNextComposerDraft(t *testing.T) {
 	a.run = run
 	a.stopRun = func() {}
 	a.setDraft("late [Image #1]", []session.Attachment{image})
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	next := image
 	next.Filename = "unsent.png"
 	a.setDraft("unsent [Image #1] text", []session.Attachment{next})

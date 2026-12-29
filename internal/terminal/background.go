@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	session "clara/internal/store/code"
-	"clara/pkg/tool"
+	"clara/pkg/tool/terminal"
 )
 
 func (a *app) backgroundSummary() string {
@@ -33,7 +33,7 @@ func (a *app) restoreCommands(resumed bool) {
 	}
 }
 
-func stopWindows(ctx context.Context, manager *tool.TerminalManager) error {
+func stopWindows(ctx context.Context, manager *terminal.Manager) error {
 	body, err := manager.Action(ctx, "view/tui", true, []byte(`{"op":"list"}`))
 	if err != nil {
 		return err

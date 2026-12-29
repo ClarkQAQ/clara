@@ -1,6 +1,10 @@
 package terminal
 
-import "strings"
+import (
+	"strings"
+
+	"clara/pkg/tui"
+)
 
 type commandKind uint8
 
@@ -29,6 +33,7 @@ var commands = []commandSpec{
 	{name: "/model persistent", description: "toggle Persistent reasoning with independent checks and fixes"},
 
 	{name: "/status", description: "show session configuration and token usage", busy: true},
+	{name: "/config", description: "edit global and project settings"},
 	{name: "/new", description: "start a new chat"},
 	{name: "/resume", description: "resume a saved chat [ID]", kind: optionalArgs},
 	{name: "/fork", description: "fork the current chat"},
@@ -59,8 +64,6 @@ var commands = []commandSpec{
 	{name: "/fold", description: "keep the latest exchange in context"},
 
 	{name: "/pwd", description: "show the current working directory", busy: true},
-	{name: "/diff", description: "show staged, unstaged and untracked changes"},
-	{name: "/review", description: "review current changes [INSTRUCTIONS]", kind: optionalArgs},
 
 	{name: "/terminal", description: "list terminal windows", kind: actionGroup, busy: true},
 	{name: "/terminal list", description: "list terminal windows", busy: true},
@@ -173,9 +176,9 @@ func (a *app) commandRows(available int) []string {
 	start := min(max(0, a.commandMenu.selected-limit+1), max(0, len(matches)-limit))
 	nameWidth := 0
 	for _, spec := range matches {
-		nameWidth = max(nameWidth, widthOf(spec.menuLabel()))
+		nameWidth = max(nameWidth, tui.Width(spec.menuLabel()))
 	}
-	nameWidth = min(nameWidth, p.width-12)
+	nameWidth = min(nameWidth, p.Width-12)
 	var lines []string
 	for i := start; i < min(len(matches), start+limit); i++ {
 		spec := matches[i]
@@ -183,17 +186,17 @@ func (a *app) commandRows(available int) []string {
 		if blocked := a.commandBlockedBy(spec); blocked != "" && spec.kind != submenu {
 			description += " (after " + strings.TrimPrefix(blocked, "the ") + ")"
 		}
-		style := dim
+		style := tui.Dim
 		if i == a.commandMenu.selected {
-			style = accent + bold
+			style = tui.Accent + tui.Bold
 		}
-		if p.width < 32 {
-			lines = append(lines, p.style(style, truncate("  "+spec.menuLabel(), p.width)))
+		if p.Width < 32 {
+			lines = append(lines, p.Style(style, tui.Truncate("  "+spec.menuLabel(), p.Width)))
 			continue
 		}
-		left := "  " + truncate(spec.menuLabel(), nameWidth)
-		left += strings.Repeat(" ", max(1, nameWidth+4-widthOf(left)))
-		lines = append(lines, p.style(style, left+truncate(description, max(1, p.width-widthOf(left)))))
+		left := "  " + tui.Truncate(spec.menuLabel(), nameWidth)
+		left += strings.Repeat(" ", max(1, nameWidth+4-tui.Width(left)))
+		lines = append(lines, p.Style(style, left+tui.Truncate(description, max(1, p.Width-tui.Width(left)))))
 	}
 	return lines
 }
@@ -223,13 +226,13 @@ func (a *app) completeCommand(spec commandSpec) {
 	a.commandMenu = commandMenu{text: text, hidden: !spec.group()}
 }
 
-func (a *app) handleCommandMenu(input key) (handled, exit bool) {
+func (a *app) handleCommandMenu(input tui.Key) (handled, exit bool) {
 	matches := a.menuMatches()
 	if len(matches) == 0 {
 		return false, false
 	}
 	menu := &a.commandMenu
-	switch input.code {
+	switch input.Code {
 	case "escape":
 		menu.hidden = true
 	case "up":

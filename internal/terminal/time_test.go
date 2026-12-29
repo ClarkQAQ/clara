@@ -27,7 +27,7 @@ func TestStatusAndResumeUseLocalDateTime(t *testing.T) {
 	if !found || !strings.Contains(text, "Time zone  "+localtime.Zone(before)) {
 		t.Fatal("status clock or explicit time zone missing", text)
 	}
-	run, err := a.conv.Start(t.Context(), prompt.Execute, "Saved message", false)
+	run, err := a.conv.Start(t.Context(), prompt.Execute, "Saved message")
 	if err != nil {
 		t.Fatal(err)
 	}

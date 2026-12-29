@@ -1,4 +1,4 @@
-package terminal
+package tui
 
 import (
 	"regexp"
@@ -42,7 +42,7 @@ func tableCells(line string) []string {
 	return cells
 }
 
-func (p *painter) markdownTable(lines []string, width int) ([]string, int) {
+func (p *Screen) markdownTable(lines []string, width int) ([]string, int) {
 	if len(lines) < 2 || !strings.Contains(lines[0], "|") || !strings.Contains(lines[1], "|") {
 		return nil, 0
 	}
@@ -59,14 +59,14 @@ func (p *painter) markdownTable(lines []string, width int) ([]string, int) {
 	}
 
 	// Keep already printed columns stable as later rows arrive.
-	columnWidth := (width - (n-1)*widthOf(tableGap)) / n
+	columnWidth := (width - (n-1)*Width(tableGap)) / n
 	const minColumnWidth = 8 // Four full-width characters before switching to labeled fields.
 	stacked := columnWidth < minColumnWidth
 	var rows []string
 	if !stacked {
 		rows = p.tableRow(header, dividers, columnWidth, true)
 		rule := strings.Repeat("─", columnWidth)
-		rows = append(rows, p.style(dim, rule+strings.Repeat("─┼─"+rule, n-1)))
+		rows = append(rows, p.Style(Dim, rule+strings.Repeat("─┼─"+rule, n-1)))
 	}
 	i := 2
 	for ; i < len(lines); i++ {
@@ -85,21 +85,21 @@ func (p *painter) markdownTable(lines []string, width int) ([]string, int) {
 			rows = append(rows, "")
 		}
 		for j, cell := range cells {
-			field := append(inlineSpans(header[j]), span{": ", dim})
-			rows = append(rows, p.spanRows(append(field, inlineSpans(cell)...), width)...)
+			field := append(InlineSpans(header[j]), Span{Text: ": ", Style: Dim})
+			rows = append(rows, p.SpanRows(append(field, InlineSpans(cell)...), width)...)
 		}
 	}
 	if stacked && i == 2 {
-		rows = p.spanRows(inlineSpans(strings.Join(header, tableGap)), width)
+		rows = p.SpanRows(InlineSpans(strings.Join(header, tableGap)), width)
 	}
 	return rows, i
 }
 
-func (p *painter) tableRow(cells, dividers []string, width int, header bool) []string {
+func (p *Screen) tableRow(cells, dividers []string, width int, header bool) []string {
 	columns := make([][]string, len(cells))
 	height := 0
 	for i, cell := range cells {
-		columns[i] = p.spanRows(inlineSpans(cell), width)
+		columns[i] = p.SpanRows(InlineSpans(cell), width)
 		height = max(height, len(columns[i]))
 	}
 	rows := make([]string, height)
@@ -107,13 +107,13 @@ func (p *painter) tableRow(cells, dividers []string, width int, header bool) []s
 		var row strings.Builder
 		for x, column := range columns {
 			if x != 0 {
-				row.WriteString(p.style(dim, tableGap))
+				row.WriteString(p.Style(Dim, tableGap))
 			}
 			var value string
 			if y < len(column) {
 				value = column[y]
 			}
-			padding := max(0, width-widthOf(stripStyles(value)))
+			padding := max(0, width-Width(StripStyles(value)))
 			left := 0
 			if value != "" && strings.HasSuffix(dividers[x], ":") {
 				left = padding
@@ -122,7 +122,7 @@ func (p *painter) tableRow(cells, dividers []string, width int, header bool) []s
 				}
 			}
 			if header {
-				value = p.style(bold, value)
+				value = p.Style(Bold, value)
 			}
 			row.WriteString(strings.Repeat(" ", left))
 			row.WriteString(value)

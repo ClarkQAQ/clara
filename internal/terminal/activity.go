@@ -7,6 +7,7 @@ import (
 	"time"
 
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
 )
 
 type activityState struct {
@@ -37,14 +38,14 @@ func elapsedCompact(duration time.Duration) string {
 }
 
 func summaryTitle(text string) string {
-	text = clean(text)
+	text = tui.Clean(text)
 	if at := strings.Index(text, "**"); at >= 0 {
 		if end := strings.Index(text[at+2:], "**"); end >= 0 {
-			return truncate(singleLine(text[at+2:at+2+end]), 100)
+			return tui.Truncate(tui.SingleLine(text[at+2:at+2+end]), 100)
 		}
 	}
 	first, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	return truncate(strings.Trim(first, " #*"), 100)
+	return tui.Truncate(strings.Trim(first, " #*"), 100)
 }
 
 func (a *app) interruptHint() string {
@@ -66,7 +67,7 @@ func (a *app) activityRows(now time.Time) []string {
 		header = "Working"
 	}
 	detail := ""
-	style := dim
+	style := tui.Dim
 	if a.op != nil {
 		header = a.opLabel
 	} else if a.activity.failure != nil {
@@ -95,22 +96,22 @@ func (a *app) activityRows(now time.Time) []string {
 			}
 		}
 	}
-	label := singleLine(header) + a.interruptHint()
+	label := tui.SingleLine(header) + a.interruptHint()
 	prefix := p.indicator(now) + " "
-	if p.width < 4 {
+	if p.Width < 4 {
 		prefix = ""
 	}
-	rows := []string{p.style(style, prefix+truncate(label, max(1, p.width-widthOf(prefix))))}
+	rows := []string{p.Style(style, prefix+tui.Truncate(label, max(1, p.Width-tui.Width(prefix))))}
 	if detail != "" {
-		for i, row := range wrap(clean(detail), max(1, p.width-4)) {
+		for i, row := range tui.Wrap(tui.Clean(detail), max(1, p.Width-4)) {
 			prefix := "    "
 			if i == 0 {
 				prefix = "  └ "
 			}
-			if p.width < 6 {
+			if p.Width < 6 {
 				prefix = ""
 			}
-			rows = append(rows, p.style(dim, prefix+truncate(row.text, max(1, p.width-widthOf(prefix)))))
+			rows = append(rows, p.Style(tui.Dim, prefix+tui.Truncate(row.Text, max(1, p.Width-tui.Width(prefix)))))
 			if i == 1 {
 				break
 			}
@@ -118,10 +119,10 @@ func (a *app) activityRows(now time.Time) []string {
 	}
 	if summary := a.backgroundSummary(); summary != "" {
 		combined := label + " · " + summary
-		if widthOf(prefix+combined) <= p.width {
-			rows[0] = p.style(style, prefix+combined)
+		if tui.Width(prefix+combined) <= p.Width {
+			rows[0] = p.Style(style, prefix+combined)
 		} else {
-			rows = append(rows, p.style(dim, truncate("  "+summary, p.width)))
+			rows = append(rows, p.Style(tui.Dim, tui.Truncate("  "+summary, p.Width)))
 		}
 	}
 	return append(rows, "")

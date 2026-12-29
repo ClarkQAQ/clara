@@ -12,6 +12,7 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/model"
+	"clara/pkg/tui"
 )
 
 func TestFoldedStepsUseActivityLayout(t *testing.T) {
@@ -20,10 +21,10 @@ func TestFoldedStepsUseActivityLayout(t *testing.T) {
 	second := session.ToolActivity{CallID: "two", ScriptID: "b", Name: "codemode", Title: "Code Mode", Status: "succeeded", Finished: start.Add(2 * time.Second)}
 	cells := []session.Cell{{Tool: &first}, {Tool: &second}}
 	for _, color := range []bool{false, true} {
-		p := painter{width: 72, color: color}
+		p := painter{Screen: tui.Screen{Width: 72, Color: color}}
 		check := func(rows []string, title, details string) {
 			t.Helper()
-			want := p.style(dim, "↳ ") + title + p.style(dim, details+" ▸")
+			want := p.Style(tui.Dim, "↳ ") + title + p.Style(tui.Dim, details+" ▸")
 			if len(rows) != 2 || rows[0] != want || rows[1] != "" {
 				t.Fatalf("got %q, want %q and a blank line", rows, want)
 			}
@@ -37,9 +38,9 @@ func TestFoldedStepsUseActivityLayout(t *testing.T) {
 		first.Status = "cancelled"
 		check(p.sectionSummary(cells), "Tools", " · 1 cancelled · 2 scripts · 2.0s")
 		for width := 1; width <= 40; width++ {
-			p.width = width
-			row := stripStyles(p.sectionSummary(cells)[0])
-			if widthOf(row) > width || width >= widthOf("↳ 1 cancelled ▸") && !strings.Contains(row, "1 cancelled") {
+			p.Width = width
+			row := tui.StripStyles(p.sectionSummary(cells)[0])
+			if tui.Width(row) > width || width >= tui.Width("↳ 1 cancelled ▸") && !strings.Contains(row, "1 cancelled") {
 				t.Fatalf("invalid summary at width %d: %q", width, row)
 			}
 		}
@@ -56,7 +57,7 @@ func TestSessionOutputsAndManualFolds(t *testing.T) {
 	child := session.ToolActivity{ID: "child", CallID: "three", Name: "shell", Title: "Shell", ParentToolCallID: "two", ScriptID: "script", Status: "running", Output: "marker"}
 	a.onToolActivity(parent)
 	a.onToolActivity(child)
-	if v.folded("second") || v.folded(scriptKey(parent)) || !strings.Contains(strings.Join(a.pane().rows, "\n"), "marker") {
+	if v.folded("second") || v.folded(scriptKey(parent)) || !strings.Contains(strings.Join(a.pane().Rows, "\n"), "marker") {
 		t.Fatal("running script missing")
 	}
 	child.Status, parent.Status, parent.Output = "succeeded", "succeeded", "short result"
@@ -64,28 +65,36 @@ func TestSessionOutputsAndManualFolds(t *testing.T) {
 	a.onToolActivity(parent)
 	check := func(expanded bool) {
 		t.Helper()
-		v.rebuild()
-		screen := stripStyles(v.buf.String())
+		var screen string
+		if v.pager != nil {
+			screen = tui.StripStyles(strings.Join(v.pager.index.Rows(), "\n"))
+		} else {
+			v.rebuild()
+			screen = tui.StripStyles(v.Buffer.String())
+		}
 		for _, want := range []string{"first result", "After inspecting", "● Tools(return await tools.shell({command:'pwd'})) · 1 call", "tools.shell", "  └ short result"} {
 			if strings.Count(screen, want) != 1 {
 				t.Fatalf("missing or duplicated %q in %q", want, screen)
 			}
 		}
-		if v.outputsExpanded != expanded || strings.Contains(screen, "    shell") != expanded ||
+		if (v.pager != nil) != expanded || strings.Contains(screen, "    shell") != expanded ||
 			strings.Contains(screen, "marker") != expanded || strings.Contains(screen, "sixth result") != expanded {
 			t.Fatalf("expanded=%v: %q", expanded, screen)
 		}
 	}
 	check(false)
-	a.handle(key{code: "ctrl-o"})
+	a.handle(tui.Key{Code: "ctrl-o"})
 	check(true)
-	a.handle(key{code: "ctrl-o"})
+	a.handle(tui.Key{Code: "ctrl-o"})
 	check(false)
 	a.chooseSteps()
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "enter"})
 	if v.folded("child") || !v.folded(scriptKey(parent)) || len(v.stepDetail(child, time.Now())) != 0 {
 		t.Fatal("manual script fold affected the section")
 	}
+	a.toggleOutputs()
+	check(true)
+	a.toggleOutputs()
 	a.host.Config.TUI.ExpandSteps = true
 	a.configureUI()
 	if !v.folded(scriptKey(parent)) || v.folded("first") {
@@ -110,14 +119,14 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 	a.onToolActivity(parent)
 	a.onToolActivity(child)
 	a.onToolActivity(direct)
-	if !strings.Contains(strings.Join(a.pane().rows, "\n"), "nested text") {
+	if !strings.Contains(strings.Join(a.pane().Rows, "\n"), "nested text") {
 		t.Fatal("active script hidden")
 	}
 	child.Status = "failed"
 	parent.Status, parent.Finished = "succeeded", start.Add(time.Second)
 	a.onToolActivity(child)
 	a.onToolActivity(parent)
-	screen := stripStyles(strings.Join(a.pane().rows, "\n"))
+	screen := tui.StripStyles(strings.Join(a.pane().Rows, "\n"))
 	if strings.Contains(screen, "nested text") || !strings.Contains(screen, "● Tools() · 1 call") || !strings.Contains(screen, "└ shell · failed") {
 		t.Fatalf("completed sibling did not retain its call: %q", screen)
 	}
@@ -125,7 +134,7 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 	a.onToolActivity(direct)
 	a.view.message("user", "Delivered steering")
 	a.view.rebuild()
-	screen = stripStyles(a.view.buf.String())
+	screen = tui.StripStyles(a.view.Buffer.String())
 	if strings.Contains(screen, "Checking files") || strings.Count(screen, "Tools") != 1 || !strings.Contains(screen, "└ shell · failed") || !strings.Contains(screen, "Delivered steering") {
 		t.Fatalf("settled steps: %q", screen)
 	}
@@ -136,7 +145,7 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 	a.picker = nil
 	a.toggleSteps("cmd")
 	a.view.rebuild()
-	screen = stripStyles(a.view.buf.String())
+	screen = tui.StripStyles(a.view.Buffer.String())
 	if !strings.Contains(screen, "↳ Ran 1 script, 1 command · 1 failed · 2 steps · 3.0s ▸") ||
 		strings.Count(screen, "▸") != 1 || strings.Contains(screen, "nested text") || !strings.Contains(screen, "Delivered steering") {
 		t.Fatalf("manual fold: %q", screen)
@@ -149,20 +158,20 @@ func TestStepDetailsSurviveCompletionAndSteering(t *testing.T) {
 
 func TestOutputViewerFollowsActiveCallUntilScrolled(t *testing.T) {
 	a := testApp(t)
-	a.view.height = 9
+	a.view.Height = 9
 	activity := session.ToolActivity{ID: "live", CallID: "command", Name: "shell", Status: "running"}
 	activity.AppendOutput(0, strings.Repeat("initial\n", 20)+"tick 1\n")
 	a.openOutput(&picker{kind: "outputs", items: []choice{{id: "live"}}, outputs: []session.ToolActivity{activity}})
 	if !strings.Contains(strings.Join(a.previewRows(), "\n"), "tick 1") {
 		t.Fatal("missing live tail")
 	}
-	a.handle(key{code: "home"})
+	a.handle(tui.Key{Code: "home"})
 	activity.AppendOutput(activity.OutputBytes, "tick 2\n")
 	a.onToolActivity(activity)
 	if strings.Contains(strings.Join(a.previewRows(), "\n"), "tick 2") || !strings.HasSuffix(a.picker.preview, "tick 2\n") {
 		t.Fatal("reading position changed or output stopped")
 	}
-	a.handle(key{code: "end"})
+	a.handle(tui.Key{Code: "end"})
 	activity.AppendOutput(activity.OutputBytes, "tick 3\n")
 	a.onToolActivity(activity)
 	if !strings.Contains(strings.Join(a.previewRows(), "\n"), "tick 3") {
@@ -194,17 +203,17 @@ func TestShellOutputTailAndCopy(t *testing.T) {
 		}
 	}
 	var out bytes.Buffer
-	a.view.output = &out
+	a.view.Output = &out
 	text := "完整\n末尾"
 	a.picker = &picker{kind: "output", preview: text}
-	a.handle(key{code: "text", text: "y"})
+	a.handle(tui.Key{Code: "text", Text: "y"})
 	if !strings.Contains(out.String(), base64.StdEncoding.EncodeToString([]byte(text))) {
 		t.Fatal("copy did not use complete data")
 	}
 }
 
 func TestOverlappingScriptsAndRepeatedCallIDs(t *testing.T) {
-	p := painter{width: 96, outputsExpanded: true}
+	p := painter{Screen: tui.Screen{Width: 96}, outputsExpanded: true}
 	parent := func(run, call string) session.ToolActivity {
 		return session.ToolActivity{ID: run + ":" + call, CallID: call, ScriptID: "same", Name: "codemode", Arguments: "source-" + run + call, Status: "succeeded"}
 	}
@@ -213,54 +222,68 @@ func TestOverlappingScriptsAndRepeatedCallIDs(t *testing.T) {
 	}
 	calls := []session.ToolActivity{
 		parent("one", "A"), parent("one", "B"), child("one", "B", "read"),
-		child("one", "A", "update_plan"), child("one", "A", "list"),
+		child("one", "A", "clara__plan__update"), child("one", "A", "clara__context__list"),
 		parent("two", "A"), child("two", "A", "read"),
 	}
 	p.paintCells(toolCells(calls))
-	body := p.buf.String()
-	for _, want := range []string{"source-oneA", "result-oneupdate_plan", "result-onelist", "source-oneB", "result-oneread", "source-twoA", "result-tworead"} {
+	body := p.Buffer.String()
+	for _, want := range []string{"source-oneA", "result-oneclara__plan__update", "result-oneclara__context__list", "source-oneB", "result-oneread", "source-twoA", "result-tworead"} {
 		_, tail, ok := strings.Cut(body, want)
-		if !ok || strings.Count(p.buf.String(), want) != 1 {
-			t.Fatalf("missing or duplicate %q in %s", want, p.buf.String())
+		if !ok || strings.Count(p.Buffer.String(), want) != 1 {
+			t.Fatalf("missing or duplicate %q in %s", want, p.Buffer.String())
 		}
 		body = tail
 	}
 }
 
-func TestRunningOutputSpillsToNativeHistoryOnce(t *testing.T) {
+func TestPagerFreezesRunningOutputThroughCompletionAndResize(t *testing.T) {
 	a := testApp(t)
+	a.configureUI()
 	var out bytes.Buffer
-	a.view.output = &out
-	a.view.height = 12
+	a.view.Output = &out
+	a.view.Height = 12
 	a.editor.replace("unsent")
-	a.handle(key{code: "ctrl-o"})
-	cmd := session.ToolActivity{CallID: "cmd", Name: "shell", Status: "running", Output: "start\n" + strings.Repeat("line\n", 40) + "tail"}
-	draw := func() {
+	cmd := session.ToolActivity{ID: "run:cmd", CallID: "cmd", Name: "shell", Status: "running"}
+	log := "start\n" + strings.Repeat("line\n", 4000) + "tail\n"
+	if err := a.conv.Store.AppendCommandOutput(cmd.ID, 0, log); err != nil {
+		t.Fatal(err)
+	}
+	cmd.AppendOutput(0, log)
+	a.onToolActivity(cmd)
+	draw := func() string {
 		t.Helper()
+		out.Reset()
 		if err := a.draw(); err != nil {
 			t.Fatal(err)
 		}
+		return tui.StripStyles(out.String())
 	}
+	draw()
+	a.handle(tui.Key{Code: "ctrl-o"})
+	if got := draw(); !strings.Contains(got, "tail") || strings.Contains(got, "unsent") {
+		t.Fatalf("opened pager: %q", got)
+	}
+	if err := a.conv.Store.AppendCommandOutput(cmd.ID, cmd.OutputBytes, "more\n"); err != nil {
+		t.Fatal(err)
+	}
+	cmd.AppendOutput(cmd.OutputBytes, "more\n")
 	a.onToolActivity(cmd)
-	draw()
-	draw()
-	cmd.Output += "\nmore"
-	a.onToolActivity(cmd)
-	draw()
-	if strings.Count(out.String(), "start") != 1 || !strings.Contains(out.String(), "more") || strings.Contains(out.String(), "\x1b[3J") {
-		t.Fatalf("unstable live history: %s", out.String())
+	if got := draw(); got != "" {
+		t.Fatalf("live output changed frozen screen: %q", got)
 	}
 	cmd.Status = "succeeded"
 	a.onToolActivity(cmd)
-	out.Reset()
-	draw()
-	if strings.Count(out.String(), "start") != 1 || strings.Count(out.String(), "line") != 40 || !strings.Contains(out.String(), "unsent") {
-		t.Fatalf("completion: %q", out.String())
+	a.conv.Store.FinishCommandOutput(cmd.ID)
+	a.view.Width, a.view.Height = 50, 9
+	if got := draw(); !strings.Contains(got, "tail") || strings.Contains(got, "more") || strings.Contains(got, "?1049h") {
+		t.Fatalf("resize lost the snapshot: %q", got)
 	}
-	a.handle(key{code: "ctrl-o"})
-	out.Reset()
-	draw()
-	if strings.Contains(out.String(), "start") || !strings.Contains(out.String(), "Ctrl+O to expand") || !strings.Contains(out.String(), "more") {
-		t.Fatalf("collapse: %q", out.String())
+	a.handle(tui.Key{Code: "home"})
+	if got := draw(); !strings.Contains(got, "start") || !strings.Contains(got, "Page 1/") {
+		t.Fatalf("missing original log: %q", got)
+	}
+	a.handle(tui.Key{Code: "ctrl-o"})
+	if got := draw(); strings.Contains(got, "start") || strings.Contains(got, "Ctrl+O") || !strings.Contains(got, "more") || !strings.Contains(got, "unsent") {
+		t.Fatalf("restoring composer: %q", got)
 	}
 }

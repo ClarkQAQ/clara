@@ -12,6 +12,7 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
+	"clara/pkg/tui"
 )
 
 func TestCompactionQueuesComposerInputs(t *testing.T) {
@@ -22,54 +23,54 @@ func TestCompactionQueuesComposerInputs(t *testing.T) {
 		a.submit(text)
 		finishGoalViewTurn(t, a)
 	}
-	a.view.color = true
+	a.view.Color = true
 	a.mode = prompt.Plan
 	a.submit("/compact")
 	enter := func(input string) {
 		t.Helper()
-		a.handle(key{code: "text", text: input})
-		a.handle(key{code: "enter"})
+		a.handle(tui.Key{Code: "text", Text: input})
+		a.handle(tui.Key{Code: "enter"})
 	}
 	enter(`/attach "` + path + `"`)
 	if a.attachmentResults == nil {
 		t.Fatal("/attach did not start loading")
 	}
 	a.acceptAttachments(<-a.attachmentResults)
-	a.handle(key{code: "ctrl-g"})
+	a.handle(tui.Key{Code: "ctrl-g"})
 	if a.picker == nil || a.picker.kind != "attachments" {
 		t.Fatal("missing attachment picker")
 	}
-	a.handle(key{code: "escape"})
-	a.handle(key{code: "text", text: " $al"})
-	if !strings.Contains(strings.Join(a.pane().rows, "\n"), "First skill") {
+	a.handle(tui.Key{Code: "escape"})
+	a.handle(tui.Key{Code: "text", Text: " $al"})
+	if !strings.Contains(strings.Join(a.pane().Rows, "\n"), "First skill") {
 		t.Fatal("missing skill picker")
 	}
-	a.handle(key{code: "tab"})
+	a.handle(tui.Key{Code: "tab"})
 	enter("check")
-	a.handle(key{code: "paste", text: path})
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "paste", Text: path})
+	a.handle(tui.Key{Code: "enter"})
 	enter("/queue follow later")
 	const first = "[Image #1] $alpha check"
 	rows := a.queueRows()
 	if a.run != nil || len(rows) != 3 || !strings.Contains(rows[0], "Pending steering #1") ||
-		!strings.Contains(rows[0], accent+"[Image #1]"+reset) || !strings.Contains(rows[0], accent+"$alpha"+reset) ||
+		!strings.Contains(rows[0], tui.Accent+"[Image #1]"+tui.Reset) || !strings.Contains(rows[0], tui.Accent+"$alpha"+tui.Reset) ||
 		!strings.Contains(rows[1], "Pending steering #2") || !strings.Contains(rows[2], "Follow-up queued #3") {
 		t.Fatalf("pending inputs: %q", rows)
 	}
 	enter("/queue")
-	a.handle(key{code: "down"})
-	a.handle(key{code: "down"})
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "down"})
+	a.handle(tui.Key{Code: "down"})
+	a.handle(tui.Key{Code: "enter"})
 	if a.editor.text != "later" || len(a.queueRows()) != 2 {
 		t.Fatalf("edit pending input: %q, %q", a.editor.text, a.queueRows())
 	}
-	a.handle(key{code: "left"})
+	a.handle(tui.Key{Code: "left"})
 	result := <-a.op
 	a.stopOp()
 	a.op = nil
 	a.finishCompaction(result.err)
 	if result.err != nil || !result.compacted || a.run == nil || !a.runPlanning {
-		t.Fatalf("compaction: %+v, output %s", result, a.view.buf.String())
+		t.Fatalf("compaction: %+v, output %s", result, a.view.Buffer.String())
 	}
 	finishGoalViewTurn(t, a)
 	if a.editor.text != "later" || a.editor.at != 4 || len(a.queueRows()) != 0 {
@@ -80,7 +81,7 @@ func TestCompactionQueuesComposerInputs(t *testing.T) {
 		len(turn.Cells) == 0 || turn.Cells[0].Kind != "user" || turn.Cells[0].Text != path || a.conv.Store.TurnCount() != 3 {
 		t.Fatalf("turn after compaction: %+v, %v", turn, err)
 	}
-	if out := a.view.buf.String(); strings.Count(out, accent+"$alpha"+reset) != 1 || strings.Count(out, accent+"[Image #1]"+reset) != 1 {
+	if out := a.view.Buffer.String(); strings.Count(out, tui.Accent+"$alpha"+tui.Reset) != 1 || strings.Count(out, tui.Accent+"[Image #1]"+tui.Reset) != 1 {
 		t.Fatalf("sent prompts: %q", out)
 	}
 }
@@ -104,12 +105,12 @@ func TestCompactionReturnsQueuedInputsOnErrorOrInterrupt(t *testing.T) {
 			t.Fatal("search replaced compaction")
 		}
 		a.setDraft("$alpha [Image #1]", []session.Attachment{image})
-		a.handle(key{code: "enter"})
+		a.handle(tui.Key{Code: "enter"})
 		a.submit("/queue edit 1")
 		if a.editor.text != "$alpha [Image #1]" || len(a.attachments) != 1 || len(a.queueRows()) != 0 {
 			t.Fatalf("withdrawn message: %+v", a.editor)
 		}
-		a.handle(key{code: "enter"})
+		a.handle(tui.Key{Code: "enter"})
 		a.submit("next")
 		a.setDraft("draft [Image #1]", []session.Attachment{image})
 		result := <-a.op
@@ -118,7 +119,7 @@ func TestCompactionReturnsQueuedInputsOnErrorOrInterrupt(t *testing.T) {
 			if result.err != nil || !result.compacted {
 				t.Fatalf("compaction: %+v", result)
 			}
-			a.handle(key{code: "escape"})
+			a.handle(tui.Key{Code: "escape"})
 		} else if result.err == nil {
 			t.Fatal("expected compaction to fail on empty history")
 		}
@@ -140,17 +141,17 @@ func TestQueuedPromptHighlightsSurviveDeliveryAndReplay(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.view.color = true
-		a.start("CANCEL_SLOW_TURN", false)
+		a.view.Color = true
+		a.start("CANCEL_SLOW_TURN")
 		if a.run == nil {
-			t.Fatal(a.view.buf.String())
+			t.Fatal(a.view.Buffer.String())
 		}
 		a.setDraft("/queue follow [Image #1]$alpha check [Image #2]", []session.Attachment{file})
-		a.handle(key{code: "enter"})
-		const highlighted = accent + "[Image #1]" + reset + accent + "$alpha" + reset
+		a.handle(tui.Key{Code: "enter"})
+		const highlighted = tui.Accent + "[Image #1]" + tui.Reset + tui.Accent + "$alpha" + tui.Reset
 		check := func(output string) {
 			t.Helper()
-			if strings.Count(output, highlighted) != 1 || strings.Contains(output, accent+"[Image #2]") {
+			if strings.Count(output, highlighted) != 1 || strings.Contains(output, tui.Accent+"[Image #2]") {
 				t.Fatalf("unexpected queued prompt styles: %q", output)
 			}
 		}
@@ -159,15 +160,15 @@ func TestQueuedPromptHighlightsSurviveDeliveryAndReplay(t *testing.T) {
 			t.Fatal(err)
 		}
 		finishGoalViewTurn(t, a)
-		check(a.view.buf.String())
+		check(a.view.Buffer.String())
 		turn, err := a.conv.Store.ReadTurn(0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		a.view.buf.Reset()
+		a.view.Buffer.Reset()
 		a.view.paintCells(savedTurnCells(turn, true))
-		check(a.view.buf.String())
-		if strings.Contains(a.view.buf.String(), file.Filename) {
+		check(a.view.Buffer.String())
+		if strings.Contains(a.view.Buffer.String(), file.Filename) {
 			t.Fatal("resumed history exposed attachment details")
 		}
 	})
@@ -205,8 +206,8 @@ func TestQueueEditAndStopPrependToDraft(t *testing.T) {
 	if a.picker == nil || len(a.picker.items) != 2 || len(a.view.history) != 0 {
 		t.Fatal("pending items must stay out of the transcript")
 	}
-	a.handle(key{code: "down"})
-	a.handle(key{code: "enter"})
+	a.handle(tui.Key{Code: "down"})
+	a.handle(tui.Key{Code: "enter"})
 	if rows := a.queueRows(); len(rows) != 1 || !strings.Contains(rows[0], "Follow-up queued #1") || a.editor.text != "B\ndraft" {
 		t.Fatalf("rows %q draft %q", rows, a.editor.text)
 	}

@@ -1,6 +1,6 @@
 //go:build unix
 
-package terminal
+package tui
 
 import (
 	"os"
@@ -10,7 +10,7 @@ import (
 	"golang.org/x/term"
 )
 
-func setupTerminal(in, _ *os.File) (func() error, error) {
+func SetupTerminal(in, _ *os.File) (func() error, error) {
 	state, err := term.MakeRaw(int(in.Fd()))
 	if err != nil {
 		return nil, err
@@ -18,7 +18,7 @@ func setupTerminal(in, _ *os.File) (func() error, error) {
 	return func() error { return term.Restore(int(in.Fd()), state) }, nil
 }
 
-func resizeEvents(resizes chan os.Signal) func() {
+func ResizeEvents(resizes chan os.Signal) func() {
 	signal.Notify(resizes, syscall.SIGWINCH)
 	return func() { signal.Stop(resizes) }
 }

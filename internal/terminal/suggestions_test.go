@@ -7,12 +7,34 @@ import (
 
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/pkg/tui"
 )
+
+func TestPromptTipsInNarrowComposer(t *testing.T) {
+	view := painter{Screen: tui.Screen{Width: 48}}
+	seen := make(map[string]bool)
+	for _, tip := range PromptTips(setting.TUI{}) {
+		if seen[tip] {
+			t.Errorf("duplicate tip %q", tip)
+		}
+		seen[tip] = true
+		line := view.inputLayout(editor{}, tip, 1).Rows[0]
+		if !strings.Contains(line, tip) {
+			t.Errorf("truncated tip %q in %q", tip, line)
+		}
+		name, _ := splitCommand(tip)
+		if strings.HasPrefix(name, "/") {
+			if _, ok := findCommand(name); !ok {
+				t.Errorf("unknown command in %q", tip)
+			}
+		}
+	}
+}
 
 func TestPromptTipsUseComposerBindings(t *testing.T) {
 	keys := map[string]string{"history_search": "ctrl-f"}
 	tui := setting.TUI{Keymap: map[string]map[string]string{"composer": keys}}
-	if !slices.Contains(PromptTips(tui), "Tip · Ctrl+F searches input history") {
+	if !slices.Contains(PromptTips(tui), "Ctrl+F searches input history") {
 		t.Fatal("missing remapped history shortcut")
 	}
 	delete(keys, "history_search")
@@ -27,24 +49,24 @@ func TestSuggestionProgress(t *testing.T) {
 	a := testApp(t)
 	a.host.Config.TUI.Animations = new(false)
 	a.configureUI()
-	a.view.color = true
+	a.view.Color = true
 	tip := a.promptTip
 	initial := a.pane()
 	a.suggestionResult = make(chan string, 1)
 	waiting := a.pane()
-	row := waiting.rows[waiting.cursor.row]
-	if *initial.cursor != *waiting.cursor || !strings.Contains(row, dim+"• Predicting…"+reset) ||
-		!strings.Contains(waiting.rows[len(waiting.rows)-1], "Ready") || a.promptTip != tip {
+	row := waiting.Rows[waiting.Cursor.Row]
+	if *initial.Cursor != *waiting.Cursor || !strings.Contains(row, tui.Dim+"• Predicting…"+tui.Reset) ||
+		!strings.Contains(waiting.Rows[len(waiting.Rows)-1], "Ready") || a.promptTip != tip {
 		t.Fatalf("unexpected static prediction state: %+v", waiting)
 	}
-	press := func(code string) { a.handle(key{code: code}) }
+	press := func(code string) { a.handle(tui.Key{Code: code}) }
 	press("tab")
 	press("enter")
 	if !a.predicting() || a.run != nil || a.editor.text != "" {
 		t.Fatal("progress became an editable or submitted suggestion")
 	}
-	a.handle(key{code: "text", text: "/pl"})
-	if a.predicting() || strings.Contains(strings.Join(a.pane().rows, "\n"), "Predicting") {
+	a.handle(tui.Key{Code: "text", Text: "/pl"})
+	if a.predicting() || strings.Contains(strings.Join(a.pane().Rows, "\n"), "Predicting") {
 		t.Fatal("progress covered the command menu")
 	}
 	press("tab")
@@ -56,48 +78,48 @@ func TestSuggestionProgress(t *testing.T) {
 		t.Fatal("missing progress after clearing the draft")
 	}
 	press("escape")
-	if a.primed || a.suggestionResult != nil || a.pane().rows[initial.cursor.row] != initial.rows[initial.cursor.row] {
+	if a.primed || a.suggestionResult != nil || a.pane().Rows[initial.Cursor.Row] != initial.Rows[initial.Cursor.Row] {
 		t.Fatal("cancellation did not restore the original tip")
 	}
 	a.suggestionResult = make(chan string, 1)
 	a.submit("/model swarm")
-	if a.suggestionResult != nil || !strings.Contains(a.pane().rows[initial.cursor.row], tip) {
+	if a.suggestionResult != nil || !strings.Contains(a.pane().Rows[initial.Cursor.Row], tip) {
 		t.Fatal("progress survived a runtime change")
 	}
 }
 
 func TestSuggestionPrefixAndDraft(t *testing.T) {
 	a := testApp(t)
-	press := func(code string) { a.handle(key{code: code}) }
+	press := func(code string) { a.handle(tui.Key{Code: code}) }
 	press("tab")
 	press("enter")
 	if a.editor.text != "" || a.run != nil {
 		t.Fatal("static tip became input")
 	}
-	a.view.color = true
+	a.view.Color = true
 	a.suggestion = "补上👨‍👩‍👧‍👦回归测试"
 	press("enter")
 	if a.run != nil || a.editor.text != "" {
 		t.Fatal("Enter submitted ghost text")
 	}
-	a.handle(key{code: "paste", text: "补上👨‍👩‍👧‍👦"})
+	a.handle(tui.Key{Code: "paste", Text: "补上👨‍👩‍👧‍👦"})
 	if a.suggestionSuffix() != "回归测试" {
 		t.Fatal("non-ASCII prefix not recognized")
 	}
 	for _, width := range []int{1, 4, 7, 8, 9, 15, 64} {
-		a.view.width = width
+		a.view.Width = width
 		with := a.pane()
 		without := a.view.inputBox(a.editor, a.promptTip, "", 7, 2)
-		if *with.cursor != *without.cursor {
-			t.Fatalf("width %d displaced cursor %+v -> %+v", width, without.cursor, with.cursor)
+		if *with.Cursor != *without.Cursor {
+			t.Fatalf("width %d displaced cursor %+v -> %+v", width, without.Cursor, with.Cursor)
 		}
-		for _, line := range with.rows {
-			if widthOf(stripStyles(line)) > width {
+		for _, line := range with.Rows {
+			if tui.Width(tui.StripStyles(line)) > width {
 				t.Fatalf("overflow at width %d: %q", width, line)
 			}
 		}
 	}
-	if text := strings.Join(a.pane().rows, "\n"); !strings.Contains(text, "补上👨‍👩‍👧‍👦"+dim+"回归测试"+reset) {
+	if text := strings.Join(a.pane().Rows, "\n"); !strings.Contains(text, "补上👨‍👩‍👧‍👦"+tui.Dim+"回归测试"+tui.Reset) {
 		t.Fatal(text)
 	}
 	press("left")
@@ -106,7 +128,7 @@ func TestSuggestionPrefixAndDraft(t *testing.T) {
 		t.Fatal("accepted away from draft end")
 	}
 	press("right")
-	a.handle(key{code: "text", text: "文"})
+	a.handle(tui.Key{Code: "text", Text: "文"})
 	if a.suggestionSuffix() != "" {
 		t.Fatal("suffix visible after mismatch")
 	}
@@ -141,7 +163,7 @@ func TestSuggestionPrefixAndDraft(t *testing.T) {
 func TestSuggestionInputPrecedence(t *testing.T) {
 	a := testApp(t)
 	terminalSkill(t, a, "alpha", "First skill")
-	press := func(code string) { a.handle(key{code: code}) }
+	press := func(code string) { a.handle(tui.Key{Code: code}) }
 	a.suggestion = "/plan continue"
 	a.editor.replace("/pl")
 	press("tab")

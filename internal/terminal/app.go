@@ -12,16 +12,17 @@ import (
 	"sync/atomic"
 	"time"
 
-	"clara/pkg/core"
-	"clara/pkg/core/prompt"
-	"clara/pkg/model"
-	toolapi "clara/pkg/tool"
-	"clara/pkg/tool/mcp"
-	"golang.org/x/term"
-
 	"clara/internal/coding"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/pkg/core"
+	"clara/pkg/core/prompt"
+	"clara/pkg/model"
+	"clara/pkg/tool/mcp"
+	plantool "clara/pkg/tool/plan"
+	questiontool "clara/pkg/tool/question"
+	"clara/pkg/tui"
+	"golang.org/x/term"
 )
 
 type Options struct {
@@ -42,7 +43,7 @@ type app struct {
 	runGoalMarkers       []string
 	runHasPlan           bool
 	runPlanning          bool
-	checklist            *toolapi.PlanState
+	checklist            *plantool.State
 	ctx                  context.Context
 	options              Options
 	view                 painter
@@ -65,6 +66,7 @@ type app struct {
 	loginLink            <-chan string
 	mcpProgress          <-chan mcp.StartupProgress
 	picker               *picker
+	pagerLines           int
 	setup                *setupForm
 	question             *questionForm
 	questionForms        map[string]*questionForm
@@ -83,7 +85,6 @@ type app struct {
 	historyDraft   editor
 	inputHistory   []session.InputHistoryEntry
 	historyLoaded  bool
-	branch         string
 	hint           string
 	primed         bool
 	stream         string
@@ -121,6 +122,7 @@ type operationResult struct {
 	cloudCommand string
 	search       *searchState
 	picker       *picker
+	pagerLines   int
 	conv         *coding.Conversation
 	resumed      bool
 	compacted    bool
@@ -138,14 +140,14 @@ func Run(ctx context.Context, options Options) (err error) {
 	if !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(out.Fd())) || os.Getenv("TERM") == "dumb" {
 		return errors.New("clara-code needs an interactive terminal (use clara-code acp for stdio)")
 	}
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithCancel(options.Host.Config.Timeouts.Context(ctx))
 	defer cancel()
 	a := &app{ctx: ctx, options: options, host: options.Host, space: options.Workspace,
 		mode: prompt.Execute, dirty: true}
-	a.view = painter{output: out, color: true}
+	a.view = painter{Screen: tui.Screen{Output: out, Color: true}}
 	a.configureUI()
 	if _, set := os.LookupEnv("NO_COLOR"); set {
-		a.view.color = false
+		a.view.Color = false
 	}
 	defer func() {
 		cancel()
@@ -158,36 +160,36 @@ func Run(ctx context.Context, options Options) (err error) {
 			err = errors.Join(err, a.conv.Close())
 		}
 	}()
-	restore, err := setupTerminal(in, out)
+	restore, err := tui.SetupTerminal(in, out)
 	if err != nil {
 		return err
 	}
 	resizes := make(chan os.Signal, 1)
-	stopResizes := resizeEvents(resizes)
+	stopResizes := tui.ResizeEvents(resizes)
 	defer stopResizes()
 	if err := a.resize(); err != nil {
 		return errors.Join(err, restore())
 	}
-	enableKeys, restoreKeys := keyboardMode()
+	enableKeys, restoreKeys := tui.KeyboardMode()
 	defer func() {
-		err = errors.Join(err, a.view.finish(restoreKeys), a.title.close(out), restore())
+		err = errors.Join(err, a.closePager(), a.view.Finish(restoreKeys), a.title.close(out), restore())
 	}()
 	a.title.screen = os.Getenv("STY") != ""
-	a.view.setCursorVisible(false)
-	a.view.buf.WriteString(enableKeys)
-	a.view.buf.WriteString("\x1b[?2004h")
+	a.view.SetCursorVisible(false)
+	a.view.Buffer.WriteString(enableKeys)
+	a.view.Buffer.WriteString("\x1b[?2004h")
 	if !options.PickSession && options.Resume == "" && a.host.Models == nil && a.host.Config.NeedsSetup() {
 		a.openSetup()
 	} else {
 		a.startup()
 	}
 
-	keys := make(chan key, 256)
+	keys := make(chan tui.Key, 256)
 	inputErr := make(chan error, 1)
 	inputDone := make(chan struct{})
 	go func() {
 		defer close(inputDone)
-		readInput(ctx, in, keys, inputErr, resizes, &a.windowRaw)
+		tui.ReadInput(ctx, in, keys, inputErr, resizes, &a.windowRaw)
 	}()
 	defer func() {
 		cancel()
@@ -202,6 +204,11 @@ func Run(ctx context.Context, options Options) (err error) {
 		return err
 	}
 	for {
+		// Attaching a terminal changes the input stream to raw shell bytes.
+		windows := a.windowUpdates
+		if a.view.pager != nil {
+			windows = nil
+		}
 		select {
 		case <-ctx.Done():
 			return nil
@@ -234,7 +241,7 @@ func Run(ctx context.Context, options Options) (err error) {
 		case result := <-a.attachmentResults:
 			a.acceptAttachments(result)
 			a.dirty = true
-		case update := <-a.windowUpdates:
+		case update := <-windows:
 			a.windowUpdates = nil
 			a.acceptWindow(update)
 		case event := <-a.events:
@@ -242,10 +249,10 @@ func Run(ctx context.Context, options Options) (err error) {
 			a.dirty = true
 		case text := <-a.suggestionResult:
 			a.suggestionResult = nil
-			a.suggestion = clean(text)
+			a.suggestion = tui.Clean(text)
 			a.dirty = true
 		case progress := <-a.mcpProgress:
-			name := singleLine(progress.Name)
+			name := tui.SingleLine(progress.Name)
 			a.opLabel = "Starting MCP server " + name
 			if progress.Total > 1 {
 				a.opLabel = fmt.Sprintf("Starting MCP servers (%d/%d) · %s", progress.Completed, progress.Total, name)
@@ -271,6 +278,13 @@ func Run(ctx context.Context, options Options) (err error) {
 				a.finishCompaction(result.err)
 			} else if result.cloudCommand != "" {
 				a.finishCloudCommand(result)
+			} else if result.picker != nil {
+				a.applyPicker(result)
+				if result.err != nil {
+					a.notice(result.err)
+				}
+				a.editor.insert(a.operationDraft.text)
+				a.operationDraft.replace("")
 			} else if result.err != nil {
 				if a.conv == nil && !a.options.PickSession {
 					if errors.Is(result.err, context.Canceled) {
@@ -287,10 +301,6 @@ func Run(ctx context.Context, options Options) (err error) {
 				if a.conv == nil && a.options.PickSession {
 					a.openResume(true)
 				}
-			} else if result.picker != nil {
-				a.picker = result.picker
-				a.editor.insert(a.operationDraft.text)
-				a.operationDraft.replace("")
 			} else if result.conv != nil {
 				if err := a.install(result); err != nil {
 					return err
@@ -344,23 +354,23 @@ func (a *app) resize() error {
 		return err
 	}
 	width, height = max(1, width), max(1, height)
-	if width == a.view.width && height == a.view.height {
+	if width == a.view.Width && height == a.view.Height {
 		return nil
 	}
-	if a.view.width != 0 {
+	if a.view.Width != 0 {
 		a.reflow = true
 		a.resizeUntil = time.Now().Add(100 * time.Millisecond)
-		a.editor.verticalSet = false
+		a.editor.motion.Reset()
 		if a.question != nil {
 			for i := range a.question.drafts {
-				a.question.drafts[i].notes.verticalSet = false
+				a.question.drafts[i].notes.motion.Reset()
 			}
 		}
 		if a.picker != nil && a.picker.kind == "rewind" {
 			a.picker.followSelection = true
 		}
 	}
-	a.view.width, a.view.height = width, height
+	a.view.Width, a.view.Height = width, height
 	a.dirty = true
 	return nil
 }
@@ -374,7 +384,7 @@ func (a *app) open(ctx context.Context, id string, fork bool, at int, draft, lab
 		space = a.conv.Workspace
 		store, err = a.conv.Store.Fork(ctx, at)
 	case id != "":
-		store, err = session.Open(a.host.Config.Home, id, space.Root)
+		store, err = session.OpenContext(a.host.Config.Timeouts.Context(ctx), a.host.Config.Home, id, space.Root)
 		if err == nil {
 			space, err = coding.ResolveWorkspace(store.Meta().Cwd)
 			if err == nil && space.Root != store.Meta().Project {
@@ -416,12 +426,12 @@ func (a *app) install(result operationResult) error {
 	a.conv, a.space = result.conv, result.conv.Workspace
 	a.host = a.conv.Host
 	a.host.Config = a.conv.CurrentConfig()
+	a.pagerLines = 0
 	tips := PromptTips(a.host.Config.TUI)
 	a.promptTip = tips[rand.IntN(len(tips))]
 	a.configureUI()
 	a.windowUpdates = nil
 	a.toolGroup = nil
-	a.branch = a.space.Branch(a.ctx)
 	a.historyAt = -1
 	a.hint, a.primed = "", false
 	a.picker = nil
@@ -548,10 +558,10 @@ func (a *app) switchSession(id string, fork bool, at int, draft, label string, a
 	})
 }
 
-func (a *app) start(text string, review bool) {
+func (a *app) start(text string) {
 	files := slices.Clone(a.attachments)
-	a.startTurn([]session.Cell{promptCell(text, files)}, "", !review && a.mode == prompt.Plan, false, func(ctx context.Context) (*core.Run, error) {
-		return a.conv.StartWithAttachments(ctx, a.mode, text, review, files)
+	a.startTurn([]session.Cell{promptCell(text, files)}, "", a.mode == prompt.Plan, false, func(ctx context.Context) (*core.Run, error) {
+		return a.conv.StartWithAttachments(ctx, a.mode, text, files)
 	})
 	if a.run == nil {
 		a.restoreDraft(text, files)
@@ -727,7 +737,6 @@ func (a *app) onRunEvent(update runEvent) {
 		a.activity = activityState{}
 		a.view.archiveThrough(a.loadedTurns)
 		a.syncGoalMarkers()
-		a.branch = a.space.Branch(a.ctx)
 		if form := a.retryAnswer; form != nil {
 			a.retryAnswer = nil
 			a.submitQuestions(form)
@@ -743,7 +752,7 @@ func (a *app) onRunEvent(update runEvent) {
 			a.pendingInput = nil
 			a.pendingDraft = editor{}
 			a.attachments = next.imageAttachments()
-			a.start(next.text, false)
+			a.start(next.text)
 			if a.run != nil {
 				a.editor = draft
 			} else {
@@ -803,7 +812,7 @@ func (a *app) onRunEvent(update runEvent) {
 			if planning {
 				a.stream += chunk.Delta
 			} else if !planning {
-				a.stream += clean(chunk.Delta)
+				a.stream += tui.Clean(chunk.Delta)
 			}
 			a.sawText = a.sawText || chunk.Delta != ""
 		}
@@ -860,7 +869,7 @@ func (a *app) onRunEvent(update runEvent) {
 			if planning && (!a.sawText || a.stream != "") {
 				a.stream = response.Content.Text()
 			} else if !a.sawText {
-				a.stream = clean(response.Content.Text())
+				a.stream = tui.Clean(response.Content.Text())
 			}
 		}
 		a.flushStream()
@@ -868,7 +877,7 @@ func (a *app) onRunEvent(update runEvent) {
 		a.syncQuestions(false, true)
 	case "tool.result":
 		var result model.ToolResultContent
-		if json.Unmarshal(event.Data, &result) == nil && toolapi.IsQuestion(result.ToolName) {
+		if json.Unmarshal(event.Data, &result) == nil && questiontool.IsTool(result.ToolName) {
 			cell := session.ToolOutput(result)
 			if cell.Text != "" {
 				a.view.message(cell.Kind, cell.Text)
@@ -903,23 +912,30 @@ func (a *app) discardStream() {
 		return true
 	})
 	a.view.history = history[:start+len(retained)]
-	a.reflow = a.reflow || a.view.livePrefix > 0 || len(a.committedRows) > 0 || len(a.view.history) != len(history)
+	a.reflow = a.reflow || len(a.committedRows) > 0 || len(a.view.history) != len(history)
 	a.stream, a.streamID, a.sawText = "", "", false
 	a.committedRows = nil
 	a.activity.quiet, a.activity.header = false, ""
+}
+
+func (a *app) streamCells(streaming bool) []session.Cell {
+	if a.stream == "" {
+		return nil
+	}
+	if a.runPlanning {
+		return session.PlanCells(a.stream, streaming)
+	}
+	return []session.Cell{{Kind: "assistant", Text: a.stream}}
 }
 
 func (a *app) flushStream() {
 	if a.stream == "" {
 		return
 	}
-	cells := []session.Cell{{Kind: "assistant", Text: a.stream}}
-	if a.runPlanning {
-		cells = session.PlanCells(a.stream, false)
-	}
+	cells := a.streamCells(false)
 	if len(a.committedRows) > 0 {
 		for _, cell := range cells {
-			a.view.remember(cell.Kind, clean(cell.Text))
+			a.view.remember(cell.Kind, tui.Clean(cell.Text))
 		}
 		a.view.rebuild()
 	} else {
@@ -937,6 +953,9 @@ func (a *app) notice(err error) {
 func (a *app) draw() error {
 	a.dirty = false
 	p := &a.view
+	if p.pager != nil {
+		return p.pager.draw(p)
+	}
 	if a.reflow {
 		if a.picker != nil && a.picker.kind == "rewind" {
 			p.clearScreen()
@@ -950,12 +969,12 @@ func (a *app) draw() error {
 		return p.frame(a.windowLayout())
 	}
 	pane := a.pane()
-	height := p.contentHeight()
-	pane = pane.slice(0, height)
+	height := p.ContentHeight()
+	pane = pane.Slice(0, height)
 	var tail []string
 	if a.stream != "" {
 		rows := a.streamDisplayRows()
-		live := max(1, min(5, height-len(pane.rows)))
+		live := max(1, min(5, height-len(pane.Rows)))
 		commitTo := max(0, len(rows)-live)
 		// A later cell in a wrapped Markdown row can change a line already in scrollback.
 		committed := len(a.committedRows)
@@ -967,19 +986,19 @@ func (a *app) draw() error {
 			p.commit(rows[committed:commitTo]...)
 		}
 		a.committedRows = rows[:commitTo]
-		available := max(0, height-len(pane.rows))
+		available := max(0, height-len(pane.Rows))
 		tail = rows[commitTo:]
 		if len(tail) > available {
 			tail = tail[len(tail)-available:]
 		}
 	}
 	if len(tail) > 0 {
-		pane = pane.prepend(tail)
+		pane = pane.Prepend(tail)
 	}
 	return p.frame(pane)
 }
 
-func (a *app) pane() layout {
+func (a *app) pane() tui.Layout {
 	p := &a.view
 	if a.setup != nil {
 		return a.setup.layout(p, a.hints)
@@ -989,41 +1008,56 @@ func (a *app) pane() layout {
 			return a.historySearchLayout()
 		}
 		if a.picker.kind == planPicker {
-			return layout{rows: a.planPickerRows()}
+			return tui.Layout{Rows: a.planPickerRows()}
 		}
 		if a.picker.kind == checklistPicker {
-			return layout{rows: a.checklistPanelRows()}
+			return tui.Layout{Rows: a.checklistPanelRows()}
 		}
 		if a.picker.kind == "skills" || a.picker.kind == "skill-toggle" {
 			return a.skillPickerLayout()
 		}
-		if a.picker.kind == "diff" || a.picker.kind == "output" || a.picker.message != nil {
-			return layout{rows: a.previewRows()}
+		if a.picker.kind == "output" || a.picker.message != nil {
+			return tui.Layout{Rows: a.previewRows()}
 		}
 		if a.picker.kind == "rewind" {
-			return layout{rows: a.rewindRows()}
+			return tui.Layout{Rows: a.rewindRows()}
 		}
-		help := a.hints("↑/↓ Select   Enter Confirm   Esc Back")
-		if a.picker.kind == "search" {
-			help = a.hints("↑/↓ Select   Enter Open   Esc Back")
+		help := "↑/↓ Select   Enter Confirm   Esc Back"
+		switch a.picker.kind {
+		case "config":
+			help = "↑/↓ Select   Enter Edit   Esc Close"
+		case "config-value":
+			help = "↑/↓ Select   Enter Save   Esc Back"
+		case "search":
+			help = "↑/↓ Select   Enter Open   Esc Back"
 		}
-		return layout{rows: a.picker.rows(p, help)}
+		if menu := a.picker.config; menu != nil && menu.editor.HasProject {
+			target := "Project"
+			if menu.editor.Project {
+				target = "Global"
+			}
+			help = "Tab " + target + "   " + help
+		}
+		if a.picker.number != nil && a.picker.selected == 1 {
+			return a.picker.numberLayout(p, a.hints(help))
+		}
+		return tui.Layout{Rows: a.picker.rows(p, a.hints(help))}
 	}
 	if a.question != nil {
-		if p.contentHeight() > 3 && a.conv != nil {
+		if p.ContentHeight() > 3 && a.conv != nil {
 			meta := a.conv.Store.Meta()
 			if meta.Plan != nil || a.run != nil && meta.RuntimeMode == core.Persistent {
-				view := a.question.layoutWithin(p, p.contentHeight()-1)
-				view.rows = append(view.rows, a.statusLine())
+				view := a.question.layoutWithin(p, p.ContentHeight()-1)
+				view.Rows = append(view.Rows, a.statusLine())
 				return view
 			}
 		}
 		return a.question.layout(p)
 	}
 	if a.conv == nil && a.op != nil && !a.options.PickSession {
-		return layout{rows: a.activityRows(time.Now())}
+		return tui.Layout{Rows: a.activityRows(time.Now())}
 	}
-	height := p.contentHeight()
+	height := p.ContentHeight()
 	matches := a.menuMatches()
 	skillsVisible := a.skillMatches()
 	chrome := min(3, max(0, height-1))
@@ -1039,21 +1073,16 @@ func (a *app) pane() layout {
 	input := p.inputBox(a.editor, placeholder, suffix, min(7, max(1, height-chrome)), borderRows)
 	var footer []string
 	if len(matches) > 0 {
-		menuHeight := max(0, height-len(input.rows))
+		menuHeight := max(0, height-len(input.Rows))
 		footer = a.commandRows(menuHeight)
 	} else if skillsVisible {
-		footer = a.skillRows(max(0, height-len(input.rows)))
+		footer = a.skillRows(max(0, height-len(input.Rows)))
 	} else if height > 3 {
 		footer = []string{a.statusLine()}
 	}
 	var lines []string
 	hasActivity := false
-	maxRows := max(0, height-len(input.rows)-len(footer))
-	if n := len(p.history); p.outputsExpanded && (n == 0 || !p.folded(stepKey(p.history[n-1]))) {
-		for _, cell := range a.thoughts.Pending(now) {
-			lines = append(lines, p.thoughtRows(cell)...)
-		}
-	}
+	maxRows := max(0, height-len(input.Rows)-len(footer))
 	showActivity := a.stream == "" || a.activity.retry != nil
 	ordinary := a.op == nil && a.activity.retry == nil && a.activity.failure == nil
 	if showActivity && len(a.toolGroup) > 0 {
@@ -1065,8 +1094,7 @@ func (a *app) pane() layout {
 		lines = append(lines, tools...)
 		showActivity = !ordinary || !active
 	}
-	detailRows := len(lines)
-	if !p.outputsExpanded && ordinary && a.activity.thinking {
+	if ordinary && a.activity.thinking {
 		if pending := a.thoughts.Pending(now); len(pending) > 0 {
 			lines = append(lines, p.thoughtPreview(pending[len(pending)-1].Text, now, a.interruptHint()), "")
 			showActivity = false
@@ -1078,25 +1106,15 @@ func (a *app) pane() layout {
 		lines = append(lines, activity...)
 	}
 	if summary := a.backgroundSummary(); summary != "" && !hasActivity {
-		lines = append(lines, p.style(dim, truncate("  "+summary, p.width)), "")
+		lines = append(lines, p.Style(tui.Dim, tui.Truncate("  "+summary, p.Width)), "")
 	}
 	lines = append(lines, a.queueRows()...)
-	if p.outputsExpanded && detailRows > 0 {
-		// Spill only the stable transcript prefix into native scrollback.
-		// Activity, pending steering and the editor always stay in the live frame.
-		prefix := min(detailRows, max(0, len(lines)-maxRows))
-		if prefix > p.livePrefix {
-			p.commit(lines[p.livePrefix:prefix]...)
-			p.livePrefix = prefix
-		}
-		lines = lines[min(detailRows, p.livePrefix):]
-	}
 	if len(lines) > maxRows {
 		lines = lines[len(lines)-maxRows:]
 	}
-	view := layout{rows: lines}
-	view.append(input)
-	view.rows = append(view.rows, footer...)
+	view := tui.Layout{Rows: lines}
+	view.Append(input)
+	view.Rows = append(view.Rows, footer...)
 	return view
 }
 
@@ -1124,5 +1142,5 @@ func modelWithProvider(meta session.Meta, effort string) string {
 	if meta.Provider != "" {
 		label += " · " + meta.Provider
 	}
-	return singleLine(label)
+	return tui.SingleLine(label)
 }
