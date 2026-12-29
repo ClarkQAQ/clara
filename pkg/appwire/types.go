@@ -28,10 +28,8 @@ const (
 )
 
 type Workspace struct {
-	Root   string `json:"root"`
-	Cwd    string `json:"cwd"`
-	Branch string `json:"branch"`
-	Git    bool   `json:"git"`
+	Root string `json:"root"`
+	Cwd  string `json:"cwd"`
 }
 
 type Selection struct {
@@ -248,11 +246,6 @@ type QuestionSet struct {
 	ID    string     `json:"id"`
 	Sync  bool       `json:"sync"`
 	Items []Question `json:"items"`
-}
-
-type DiffPage struct {
-	Text string `json:"text"`
-	Next int    `json:"next"`
 }
 
 // Request contains the parameters shared by the Clara ACP extension methods.

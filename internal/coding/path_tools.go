@@ -20,7 +20,7 @@ func hostPathTools(items []model.AgentTool) []model.AgentTool {
 	for _, tool := range items {
 		info := tool.Info()
 		switch info.Name {
-		case "list", "stat", "fs_instructions", "read", "view", "write", "edit", "mkdir", "remove", "move", "copy", "glob", "grep":
+		case "read", "view", "write", "edit":
 		default:
 			out = append(out, tool)
 			continue
@@ -29,20 +29,11 @@ func hostPathTools(items []model.AgentTool) []model.AgentTool {
 		copy.Parameters = maps.Clone(info.Parameters)
 		copy.InputSchema = maps.Clone(info.InputSchema)
 		copy.Description += " Host paths may be absolute, relative to the working directory or prefixed with ~/."
-		for _, name := range []string{"path", "from", "to"} {
-			if property, ok := copy.Parameters[name].(map[string]any); ok {
-				property = maps.Clone(property)
-				copy.Parameters[name] = property
-				description, _ := property["description"].(string)
-				property["description"] = "Real host path. " + description
-			}
-		}
-		if copy.Name == "glob" {
-			if pattern, ok := copy.Parameters["pattern"].(map[string]any); ok {
-				pattern = maps.Clone(pattern)
-				copy.Parameters["pattern"] = pattern
-				pattern["description"] = "Glob filter: *.go matches filenames recursively; **/*.go includes root files; patterns starting / match real absolute paths, relative patterns with / start at the search root."
-			}
+		if property, ok := copy.Parameters["path"].(map[string]any); ok {
+			property = maps.Clone(property)
+			copy.Parameters["path"] = property
+			description, _ := property["description"].(string)
+			property["description"] = "Real host path. " + description
 		}
 		if copy.InputSchema != nil {
 			copy.InputSchema["properties"] = copy.Parameters

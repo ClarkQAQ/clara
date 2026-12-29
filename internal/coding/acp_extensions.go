@@ -248,7 +248,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			}
 			return optionsView(config, sessionView(chat.Store.Meta()).Selection, false), nil
 		}
-	case "project/resolve", "config/setup", "attachment/import", "git/diff":
+	case "project/resolve", "config/setup", "attachment/import":
 	default:
 		return nil, acp.NewMethodNotFound(method)
 	}
@@ -259,16 +259,8 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 	if err != nil {
 		return nil, err
 	}
-	switch method {
-	case wire.Prefix + "project/resolve":
-		return wire.Workspace{Root: workspace.Root, Cwd: workspace.Cwd, Branch: workspace.Branch(ctx), Git: workspace.Git}, nil
-	case wire.Prefix + "git/diff":
-		text, more, err := workspace.DiffPage(ctx, req.Kind, req.Offset)
-		next := -1
-		if more {
-			next = req.Offset + len(text)
-		}
-		return wire.DiffPage{Text: text, Next: next}, err
+	if method == wire.Prefix+"project/resolve" {
+		return wire.Workspace{Root: workspace.Root, Cwd: workspace.Cwd}, nil
 	}
 	config, err := h.Config.Reload(ctx, workspace.Cwd, workspace.Root)
 	if err != nil {

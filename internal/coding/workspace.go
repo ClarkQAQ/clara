@@ -11,23 +11,20 @@ import (
 	"slices"
 	"strings"
 
+	"clara/internal/setting"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/tool/fs/host"
 	"clara/pkg/tool/fs/local"
-	"clara/pkg/tool/fs/mount"
+	"clara/pkg/tool/shell"
 
-	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/pelletier/go-toml/v2"
 	"go.yaml.in/yaml/v3"
 )
 
 type Workspace struct {
 	Root, Cwd string
-	Git       bool
-	FS        *local.FS
 	Native    *host.FS
 }
 
@@ -50,49 +47,16 @@ func ResolveWorkspace(path string) (Workspace, error) {
 	if !info.IsDir() {
 		return Workspace{}, fmt.Errorf("%s is not a directory", cwd)
 	}
-	root := cwd
-	git := false
-	for dir := cwd; ; dir = filepath.Dir(dir) {
-		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			root, git = dir, true
-			break
-		}
-		if filepath.Dir(dir) == dir {
-			break
-		}
-	}
-	storage, err := local.New(root)
-	if err != nil {
-		return Workspace{}, err
-	}
 	native, err := host.New(cwd)
-	return Workspace{Root: root, Cwd: cwd, Git: git, FS: storage, Native: native}, err
-}
-
-func (w Workspace) Branch(ctx context.Context) string {
-	if !w.Git || ctx.Err() != nil {
-		return ""
-	}
-	repo, err := openGit(w.Root)
-	if err != nil {
-		return ""
-	}
-	head, err := repo.Reference(plumbing.HEAD, false)
-	if err != nil || ctx.Err() != nil {
-		return ""
-	}
-	if head.Type() == plumbing.SymbolicReference {
-		return head.Target().Short()
-	}
-	return head.Hash().String()[:7]
+	return Workspace{Root: cwd, Cwd: cwd, Native: native}, err
 }
 
 type runner struct {
 	workspace Workspace
-	local     *tool.Local
+	local     *shell.Local
 }
 
-func (r runner) Start(ctx context.Context, spec tool.Spec) (tool.Process, error) {
+func (r runner) Start(ctx context.Context, spec shell.Spec) (shell.Process, error) {
 	resolved, err := r.workspace.Native.ResolvePath(spec.Workdir)
 	if err != nil {
 		return nil, err
@@ -116,7 +80,7 @@ func (w Workspace) directories() []string {
 	var dirs []string
 	for dir := w.Cwd; ; dir = filepath.Dir(dir) {
 		dirs = append(dirs, dir)
-		if dir == w.Root || dir == filepath.Dir(dir) {
+		if dir == filepath.Dir(dir) {
 			break
 		}
 	}
@@ -126,12 +90,24 @@ func (w Workspace) directories() []string {
 
 func (w Workspace) instructionFragments(ctx context.Context, home string) ([]prompt.Fragment, error) {
 	var fragments []prompt.Fragment
+	var loaded []os.FileInfo
 	for index, dir := range append([]string{home}, w.directories()...) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		for _, name := range []string{"AGENTS.override.md", "AGENTS.md"} {
 			path := filepath.Join(dir, name)
+			info, err := os.Stat(path)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if slices.ContainsFunc(loaded, func(other os.FileInfo) bool { return os.SameFile(info, other) }) {
+				break
+			}
+			loaded = append(loaded, info)
 			body, err := readRegularFile(path, 0)
 			if errors.Is(err, os.ErrNotExist) {
 				continue
@@ -148,6 +124,31 @@ func (w Workspace) instructionFragments(ctx context.Context, home string) ([]pro
 		}
 	}
 	return fragments, nil
+}
+
+func (w Workspace) systemPrompt(home string, config prompt.Config) (string, error) {
+	base := prompt.Base(config)
+	roots := setting.ConfigDirs(home, w.Cwd)
+	for _, name := range []string{"SYSTEM.md", "APPEND_SYSTEM.md"} {
+		for _, dir := range slices.Backward(roots) {
+			body, err := readRegularFile(filepath.Join(dir, name), 0)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return "", err
+			}
+			if text := strings.TrimSpace(string(body)); text != "" {
+				if name == "SYSTEM.md" {
+					base = text
+				} else {
+					base += "\n\n" + text
+				}
+			}
+			break
+		}
+	}
+	return base, nil
 }
 
 type Skill struct {
@@ -168,45 +169,35 @@ type skillHeader struct {
 	Description string `yaml:"description" toml:"description"`
 }
 
-func (w Workspace) skills(ctx context.Context, home string) ([]Skill, []model.AgentTool, error) {
+func (w Workspace) skills(ctx context.Context, home string) ([]Skill, error) {
 	return w.skillCatalog(ctx, home, false)
 }
 
-func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisabled bool) ([]Skill, []model.AgentTool, error) {
+func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisabled bool) ([]Skill, error) {
 	preferences, err := readSkillPreferences(home)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	roots := []string{filepath.Join(home, "skills")}
-	for _, dir := range w.directories() {
-		roots = append(roots, filepath.Join(dir, ".agents", "skills"))
-	}
-	mounted := mount.New()
-	paths := map[string]corefs.Path{}
-	catalog := map[string]Skill{}
-	resources := map[string]*local.FS{}
-	for index, root := range roots {
+	catalog := make(map[string]Skill)
+	for _, dir := range setting.ConfigDirs(home, w.Cwd) {
+		root := filepath.Join(dir, "skills")
 		if err := ctx.Err(); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		entries, err := os.ReadDir(root)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		storage, err := local.New(root)
 		if err != nil {
-			return nil, nil, err
-		}
-		prefix := fmt.Sprintf("/skills-%d", index)
-		if err := mounted.Mount(corefs.Path(prefix), storage); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		for _, entry := range entries {
 			if err := ctx.Err(); err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
 				continue
@@ -235,8 +226,6 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 				enabled = preferences.EnabledDrafts[file] == header.RequestID
 			}
 			catalog[header.Name] = Skill{Name: header.Name, Description: header.Description, Source: resource.Root(), Enabled: enabled, requestID: header.RequestID}
-			resources[header.Name] = resource
-			paths[header.Name] = corefs.Path(prefix + "/" + rel)
 		}
 	}
 	var skills []Skill
@@ -244,71 +233,9 @@ func (w Workspace) skillCatalog(ctx context.Context, home string, includeDisable
 		if includeDisabled || skill.Enabled {
 			skills = append(skills, skill)
 		}
-		if !skill.Enabled {
-			delete(paths, skill.Name)
-			delete(resources, skill.Name)
-		}
 	}
 	slices.SortFunc(skills, func(a, b Skill) int { return strings.Compare(a.Name, b.Name) })
-	return skills, skillReaders(mounted, paths, resources), nil
-}
-
-// A new skill changes the input catalog, never the model's tool definitions.
-// Resolve the current reader only when a tool is actually called.
-type skillReader struct {
-	model.AgentTool
-	workspace Workspace
-	home      string
-}
-
-func (r skillReader) Run(ctx context.Context, call model.ToolCall) (model.ToolResponse, error) {
-	_, readers, err := r.workspace.skills(ctx, r.home)
-	if err != nil {
-		return model.ToolResponse{}, err
-	}
-	for _, reader := range readers {
-		if reader.Info().Name == r.Info().Name {
-			return reader.Run(ctx, call)
-		}
-	}
-	return model.ToolResponse{}, errors.New("unknown skill reader")
-}
-
-func skillReaders(mounted corefs.Reader, paths map[string]corefs.Path, resources map[string]*local.FS) []model.AgentTool {
-	resourceTool := tool.Func(tool.Definition{Name: "read_skill_resource", OutputSchema: tool.TextSchema(), Description: "Read a text file of at most 256 KiB from an available skill.", Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true},
-		func(ctx context.Context, in struct {
-			Name string `json:"name" description:"Available skill name."`
-			Path string `json:"path" description:"File path relative to that skill directory."`
-		},
-		) (tool.Result, error) {
-			storage, ok := resources[in.Name]
-			if !ok {
-				return tool.ErrorResult("unknown skill"), nil
-			}
-			if filepath.IsAbs(in.Path) {
-				return tool.ErrorResult("resource path must be relative to the skill directory"), nil
-			}
-			path, err := corefs.Clean(in.Path)
-			if err != nil {
-				return tool.ErrorResult(err.Error()), nil
-			}
-			info, err := storage.Stat(ctx, path)
-			if err != nil {
-				return tool.ErrorResult(err.Error()), nil
-			}
-			if !info.Mode.IsRegular() || info.Size > 256<<10 {
-				return tool.ErrorResult("resource must be a text file of at most 256 KiB"), nil
-			}
-			body, err := storage.ReadFile(ctx, path, 256<<10)
-			if err != nil {
-				return tool.ErrorResult(err.Error()), nil
-			}
-			if strings.ContainsRune(string(body), 0) {
-				return tool.ErrorResult("resource is binary"), nil
-			}
-			return tool.TextResult(string(body)), nil
-		})
-	return []model.AgentTool{tool.ReadSkill(mounted, paths), resourceTool}
+	return skills, nil
 }
 
 func parseSkill(body io.Reader) (skillHeader, bool) {
@@ -374,37 +301,4 @@ func readRegularFile(path string, limit int64) ([]byte, error) {
 
 func (w Workspace) toolFS() *host.FS {
 	return w.Native
-}
-
-func projectForPath(value string) (string, bool, error) {
-	info, err := os.Stat(value)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return "", false, err
-	}
-	if err != nil || !info.IsDir() {
-		value = filepath.Dir(value)
-	}
-	for dir := value; ; dir = filepath.Dir(dir) {
-		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			return dir, true, nil
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return "", false, err
-		}
-		if filepath.Dir(dir) == dir {
-			break
-		}
-	}
-	return filepath.VolumeName(value) + string(filepath.Separator), false, nil
-}
-
-func (w Workspace) targetRules(ctx context.Context, target corefs.Path) (string, error) {
-	real, err := w.Native.RealPath(ctx, target)
-	if err != nil {
-		return "", err
-	}
-	root, _, err := projectForPath(filepath.FromSlash(real.String()))
-	if err != nil {
-		return "", err
-	}
-	return corefs.InstructionsFrom(ctx, w.Native, corefs.Path(filepath.ToSlash(root)), real)
 }
