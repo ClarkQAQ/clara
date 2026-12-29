@@ -5,10 +5,17 @@ import { useControlTooltip } from '../../../shared/ui/tooltip'
 import { LimitMeasurement } from './admin-settings-inputs'
 import { byteSizeSetting, durationSetting, settingInteger } from './admin-settings-values'
 
-export type Limit = readonly [name: string, label: string, kind: 'int' | 'bytes' | 'time' | 'command' | 'file', description: string]
+export type Limit = readonly [name: string, label: string, kind: 'int' | 'tokens' | 'bytes' | 'time' | 'command' | 'file', description: string]
+
+export const compactionFields = () => [
+  ['reserve_tokens', t('admin.limits.reserveTokens'), 'tokens', t('admin.limits.reserveTokensHint')],
+  ['background_tokens', t('admin.limits.backgroundTokens'), 'tokens', t('admin.limits.backgroundTokensHint')],
+  ['keep_recent_tokens', t('admin.limits.keepRecentTokens'), 'tokens', t('admin.limits.keepRecentTokensHint')],
+] as const satisfies readonly Limit[]
 
 export function readLimit(form: FormData, [name, label, kind]: Limit) {
   const value = field(form, name)
+  if (kind === 'tokens') return value ? settingInteger(value, label, 0n) : -1n
   if (!value) return 0n
   if (kind === 'int') return settingInteger(value, label, 1n)
   if (kind === 'time' || kind === 'command') {
@@ -37,8 +44,8 @@ export function LimitRow({item, inherited, override}: {item: Limit; inherited: b
   const [name, label, kind, description] = item
   const text = kind === 'file' ? t('admin.limits.fileHint', {description}) : description
   return <SettingRow label={<LimitLabel label={label} description={text} />} className="runtime-setting-field">
-    {kind === 'int' ? <input type="number" name={name} aria-label={label} inputMode="numeric" min="1" step="1"
-      defaultValue={override?.toString()} placeholder={inherited === 0n ? t('admin.unlimited') : String(inherited)} />
+    {kind === 'int' || kind === 'tokens' ? <input type="number" name={name} aria-label={label} inputMode="numeric" min={kind === 'tokens' ? 0 : 1} step="1"
+      defaultValue={override?.toString()} placeholder={kind !== 'tokens' && inherited === 0n ? t('admin.unlimited') : String(inherited)} />
       : <LimitMeasurement name={name} label={label} duration={kind === 'time' || kind === 'command'}
         override={override} inherited={inherited} />}
   </SettingRow>

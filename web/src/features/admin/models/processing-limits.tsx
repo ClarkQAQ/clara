@@ -2,7 +2,7 @@ import { t } from '../../../shared/i18n'
 import type { ReactNode } from 'react'
 import { SettingsGroup } from '../../../shared/ui/forms/settings-components'
 import type { ToolKind } from '../../billing/tool-rights'
-import { LimitRow, readLimits, type Limit } from '../system/limit-fields'
+import { compactionFields, LimitRow, readLimits, type Limit } from '../system/limit-fields'
 
 type Scope = ToolKind | 'model'
 
@@ -23,6 +23,7 @@ const fields = () => ({
     ['ocr_timeout', t('admin.limits.ocrTimeout'), 'time', t('admin.limits.ocrTimeoutHint')],
   ],
   model: [
+    ...compactionFields(),
     ['input_images', t('admin.limits.images'), 'int', t('admin.limits.imagesHint')],
     ['image_output_pixels', t('admin.limits.pixels'), 'int', t('admin.limits.pixelsHint')],
     ['image_edge', t('admin.limits.edge'), 'int', t('admin.limits.edgeHint')],

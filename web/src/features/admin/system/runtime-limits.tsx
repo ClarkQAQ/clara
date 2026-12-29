@@ -1,7 +1,7 @@
 import { t } from '../../../shared/i18n'
 import { useState, type FormEvent } from 'react'
 import { SettingsGroup } from '../../../shared/ui/forms/settings-components'
-import { LimitRow, readLimit, readLimits, type Limit } from './limit-fields'
+import { compactionFields, LimitRow, readLimit, readLimits, type Limit } from './limit-fields'
 import type { RuntimeFieldProps } from './runtime-settings'
 
 const commandTimeout = () => ['command_timeout', t('admin.limits.commandTimeout'), 'time', t('admin.limits.commandTimeoutHint')] as const
@@ -27,6 +27,7 @@ const groups = () => [
     ['history_bytes', t('admin.limits.history'), 'bytes', t('admin.limits.historyHint')],
     ['search_bytes', t('admin.limits.query'), 'bytes', t('admin.limits.queryHint')],
   ]},
+  {title: t('admin.limits.compaction'), fields: compactionFields()},
   {title: t('admin.limits.tasks'), fields: [
     ['tool_timeout', t('admin.limits.toolTimeout'), 'time', t('admin.limits.toolTimeoutHint')],
     ['task_wait', t('admin.limits.wait'), 'time', t('admin.limits.waitHint')],
