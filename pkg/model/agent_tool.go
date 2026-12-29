@@ -1,12 +1,13 @@
 package model
 
 import (
-	"clara/pkg/model/schema"
 	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
 	"time"
+
+	"clara/pkg/model/schema"
 )
 
 // Effect describes the effect of a tool invocation.
@@ -27,16 +28,17 @@ type Schema = schema.Schema
 
 // ToolInfo represents tool metadata, matching the existing pattern.
 type ToolInfo struct {
-	OutputSchema json.RawMessage `json:"-"`
-	Effect       Effect
-	Timeout      time.Duration
-	TaskWait     bool           `json:"-"`
-	Name         string         `json:"name"`
-	Description  string         `json:"description"`
-	Parameters   map[string]any `json:"parameters"`
-	InputSchema  map[string]any `json:"input_schema,omitempty"`
-	Required     []string       `json:"required"`
-	Parallel     bool           `json:"parallel"` // Whether this tool can run in parallel with other tools
+	OutputSchema   json.RawMessage `json:"-"`
+	Effect         Effect
+	Timeout        time.Duration
+	ManagesTimeout bool           `json:"-"`
+	TaskWait       bool           `json:"-"`
+	Name           string         `json:"name"`
+	Description    string         `json:"description"`
+	Parameters     map[string]any `json:"parameters"`
+	InputSchema    map[string]any `json:"input_schema,omitempty"`
+	Required       []string       `json:"required"`
+	Parallel       bool           `json:"parallel"` // Whether this tool can run in parallel with other tools
 }
 
 // ToolCall represents a tool invocation, matching the existing pattern.

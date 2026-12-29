@@ -2,6 +2,7 @@ package core
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,16 +18,17 @@ import (
 
 // Session owns a single foreground run over an injected Agent.
 type Session struct {
-	engine     Agent
-	store      Store
-	mu         sync.Mutex
-	state      State
-	changed    chan struct{}
-	sequence   uint64
-	eventBytes int
-	active     *Run
-	summary    SummaryWorker
-	closed     bool
+	engine         Agent
+	persistTimeout time.Duration
+	store          Store
+	mu             sync.Mutex
+	state          State
+	changed        chan struct{}
+	sequence       uint64
+	eventBytes     int
+	active         *Run
+	summary        SummaryWorker
+	closed         bool
 }
 
 func NewSession(ctx context.Context, engine Agent, store Store) (*Session, error) {
@@ -40,7 +42,7 @@ func NewSession(ctx context.Context, engine Agent, store Store) (*Session, error
 	if err := store.Save(ctx, state); err != nil {
 		return nil, err
 	}
-	return &Session{engine: engine, store: store, state: state, changed: make(chan struct{})}, nil
+	return &Session{engine: engine, store: store, state: state, changed: make(chan struct{}), persistTimeout: ToolLimitsFrom(ctx).PersistTimeout}, nil
 }
 
 func OpenSession(ctx context.Context, engine Agent, store Store, sessionID string) (*Session, error) {
@@ -51,7 +53,7 @@ func OpenSession(ctx context.Context, engine Agent, store Store, sessionID strin
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{engine: engine, store: store, state: state, changed: make(chan struct{})}
+	s := &Session{engine: engine, store: store, state: state, changed: make(chan struct{}), persistTimeout: ToolLimitsFrom(ctx).PersistTimeout}
 	// Assign stable IDs once to pre-versioned queues before allowing a withdrawal.
 	upgraded := false
 	for i, input := range s.state.Queued {
@@ -182,7 +184,7 @@ func (r *Run) queue(message model.Message, follow bool) error {
 	s.state.QueueVersion++
 	input := QueuedInput{ID: id.New("input"), Sequence: s.state.QueueVersion, FollowUp: follow, Message: message, Data: data, PlanMode: metadata.PlanMode}
 	s.state.Queued = append(previous.Queued, input)
-	persist, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 10*time.Second)
+	persist, cancel := s.persistence(context.WithoutCancel(r.ctx))
 	defer cancel()
 	if err := s.saveLocked(persist); err != nil {
 		s.state = previous
@@ -274,7 +276,7 @@ func (r *Run) drain(items []model.Message, idle bool) ([]model.Message, error) {
 		}
 		return nil, nil
 	}
-	persist, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 10*time.Second)
+	persist, cancel := s.persistence(context.WithoutCancel(r.ctx))
 	defer cancel()
 	var err error
 	if len(ids) > 0 {
@@ -296,6 +298,10 @@ func (s *Session) Active() *Run {
 }
 
 func (s *Session) Start(ctx context.Context, call AgentStreamCall) (*Run, error) {
+	return s.start(ctx, call, nil)
+}
+
+func (s *Session) start(ctx context.Context, call AgentStreamCall, batch *returnedBatch) (*Run, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -343,6 +349,13 @@ func (s *Session) Start(ctx context.Context, call AgentStreamCall) (*Run, error)
 		return nil, errs.ErrBusy
 	}
 	previous := s.state
+	if batch != nil {
+		if batch.version != s.state.QueueVersion {
+			return nil, errs.ErrConflict
+		}
+		s.state.Returned = slices.DeleteFunc(slices.Clone(s.state.Returned), func(input QueuedInput) bool { return batch.id == "" || batch.id == input.ID })
+		s.state.QueueVersion++
+	}
 	s.takeInputs(true)
 	call.Messages = append(slices.Clone(s.state.Messages), input...)
 	if data != nil {
@@ -449,7 +462,7 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 			// Save the reset before replacement deltas can evict it from the replay queue.
 			s.mu.Lock()
 			defer s.mu.Unlock()
-			persist, cancel := context.WithTimeout(ctx, 10*time.Second)
+			persist, cancel := s.persistence(ctx)
 			defer cancel()
 			return s.checkpointEventLocked(persist, "model.stream_reset", nil)
 		}
@@ -644,7 +657,7 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 	}
 	err = errors.Join(err, s.emitLocked(kind, map[string]string{"error": detail}))
 	s.state.ActiveRun = ""
-	persist, stop := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	persist, stop := s.persistence(context.WithoutCancel(ctx))
 	defer stop()
 	if saveErr := s.saveLocked(persist); saveErr != nil {
 		err = errors.Join(err, saveErr)
@@ -779,7 +792,7 @@ func (s *Session) checkpointPromptLocked(ctx context.Context, history []model.Me
 	}
 	s.state.ContextState = slices.Clone(window)
 	s.state.Inputs = nil
-	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	persist, cancel := s.persistence(context.WithoutCancel(ctx))
 	defer cancel()
 	if err := s.saveLocked(persist); err != nil {
 		s.state = previous
@@ -792,9 +805,18 @@ func (s *Session) commit(ctx context.Context, update func()) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	update()
-	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	persist, cancel := s.persistence(context.WithoutCancel(ctx))
 	defer cancel()
 	return s.saveLocked(persist)
+}
+
+func (s *Session) persistence(ctx context.Context) (context.Context, context.CancelFunc) {
+	limits, _ := ctx.Value(toolLimitsKey{}).(ToolLimits)
+	if limits.PersistTimeout <= 0 {
+		limits.PersistTimeout = cmp.Or(s.persistTimeout, DefaultPersistTimeout)
+		ctx = WithToolLimits(ctx, limits)
+	}
+	return context.WithTimeout(ctx, limits.PersistTimeout)
 }
 
 func (s *Session) saveLocked(ctx context.Context) error {

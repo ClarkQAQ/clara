@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,7 +13,14 @@ import (
 	"clara/pkg/model"
 )
 
-const DefaultWebQueryRunes = 1024
+// ErrWaitTimeout distinguishes a tool's own wait limit from cancellation of the parent.
+var ErrWaitTimeout = errors.New("task wait expired")
+
+const (
+	DefaultWebQueryRunes  = 1024
+	DefaultToolTimeout    = 10 * time.Minute
+	DefaultPersistTimeout = 10 * time.Second
+)
 
 // OutputStore keeps immutable tool results in the host's conversation scope.
 type OutputStore interface {
@@ -21,11 +29,11 @@ type OutputStore interface {
 }
 
 type ToolLimits struct {
-	Timeout, TaskWait         time.Duration
-	Parallel, OutputBytes     int
-	WebQueryRunes, WebResults int
-	Store                     OutputStore
-	batchBytes                int
+	Timeout, TaskWait, PersistTimeout time.Duration
+	Parallel, OutputBytes             int
+	WebQueryRunes, WebResults         int
+	Store                             OutputStore
+	batchBytes                        int
 }
 
 type toolLimitsKey struct{}
@@ -37,10 +45,13 @@ func WithToolLimits(ctx context.Context, limits ToolLimits) context.Context {
 func ToolLimitsFrom(ctx context.Context) ToolLimits {
 	limits, _ := ctx.Value(toolLimitsKey{}).(ToolLimits)
 	if limits.Timeout <= 0 {
-		limits.Timeout = 10 * time.Minute
+		limits.Timeout = DefaultToolTimeout
 	}
 	if limits.TaskWait <= 0 {
-		limits.TaskWait = 10 * time.Minute
+		limits.TaskWait = limits.Timeout
+	}
+	if limits.PersistTimeout <= 0 {
+		limits.PersistTimeout = DefaultPersistTimeout
 	}
 	if limits.Parallel <= 0 {
 		limits.Parallel = 5
@@ -83,7 +94,7 @@ func OutputPage(text, ref string, offset, size int) (string, error) {
 	}
 	page := text[offset:end]
 	if end < len(text) {
-		return fmt.Sprintf("%s\n[bytes %d..%d of %d, exclusive end. Continue with read_output {\"ref\":%q,\"offset\":%d}]", page, offset, end, len(text), ref, end), nil
+		return fmt.Sprintf("%s\n[bytes %d..%d of %d, exclusive end. Continue with read {\"ref\":%q,\"byte_offset\":%d}]", page, offset, end, len(text), ref, end), nil
 	}
 	return page, nil
 }
@@ -154,4 +165,12 @@ func PageToolResult(ctx context.Context, result ToolResponse) ToolResponse {
 	}
 	result.Content, result.Paged = page, true
 	return result
+}
+
+func isOutputContinuation(call ToolCallContent) bool {
+	if call.ToolName != "read" {
+		return false
+	}
+	var request struct{ Ref string }
+	return json.Unmarshal([]byte(call.Input), &request) == nil && request.Ref != ""
 }

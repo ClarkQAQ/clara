@@ -98,7 +98,7 @@ func TestMixedToolBatchRetainsOrderAndCompleteResults(t *testing.T) {
 	count := 0
 	result, err := engine.Stream(ctx, AgentStreamCall{Prompt: "Check all", OnToolResult: func(r model.ToolResultContent) error {
 		v, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](r.Result)
-		if r.ToolCallID != strconv.Itoa(count) || !ok || !strings.Contains(v.Text, "read_output") || !utf8.ValidString(v.Text) {
+		if r.ToolCallID != strconv.Itoa(count) || !ok || !strings.Contains(v.Text, "read") || !utf8.ValidString(v.Text) {
 			return fmt.Errorf("unexpected result %d (%s)", count, r.ToolCallID)
 		}
 		count++
@@ -113,7 +113,7 @@ func TestMixedToolBatchRetainsOrderAndCompleteResults(t *testing.T) {
 		}
 	}
 	data, err := json.Marshal(result.Steps[0].Messages)
-	if err != nil || len(data) >= 2*ToolLimitsFrom(ctx).OutputBytes || strings.Count(string(data), "read_output") != 129 {
+	if err != nil || len(data) >= 2*ToolLimitsFrom(ctx).OutputBytes || strings.Count(string(data), "Continue with read") != 129 {
 		t.Fatalf("checkpoint %d bytes: %v", len(data), err)
 	}
 }
@@ -125,7 +125,7 @@ func TestToolDeadlinesHonorLongCommandsAndTaskWait(t *testing.T) {
 			declared, want time.Duration
 			wait           bool
 		}{
-			{0, 10 * time.Minute, false}, {31 * time.Minute, 31 * time.Minute, false}, {0, 36 * time.Minute, true},
+			{0, 10 * time.Minute, false}, {31 * time.Minute, 31 * time.Minute, false}, {0, 35 * time.Minute, true},
 		} {
 			run := model.NewAgentTool("inspect", "Inspect", func(ctx context.Context, _ struct{}, _ model.ToolCall) (model.ToolResponse, error) {
 				start := time.Now()
@@ -160,7 +160,7 @@ func TestAgentPreservesStatusWhenOutputSaveFails(t *testing.T) {
 		t.Fatalf("unexpected result: %+v, calls=%d", result, calls)
 	}
 	text := failure.Error.Error()
-	if !strings.HasPrefix(text, "exit_code: 1\n查\n") || !strings.Contains(text, "disk full") || !utf8.ValidString(text) || strings.Contains(text, "read_output") {
+	if !strings.HasPrefix(text, "exit_code: 1\n查\n") || !strings.Contains(text, "disk full") || !utf8.ValidString(text) || strings.Contains(text, "read") {
 		t.Fatalf("missing status or invalid continuation: %q", text)
 	}
 	if result.OriginalOutput.SaveError != "disk full" || result.OriginalOutput.Ref != "" {
@@ -180,7 +180,7 @@ func TestOriginalOutputSurvivesBatchPaging(t *testing.T) {
 	if len(store.contents) != 2 || store.contents[got.OriginalOutput.Ref] != text || got.OriginalOutput.Bytes != int64(len(text)) || raw.OriginalOutput != got.OriginalOutput {
 		t.Fatalf("lost the first of %d output pages: %+v", len(store.contents), got.OriginalOutput)
 	}
-	if !strings.Contains(raw.Content, "read_output") || strings.Contains(raw.Content, text) {
+	if !strings.Contains(raw.Content, "read") || strings.Contains(raw.Content, text) {
 		t.Fatal("script result should still contain only the requested page")
 	}
 	for _, v := range []any{raw, got} {
@@ -202,12 +202,61 @@ func TestBatchUsesConfiguredPageSizeAndKeepsReadOutputCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item := model.NewAgentTool("read_output", "Read", func(context.Context, struct{}, model.ToolCall) (ToolResponse, error) {
+	item := model.NewAgentTool("read", "Read", func(context.Context, struct{}, model.ToolCall) (ToolResponse, error) {
 		return ToolResponse{Content: page, Type: "text", Paged: true}, nil
 	})
-	got := new(agent).dispatchTool(ctx, map[string]AgentTool{"read_output": item}, model.ToolCallContent{ToolName: "read_output", Input: "{}"}, nil, nil)
+	got := new(agent).dispatchTool(ctx, map[string]AgentTool{"read": item}, model.ToolCallContent{ToolName: "read", Input: `{"ref":"first"}`}, nil, nil)
 	body, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](got.Result)
 	if !ok || body.Text != page || len(store.contents) != 0 {
 		t.Fatal("a continuation was wrapped in a second continuation")
+	}
+}
+
+func TestSessionPersistenceTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := WithToolLimits(t.Context(), ToolLimits{PersistTimeout: 2 * time.Minute})
+		session, err := NewSession(ctx, NewAgent(&batchModel{}), NewMemoryStore())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, test := range []struct{ override, want time.Duration }{
+			{0, 2 * time.Minute}, {time.Second, time.Second}, {time.Hour, time.Hour},
+		} {
+			parent := WithToolLimits(t.Context(), ToolLimits{PersistTimeout: test.override})
+			write, cancel := session.persistence(parent)
+			start := time.Now()
+			<-write.Done()
+			cancel()
+			if elapsed := time.Since(start); elapsed != test.want || parent.Err() != nil {
+				t.Fatalf("persistence took %v, expected %v", elapsed, test.want)
+			}
+		}
+	})
+}
+
+type routedDeadline struct{ model.AgentTool }
+
+func (routedDeadline) CallTimeout(call model.ToolCall) time.Duration {
+	if call.Input == `{"role":"external"}` {
+		return 30 * time.Minute
+	}
+	return 0
+}
+
+func TestRoutedToolDeadline(t *testing.T) {
+	for input, want := range map[string]time.Duration{`{}`: DefaultToolTimeout, `{"role":"external"}`: 30 * time.Minute} {
+		observed := false
+		item := model.NewAgentTool("route", "fixture", func(ctx context.Context, _ map[string]any, _ model.ToolCall) (model.ToolResponse, error) {
+			observed = true
+			deadline, ok := ctx.Deadline()
+			if !ok || time.Until(deadline) > want || time.Until(deadline) < want-time.Second {
+				t.Errorf("deadline for %s is %v, expected %v", input, time.Until(deadline), want)
+			}
+			return model.ToolResponse{}, nil
+		})
+		new(agent).dispatchTool(t.Context(), map[string]AgentTool{"route": routedDeadline{item}}, model.ToolCallContent{ToolName: "route", Input: input}, nil, nil)
+		if !observed {
+			t.Fatalf("route skipped for %s", input)
+		}
 	}
 }

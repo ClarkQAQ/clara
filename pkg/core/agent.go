@@ -2,9 +2,6 @@
 package core
 
 import (
-	"clara/pkg/codemode"
-	modelapi "clara/pkg/model"
-	"clara/pkg/util/id"
 	"cmp"
 	"context"
 	"encoding/base64"
@@ -16,6 +13,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"clara/pkg/codemode"
+	modelapi "clara/pkg/model"
+	"clara/pkg/util/id"
+	"clara/pkg/util/transferidle"
 )
 
 // StepResult represents the result of a single step in an agent execution.
@@ -673,11 +675,15 @@ func (a *agent) dispatchTool(ctx context.Context, toolMap map[string]AgentTool, 
 	if timeout <= 0 {
 		timeout = ToolLimitsFrom(ctx).Timeout
 	}
-	if info.TaskWait {
-		timeout = max(timeout, ToolLimitsFrom(ctx).TaskWait+time.Minute)
+	// A routed tool can need a longer deadline for the selected backend.
+	if timed, ok := tool.(interface{ CallTimeout(ToolCall) time.Duration }); ok {
+		timeout = max(timeout, timed.CallTimeout(call))
 	}
+	ctx = transferidle.WithOwner(ctx)
 	toolCtx, cancel := ctx, context.CancelFunc(func() {})
-	if !wrapper || info.Name != "codemode" {
+	if info.TaskWait {
+		toolCtx, cancel = context.WithTimeoutCause(ctx, ToolLimitsFrom(ctx).TaskWait, ErrWaitTimeout)
+	} else if !info.ManagesTimeout && (!wrapper || info.Name != "codemode") {
 		toolCtx, cancel = context.WithTimeout(ctx, timeout)
 	}
 	defer cancel()
@@ -690,7 +696,7 @@ func (a *agent) dispatchTool(ctx context.Context, toolMap map[string]AgentTool, 
 		result.StopTurn = toolResult.StopTurn
 		return result
 	}
-	if !toolResult.Paged || toolCall.ToolName != "read_output" && !ToolLimitsFrom(ctx).FitsBatch(len(toolResult.Content)) {
+	if !toolResult.Paged || !ToolLimitsFrom(ctx).FitsBatch(len(toolResult.Content)) && !isOutputContinuation(toolCall) {
 		toolResult = PageToolResult(ctx, toolResult)
 	}
 

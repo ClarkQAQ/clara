@@ -41,6 +41,51 @@ type Definition struct {
 	OutputLimit       int
 }
 
+// ManagedTimeout lets a routed handler set the deadline after choosing a channel.
+// The catalog timeout is descriptive and may be stale by the time a call runs.
+func ManagedTimeout(item Tool) Tool { return &managedTimeout{item} }
+
+type managedTimeout struct{ Tool }
+
+func (t managedTimeout) Info() model.ToolInfo {
+	info := t.Tool.Info()
+	info.ManagesTimeout = true
+	return info
+}
+
+type timedTool struct {
+	Tool
+	timeout time.Duration
+}
+
+// WithTimeout sets the execution deadline used by the Agent. Zero inherits the tool's timeout.
+func WithTimeout(item Tool, timeout time.Duration) Tool {
+	if timeout <= 0 || item == nil {
+		return item
+	}
+	return timedTool{Tool: item, timeout: timeout}
+}
+
+func (t timedTool) Info() model.ToolInfo {
+	info := t.Tool.Info()
+	info.Timeout = t.timeout
+	return info
+}
+
+type runOverride struct {
+	Tool
+	run func(context.Context, model.ToolCall) (Result, error)
+}
+
+// WithRun keeps the tool's declaration and replaces its invocation handler.
+func WithRun(item Tool, run func(context.Context, model.ToolCall) (Result, error)) Tool {
+	return runOverride{Tool: item, run: run}
+}
+
+func (t runOverride) Run(ctx context.Context, call model.ToolCall) (Result, error) {
+	return t.run(ctx, call)
+}
+
 type optionalTool struct {
 	base      Tool
 	info      model.ToolInfo
@@ -116,6 +161,16 @@ func (tool *optionalTool) SetProviderOptions(options model.ProviderOptions) {
 }
 func (tool *optionalTool) SetParallel(value bool) { tool.info.Parallel = value }
 
+func (tool *optionalTool) validateInput(input string) error {
+	if tool.schemaErr != nil {
+		return tool.schemaErr
+	}
+	var data any
+	if err := json.Unmarshal([]byte(input), &data); err != nil {
+		return err
+	}
+	return tool.validator.Validate(data)
+}
 func (tool *optionalTool) Run(ctx context.Context, call model.ToolCall) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
@@ -126,11 +181,7 @@ func (tool *optionalTool) Run(ctx context.Context, call model.ToolCall) (Result,
 	if call.Input == "" {
 		call.Input = "{}"
 	}
-	var data any
-	if err := json.Unmarshal([]byte(call.Input), &data); err != nil {
-		return invalidInput(tool.info, err), nil
-	}
-	if err := tool.validator.Validate(data); err != nil {
+	if err := tool.validateInput(call.Input); err != nil {
 		return invalidInput(tool.info, err), nil
 	}
 	result, err := tool.run(ctx, call)
@@ -145,6 +196,12 @@ func (tool *optionalTool) Run(ctx context.Context, call model.ToolCall) (Result,
 		result = core.PageToolResult(ctx, result)
 	}
 	return result, err
+}
+
+// JSONResult encodes a value as JSON text without changing the script result type.
+func JSONResult(value any) (Result, error) {
+	body, err := json.Marshal(value)
+	return TextResult(string(body)), err
 }
 
 func TextResult(text string) Result  { return model.NewTextResponse(text) }
@@ -173,4 +230,14 @@ func invalidInput(info model.ToolInfo, err error) Result {
 		message += " Required: " + strings.Join(info.Required, ", ") + "."
 	}
 	return ErrorResult(message + " Tool did not run.")
+}
+
+// ValidateInput checks calls before an adapter routes them to a different backend.
+func ValidateInput(item Tool, input string) (Result, bool) {
+	if v, ok := item.(*optionalTool); ok {
+		if err := v.validateInput(input); err != nil {
+			return invalidInput(v.info, err), false
+		}
+	}
+	return Result{}, true
 }
