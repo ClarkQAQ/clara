@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"clara/internal/coding"
+	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/internal/terminal"
 	"github.com/creack/pty"
 )
 
@@ -23,6 +25,15 @@ type cliPTY struct {
 	file *os.File
 	mu   sync.Mutex
 	buf  bytes.Buffer
+}
+
+func promptTip(text string) string {
+	for _, tip := range terminal.PromptTips(setting.TUI{}) {
+		if strings.Contains(text, tip) {
+			return tip
+		}
+	}
+	return ""
 }
 
 func startPTY(t *testing.T, home, cwd string, args ...string) *cliPTY {
@@ -154,6 +165,10 @@ func TestInlineRewindAndResumeAfterCrash(t *testing.T) {
 	}
 	p := startPTY(t, home, cwd, "-c", "default_plan_mode=false")
 	p.await(t, 0, "Ready")
+	tip := promptTip(p.output())
+	if tip == "" {
+		t.Fatal("missing initial prompt tip")
+	}
 	planLabel := "Plan mode (Shift+Tab to cycle)"
 	interrupted := "■ Conversation interrupted"
 	replayedInterruption := interrupted + " - tell the model what to do differently."
@@ -169,6 +184,10 @@ func TestInlineRewindAndResumeAfterCrash(t *testing.T) {
 	p.send(t, "\x1b[200~你好\x1b[201~\r")
 	p.await(t, mark, "有什么可以帮你的吗")
 	p.await(t, strings.LastIndex(p.output(), "有什么可以帮你的吗"), "Ready")
+	p.await(t, mark, "帮我介绍一下这个项目")
+	mark = len(p.output())
+	p.send(t, "\x1b")
+	p.await(t, mark, tip)
 	mark = len(p.output())
 	p.send(t, "\x1b\x1b")
 	p.await(t, mark, "Edit a previous message")
@@ -206,6 +225,9 @@ func TestInlineRewindAndResumeAfterCrash(t *testing.T) {
 	resumed.await(t, 0, "Demo response: 你好 changed")
 	resumed.await(t, 0, replayedInterruption)
 	resumed.await(t, 0, "Ready")
+	if promptTip(resumed.output()) == "" || strings.Contains(resumed.output(), "帮我介绍一下这个项目") {
+		t.Fatal("resume did not restore a static prompt tip")
+	}
 	mark = len(resumed.output())
 	resumed.send(t, "/exit\r")
 	resumed.await(t, mark, "\x1b[?2004l\x1b[?25h")

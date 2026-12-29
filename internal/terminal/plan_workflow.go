@@ -23,6 +23,7 @@ func (a *app) setPlanMode(enabled bool) {
 		a.notice(err)
 		return
 	}
+	a.clearSuggestion()
 	a.syncPlanMode(a.conv.Store.Meta())
 	if enabled && a.run == nil {
 		a.confirmPendingPlan()
@@ -38,6 +39,7 @@ func (a *app) proposePlan() {
 		a.notice(err)
 		return
 	}
+	a.clearSuggestion()
 	for i, cell := range slices.Backward(a.view.history) {
 		if cell.Kind == "assistant" {
 			a.view.history[i].Kind = session.ProposedPlanKind

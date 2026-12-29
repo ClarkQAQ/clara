@@ -68,7 +68,10 @@ func TestAttachmentCardsAndConfigOverridesInTmux(t *testing.T) {
 		t.Fatalf("missing %s:\n%s", needle, text)
 		return ""
 	}
-	await("Ready")
+	tip := promptTip(await("Ready"))
+	if tip == "" {
+		t.Fatal("missing initial prompt tip")
+	}
 	call("send-keys", "-t", "cursor", "-l", "/attach \""+path+"\"")
 	call("send-keys", "-t", "cursor", "Enter")
 	await("❯ [Image #1]")
@@ -90,7 +93,7 @@ func TestAttachmentCardsAndConfigOverridesInTmux(t *testing.T) {
 	call("send-keys", "-t", "cursor", "Delete")
 	await("❯ before  after")
 	call("send-keys", "-t", "cursor", "C-u", "C-k")
-	await("Run /review")
+	await(tip)
 	text := call("capture-pane", "-p", "-t", "cursor")
 	if strings.Contains(text, "[Image #1]") {
 		t.Fatal("deleted attachment left resize residue", text)

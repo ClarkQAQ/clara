@@ -46,7 +46,7 @@ func TestInlineToolActivityAndRetry(t *testing.T) {
 	t.Setenv("CLARA_CODE_API_KEY", "fixture")
 	t.Setenv("NO_COLOR", "1")
 	home, cwd := t.TempDir(), t.TempDir()
-	p := startConfiguredPTY(t, home, "--cwd", cwd)
+	p := startConfiguredPTY(t, home, "--cwd", cwd, "-c", "tui.prompt_suggestions=false")
 	p.await(t, 0, "Ready")
 	mark := len(p.output())
 	p.send(t, "Check the command.\r")

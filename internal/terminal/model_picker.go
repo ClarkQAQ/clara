@@ -166,6 +166,7 @@ func (a *app) applySelection(sel appwire.Selection, save bool) {
 		a.notice(err)
 		return
 	}
+	a.clearSuggestion()
 	a.picker = nil
 	a.host.Config = a.conv.CurrentConfig()
 	c := a.host.Config

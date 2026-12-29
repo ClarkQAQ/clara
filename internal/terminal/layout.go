@@ -51,8 +51,26 @@ func (p *painter) inputLayout(e editor, placeholder string, limit int) layout {
 	return p.inputLayoutWithPrefix(e, placeholder, limit, inputPrefix(p.width))
 }
 
-func (p *painter) inputBox(e editor, placeholder string, limit, borders int) layout {
+func (p *painter) inputBox(e editor, placeholder, suffix string, limit, borders int) layout {
+	if suffix != "" {
+		placeholder = ""
+	}
 	view := p.inputLayout(e, placeholder, limit)
+	if suffix != "" {
+		// Wrap after the real cursor. A wide first glyph may need the next
+		// row, but must not move the cursor away from the typed prefix.
+		indent := widthOf(inputPrefix(p.width))
+		width := max(1, p.width-indent)
+		used := view.cursor.column - indent
+		lines := wrap(strings.Repeat(" ", used)+suffix, width)
+		view.rows[view.cursor.row] += p.style(dim, truncate(lines[0].text[used:], width-used))
+		for _, line := range lines[1:] {
+			if len(view.rows) >= limit {
+				break
+			}
+			view.rows = append(view.rows, strings.Repeat(" ", indent)+p.style(dim, truncate(line.text, width)))
+		}
+	}
 	border := p.style(dim, strings.Repeat("─", p.width))
 	if borders > 0 {
 		view = view.prepend([]string{border})

@@ -13,6 +13,14 @@ Start [Clara Code](README.md#quick-start) in the repository you want to change. 
 
 Type `/` to browse commands. Move with ↑ and ↓, complete with Tab and confirm with Enter. Esc dismisses the menu without losing your draft.
 
+Opening, switching or resuming a conversation selects one example for the empty input. It stays fixed until you leave the conversation. The example cannot be accepted or sent.
+
+After a successful reply, the empty input shows *Predicting…* while Clara prepares a suggestion. You can type immediately or press Esc to cancel. The indicator stays still with `tui.animations = false`.
+
+When a suggestion appears in dim text, type a matching prefix to see the remaining text, press Tab to insert it for editing, or Esc to dismiss it before using Esc twice to rewind. Enter sends only the draft. Command and skill menus take priority. Remap Tab and Esc with `complete_command` and `cancel` in the composer keymap.
+
+Clara matches prefixes locally. Unsent drafts, prediction instructions and ignored suggestions stay out of the chat history. Failed or interrupted turns, pending questions, plan approvals and queued follow-ups skip prediction. [Configure prompt suggestions](configuration.md#terminal-ui) to control the extra background request.
+
 Press Tab or type a space after a group marked `›` to browse its subcommands. Enter opens the menu for `/run`, switches to Plan mode for `/plan` and opens the model picker for `/model`.
 
 To view the execution checklist, type `/pl`, press Tab, type `ch` and press Tab again. Press Enter to run `/plan checklist`.

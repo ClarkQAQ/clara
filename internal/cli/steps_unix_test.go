@@ -48,7 +48,7 @@ func scriptStepsServer(t *testing.T, continueStream <-chan struct{}) *atomic.Int
 func TestInlineScriptStepsPTY(t *testing.T) {
 	requests := scriptStepsServer(t, nil)
 	cwd := t.TempDir()
-	p := startConfiguredPTY(t, t.TempDir(), "--cwd", cwd, "-c", "tui.expand_steps=true")
+	p := startConfiguredPTY(t, t.TempDir(), "--cwd", cwd, "-c", "tui.expand_steps=true", "-c", "tui.prompt_suggestions=false")
 	p.await(t, 0, "Ready")
 	p.send(t, "Check the steps.\r")
 	p.await(t, 0, "liveFIRST")
@@ -92,7 +92,7 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	continueStream := make(chan struct{})
 	requests := scriptStepsServer(t, continueStream)
 	cwd := t.TempDir()
-	call := startTmux(t, t.TempDir(), "--cwd", cwd, "-c", "tui.expand_steps=true")
+	call := startTmux(t, t.TempDir(), "--cwd", cwd, "-c", "tui.expand_steps=true", "-c", "tui.prompt_suggestions=false")
 	wait := func(needle string) string {
 		t.Helper()
 		until := time.Now().Add(8 * time.Second)

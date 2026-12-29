@@ -255,7 +255,7 @@ func testApp(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	a := &app{ctx: t.Context(), host: host, space: space, conv: conversation, options: Options{Workspace: space, Version: "test"},
-		mode: prompt.Execute, view: painter{output: io.Discard, width: 140, height: 24}, historyAt: -1}
+		mode: prompt.Execute, promptTip: PromptTips(setting.TUI{})[0], view: painter{output: io.Discard, width: 140, height: 24}, historyAt: -1}
 	t.Cleanup(func() { a.conv.Close() })
 	return a
 }

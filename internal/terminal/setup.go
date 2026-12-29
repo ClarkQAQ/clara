@@ -94,7 +94,7 @@ func (s *setupForm) layout(p *painter, hints func(string) string) layout {
 		}
 	}
 	chrome := min(4, height-1)
-	view := p.inputBox(e, field.placeholder, min(4, height-chrome), max(0, chrome-2))
+	view := p.inputBox(e, field.placeholder, "", min(4, height-chrome), max(0, chrome-2))
 	if height >= 2 {
 		view = view.prepend([]string{p.style(bold, truncate(title, p.width))})
 	}

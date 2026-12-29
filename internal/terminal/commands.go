@@ -70,6 +70,13 @@ func (a *app) handle(input key) bool {
 		a.primed, a.hint = false, ""
 	}
 	switch input.code {
+	case "tab":
+		if suffix := a.suggestionSuffix(); suffix != "" {
+			a.editor.insert(suffix)
+			a.historyAt = -1
+			a.clearSuggestion()
+		}
+		return false
 	case "ctrl-c":
 		if a.busy() {
 			a.interrupt()
@@ -90,6 +97,8 @@ func (a *app) handle(input key) bool {
 		switch {
 		case a.busy():
 			a.interrupt()
+		case a.suggestionResult != nil || a.suggestion != "":
+			a.clearSuggestion()
 		case a.editor.text == "" && len(a.attachments) == 0 && len(a.prompts) > 0:
 			if a.primed {
 				a.openRewind()
@@ -258,6 +267,8 @@ func (a *app) submit(line string) bool {
 		}
 		if err := a.conv.Store.SetRuntimeMode(mode); err != nil {
 			a.notice(err)
+		} else {
+			a.clearSuggestion()
 		}
 	case "/model", "/model set":
 		a.chooseModel(arg)
@@ -273,6 +284,7 @@ func (a *app) submit(line string) bool {
 			return operationResult{label: "Context folded", err: err}
 		})
 	case "/compact":
+		a.clearSuggestion()
 		mode := a.mode
 		count := a.conv.Store.CompactionCount()
 		a.compaction = &compactionQueue{attachments: make(map[string][]session.Attachment)}

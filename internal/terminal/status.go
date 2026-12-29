@@ -218,8 +218,8 @@ func (a *app) showStatus() {
 	now := time.Now()
 	meta := a.conv.Store.Meta()
 	total := "unknown"
-	if meta.TotalUsage.TotalTokens > 0 {
-		total = tokenCount(meta.TotalUsage.TotalTokens)
+	if tokens := meta.TotalUsage.TotalTokens + meta.SuggestionUsage.TotalTokens; tokens > 0 {
+		total = tokenCount(tokens)
 		if meta.UsageIncomplete {
 			total = "≥" + total
 		}
@@ -279,6 +279,10 @@ func (a *app) showStatus() {
 		cacheLabel("Session cache", meta.SessionCache), cacheLabel("Round / last round cache", meta.RoundCache),
 		fmt.Sprintf("MCP  %d configured servers", len(a.conv.MCPStatuses())),
 	)
+	if meta.SuggestionCache.Requests > 0 {
+		lines = append(lines, "Prompt suggestions  "+tokenCount(meta.SuggestionUsage.TotalTokens)+" tokens",
+			cacheLabel("Prompt suggestion cache", meta.SuggestionCache))
+	}
 	if plan := meta.Plan; plan != nil {
 		lines = append(lines, "Plan  "+planStatusLabel(plan), plan.Objective)
 		if plan.Summary != "" {

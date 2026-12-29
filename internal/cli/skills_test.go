@@ -45,7 +45,7 @@ func TestSkillsMentionAndManagementInTmux(t *testing.T) {
 	})
 	call("send-keys", "-t", "cursor", "BSpace", "BSpace")
 	await("atomic skill deletion", func(s string) bool {
-		return strings.Contains(s, "❯ Run /review") && !strings.Contains(s, "❯ $review_example")
+		return promptTip(s) != "" && !strings.Contains(s, "❯ $review_example")
 	})
 	send("/skills")
 	call("send-keys", "-t", "cursor", "Enter")

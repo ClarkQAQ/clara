@@ -96,7 +96,7 @@ func TestPlanImplementationPTY(t *testing.T) {
 				}
 			}
 
-			args := []string{"--cwd", cwd}
+			args := []string{"--cwd", cwd, "-c", "tui.prompt_suggestions=false"}
 			if tc.keepMode {
 				args = append(args, "-c", "disable_plan_mode_on_approval=false")
 			}

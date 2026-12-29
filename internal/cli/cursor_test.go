@@ -48,8 +48,10 @@ func TestInlineNativeCursorInTmux(t *testing.T) {
 		visible := strings.Split(strings.TrimSuffix(call("capture-pane", "-p", "-t", "cursor"), "\n"), "\n")
 		return cursor.visible == 1 && cursor.x == column && cursor.y < len(visible) && strings.HasPrefix(visible[cursor.y], "❯ "+content)
 	}
+	var tip string
 	await("placeholder cursor", func(text string, cursor tmuxCursor) bool {
-		return strings.Contains(text, "Ready") && onInput(text, cursor, "Run /review", 2)
+		tip = promptTip(text)
+		return tip != "" && strings.Contains(text, "Ready") && onInput(text, cursor, tip, 2)
 	})
 	call("send-keys", "-t", "cursor", "-l", "ni hao")
 	await("pinyin candidate anchor", func(text string, cursor tmuxCursor) bool { return onInput(text, cursor, "ni hao", 8) })
@@ -64,8 +66,21 @@ func TestInlineNativeCursorInTmux(t *testing.T) {
 	call("send-keys", "-t", "cursor", "-l", "cursor history probe")
 	call("send-keys", "-t", "cursor", "Enter")
 	await("completed turn", func(text string, cursor tmuxCursor) bool {
-		return strings.Contains(text, "Demo response: cursor history probe") && strings.Contains(text, "Ready") && onInput(text, cursor, "Run /review", 2)
+		return strings.Contains(text, "Demo response: cursor history probe") && strings.Contains(text, "Ready") && onInput(text, cursor, "Show me the next steps", 2)
 	})
+	call("send-keys", "-t", "cursor", "-l", "Show")
+	await("local prefix", func(text string, cursor tmuxCursor) bool { return onInput(text, cursor, "Show me the next steps", 6) })
+	call("resize-window", "-t", "cursor", "-x", "16", "-y", "10")
+	await("wrapped suggestion", func(text string, cursor tmuxCursor) bool {
+		return onInput(text, cursor, "Show me the ne", 6) && strings.Contains(text, "  xt steps")
+	})
+	call("resize-window", "-t", "cursor", "-x", "64", "-y", "24")
+	call("send-keys", "-t", "cursor", "Tab")
+	await("accepted draft", func(text string, cursor tmuxCursor) bool {
+		return onInput(text, cursor, "Show me the next steps", 24) && !strings.Contains(text, "Demo response: Show")
+	})
+	call("send-keys", "-t", "cursor", "C-u")
+	await("stable prompt tip", func(text string, cursor tmuxCursor) bool { return onInput(text, cursor, tip, 2) })
 	call("send-keys", "-t", "cursor", "-l", "original draft")
 	call("send-keys", "-t", "cursor", "Left", "Left")
 	await("original draft cursor", func(text string, cursor tmuxCursor) bool { return onInput(text, cursor, "original draft", 14) })
@@ -85,7 +100,7 @@ func TestInlineNativeCursorInTmux(t *testing.T) {
 	call("send-keys", "-t", "cursor", "-l", "CANCEL_SLOW_TURN")
 	call("send-keys", "-t", "cursor", "Enter")
 	await("working input", func(text string, cursor tmuxCursor) bool {
-		return strings.Contains(text, "Working") && onInput(text, cursor, "Run /review", 2)
+		return strings.Contains(text, "Working") && onInput(text, cursor, tip, 2)
 	})
 	call("send-keys", "-t", "cursor", "-l", "ni hao")
 	await("animated activity anchor", func(text string, cursor tmuxCursor) bool { return onInput(text, cursor, "ni hao", 8) })
@@ -113,7 +128,7 @@ func TestInlineNativeCursorInTmux(t *testing.T) {
 		return strings.Contains(text, "Select model") && cursor.visible == 0
 	})
 	call("send-keys", "-t", "cursor", "Escape")
-	await("restored input cursor", func(text string, cursor tmuxCursor) bool { return onInput(text, cursor, "Run /review", 2) })
+	await("restored input cursor", func(text string, cursor tmuxCursor) bool { return onInput(text, cursor, tip, 2) })
 }
 
 func startTmux(t *testing.T, home string, args ...string) func(...string) string {

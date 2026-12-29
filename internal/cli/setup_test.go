@@ -70,7 +70,10 @@ func TestFirstRunSetup(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("unfinished setup wrote a configuration: %v", err)
 	}
-	step("\x154096\r", "Run /review on my current changes")
+	step("\x154096\r", "Ready")
+	if promptTip(p.output()) == "" {
+		t.Fatal("missing prompt tip after setup")
+	}
 	step("hello\r", "Setup works")
 	if strings.Contains(p.output(), secret) {
 		t.Fatal("API key appeared in the terminal")

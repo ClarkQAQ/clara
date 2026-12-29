@@ -47,7 +47,7 @@ return await tools.clara__terminal__open({name:"watch",command:"printf '%s%s\\n'
 	t.Setenv("CLARA_CODE_PROTOCOL", "completions")
 	t.Setenv("CLARA_CODE_MODEL", "background-fixture")
 	t.Setenv("CLARA_CODE_API_KEY", "fixture")
-	call := startTmux(t, home, "--cwd", cwd)
+	call := startTmux(t, home, "--cwd", cwd, "-c", "tui.prompt_suggestions=false")
 	call("resize-window", "-t", "cursor", "-x", "100", "-y", "32")
 	await := func(label string, predicate func(string) bool) string {
 		t.Helper()
@@ -74,7 +74,7 @@ return await tools.clara__terminal__open({name:"watch",command:"printf '%s%s\\n'
 			t.Fatal(err)
 		}
 		lines := strings.Split(call("capture-pane", "-p", "-t", "cursor"), "\n")
-		if cursor.x != 2 || cursor.visible != 1 || !strings.HasPrefix(lines[cursor.y], "❯ Run /review") || cursor.y < 2 || strings.TrimSpace(lines[cursor.y-2]) != "" {
+		if cursor.x != 2 || cursor.visible != 1 || promptTip(lines[cursor.y]) == "" || cursor.y < 2 || strings.TrimSpace(lines[cursor.y-2]) != "" {
 			t.Fatalf("background footer displaced cursor or gap: %+v\n%s", cursor, strings.Join(lines, "\n"))
 		}
 	}

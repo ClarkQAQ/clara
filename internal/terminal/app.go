@@ -20,6 +20,7 @@ import (
 	"golang.org/x/term"
 
 	"clara/internal/coding"
+	"clara/internal/setting"
 	session "clara/internal/store/code"
 )
 
@@ -50,6 +51,9 @@ type app struct {
 	space                coding.Workspace
 	conv                 *coding.Conversation
 	editor               editor
+	promptTip            string
+	suggestion           string
+	suggestionResult     <-chan string
 	mode                 prompt.Mode
 	run                  *core.Run
 	events               <-chan runEvent
@@ -236,6 +240,10 @@ func Run(ctx context.Context, options Options) (err error) {
 		case event := <-a.events:
 			a.onRunEvent(event)
 			a.dirty = true
+		case text := <-a.suggestionResult:
+			a.suggestionResult = nil
+			a.suggestion = clean(text)
+			a.dirty = true
 		case progress := <-a.mcpProgress:
 			name := singleLine(progress.Name)
 			a.opLabel = "Starting MCP server " + name
@@ -299,7 +307,8 @@ func Run(ctx context.Context, options Options) (err error) {
 		case <-ticks.C:
 			now := time.Now()
 			a.pollWindow(now)
-			if (a.run != nil || a.op != nil || len(a.toolGroup) > 0) && now.Sub(a.lastAnimation) >= a.animationInterval() {
+			animate := a.run != nil || a.op != nil || len(a.toolGroup) > 0 || a.predicting() && setting.Enabled(a.view.animate)
+			if animate && now.Sub(a.lastAnimation) >= a.animationInterval() {
 				a.lastAnimation = now
 				a.dirty = true
 			}
@@ -396,6 +405,7 @@ func (a *app) open(ctx context.Context, id string, fork bool, at int, draft, lab
 }
 
 func (a *app) install(result operationResult) error {
+	a.clearSuggestion()
 	a.historySearch = searchState{}
 	if a.conv != nil {
 		if err := a.conv.Close(); err != nil {
@@ -406,6 +416,8 @@ func (a *app) install(result operationResult) error {
 	a.conv, a.space = result.conv, result.conv.Workspace
 	a.host = a.conv.Host
 	a.host.Config = a.conv.CurrentConfig()
+	tips := PromptTips(a.host.Config.TUI)
+	a.promptTip = tips[rand.IntN(len(tips))]
 	a.configureUI()
 	a.windowUpdates = nil
 	a.toolGroup = nil
@@ -549,6 +561,7 @@ func (a *app) start(text string, review bool) {
 }
 
 func (a *app) startTurn(inputs []session.Cell, visiblePrompt string, planning, tracked bool, start func(context.Context) (*core.Run, error)) {
+	a.clearSuggestion()
 	state, err := a.conv.Store.Load(a.ctx, a.conv.Session.ID())
 	if err != nil {
 		a.notice(err)
@@ -660,7 +673,7 @@ func (a *app) onRunEvent(update runEvent) {
 		return
 	}
 	if update.done {
-		runID := a.run.ID
+		run := a.run
 		deadline := errors.Is(update.err, context.DeadlineExceeded) || (a.activity.failure != nil && a.activity.failure.Kind == "timeout")
 		cancelled := !deadline && (update.event.Kind == "run.cancelled" || errors.Is(update.err, context.Canceled))
 		a.finishTools(cancelled)
@@ -689,7 +702,7 @@ func (a *app) onRunEvent(update runEvent) {
 			if !turn.Internal {
 				a.prompts = append(a.prompts, rewindPrompt{turn: a.loadedTurns, text: turn.Prompt})
 			}
-			if turn.ID != runID {
+			if turn.ID != run.ID {
 				continue
 			}
 			for _, cell := range turn.Cells {
@@ -739,6 +752,14 @@ func (a *app) onRunEvent(update runEvent) {
 			a.syncDraftImages()
 		} else if update.plan != "" {
 			a.confirmPlan(update.plan)
+			a.conv.CancelSuggestion()
+		} else if update.event.Kind == "run.completed" && update.err == nil && a.question == nil {
+			ready := make(chan string, 1)
+			if a.conv.Suggest(run, func(_ context.Context, text string) { ready <- text }) {
+				a.suggestionResult = ready
+			}
+		} else {
+			a.conv.CancelSuggestion()
 		}
 		return
 	}
@@ -1007,7 +1028,15 @@ func (a *app) pane() layout {
 	skillsVisible := a.skillMatches()
 	chrome := min(3, max(0, height-1))
 	borderRows := min(2, height-1)
-	input := p.inputBox(a.editor, "Run /review on my current changes", min(7, max(1, height-chrome)), borderRows)
+	now := time.Now()
+	placeholder := a.promptTip
+	var suffix string
+	if a.predicting() {
+		placeholder = p.indicator(now) + " Predicting…"
+	} else if len(matches) == 0 && !skillsVisible {
+		suffix = a.suggestionSuffix()
+	}
+	input := p.inputBox(a.editor, placeholder, suffix, min(7, max(1, height-chrome)), borderRows)
 	var footer []string
 	if len(matches) > 0 {
 		menuHeight := max(0, height-len(input.rows))
@@ -1019,7 +1048,6 @@ func (a *app) pane() layout {
 	}
 	var lines []string
 	hasActivity := false
-	now := time.Now()
 	maxRows := max(0, height-len(input.rows)-len(footer))
 	if n := len(p.history); p.outputsExpanded && (n == 0 || !p.folded(stepKey(p.history[n-1]))) {
 		for _, cell := range a.thoughts.Pending(now) {

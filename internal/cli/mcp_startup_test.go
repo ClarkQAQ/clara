@@ -46,7 +46,7 @@ func TestMCPStartupProgressAndWarningPTY(t *testing.T) {
 	}
 	p := startPTY(t, home, cwd, options...)
 	p.await(t, 0, "Starting MCP servers (0/2) · a_ready")
-	if strings.Contains(p.output(), "Run /review on my current changes") {
+	if promptTip(p.output()) != "" {
 		t.Fatal("composer appeared before startup completed")
 	}
 	close(ready)

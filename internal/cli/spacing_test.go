@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,7 +15,18 @@ import (
 
 func TestInlineStreamingGapInTmux(t *testing.T) {
 	chunks := make(chan string)
+	pending := make(chan context.Context, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct{ Stream bool }
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+			return
+		}
+		if !request.Stream {
+			pending <- r.Context()
+			<-r.Context().Done()
+			return
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		flush := w.(http.Flusher)
 		for {
@@ -40,13 +52,13 @@ func TestInlineStreamingGapInTmux(t *testing.T) {
 	t.Setenv("CLARA_CODE_API_KEY", "fixture")
 	home, cwd := t.TempDir(), t.TempDir()
 	call := startTmux(t, home, "--cwd", cwd)
-	await := func(needle string) []string {
+	awaitChange := func(needle, previous string) []string {
 		t.Helper()
 		deadline := time.Now().Add(8 * time.Second)
 		var text string
 		for time.Now().Before(deadline) {
 			text = call("capture-pane", "-p", "-t", "cursor")
-			if strings.Contains(text, needle) {
+			if strings.Contains(text, needle) && (previous == "" || !strings.Contains(text, previous)) {
 				return strings.Split(text, "\n")
 			}
 			time.Sleep(15 * time.Millisecond)
@@ -54,11 +66,12 @@ func TestInlineStreamingGapInTmux(t *testing.T) {
 		t.Fatalf("missing %s:\n%s", needle, text)
 		return nil
 	}
+	await := func(needle string) []string { return awaitChange(needle, "") }
 	gap := func(lines []string) int {
 		t.Helper()
 		input := -1
 		for row, line := range lines {
-			if strings.HasPrefix(line, "❯ Run /review") {
+			if strings.HasPrefix(line, "❯ ") && (promptTip(line) != "" || strings.Contains(line, "Predicting…")) {
 				input = row
 			}
 		}
@@ -74,7 +87,10 @@ func TestInlineStreamingGapInTmux(t *testing.T) {
 		}
 		return input
 	}
-	await("Ready")
+	tip := promptTip(strings.Join(await("Ready"), "\n"))
+	if tip == "" {
+		t.Fatal("missing initial prompt tip")
+	}
 	call("send-keys", "-t", "cursor", "-l", "spacing probe")
 	call("send-keys", "-t", "cursor", "Enter")
 
@@ -93,8 +109,27 @@ func TestInlineStreamingGapInTmux(t *testing.T) {
 
 	before := gap(await("喵~"))
 	close(chunks)
-	after := gap(await("Ready"))
-	if before != after {
-		t.Fatalf("completion shifted input row: %d -> %d", before, after)
+	var prediction context.Context
+	select {
+	case prediction = <-pending:
+	case <-time.After(8 * time.Second):
+		t.Fatal("prediction request did not arrive")
+	}
+	waiting := await("Predicting…")
+	after := gap(waiting)
+	if before != after || !strings.Contains(strings.Join(waiting, "\n"), "Ready") {
+		t.Fatalf("prediction shifted input row or changed ready status: %d -> %d\n%s", before, after, strings.Join(waiting, "\n"))
+	}
+	if gap(awaitChange("Predicting…", waiting[after])) != before {
+		t.Fatal("animation shifted the input")
+	}
+	call("send-keys", "-t", "cursor", "Escape")
+	if gap(await(tip)) != before {
+		t.Fatal("canceling prediction shifted the input")
+	}
+	select {
+	case <-prediction.Done():
+	case <-time.After(8 * time.Second):
+		t.Fatal("prediction request survived Escape")
 	}
 }

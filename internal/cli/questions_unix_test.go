@@ -56,7 +56,7 @@ func TestQuotedQuestionGroupPTY(t *testing.T) {
 	t.Setenv("CLARA_CODE_PROTOCOL", "completions")
 	t.Setenv("CLARA_CODE_MODEL", "fixture")
 	t.Setenv("CLARA_CODE_API_KEY", "fixture")
-	p := startConfiguredPTY(t, t.TempDir(), "--cwd", t.TempDir())
+	p := startConfiguredPTY(t, t.TempDir(), "--cwd", t.TempDir(), "-c", "tui.prompt_suggestions=false")
 	p.await(t, 0, "Ready")
 	send := func(keys, expect string) {
 		t.Helper()
