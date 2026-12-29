@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	openai "clara/pkg/model/internal/wire"
@@ -14,8 +15,8 @@ import (
 	"clara/pkg/util/id"
 )
 
-func requestFromResponses(body respwire.CreateRequest) (models.Request, error) {
-	messages, err := parseResponsesInput(body.Input)
+func requestFromResponses(body respwire.CreateRequest, target Protocol) (models.Request, error) {
+	messages, err := parseResponsesInput(body.Input, target)
 	if err != nil {
 		return models.Request{}, err
 	}
@@ -68,7 +69,7 @@ func requestFromResponses(body respwire.CreateRequest) (models.Request, error) {
 	return request, nil
 }
 
-func parseResponsesInput(input any) ([]message.Message, error) {
+func parseResponsesInput(input any, target Protocol) ([]message.Message, error) {
 	if input == nil {
 		return nil, nil
 	}
@@ -111,6 +112,15 @@ func parseResponsesInput(input any) ([]message.Message, error) {
 			if role == "" {
 				role = message.RoleUser
 			}
+			if target == ProtocolCompletions && role == message.RoleAssistant && len(out) > 0 {
+				previous := out[len(out)-1]
+				if previous.Role == message.RoleAssistant && slices.ContainsFunc(previous.Parts, func(p message.Part) bool {
+					return p.Type == message.PartReasoning
+				}) {
+					parts = append(previous.Parts, parts...)
+					out = out[:len(out)-1]
+				}
+			}
 			out = append(out, message.Message{
 				ID: value.ID, Role: role, Phase: value.Phase,
 				Status: message.Status(value.Status), Parts: parts,
@@ -152,11 +162,14 @@ func parseResponsesInput(input any) ([]message.Message, error) {
 			if err := json.Unmarshal(item, &value); err != nil {
 				return nil, err
 			}
-			var text strings.Builder
-			for _, summary := range value.Summary {
-				text.WriteString(summary.Text)
+			var reasoning message.Reasoning
+			if target == ProtocolResponses {
+				reasoning.ResponseItem = item
+				reasoning.EncryptedContent = value.EncryptedContent
+			} else {
+				reasoning.InlineText = value.InlineText()
 			}
-			out = appendAssistantPart(out, message.ReasoningPart(message.Reasoning{Text: text.String(), EncryptedContent: value.EncryptedContent}))
+			out = appendAssistantPart(out, message.ReasoningPart(reasoning))
 		default:
 			return nil, fmt.Errorf("unsupported Responses input item %q", head.Type)
 		}
@@ -270,7 +283,7 @@ func parseToolChoice(value any) *models.ToolChoice {
 	return nil
 }
 
-func requestFromCompletions(body compwire.Request) (models.Request, error) {
+func requestFromCompletions(body compwire.Request, replayReasoning bool) (models.Request, error) {
 	var messages []message.Message
 	for _, item := range body.Messages {
 		parts, err := completionContent(item.Content)
@@ -285,7 +298,11 @@ func requestFromCompletions(body compwire.Request) (models.Request, error) {
 				parts = append(parts, message.Refusal(item.Refusal))
 			}
 			if item.ReasoningContent != "" {
-				parts = append(parts, message.ReasoningPart(message.Reasoning{Text: item.ReasoningContent}))
+				if replayReasoning {
+					parts = slices.Insert(parts, 0, message.ReasoningPart(message.Reasoning{InlineText: item.ReasoningContent}))
+				} else {
+					parts = append(parts, message.ReasoningPart(message.Reasoning{Text: item.ReasoningContent}))
+				}
 			}
 			for _, call := range item.ToolCalls {
 				parts = append(parts, message.ToolCallPart(message.ToolCall{
@@ -370,7 +387,7 @@ func customCodeMode(tools []respwire.Tool) bool {
 
 func responseItems(msg message.Message, custom bool) []any {
 	output := []any{}
-	var text, refusal, reasoning strings.Builder
+	var text, refusal, reasoning, inline strings.Builder
 	encrypted := ""
 	for _, part := range msg.Parts {
 		switch part.Type {
@@ -381,6 +398,7 @@ func responseItems(msg message.Message, custom bool) []any {
 		case message.PartReasoning:
 			if part.Reasoning != nil {
 				reasoning.WriteString(part.Reasoning.Text)
+				inline.WriteString(part.Reasoning.InlineText)
 				if part.Reasoning.EncryptedContent != "" {
 					encrypted = part.Reasoning.EncryptedContent
 				}
@@ -395,10 +413,13 @@ func responseItems(msg message.Message, custom bool) []any {
 			}
 		}
 	}
-	if reasoning.Len() > 0 || encrypted != "" {
+	if reasoning.Len() > 0 || inline.Len() > 0 || encrypted != "" {
 		item := map[string]any{"type": "reasoning", "id": id.New("rs"), "summary": []any{}}
 		if reasoning.Len() > 0 {
 			item["summary"] = []any{map[string]any{"type": "summary_text", "text": reasoning.String()}}
+		}
+		if inline.Len() > 0 {
+			item["content"] = []any{map[string]any{"type": "reasoning_text", "text": inline.String()}}
 		}
 		if encrypted != "" {
 			item["encrypted_content"] = encrypted

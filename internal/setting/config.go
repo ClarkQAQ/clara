@@ -13,6 +13,7 @@ import (
 )
 
 type Model struct {
+	ReplayReasoning           bool                    `toml:"-"`
 	ReasoningLabels               map[string]string `toml:"-"`
 	cloud                         bool
 	ID                            string                  `toml:"id"`

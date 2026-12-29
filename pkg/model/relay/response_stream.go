@@ -133,6 +133,7 @@ func (w *responseWriter) open(key string, item map[string]any) (*responseSlot, e
 		start["content"], start["status"] = []any{}, "in_progress"
 	case "reasoning":
 		start["summary"] = []any{}
+		delete(start, "content")
 	default:
 		if item["type"] == "custom_tool_call" {
 			start["input"], start["status"] = "", "in_progress"

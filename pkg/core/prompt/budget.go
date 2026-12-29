@@ -69,7 +69,7 @@ func visiblePartBytes(part model.MessagePart) int {
 		return len(text.Text)
 	}
 	if reasoning, ok := model.AsMessagePart[model.ReasoningPart](part); ok {
-		if reasoning.Encrypted != nil && reasoning.ItemID != "" {
+		if reasoning.Text == "" && reasoning.Encrypted != nil && reasoning.ItemID != "" {
 			// Discount base64 expansion and the encrypted item's fixed overhead.
 			return max(0, len(*reasoning.Encrypted)*3/4-650)
 		}

@@ -88,6 +88,7 @@ type ProviderOptions struct {
 	StructuredOutputs   *bool            `json:"structured_outputs,omitempty"`
 
 	// Responses only.
+	ReplayReasoning    bool          `json:"-"`
 	Include            []IncludeType `json:"include,omitempty"`
 	Instructions       *string       `json:"instructions,omitempty"`
 	MaxToolCalls       *int64        `json:"max_tool_calls,omitempty"`
@@ -150,10 +151,13 @@ type ProviderMetadata struct {
 	ResponseID string `json:"response_id,omitempty"`
 	// ReasoningItemID and EncryptedReasoning identify a reasoning item so it
 	// can be round-tripped when response storage is enabled.
-	ReasoningItemID    string                 `json:"reasoning_item_id,omitempty"`
-	EncryptedReasoning *string                `json:"encrypted_reasoning,omitempty"`
-	ReasoningSummary   []string               `json:"reasoning_summary,omitempty"`
-	WebSearch          *WebSearchCallMetadata `json:"web_search,omitempty"`
+	ReasoningItemID    string   `json:"reasoning_item_id,omitempty"`
+	EncryptedReasoning *string  `json:"encrypted_reasoning,omitempty"`
+	ReasoningSummary   []string `json:"reasoning_summary,omitempty"`
+	// ReasoningText carries the inline text separately from the displayed
+	// summary until the runtime saves it in the assistant message.
+	ReasoningText string                 `json:"-"`
+	WebSearch     *WebSearchCallMetadata `json:"web_search,omitempty"`
 
 	// ExtraFields holds non-standard fields from the response, including any
 	// captured via [LanguageModelHeaderFunc].
@@ -195,6 +199,7 @@ func (m ProviderMetadata) IsZero() bool {
 	return m.ResponseID == "" && m.Phase == "" &&
 		m.ReasoningItemID == "" &&
 		m.EncryptedReasoning == nil &&
+		m.ReasoningText == "" &&
 		len(m.ReasoningSummary) == 0 &&
 		m.WebSearch == nil &&
 		len(m.Logprobs) == 0 &&
@@ -251,6 +256,7 @@ func MergeProviderOptions(base, override ProviderOptions) ProviderOptions {
 	if override.StructuredOutputs != nil {
 		base.StructuredOutputs = override.StructuredOutputs
 	}
+	base.ReplayReasoning = base.ReplayReasoning || override.ReplayReasoning
 	if override.Include != nil {
 		base.Include = override.Include
 	}

@@ -73,6 +73,7 @@ func (s *Server) desktopModels(w http.ResponseWriter, r *http.Request) {
 			Alias: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow,
 			MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities,
 			ReasoningLevels: make([]appwire.ReasoningLevel, 0, len(levels)),
+			ReplayReasoning: m.ReplayReasoning(),
 		}
 		for _, level := range levels {
 			item.ReasoningLevels = append(item.ReasoningLevels, appwire.ReasoningLevel(level))

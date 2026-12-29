@@ -120,18 +120,23 @@ func (c *Conversation) compactor(profile setting.Model) prompt.Compactor {
 	if c.Host.Models == nil {
 		images := compactor.Project
 		completions := c.CurrentConfig().Connection().WireAPI == "completions"
+		replay := profile.ReplayReasoning || model.RequiresReasoningReplay(profile.ID)
 		compactor.Project = func(messages []model.Message) []model.Message {
 			if images != nil {
 				messages = images(messages)
 			}
-			return projectedReasoning(messages, completions)
+			return projectedReasoning(messages, completions, replay)
 		}
 	}
 	return compactor
 }
 
-func projectedReasoning(messages []model.Message, completions bool) []model.Message {
-	return model.ProjectReasoning(model.ProjectScriptResumes(messages), completions)
+func projectedReasoning(messages []model.Message, completions, replay bool) []model.Message {
+	messages = model.ProjectScriptResumes(messages)
+	if completions {
+		return model.ProjectReasoning(messages, true)
+	}
+	return model.ProjectResponses(messages, replay)
 }
 
 func requestSignature(model model.LanguageModel, wireAPI string, images bool, base string, definitions []model.ToolInfo) (string, error) {

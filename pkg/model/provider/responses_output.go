@@ -16,10 +16,13 @@ func reasoningMetadata(item openai.ResponseOutputItemUnion) yuzu.ProviderMetadat
 	for _, summary := range item.Summary {
 		meta.ReasoningSummary = append(meta.ReasoningSummary, summary.Text)
 	}
-	if len(meta.ReasoningSummary) == 0 {
-		for _, part := range item.Content {
-			meta.ReasoningSummary = append(meta.ReasoningSummary, part.Text)
-		}
+	var inline strings.Builder
+	for _, part := range item.Content {
+		inline.WriteString(part.Text)
+	}
+	meta.ReasoningText = inline.String()
+	if len(meta.ReasoningSummary) == 0 && meta.ReasoningText != "" {
+		meta.ReasoningSummary = []string{meta.ReasoningText}
 	}
 	return meta
 }
@@ -30,6 +33,7 @@ type responsePart struct {
 	source    string
 	metadata  yuzu.ProviderMetadata
 	text      strings.Builder
+	inline    strings.Builder
 }
 
 type responseParts struct {
@@ -58,6 +62,14 @@ func (p *responseParts) reasoningDelta(index int64, id, text, source string, don
 	part := p.active[index]
 	if part != nil {
 		if part.source != "" && part.source != source {
+			// Keep the first preview, but retain raw text for replay even
+			// when the terminal response omits this reasoning item.
+			if source == "response.reasoning_text" {
+				if done {
+					part.inline.Reset()
+				}
+				part.inline.WriteString(text)
+			}
 			return true
 		}
 		if done {
@@ -137,13 +149,19 @@ func (p *responseParts) finish(index int64, item openai.ResponseOutputItemUnion)
 		if meta.EncryptedReasoning != nil {
 			part.metadata.EncryptedReasoning = meta.EncryptedReasoning
 		}
+		if meta.ReasoningText != "" {
+			part.metadata.ReasoningText = meta.ReasoningText
+		} else if part.inline.Len() > 0 {
+			part.metadata.ReasoningText = part.inline.String()
+		}
 		if len(meta.ReasoningSummary) > 0 {
 			part.metadata.ReasoningSummary = meta.ReasoningSummary
-			if part.source == "response.reasoning_text" && len(item.Content) > 0 {
-				for _, section := range item.Content {
-					final.WriteString(section.Text)
-				}
-			} else {
+			switch {
+			case part.source == "response.reasoning_text":
+				final.WriteString(meta.ReasoningText)
+			case part.source == "response.reasoning_summary_text" && len(item.Summary) == 0:
+				part.metadata.ReasoningSummary = []string{part.text.String()}
+			default:
 				final.WriteString(strings.Join(meta.ReasoningSummary, "\n"))
 			}
 		} else if part.text.Len() > 0 {

@@ -464,7 +464,7 @@ func (s *stream) finish(err error) (models.StreamEvent, error) {
 	}
 	var parts []message.Part
 	if s.reasoning.Len() > 0 {
-		parts = append(parts, message.ReasoningPart(message.Reasoning{Text: s.reasoning.String()}))
+		parts = append(parts, message.ReasoningPart(message.Reasoning{Text: s.reasoning.String(), InlineText: s.reasoning.String()}))
 	}
 	if s.text.Len() > 0 {
 		parts = append(parts, message.Text(s.text.String()))

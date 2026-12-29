@@ -218,6 +218,28 @@ func validateItem(item fields, prefix string, chat bool) error {
 		}
 	case kind == "function_call":
 		return onlyFields(item, prefix, "type id name call_id arguments status")
+	case kind == "reasoning":
+		if err := onlyFields(item, prefix, "type id status encrypted_content summary content"); err != nil {
+			return err
+		}
+		// An opaque reference or a summary cannot supply Chat's reasoning_content.
+		content, err := reasoningText(item["content"], prefix+"content", "reasoning_text")
+		if err != nil {
+			return err
+		}
+		if content == "" {
+			return incompatible(prefix + "content")
+		}
+		if raw := item["summary"]; raw != nil {
+			summary, err := reasoningText(raw, prefix+"summary", "summary_text")
+			if err != nil {
+				return err
+			}
+			if summary != "" && summary != content {
+				return incompatible(prefix + "summary")
+			}
+		}
+		return nil
 	case kind == "custom_tool_call" && stringField(item["name"]) == "codemode":
 		return onlyFields(item, prefix, "type id name call_id input status")
 	case kind == "function_call_output" || kind == "custom_tool_call_output":
@@ -281,4 +303,27 @@ func validateItem(item fields, prefix string, chat bool) error {
 		}
 	}
 	return nil
+}
+
+func reasoningText(raw json.RawMessage, path, kind string) (string, error) {
+	var parts []fields
+	if json.Unmarshal(raw, &parts) != nil {
+		return "", incompatible(path)
+	}
+	var text strings.Builder
+	for i, part := range parts {
+		base := fmt.Sprintf("%s[%d].", path, i)
+		if err := onlyFields(part, base, "type text"); err != nil {
+			return "", err
+		}
+		if stringField(part["type"]) != kind {
+			return "", incompatible(base + "type")
+		}
+		var value *string
+		if json.Unmarshal(part["text"], &value) != nil || value == nil {
+			return "", incompatible(base + "text")
+		}
+		text.WriteString(*value)
+	}
+	return text.String(), nil
 }

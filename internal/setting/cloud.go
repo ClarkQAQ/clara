@@ -111,7 +111,8 @@ func (c Config) loadCloud(ctx context.Context, fetch bool) (Config, error) {
 	for i, item := range catalog.Models {
 		m := Model{
 			ID: item.Alias, DisplayName: item.DisplayName, Priority: i,
-			ContextWindow: item.ContextWindow, MaxOutputTokens: item.MaxOutputTokens,
+			ReplayReasoning: item.ReplayReasoning,
+			ContextWindow:   item.ContextWindow, MaxOutputTokens: item.MaxOutputTokens,
 			InputModalities: append([]string{}, item.Modalities...), cloud: true,
 			SupportedReasoningLevels: []model.ReasoningEffort{}, ReasoningLabels: make(map[string]string),
 		}

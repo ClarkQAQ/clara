@@ -24,6 +24,7 @@ type capabilityModel struct {
 
 func (m capabilityModel) Capabilities() setting.Model { return m.profile }
 func (m capabilityModel) options(call model.Call) model.Call {
+	call.ProviderOptions.ReplayReasoning = call.ProviderOptions.ReplayReasoning || m.profile.ReplayReasoning
 	if !m.profile.Images() {
 		call.Prompt = withoutImages(call.Prompt)
 	}

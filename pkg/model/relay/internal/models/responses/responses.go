@@ -272,19 +272,25 @@ func toInput(messages []message.Message, custom bool) ([]any, []string, error) {
 					}
 				case message.PartReasoning:
 					flush()
-					if part.Reasoning != nil {
-						summary := []wire.Summary{}
-						if part.Reasoning.Text != "" {
-							summary = append(summary, wire.Summary{Type: "summary_text", Text: part.Reasoning.Text})
-						}
-						items = append(items, wire.ReasoningItem{
-							Type: "reasoning", Summary: summary,
-							EncryptedContent: part.Reasoning.EncryptedContent,
-						})
-						if part.Reasoning.EncryptedContent != "" {
-							include = appendUnique(include, "reasoning.encrypted_content")
-						}
+					reasoning := part.Reasoning
+					if reasoning == nil {
+						continue
 					}
+					if reasoning.EncryptedContent != "" {
+						include = appendUnique(include, "reasoning.encrypted_content")
+					}
+					// A Code Mode conversion can re-encode a Responses request.
+					if reasoning.ResponseItem != nil {
+						items = append(items, reasoning.ResponseItem)
+						continue
+					}
+					item := wire.ReasoningItem{Type: "reasoning", Summary: []wire.Summary{}, EncryptedContent: reasoning.EncryptedContent}
+					if reasoning.InlineText != "" {
+						item.Content = []wire.Summary{{Type: "reasoning_text", Text: reasoning.InlineText}}
+					} else if reasoning.Text != "" {
+						item.Summary = []wire.Summary{{Type: "summary_text", Text: reasoning.Text}}
+					}
+					items = append(items, item)
 				}
 			}
 			flush()
@@ -536,6 +542,11 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				ProviderType: event.Type, ProviderData: raw,
 			}, nil
 		case "response.reasoning.delta", "response.reasoning_text.delta", "response.reasoning_summary_text.delta":
+			if event.Type == "response.reasoning_summary_text.delta" && model.RequiresReasoningReplay(s.response.Model) {
+				// A summary and the original text can arrive on separate channels.
+				// Use the terminal summary only if the original is unavailable.
+				continue
+			}
 			return models.StreamEvent{
 				Type: models.StreamReasoningDelta, Index: event.OutputIndex,
 				ItemID: event.ItemID, Delta: event.Delta,
@@ -646,7 +657,7 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 					return s.complete(errors.New("responses: unfinished tool call"))
 				}
 			}
-			rendered, err := fromResponse(resource)
+			rendered, err := fromResponse(resource, model.RequiresReasoningReplay(s.response.Model))
 			if err != nil {
 				s.pendingErr = err
 				return s.Next(ctx)
@@ -722,7 +733,7 @@ func (s *stream) Close() error {
 	return s.decoder.Close()
 }
 
-func fromResponse(resource wire.ResponseResource) (*models.Response, error) {
+func fromResponse(resource wire.ResponseResource, replayReasoning bool) (*models.Response, error) {
 	result := &models.Response{
 		ID: resource.ID, Model: resource.Model,
 		FinishReason: models.FinishStop,
@@ -780,15 +791,17 @@ func fromResponse(resource wire.ResponseResource) (*models.Response, error) {
 			if err := json.Unmarshal(raw, &item); err != nil {
 				return nil, err
 			}
-			var text strings.Builder
-			if len(item.Summary) == 0 {
-				item.Summary = item.Content
+			inline := item.InlineText()
+			preview := item.Summary
+			if len(preview) == 0 || replayReasoning && inline != "" {
+				preview = item.Content
 			}
-			for _, summary := range item.Summary {
+			var text strings.Builder
+			for _, summary := range preview {
 				text.WriteString(summary.Text)
 			}
 			assistant.Parts = append(assistant.Parts, message.ReasoningPart(message.Reasoning{
-				Text: text.String(), EncryptedContent: item.EncryptedContent,
+				Text: text.String(), InlineText: inline, EncryptedContent: item.EncryptedContent,
 			}))
 		}
 	}

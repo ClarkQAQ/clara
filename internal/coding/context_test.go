@@ -161,13 +161,14 @@ func TestContextEstimateProjectsProviderReasoning(t *testing.T) {
 		model.ReasoningPart{ItemID: "encrypted-id", Encrypted: &encrypted, Text: "abcd"},
 	}}}
 	for _, tc := range []struct {
-		completions bool
-		tokens      int64
+		completions, replay bool
+		tokens              int64
 	}{
-		{true, 3},
-		{false, 63}, // (1200*3/4 - 650) visible bytes.
+		{true, false, 3},
+		{false, true, 3},
+		{false, false, 63}, // (1200*3/4 - 650) visible bytes.
 	} {
-		got, err := prompt.Measure("", projectedReasoning(history, tc.completions), nil)
+		got, err := prompt.Measure("", projectedReasoning(history, tc.completions, tc.replay), nil)
 		if err != nil || got.Tokens != tc.tokens {
 			t.Fatalf("completions=%t: got %+v, want %d: %v", tc.completions, got, tc.tokens, err)
 		}

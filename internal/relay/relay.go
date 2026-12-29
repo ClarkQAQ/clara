@@ -161,6 +161,12 @@ func (s *Service) SelectModel(ctx context.Context, tx *ent.Tx, account, alias, e
 	return "", ErrModel
 }
 
+func (m Model) ReplayReasoning() bool {
+	return model.RequiresReasoningReplay(m.ID) || slices.ContainsFunc(m.Candidates, func(c Candidate) bool {
+		return model.RequiresReasoningReplay(c.Model)
+	})
+}
+
 func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (model.LanguageModel, error) {
 	alias, err := s.SelectModel(ctx, nil, account, alias, "")
 	if err != nil {
@@ -193,12 +199,14 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 	}
 	return &agentModel{
 		LanguageModel: language, window: value.ContextWindow, maxOutput: value.MaxOutput,
-		modalities: slices.Clone(value.Modalities), efforts: value.Efforts, limits: value.Limits,
+		replayReasoning: value.ReplayReasoning(),
+		modalities:      slices.Clone(value.Modalities), efforts: value.Efforts, limits: value.Limits,
 	}, nil
 }
 
 type agentModel struct {
 	model.LanguageModel
+	replayReasoning   bool
 	window, maxOutput int64
 	modalities        []string
 	efforts           []string
@@ -214,7 +222,11 @@ func (m *agentModel) ModelLimits() (int64, int64, []string) {
 func (m *agentModel) ImageLimits() runtimesettings.ModelLimits { return m.limits }
 
 func (m *agentModel) Project(messages []model.Message) []model.Message {
-	projected := model.ProjectReasoning(model.ProjectScriptResumes(messages), false)
+	return m.project(messages, m.replayReasoning)
+}
+
+func (m *agentModel) project(messages []model.Message, replay bool) []model.Message {
+	projected := model.ProjectResponses(model.ProjectScriptResumes(messages), replay)
 	for i, message := range projected {
 		parts := make([]model.MessagePart, 0, len(message.Content))
 		for _, part := range message.Content {
@@ -238,7 +250,8 @@ func (m *agentModel) Project(messages []model.Message) []model.Message {
 }
 
 func (m *agentModel) prepare(call model.Call) model.Call {
-	call.Prompt = m.Project(call.Prompt)
+	call.ProviderOptions.ReplayReasoning = m.replayReasoning || call.ProviderOptions.ReplayReasoning
+	call.Prompt = m.project(call.Prompt, call.ProviderOptions.ReplayReasoning)
 	if effort := call.ProviderOptions.ReasoningEffort; effort != nil && !slices.Contains(m.efforts, string(*effort)) {
 		call.ProviderOptions.ReasoningEffort = nil
 	}

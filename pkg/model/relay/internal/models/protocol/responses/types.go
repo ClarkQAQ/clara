@@ -1,7 +1,10 @@
 // Package responses defines the OpenResponses wire model used by Clara Core.
 package responses
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // CreateRequest is the OpenResponses request body.
 type CreateRequest struct {
@@ -135,6 +138,16 @@ type ReasoningItem struct {
 	Content          []Summary `json:"content,omitempty"`
 	EncryptedContent string    `json:"encrypted_content,omitempty"`
 	Status           string    `json:"status,omitempty"`
+}
+
+func (r ReasoningItem) InlineText() string {
+	var text strings.Builder
+	for _, part := range r.Content {
+		if part.Type == "reasoning_text" {
+			text.WriteString(part.Text)
+		}
+	}
+	return text.String()
 }
 
 // Summary is reasoning summary text.

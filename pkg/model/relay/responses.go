@@ -191,7 +191,7 @@ func (h *Handler) handleResponses(w http.ResponseWriter, r *http.Request, ws *so
 			fail(400, "conversion_error", err.Error())
 			return
 		}
-		request, err := requestFromResponses(body)
+		request, err := requestFromResponses(body, upstream.Protocol)
 		if err != nil {
 			fail(400, "conversion_error", err.Error())
 			return

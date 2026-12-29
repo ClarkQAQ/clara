@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	modelapi "clara/pkg/model"
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
 	compwire "clara/pkg/model/relay/internal/models/protocol/completions"
@@ -44,7 +45,7 @@ func (h *Handler) handleCompletions(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, 400, "conversion_error", err.Error())
 		return
 	}
-	request, err := requestFromCompletions(body)
+	request, err := requestFromCompletions(body, modelapi.RequiresReasoningReplay(alias) || modelapi.RequiresReasoningReplay(model.Info().ID))
 	if err != nil {
 		writeJSONError(w, 400, "conversion_error", err.Error())
 		return

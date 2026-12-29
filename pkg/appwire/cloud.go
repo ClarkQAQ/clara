@@ -12,6 +12,7 @@ type CloudModel struct {
 	MaxOutputTokens int64            `json:"max_output_tokens"`
 	Modalities      []string         `json:"modalities"`
 	ReasoningLevels []ReasoningLevel `json:"reasoning_levels"`
+	ReplayReasoning bool             `json:"replay_reasoning,omitempty"`
 }
 
 type ReasoningLevel struct {

@@ -245,7 +245,7 @@ func (o responsesLanguageModel) prepareParams(call yuzu.Call) (*openai.ResponseN
 		customCodeMode:    customCodeMode,
 		systemMessageMode: modelConfig.systemMessageMode,
 		store:             storeEnabled,
-		replayReasoning:   o.replayReasoning,
+		replayReasoning:   o.replayReasoning || providerOptions.ReplayReasoning,
 	})
 	warnings = append(warnings, inputWarnings...)
 
@@ -648,13 +648,6 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 					// recognised Responses API input type; skip.
 					continue
 				case yuzu.ContentTypeReasoning:
-					// Reasoning items are skipped by default: when store is
-					// enabled the API already has them persisted server-side,
-					// and when store is disabled the item IDs are ephemeral, so
-					// referencing them causes "Item not found" errors.
-					// Providers that reject tool continuations without the
-					// chain of thought (DeepSeek thinking mode) opt in through
-					// WithReplayReasoning.
 					reasoningPart, ok := yuzu.AsContentType[yuzu.ReasoningPart](c)
 					if !ok {
 						warnings = append(warnings, yuzu.CallWarning{
@@ -664,27 +657,21 @@ func toResponsesPrompt(prompt yuzu.Prompt, options responsesPromptOptions) (open
 						continue
 					}
 
-					if reasoningPart.Encrypted != nil && reasoningPart.ItemID != "" {
-						input = append(input, openai.ResponseInputItemUnionParam{
-							OfReasoning: &openai.ResponseReasoningItemParam{
-								ID: reasoningPart.ItemID, Summary: []openai.ResponseReasoningItemSummaryParam{},
-								EncryptedContent: openai.String(*reasoningPart.Encrypted),
-							},
-						})
+					encrypted := reasoningPart.Encrypted != nil && reasoningPart.ItemID != ""
+					inline := options.replayReasoning && reasoningPart.Text != ""
+					if !encrypted && !inline {
 						continue
 					}
-					if !options.replayReasoning || reasoningPart.Text == "" {
-						continue
+					item := &openai.ResponseReasoningItemParam{
+						ID: reasoningPart.ItemID, Summary: []openai.ResponseReasoningItemSummaryParam{},
 					}
-
-					input = append(input, openai.ResponseInputItemUnionParam{
-						OfReasoning: &openai.ResponseReasoningItemParam{
-							Summary: []openai.ResponseReasoningItemSummaryParam{},
-							Content: []openai.ResponseReasoningItemContentParam{
-								{Text: reasoningPart.Text},
-							},
-						},
-					})
+					if encrypted {
+						item.EncryptedContent = openai.String(*reasoningPart.Encrypted)
+					}
+					if inline {
+						item.Content = []openai.ResponseReasoningItemContentParam{{Text: reasoningPart.Text}}
+					}
+					input = append(input, openai.ResponseInputItemUnionParam{OfReasoning: item})
 				}
 			}
 
@@ -1290,13 +1277,20 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 				}
 				usage = responsesUsage(completed)
 				incomplete := event.Type == "response.incomplete" || completed.Status == "incomplete"
+				// Some gateways stream reasoning only as deltas. Close those
+				// parts before emitting the tool calls that depend on them.
 				for index, item := range completed.Output {
-					switch item.Type {
-					case "message", "reasoning":
-						if !parts.finish(int64(index), item) {
-							return
-						}
-					case "function_call", "custom_tool_call":
+					if (item.Type == "message" || item.Type == "reasoning") && !parts.finish(int64(index), item) {
+						return
+					}
+				}
+				for _, index := range slices.Sorted(maps.Keys(parts.active)) {
+					if !parts.finish(index, openai.ResponseOutputItemUnion{}) {
+						return
+					}
+				}
+				for index, item := range completed.Output {
+					if item.Type == "function_call" || item.Type == "custom_tool_call" {
 						hasFunctionCall = true
 						if incomplete || completed.IncompleteDetails.Reason != "" {
 							continue
@@ -1331,11 +1325,6 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 							return
 						}
 
-					}
-				}
-				for _, index := range slices.Sorted(maps.Keys(parts.active)) {
-					if !parts.finish(index, openai.ResponseOutputItemUnion{}) {
-						return
 					}
 				}
 				finishReason = mapResponsesFinishReason(completed.IncompleteDetails.Reason, hasFunctionCall)

@@ -1,6 +1,25 @@
 package model
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
+
+// RequiresReasoningReplay identifies Responses models that require inline
+// reasoning even when a previous endpoint returned an encrypted reference.
+func RequiresReasoningReplay(name string) bool {
+	name = strings.ToLower(name[strings.LastIndexByte(name, '/')+1:])
+	return name == "deepseek" || strings.HasPrefix(name, "deepseek-")
+}
+
+// ProjectResponses keeps the original text alongside any opaque reference
+// when a tool continuation must also work on a different upstream.
+func ProjectResponses(messages []Message, replayReasoning bool) []Message {
+	if replayReasoning {
+		return slices.Clone(messages)
+	}
+	return ProjectReasoning(messages, false)
+}
 
 // ProjectReasoning mirrors the default protocol encoders. Responses can
 // replay encrypted items by ID, while Completions sends reasoning_content.

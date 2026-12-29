@@ -2,6 +2,7 @@
 package message
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -66,8 +67,10 @@ type Part struct {
 
 // Reasoning carries visible or opaque model reasoning.
 type Reasoning struct {
-	Text             string `json:"text,omitempty"`
-	EncryptedContent string `json:"encrypted_content,omitempty"`
+	Text             string          `json:"text,omitempty"`
+	InlineText       string          `json:"inline_text,omitempty"`
+	EncryptedContent string          `json:"encrypted_content,omitempty"`
+	ResponseItem     json.RawMessage `json:"-"`
 }
 
 // Image is a base64 image input or output.
@@ -180,7 +183,7 @@ func (m Message) ReasoningText() string {
 	var builder strings.Builder
 	for _, part := range m.Parts {
 		if part.Type == PartReasoning && part.Reasoning != nil {
-			builder.WriteString(part.Reasoning.Text)
+			builder.WriteString(cmp.Or(part.Reasoning.InlineText, part.Reasoning.Text))
 		}
 	}
 	return builder.String()
@@ -219,6 +222,7 @@ func cloneParts(parts []Part) []Part {
 		out[index] = parts[index]
 		if parts[index].Reasoning != nil {
 			value := *parts[index].Reasoning
+			value.ResponseItem = append(json.RawMessage(nil), value.ResponseItem...)
 			out[index].Reasoning = &value
 		}
 		if parts[index].Image != nil {

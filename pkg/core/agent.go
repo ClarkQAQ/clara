@@ -546,7 +546,7 @@ func toResponseMessages(content []Content) []Message {
 				continue
 			}
 			assistantParts = append(assistantParts, ReasoningPart{
-				Text: reasoning.Text, ItemID: reasoning.ProviderMetadata.ReasoningItemID,
+				Text: cmp.Or(reasoning.ProviderMetadata.ReasoningText, reasoning.Text), ItemID: reasoning.ProviderMetadata.ReasoningItemID,
 				Encrypted: reasoning.ProviderMetadata.EncryptedReasoning,
 			})
 		case ContentTypeToolCall:
@@ -937,7 +937,16 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 		if call.MaxRetries != nil {
 			retryOptions.MaxRetries = min(5, max(0, *call.MaxRetries))
 		}
-		retryOptions.OnRetry, retryOptions.OnAuthRefresh = call.OnRetry, call.OnAuthRefresh
+		retryOptions.OnAuthRefresh = call.OnAuthRefresh
+		retryOptions.OnRetry = func(err *ProviderError, delay time.Duration) {
+			// An opaque model alias may only reveal this requirement on fallback.
+			if err != nil && modelapi.IsMissingReasoning(err.StatusCode, err.Code, err.Message) {
+				streamCall.ProviderOptions.ReplayReasoning = true
+			}
+			if call.OnRetry != nil {
+				call.OnRetry(err, delay)
+			}
+		}
 		retry := RetryWithExponentialBackoffRespectingRetryHeaders[*streamAttempt](retryOptions)
 		var needsReset bool
 		stepOpts := opts

@@ -48,7 +48,7 @@ type options struct {
 	// replayReasoning replays assistant reasoning items on the Responses API.
 	// Providers that require the chain of thought back (DeepSeek thinking
 	// mode) reject continuations that carry tools without it.
-	replayReasoning    bool
+	replayReasoning    *bool
 	systemInstructions bool
 	// reasoningModels names models this deployment declares as reasoning models,
 	// because a compatible endpoint may be served under a name the provider
@@ -190,13 +190,11 @@ func WithObjectMode(om yuzu.ObjectMode) Option {
 	}
 }
 
-// WithReplayReasoning replays assistant reasoning items as Responses API input
-// on every request. Enable it for providers that require the chain of thought
-// of a tool-calling turn to be passed back (DeepSeek thinking mode); the
-// default leaves reasoning out, which is what OpenAI expects.
+// WithReplayReasoning overrides automatic DeepSeek detection for Responses
+// endpoints that serve a model under a different name.
 func WithReplayReasoning(replay bool) Option {
 	return func(o *options) {
-		o.replayReasoning = replay
+		o.replayReasoning = &replay
 	}
 }
 
@@ -236,12 +234,16 @@ func (p *Provider) LanguageModel(_ context.Context, modelID string) (yuzu.Langua
 	}
 
 	if p.options.api == APIResponses {
+		replay := yuzu.RequiresReasoningReplay(modelID)
+		if p.options.replayReasoning != nil {
+			replay = *p.options.replayReasoning
+		}
 		model := newResponsesLanguageModel(
 			modelID,
 			Name,
 			client,
 			objectMode,
-			p.options.replayReasoning,
+			replay,
 			p.options.isDeclaredReasoningModel(modelID),
 			languageModelHeaderFunc(p.options.languageModelOptions),
 		)
