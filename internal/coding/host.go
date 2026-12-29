@@ -12,25 +12,34 @@ import (
 	"sync/atomic"
 	"time"
 
+	"clara/internal/coding/tools/channels"
+	"clara/internal/setting"
+	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
 	toolapi "clara/pkg/tool"
+	"clara/pkg/tool/contextops"
 	"clara/pkg/tool/mcp"
-
-	"clara/internal/setting"
-	session "clara/internal/store/code"
+	plantool "clara/pkg/tool/plan"
+	"clara/pkg/tool/question"
+	runtool "clara/pkg/tool/run"
+	sessiontool "clara/pkg/tool/session"
+	"clara/pkg/tool/subagent"
+	"clara/pkg/tool/terminal"
 )
 
 type Host struct {
-	Config     setting.Config
-	Models     func(context.Context, string) (modelapi.LanguageModel, error)
-	now        func() time.Time
-	listModels bool
+	temporarySession bool
+	Config           setting.Config
+	Models           func(context.Context, string) (modelapi.LanguageModel, error)
+	now              func() time.Time
+	listModels       bool
 }
 
 type Conversation struct {
-	TerminalManager *toolapi.TerminalManager
+	deliveryDone    chan struct{}
+	TerminalManager *terminal.Manager
 	Host            Host
 	Workspace       Workspace
 	Store           *session.Store
@@ -42,14 +51,16 @@ type Conversation struct {
 	stopSuggestion  context.CancelFunc
 	suggestionJobs  sync.WaitGroup
 	refreshed       atomic.Pointer[setting.Config]
+	channels        atomic.Pointer[channels.Catalog]
+	channelServers  []string
 
 	model      modelapi.LanguageModel
-	plan       *toolapi.MemoryPlan
+	plan       *plantool.Memory
 	items      []modelapi.AgentTool
 	mcp        *mcp.Manager
-	tasks      *toolapi.TaskScope
-	backend    toolapi.TaskBackend
-	external   *toolapi.ACPTaskBackend
+	tasks      *subagent.Scope
+	backend    subagent.Backend
+	external   *subagent.ACPBackend
 	cancel     context.CancelFunc
 	activities *activityLog
 	compacting atomic.Bool
@@ -67,8 +78,8 @@ func (h Host) OpenWithMCPProgress(ctx context.Context, workspace Workspace, stor
 
 func (h Host) toolLimits(store *session.Store) core.ToolLimits {
 	cfg := h.Config.Tools
-	return core.ToolLimits{Timeout: time.Duration(cfg.DefaultTimeoutSeconds) * time.Second,
-		Parallel: cfg.Parallel, TaskWait: time.Duration(cfg.TaskWaitSeconds) * time.Second,
+	return core.ToolLimits{Timeout: time.Duration(cfg.DefaultTimeoutSeconds) * time.Second, PersistTimeout: h.Config.Timeouts.SessionWrite(),
+		Parallel:    cfg.Parallel,
 		OutputBytes: cfg.OutputBytes, Store: store, WebQueryRunes: cfg.WebSearch.QueryRunes, WebResults: cfg.WebSearch.Results}
 }
 
@@ -116,7 +127,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	ctx = core.WithToolLimits(ctx, h.toolLimits(store))
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	c := &Conversation{Host: h, Workspace: workspace, Store: store,
-		plan: &toolapi.MemoryPlan{}, lifetime: lifetime, cancel: cancel}
+		plan: &plantool.Memory{}, lifetime: lifetime, cancel: cancel}
 	cleanup := func(err error) (*Conversation, error) {
 		return nil, errors.Join(err, c.Close())
 	}
@@ -126,22 +137,27 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 		return cleanup(err)
 	}
 	c.model = model
-	c.TerminalManager = toolapi.NewTerminalManager(toolapi.LocalTerminals(workspace.Cwd), store.SaveTerminals)
+	c.TerminalManager = terminal.NewManager(terminal.Local(workspace.Cwd), store.SaveTerminals)
 	if err := c.TerminalManager.Restore(store.TerminalState()); err != nil {
 		return cleanup(err)
 	}
 	files := workspace.files()
-	files.ImageOptions = imageOptions(h.Config.Images.Defaults())
+	files.ImageOptions = imageOptions(c.ImageLimits())
 	c.items = append(hostPathTools(files.All()), c.shellTool(workspace),
-		toolapi.GetPlan(c.plan), toolapi.UpdatePlan(c.plan))
+		plantool.Get(c.plan), plantool.UpdateTool(c.plan))
 	c.items = append(c.items, c.TerminalManager.Tools()...)
-	c.items = append(c.items, c.messageSearch(), c.messageRead(), toolapi.ReadOutput())
-	webSearch, err := h.Config.WebSearchProvider()
+	c.items = append(c.items, c.messageSearch(), c.messageRead(), c.modelList())
+	c.items = append(c.items, contextops.RewriteTools(rewriteWorkingContext)...)
+	for _, server := range extra {
+		c.channelServers = append(c.channelServers, server.Name)
+	}
+	catalog, err := channels.New(ctx, h.Config, c.channelServers)
 	if err != nil {
 		return cleanup(err)
 	}
-	c.items = append(c.items, toolapi.NewSearch(webSearch).Tools(h.Config.Tools.WebSearch.FetchEnabled)...)
-	c.items = append(c.items, toolapi.QuestionTools()...)
+	c.channels.Store(catalog)
+	c.items = append(c.items, question.Tools()...)
+	c.items = append(c.items, sessiontool.Tools(sessiontool.Code, c.sessionTool)...)
 	if len(h.Config.MCP)+len(extra) > 0 {
 		names := make([]string, 0, len(h.Config.MCP))
 		for name := range h.Config.MCP {
@@ -155,29 +171,31 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 			}
 		}
 		configs = append(configs, extra...)
+		for i := range configs {
+			if configs[i].Timeout == 0 {
+				configs[i].Timeout = h.Config.Timeouts.HTTP()
+			}
+		}
 		c.mcp, err = mcp.ConnectWithProgress(ctx, configs, report)
 		if err != nil {
 			return cleanup(err)
 		}
 	}
-	manager := toolapi.NewTaskManager(c.buildTask, h.Config.Tools.TaskConcurrency, 3)
+	manager := subagent.NewManager(c.buildTask, h.Config.Tools.TaskConcurrency, 3)
 	allowed := make([]string, 0, len(c.items)+8)
-	for _, tool := range append(slices.Clone(c.items), taskTools(&toolapi.TaskScope{}, true)...) {
+	for _, tool := range append(slices.Clone(c.items), taskTools(&subagent.Scope{}, true)...) {
 		allowed = append(allowed, tool.Info().Name)
 	}
-	allowed = append(allowed, "read_skill", "read_skill_resource")
+	allowed = append(allowed, channels.Names()...)
 	taskHistory := func() []modelapi.Message {
 		c.sessionMu.RLock()
 		defer c.sessionMu.RUnlock()
 		return c.Session.Messages()
 	}
-	var remoteTools func(modelapi.LanguageModel) []toolapi.Tool
-	if c.mcp != nil {
-		remoteTools = func(language modelapi.LanguageModel) []toolapi.Tool {
-			return c.configureTools(c.mcp.Tools(), profileOf(language))
-		}
+	remoteTools := func(language modelapi.LanguageModel) []toolapi.Tool {
+		return c.configureTools(c.channels.Load().MCP(c.mcp.Tools()), profileOf(language))
 	}
-	c.tasks = manager.Scope(lifetime, "", toolapi.ScopeOptions{
+	c.tasks = manager.Scope(lifetime, "", subagent.ScopeOptions{
 		AllowedTools:  allowed,
 		MCPTools:      remoteTools,
 		ResolveSource: c.taskSource,
@@ -189,13 +207,13 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 			defer c.sessionMu.RUnlock()
 			return c.Session.Emit(ctx, "task.usage", modelapi.Response{Usage: usage})
 		},
-		Publish: func(ctx context.Context, info toolapi.TaskInfo) error {
+		Publish: func(ctx context.Context, info subagent.Info) error {
 			c.sessionMu.RLock()
 			defer c.sessionMu.RUnlock()
 			return c.Session.Emit(ctx, "task.updated", info)
 		},
 	})
-	var backend toolapi.TaskBackend = c.tasks
+	var backend subagent.Backend = c.tasks
 	if len(h.Config.ACP) > 0 {
 		configs := make(map[string]core.ACPExternalConfig, len(h.Config.ACP))
 		executable, err := os.Executable()
@@ -207,12 +225,19 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 				return cleanup(errors.New("external ACP agent needs a name and command"))
 			}
 			args := append([]string{"__acp_exec", config.Command}, config.Args...)
-			configs[name] = core.ACPExternalConfig{Command: executable, Args: args, Cwd: workspace.Cwd, Env: config.Env}
+			timeout := config.ConnectTimeoutSec
+			if timeout == 0 {
+				timeout = h.Config.Tools.DefaultTimeoutSeconds
+			}
+			configs[name] = core.ACPExternalConfig{
+				Command: executable, Args: args, Cwd: workspace.Cwd, Env: config.Env,
+				ConnectTimeout: time.Duration(timeout) * time.Second, CloseTimeout: h.Config.Timeouts.SessionWrite(),
+			}
 		}
-		c.external = toolapi.NewACPTaskBackend(configs, h.Config.Tools.TaskConcurrency)
+		c.external = subagent.NewACPBackend(configs, h.Config.Tools.TaskConcurrency)
 		c.external.ResolveSource = c.taskSource
 		c.external.History = taskHistory
-		c.external.Event = func(ctx context.Context, e toolapi.TaskEvent) error {
+		c.external.Event = func(ctx context.Context, e subagent.Event) error {
 			e.RuntimeMode = c.Store.Meta().RuntimeMode
 			return c.recordTask(ctx, e)
 		}
@@ -229,9 +254,6 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	})
 	c.activities.store = store
 	c.items = append(c.items, taskTools(backend, true)...)
-	if c.external != nil {
-		c.items = append(c.items, toolapi.ListACPSessions(c.external))
-	}
 	engine := core.NewAgent(model)
 	if meta.ID == "" {
 		c.Session, err = core.NewSession(ctx, engine, store)
@@ -257,10 +279,12 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 		if active.Planning {
 			mode = prompt.Plan
 		}
-		if _, err := c.Session.ResumeScript(lifetime, c.Call(mode, false)); err != nil {
+		if _, err := c.Session.ResumeScript(lifetime, c.Call(mode)); err != nil {
 			return cleanup(err)
 		}
 	}
+	c.deliveryDone = make(chan struct{})
+	go c.receiveSessionRequests()
 	return c, nil
 }
 
@@ -296,7 +320,7 @@ func (h Host) model(ctx context.Context, name, effort string) (modelapi.Language
 	return capabilityModel{LanguageModel: model, profile: profile}, nil
 }
 
-func (c *Conversation) recordTask(ctx context.Context, e toolapi.TaskEvent) error {
+func (c *Conversation) recordTask(ctx context.Context, e subagent.Event) error {
 	c.sessionMu.RLock()
 	defer c.sessionMu.RUnlock()
 	e.Text = c.Host.Config.Redact(e.Text)
@@ -336,8 +360,8 @@ func (c *Conversation) ChangeModel(ctx context.Context, name, effort string) err
 	return c.ChangeSelection(ctx, c.CurrentConfig().ModelProvider, name, effort, prompt.Execute)
 }
 
-func (c *Conversation) Call(mode prompt.Mode, review bool) core.AgentStreamCall {
-	return c.call(mode, review, nil)
+func (c *Conversation) Call(mode prompt.Mode) core.AgentStreamCall {
+	return c.call(mode, nil)
 }
 
 func retryLimit(connection setting.Provider) int {
@@ -362,35 +386,41 @@ func (c *Conversation) reportRetry(ctx context.Context, attempt, limit int, err 
 	_ = c.Session.Emit(ctx, "model.retry", status)
 }
 
-func (c *Conversation) turnTools(tracked *planRun, runtime *toolapi.Runtime) ([]modelapi.AgentTool, *toolapi.MemoryPlan) {
-	items := c.items
+func (c *Conversation) turnTools(tracked *planRun, runtime *runtool.Runtime) ([]modelapi.AgentTool, *plantool.Memory) {
+	items := append(slices.Clone(c.items), c.channels.Load().Tools(c.Workspace.Native, true)...)
+	// View tools capture their options. Rebind them for each turn so a model
+	// switch or catalog refresh also updates image normalization.
+	for i, item := range items {
+		if item.Info().Name == "view" {
+			files := c.Workspace.files()
+			files.ImageOptions = imageOptions(c.ImageLimits())
+			items[i] = hostPathTools([]modelapi.AgentTool{files.View()})[0]
+			break
+		}
+	}
 	checklist := c.plan
 	if tracked != nil {
 		read, update := c.trackedPlanTools(tracked.Plan.ID)
-		items = slices.Clone(items)
 		for i, item := range items {
 			switch item.Info().Name {
-			case "get_plan":
+			case "clara__plan__get":
 				items[i] = read
-			case "update_plan":
+			case "clara__plan__update":
 				items[i] = update
 			}
 		}
 		checklist = nil
 	}
 	if runtime.Mode == core.Persistent && !runtime.Planning {
-		items = append(slices.Clone(items), runtime.Sleep())
+		items = append(items, runtime.Sleep())
 	}
 	return items, checklist
 }
 
-func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) core.AgentStreamCall {
+func (c *Conversation) call(mode prompt.Mode, tracked *planRun) core.AgentStreamCall {
 	role := ""
-	if review {
-		mode, role = prompt.Plan, "reviewer"
-	}
 	var compaction session.Compaction
-	runtime := c.turnRuntime(mode, review, tracked)
+	runtime := c.turnRuntime(mode, tracked)
 	language := c.model
 	meta := c.Store.Meta()
 	if core.UsesHighestEffort(meta.RuntimeMode) || mode == prompt.Plan && meta.PlanModelDefault {
@@ -404,7 +434,7 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 	items, checklist := c.turnTools(tracked, runtime)
 	options := preparation{runtime: runtime, compaction: &compaction, tracked: tracked}
 	call := core.AgentStreamCall{
-		CodeMode:     &core.CodeMode{Subagents: c.tasks, Recover: toolapi.SubagentRecovery(c.Store.SubagentReceipt)},
+		CodeMode:     &core.CodeMode{Subagents: c.tasks, Recover: subagent.SubagentRecovery(c.Store.SubagentReceipt)},
 		CaptureInput: c.captureInput(mode, role, language, items, true, options),
 		PrepareStep:  c.prepare(mode, role, language, items, checklist, true, options),
 	}
@@ -427,7 +457,7 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 	call.OnStepStart = func(step int) error {
 		if runtime.State.Phase == "waiting" && runtime.State.WakeAt == 0 {
 			runtime.State.Phase, runtime.State.Detail = "running", ""
-			if err := c.Session.CheckpointEvent(context.Background(), "runtime", toolapi.RuntimeState{Phase: "running", Round: runtime.State.Round}); err != nil {
+			if err := c.Session.CheckpointEvent(context.Background(), "runtime", runtool.State{Phase: "running", Round: runtime.State.Round}); err != nil {
 				return err
 			}
 		}
@@ -486,10 +516,8 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 	call.OnHistory = func([]modelapi.Message) error {
 		return c.Session.Emit(context.Background(), session.ContextCompactedKind, compaction)
 	}
-	if review {
-		call.AuthorizeTool = toolapi.PlanOnly
-	} else if mode == prompt.Plan {
-		call.AuthorizeTool = toolapi.PlanExploration
+	if mode == prompt.Plan {
+		call.AuthorizeTool = plantool.Exploration
 	} else if tracked != nil {
 		call.FollowUp = func() []modelapi.Message {
 			state, _, ok := c.Store.TrackedPlan(tracked.Plan.ID)
@@ -504,11 +532,11 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 			return err
 		}
 		switch result.ToolName {
-		case "update_plan":
+		case "clara__plan__update":
 			if _, failed := modelapi.AsToolResultOutputType[modelapi.ToolResultOutputContentError](result.Result); failed {
 				return nil
 			}
-			var plan toolapi.PlanState
+			var plan plantool.State
 			if tracked != nil {
 				_, plan, _ = c.Store.TrackedPlan(tracked.Plan.ID)
 			} else {
@@ -522,23 +550,23 @@ func (c *Conversation) call(mode prompt.Mode, review bool, tracked *planRun) cor
 		}
 		return nil
 	}
-	toolapi.BindQuestions(&call)
+	question.Bind(&call)
 	return call
 }
 
-func (c *Conversation) Start(ctx context.Context, mode prompt.Mode, text string, review bool) (*core.Run, error) {
-	return c.StartWithAttachments(ctx, mode, text, review, nil)
+func (c *Conversation) Start(ctx context.Context, mode prompt.Mode, text string) (*core.Run, error) {
+	return c.StartWithAttachments(ctx, mode, text, nil)
 }
 
-func (c *Conversation) StartWithAttachments(ctx context.Context, mode prompt.Mode, text string, review bool, saved []session.Attachment) (*core.Run, error) {
-	return c.start(ctx, mode, text, review, saved, nil)
+func (c *Conversation) StartWithAttachments(ctx context.Context, mode prompt.Mode, text string, saved []session.Attachment) (*core.Run, error) {
+	return c.start(ctx, mode, text, saved, nil)
 }
 
 func (c *Conversation) StartQueued(ctx context.Context, mode prompt.Mode, queued []core.QueuedInput) (*core.Run, error) {
-	return c.start(ctx, mode, "", false, nil, queued)
+	return c.start(ctx, mode, "", nil, queued)
 }
 
-func (c *Conversation) start(ctx context.Context, mode prompt.Mode, text string, review bool, saved []session.Attachment, queued []core.QueuedInput) (*core.Run, error) {
+func (c *Conversation) start(ctx context.Context, mode prompt.Mode, text string, saved []session.Attachment, queued []core.QueuedInput) (*core.Run, error) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	if err := c.ensureModel(ctx); err != nil {
@@ -548,14 +576,8 @@ func (c *Conversation) start(ctx context.Context, mode prompt.Mode, text string,
 	if err != nil {
 		return nil, err
 	}
-	if err := c.compactRunHistory(ctx, mode); err != nil {
-		return nil, err
-	}
-	if review && !c.Workspace.Git {
-		return nil, errors.New("/review requires a Git working tree")
-	}
-	call := c.Call(mode, review)
-	if mode == prompt.Plan && !review {
+	call := c.Call(mode)
+	if mode == prompt.Plan {
 		ctx = session.WithPlanning(ctx)
 	}
 	call.Prompt = text
@@ -566,37 +588,35 @@ func (c *Conversation) start(ctx context.Context, mode prompt.Mode, text string,
 	return c.startRun(ctx, call, true)
 }
 
-func (c *Conversation) compactRunHistory(ctx context.Context, mode prompt.Mode) error {
-	if session.MediaBytes(c.Session.Messages()) > 16<<20 {
-		return c.compact(ctx, mode)
-	}
-	return nil
-}
-
 type preparation struct {
-	workspace  *Workspace
-	runtime    *toolapi.Runtime
-	inspect    bool
-	preview    *prompt.Window
-	compact    bool
-	compaction *session.Compaction
-	task       *toolapi.TaskScope
-	assignment *prompt.Fragment
-	tracked    *planRun
+	workspace   *Workspace
+	runtime     *runtool.Runtime
+	inspect     bool
+	preview     *prompt.Window
+	previewBase *string
+	compact     bool
+	compaction  *session.Compaction
+	task        *subagent.Scope
+	assignment  *prompt.Fragment
+	tracked     *planRun
 }
 
-func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelapi.LanguageModel, registered []modelapi.AgentTool, plan *toolapi.MemoryPlan, foreground bool, options preparation) core.PrepareStepFunction {
-	base := prompt.Base(prompt.Config{Subagent: !foreground, Role: role})
+func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelapi.LanguageModel, registered []modelapi.AgentTool, plan *plantool.Memory, foreground bool, options preparation) core.PrepareStepFunction {
+	base, baseErr := options.workdir(c).systemPrompt(c.Host.Config.Home, prompt.Config{Subagent: !foreground, Role: role})
 	var background prompt.BackgroundSummary
+	var edits contextEdits
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
+		if baseErr != nil {
+			return ctx, core.PrepareStepResult{}, baseErr
+		}
 		ctx = core.WithToolLimits(ctx, c.Host.toolLimits(c.Store))
 		mode := inputMode
 		if foreground {
-			ctx = toolapi.WithPlanMode(ctx, mode == prompt.Plan && role != "reviewer")
-		} else if toolapi.InPlanMode(ctx) {
+			ctx = plantool.WithMode(ctx, mode == prompt.Plan)
+		} else if plantool.InMode(ctx) {
 			mode = prompt.Plan
 		}
-		readOnly := readOnlyRole(role) && !toolapi.InPlanMode(ctx)
+		readOnly := readOnlyRole(role) && !plantool.InMode(ctx)
 		if options.compaction != nil {
 			*options.compaction = session.Compaction{}
 		}
@@ -609,6 +629,15 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		inputs, err := decodeInputSnapshots(step.Inputs)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
+		}
+		rewrite := edits.take()
+		if rewrite != nil {
+			history, err = rewrite.apply(history, inputs)
+			if err != nil {
+				return ctx, core.PrepareStepResult{}, err
+			}
+			window = rewrite.window
+			step.Messages = history
 		}
 		profile := profileOf(model)
 		workspace := options.workdir(c)
@@ -655,7 +684,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		}
 		if foreground && !readOnly {
 			if tasks, err := c.backend.List(ctx); err == nil && len(tasks) > 0 {
-				tasks = slices.DeleteFunc(tasks, func(task toolapi.TaskInfo) bool { return task.Archived })
+				tasks = slices.DeleteFunc(tasks, func(task subagent.Info) bool { return task.Archived })
 				for i := range tasks {
 					tasks[i].Result, tasks[i].Structured = "", nil
 				}
@@ -686,6 +715,9 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		if options.inspect {
 			if options.preview != nil {
 				*options.preview = nextWindow
+				if options.previewBase != nil {
+					*options.previewBase = base
+				}
 			}
 			if compactor.Project != nil {
 				request = compactor.Project(request)
@@ -754,6 +786,9 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 				meta = session.Meta{}
 			}
 			projected, report := observe()
+			if !compactor.Force && profile.CloudLimits != nil && profile.Images() && len(history) > prompt.PendingInputCount(step) {
+				compactor.Force = exceedsImageBudget(projected, definitions, profile.ImageLimits(config.Images))
+			}
 			tokens, err := activeContextTokens(step, meta, window, report, projected, definitions)
 			if err != nil {
 				return ctx, core.PrepareStepResult{}, err
@@ -779,6 +814,12 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			}
 			nextWindow.CompactedTokens = new(estimate.Tokens)
 		}
+		if rewrite != nil && compacted == nil {
+			result.History = history
+			if options.compaction != nil {
+				options.compaction.DurationMS = new(rewrite.duration.Milliseconds())
+			}
+		}
 		nextWindow.RequestSignature = signature
 		checkpoint, err := compactor.Checkpoint(nextWindow)
 		if err != nil {
@@ -789,6 +830,17 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		}
 		result.Model, result.Tools, result.Messages = model, items, request
 		result.ContextState, result.RecordUsage = checkpoint, compactor.UsageRecorder(nextWindow)
+		if policy.has["clara__context__fold"] || policy.has["clara__context__compress"] {
+			observed := history
+			if compacted != nil {
+				observed = compacted
+			}
+			budget := c.compactor(profile)
+			budget.Definitions = definitions
+			budget.OnCompaction = compactor.OnCompaction
+			budget.OnRetry = compactor.OnRetry
+			ctx = edits.bind(ctx, observed, nextWindow, base, model, budget)
+		}
 		return ctx, result, nil
 	}
 }
@@ -799,8 +851,7 @@ func jsonText(value any) string {
 }
 
 func (c *Conversation) Skills(ctx context.Context) ([]Skill, error) {
-	skills, _, err := c.Workspace.skills(ctx, c.Host.Config.Home)
-	return skills, err
+	return c.Workspace.skills(ctx, c.Host.Config.Home)
 }
 
 func (c *Conversation) MCPStatuses() []mcp.Status {
@@ -833,7 +884,8 @@ func (c *Conversation) compact(ctx context.Context, modes ...prompt.Mode) error 
 		mode = modes[0]
 	}
 	var compaction session.Compaction
-	prepare := c.prepare(mode, "", c.model, c.items, c.plan, true, preparation{compact: true, compaction: &compaction})
+	items := append(slices.Clone(c.items), c.channels.Load().Tools(c.Workspace.Native, true)...)
+	prepare := c.prepare(mode, "", c.model, items, c.plan, true, preparation{compact: true, compaction: &compaction})
 	_, result, err := prepare(ctx, core.PrepareStepFunctionOptions{Messages: history, ContextState: window, Inputs: inputs})
 	if err != nil {
 		return err
@@ -844,6 +896,7 @@ func (c *Conversation) compact(ctx context.Context, modes ...prompt.Mode) error 
 	if err := c.Store.ReplaceHistory(ctx, result.History, result.ContextState, compaction); err != nil {
 		return err
 	}
+	ctx = core.WithToolLimits(ctx, c.Host.toolLimits(c.Store))
 	next, err := core.OpenSession(context.WithoutCancel(ctx), core.NewAgent(c.model), c.Store, old.ID())
 	if err != nil {
 		return err
@@ -856,22 +909,31 @@ func (c *Conversation) compact(ctx context.Context, modes ...prompt.Mode) error 
 
 func (c *Conversation) Close() error {
 	c.cancel()
+	if c.deliveryDone != nil {
+		<-c.deliveryDone
+	}
 	c.CancelSuggestion()
 	c.suggestionJobs.Wait()
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
-	defer cancel()
+	// Each owner can have its own pending checkpoint after cancellation.
+	closeOwner := func(finish func(context.Context) error) error {
+		ctx, cancel := context.WithTimeout(context.Background(), cmp.Or(c.Host.Config.Timeouts.SessionWrite(), 12*time.Second))
+		defer cancel()
+		return finish(ctx)
+	}
 	var err error
 	if c.Session != nil {
-		err = errors.Join(err, c.Session.Close(ctx))
+		err = errors.Join(err, closeOwner(c.Session.Close))
 	}
 	if c.tasks != nil {
-		err = errors.Join(err, c.tasks.Close(ctx))
+		err = errors.Join(err, closeOwner(c.tasks.Close))
 	}
 	if c.external != nil {
-		tasks, listErr := c.external.List(ctx)
+		tasks, listErr := c.external.List(context.Background())
 		err = errors.Join(err, listErr)
 		for _, task := range tasks {
-			err = errors.Join(err, c.external.CloseTask(ctx, task.ID))
+			err = errors.Join(err, closeOwner(func(ctx context.Context) error {
+				return c.external.CloseTask(ctx, task.ID)
+			}))
 		}
 	}
 	if c.TerminalManager != nil {

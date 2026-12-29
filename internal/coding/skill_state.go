@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"clara/internal/filelock"
+	"clara/pkg/util/filelock"
 )
 
 type skillPreferences struct {
@@ -39,7 +39,7 @@ func skillFile(source string) (string, error) {
 
 // ManageSkills includes disabled skills; Skills and model tools expose enabled ones.
 func (c *Conversation) ManageSkills(ctx context.Context) ([]Skill, error) {
-	skills, _, err := c.Workspace.skillCatalog(ctx, c.Host.Config.Home, true)
+	skills, err := c.Workspace.skillCatalog(ctx, c.Host.Config.Home, true)
 	return skills, err
 }
 

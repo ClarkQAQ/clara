@@ -12,7 +12,7 @@ import (
 	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	acp "github.com/coder/acp-go-sdk"
 )
 
@@ -47,7 +47,7 @@ func TestACPPlanModeAfterApproval(t *testing.T) {
 					return nil, errors.New("missing or duplicated approval document")
 				}
 				if step == 2 {
-					return toolReply("update_plan", map[string]any{"status": "completed", "summary": "Verified",
+					return toolReply("clara__plan__update", map[string]any{"status": "completed", "summary": "Verified",
 						"plan": []map[string]string{{"step": "Check the result", "status": "completed"}}}, step), nil
 				}
 				return demoText("Verified."), nil
@@ -153,8 +153,8 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 			if !strings.Contains(contextText(call.Prompt[len(proposal.Prompt):]), "Current mode: execute") {
 				return nil, errors.New("approval omitted the execution mode change")
 			}
-			return toolReply("request_user_input", map[string]any{
-				"questions": []tool.Question{{ID: "check", Text: "Has the result been verified?"}},
+			return toolReply("clara__question__ask", map[string]any{
+				"questions": []question.Question{{ID: "check", Text: "Has the result been verified?"}},
 			}, step), nil
 		case 3:
 			if !strings.Contains(contextText(call.Prompt), "send_user_message_question_reply") {
@@ -162,7 +162,7 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 			}
 			return demoText("Still verifying."), nil
 		case 4:
-			return toolReply("update_plan", map[string]any{"status": "completed", "summary": "Verified",
+			return toolReply("clara__plan__update", map[string]any{"status": "completed", "summary": "Verified",
 				"plan": []map[string]string{{"step": "Check the result", "status": "completed"}}}, step), nil
 		default:
 			return demoText("Verified."), nil
@@ -172,7 +172,7 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 	c.Host.Config.DisablePlanModeOnApproval = new(false)
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	planning, err := c.Start(ctx, prompt.Plan, objective, false)
+	planning, err := c.Start(ctx, prompt.Plan, objective)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestApprovedPlanTerminalErrorBlocksContinuation(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), fixture)
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	planning, err := c.Start(ctx, prompt.Plan, "Keep the plan after failures", false)
+	planning, err := c.Start(ctx, prompt.Plan, "Keep the plan after failures")
 	if err != nil {
 		t.Fatal(err)
 	}

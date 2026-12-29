@@ -144,7 +144,7 @@ func TestImageAttachmentRecoveryForkAndTextModelProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run, err := c.StartWithAttachments(t.Context(), prompt.Execute, "Inspect this image.", false, []session.Attachment{a})
+	run, err := c.StartWithAttachments(t.Context(), prompt.Execute, "Inspect this image.", []session.Attachment{a})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestImagePathsLimitsAndUnsupportedNewInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.StartWithAttachments(t.Context(), prompt.Execute, "image", false, []session.Attachment{a}); err == nil {
+	if _, err := c.StartWithAttachments(t.Context(), prompt.Execute, "image", []session.Attachment{a}); err == nil {
 		t.Fatal("new unsupported image accepted")
 	}
 	if _, err := attachmentFiles(t.Context(), h.Config.Home, []session.Attachment{a, a}, setting.Images{MaxAttachments: 1}); err == nil {
@@ -384,7 +384,7 @@ func TestImagesReachBothProtocols(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			run, err := c.StartWithAttachments(t.Context(), prompt.Execute, "", false, []session.Attachment{item})
+			run, err := c.StartWithAttachments(t.Context(), prompt.Execute, "", []session.Attachment{item})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -446,13 +446,18 @@ func TestConfiguredToolTimeoutAndShellDefaults(t *testing.T) {
 	if deadline := tools[0].Info().Timeout; deadline != 20*time.Second {
 		t.Fatalf("unexpected default shell deadline: %v", deadline)
 	}
+	c.Host.Config.Tools.Shell.TimeoutSeconds = new(90000)
+	if deadline := c.configureTools([]model.AgentTool{capture}, setting.Model{})[0].Info().Timeout; deadline != 20*time.Second {
+		t.Fatalf("obsolete shell override changed the deadline: %v", deadline)
+	}
+	c.Host.Config.Tools.Shell.TimeoutSeconds = new(10)
 	c.Host.Config.Tools.Timeouts["shell"] = 15
 	tools = c.configureTools([]model.AgentTool{capture}, setting.Model{})
-	if deadline := tools[0].Info().Timeout; deadline != 15*time.Second {
+	if deadline := tools[0].Info().Timeout; deadline != 20*time.Second {
 		t.Fatalf("unexpected named shell deadline: %v", deadline)
 	}
 	for _, tc := range []struct{ input, expected string }{
-		{`{"command":"test"}`, `{"command":"test","timeout":10}`},
+		{`{"command":"test"}`, `{"command":"test"}`},
 		{`{"command":"test","timeout":1.25}`, `{"command":"test","timeout":1.25}`},
 	} {
 		if _, err := tools[0].Run(t.Context(), model.ToolCall{Input: tc.input}); err != nil {
@@ -514,7 +519,7 @@ func TestSameModelAcrossProvidersAndRequestCapabilities(t *testing.T) {
 	}
 }
 
-func TestShellDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
+func TestRetiredShellDefaultsIgnored(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	before := core.CodeModeDefinitions(c.configureTools(c.items, setting.Model{}))
 	c.Host.Config.Tools.Shell = setting.Shell{TimeoutSeconds: new(15)}
@@ -522,13 +527,13 @@ func TestShellDefaultsChangeInstructionsWithoutChangingTools(t *testing.T) {
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("host command defaults changed the wire declaration")
 	}
-	_, result, err := c.Call(prompt.Execute, false).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
+	_, result, err := c.Call(prompt.Execute).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := contextText(result.Messages)
-	if strings.Contains(text, "yield_time_ms") || !strings.Contains(text, "defaults to 15 seconds") {
-		t.Fatal("host command defaults missing from the command workflow")
+	if strings.Contains(text, "yield_time_ms") || strings.Contains(text, "defaults to 15 seconds") {
+		t.Fatal("obsolete command settings leaked into the command workflow")
 	}
 }
 

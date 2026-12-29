@@ -14,7 +14,7 @@ import (
 
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
 )
 
 type replayMetrics struct {
@@ -53,7 +53,7 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 	case "different_model":
 		metrics.WorkerModel = "second"
 	}
-	tasks := []string{"main"}
+	tasks := []string{"worker"}
 	var files []string
 	switch scenario {
 	case "lookup":
@@ -169,11 +169,11 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 			if n == 0 {
 				result := &model.Response{FinishReason: model.FinishReasonToolCalls}
 				for i, name := range tasks {
-					args := map[string]any{"task_name": name, "role": "general", "message": "job-" + name, "model": metrics.WorkerModel}
+					args := map[string]any{"name": name, "role": "general", "task": "job-" + name, "model": metrics.WorkerModel}
 					if scenario == "artifact" {
 						args["acceptance"] = []string{"valid artifact"}
 					}
-					result.Content = append(result.Content, toolReply("spawn_agent", args, i+1).Content...)
+					result.Content = append(result.Content, toolReply("clara__subagent__spawn", args, i+1).Content...)
 				}
 				return result, nil
 			}
@@ -181,7 +181,7 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 				return nil, fmt.Errorf("missing launch receipt %+v", outputs)
 			}
 			for i, text := range outputs[len(tasks):] {
-				var got tool.TaskInfo
+				var got subagent.Info
 				if err := json.Unmarshal([]byte(text), &got); err != nil {
 					return nil, fmt.Errorf("worker output %q: %w", text, err)
 				}
@@ -190,8 +190,8 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 				}
 				if scenario == "artifact" {
 					if i == 0 && n == 2 {
-						review := tool.TaskReview{ReportID: got.Report.ID, Verdict: "passed", Checks: []tool.TaskCheck{{Kind: "test", CallID: "call_2", Criterion: "valid artifact", Outcome: "passed", Evidence: "Exact JSON line matched by grep"}}}
-						return toolReply("wait_agent", map[string]any{"target": tasks[0], "review": review}, n+1), nil
+						review := subagent.Review{ReportID: got.Report.ID, Verdict: "passed", Checks: []subagent.Check{{Kind: "test", CallID: "call_2", Criterion: "valid artifact", Outcome: "passed", Evidence: "Exact JSON line matched by grep"}}}
+						return toolReply("clara__subagent__wait", map[string]any{"target": tasks[0], "review": review}, n+1), nil
 					}
 					if i > 0 && got.Report.Review != "passed" {
 						return nil, errors.New("missing evidence verdict")
@@ -199,7 +199,7 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 				}
 			}
 			if n < 2*len(tasks) {
-				return toolReply("wait_agent", map[string]string{"target": tasks[n-len(tasks)]}, n+1), nil
+				return toolReply("clara__subagent__wait", map[string]string{"target": tasks[n-len(tasks)]}, n+1), nil
 			}
 			return demoText(scenario + " verified"), nil
 		}}
@@ -210,7 +210,7 @@ func replayAssignment(t *testing.T, scenario, strategy string) {
 	result := finish(t, c, prompt.Execute, "Execute the "+scenario+" fixture")
 	for _, step := range result.Steps {
 		for _, part := range step.Content {
-			if call, ok := part.(model.ToolCallContent); ok && call.ToolName == "followup_task" {
+			if call, ok := part.(model.ToolCallContent); ok && call.ToolName == "clara__subagent__send" {
 				metrics.Rework++
 			}
 		}
@@ -239,7 +239,7 @@ func TestTaskSourceUsesCurrentSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref := tool.DecisionSource{Message: fmt.Sprintf("%s:%d", pos.TurnID, pos.Sequence), Kind: "correction"}
+	ref := subagent.DecisionSource{Message: fmt.Sprintf("%s:%d", pos.TurnID, pos.Sequence), Kind: "correction"}
 	quote, err := c.taskSource(t.Context(), ref)
 	if err != nil || quote.Text != original || quote.Role != "user" || quote.Owner != c.Store.Meta().ID {
 		t.Fatalf("quote %+v %v", quote, err)

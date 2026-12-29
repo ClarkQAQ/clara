@@ -15,7 +15,8 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
+	"clara/pkg/tool/verification"
 )
 
 func TestPersistentParallelRevision(t *testing.T) {
@@ -45,26 +46,26 @@ func TestPersistentParallelRevision(t *testing.T) {
 				hasReport := false
 				for _, item := range call.ScriptTools {
 					switch item.GetName() {
-					case "report_verification":
+					case "clara__verification__report":
 						hasReport = true
 					case "handoff", "edit", "write":
 						t.Errorf("verifier exposed %s", item.GetName())
 					}
 				}
 				brief := session.Text(call.Prompt[len(call.Prompt)-1])
-				if !hasReport || !strings.Contains(body, "<codemode>") || !strings.Contains(brief, "tools.report_verification") {
+				if !hasReport || !strings.Contains(body, "<codemode>") || !strings.Contains(brief, "tools.clara__verification__report") {
 					t.Error("verifier is missing the script tool or its instructions")
 				}
 				if !strings.Contains(brief, "Build API done") || !strings.Contains(brief, "Build UI done") {
 					t.Error("verifier did not receive both worker reports")
 				}
 				if reviews.Add(1) == 1 {
-					return toolReply("report_verification", tool.Verification{Status: "needs_work", Evidence: "Missing API test"}, 1), nil
+					return toolReply("clara__verification__report", verification.Verdict{Status: "needs_work", Evidence: "Missing API test"}, 1), nil
 				}
 				if !strings.Contains(brief, "Regression covered") {
 					t.Error("verifier did not receive the follow-up report")
 				}
-				return toolReply("report_verification", tool.Verification{Status: "passed", Evidence: "API test passed"}, 2), nil
+				return toolReply("clara__verification__report", verification.Verdict{Status: "passed", Evidence: "API test passed"}, 2), nil
 			}
 			task := session.Text(call.Prompt[len(call.Prompt)-1])
 			if task == "Build UI" {
@@ -127,7 +128,7 @@ func TestPersistentTurnAndReplay(t *testing.T) {
 	if err := c.Store.SetRuntimeMode(core.Persistent); err != nil {
 		t.Fatal(err)
 	}
-	run, err := c.Start(ctx, prompt.Execute, "check", false)
+	run, err := c.Start(ctx, prompt.Execute, "check")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +144,7 @@ func TestPersistentTurnAndReplay(t *testing.T) {
 		t.Fatalf("turns %+v: %v", turns, err)
 	}
 	team, states := 0, 0
-	var child tool.TaskEvent
+	var child subagent.Event
 	for _, e := range turns[0].Cells {
 		switch e.Kind {
 		case "team":

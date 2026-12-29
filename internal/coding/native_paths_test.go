@@ -10,7 +10,8 @@ import (
 
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	toolapi "clara/pkg/tool"
+	"clara/pkg/tool/shell"
+	"clara/pkg/tool/subagent"
 
 	session "clara/internal/store/code"
 )
@@ -47,13 +48,9 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	initTestGit(t, other)
 	writeTestFile(t, other, "AGENTS.md", "TARGET RULES")
-	override := strings.Repeat("Follow the target rules.\n", 1500) + "OVERRIDE TARGET RULES"
+	override := strings.Repeat("Follow the target rules.\n", 20) + "OVERRIDE TARGET RULES"
 	writeTestFile(t, other, "AGENTS.override.md", override)
-	writeTestFile(t, other, ".gitignore", "ignored.go\n")
-	writeTestFile(t, other, "ignored.go", "needle")
-	writeTestFile(t, other, ".git/fixture.txt", "metadata needle")
 	c, _ := testHost(t, project, DemoModel{})
 	invoke := func(name string, args any) model.ToolResponse {
 		t.Helper()
@@ -67,7 +64,7 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 		return model.ToolResponse{}
 	}
 	target := filepath.Join(other, "new.go")
-	rules := invoke("fs_instructions", map[string]any{"path": target})
+	rules := invoke("read", map[string]any{"path": filepath.Join(other, "AGENTS.override.md")})
 	if rules.IsError || !strings.Contains(rules.Content, override) || strings.Contains(rules.Content, "/AGENTS.md\n") {
 		t.Fatalf("missing complete override rules or regular rules were applied: error=%t, response size=%d", rules.IsError, len(rules.Content))
 	}
@@ -87,44 +84,9 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 	if err != nil || string(body) != "package changed\n" {
 		t.Fatalf("edit %q %v", body, err)
 	}
-	for _, name := range []string{"list", "stat"} {
-		result := invoke(name, map[string]any{"path": other})
-		if result.IsError {
-			t.Fatal(result.Content)
-		}
-	}
-	result := invoke("glob", map[string]any{"path": other, "pattern": "*.go"})
-	if result.IsError || !strings.Contains(result.Content, "new.go") || !strings.Contains(result.Content, "ignored.go") {
-		t.Fatal(result.Content)
-	}
-	result = invoke("grep", map[string]any{"path": other, "query": "needle", "include_ignored": true})
-	if result.IsError || !strings.Contains(result.Content, "ignored.go") || strings.Contains(result.Content, "fixture.txt") {
-		t.Fatal(result.Content)
-	}
-	result = invoke("grep", map[string]any{"path": filepath.Join(other, ".git"), "query": "metadata needle"})
-	if result.IsError || !strings.Contains(result.Content, "fixture.txt") {
-		t.Fatal(result.Content)
-	}
-	copied, moved := filepath.Join(other, "copied.go"), filepath.Join(other, "moved.go")
-	for _, step := range []struct {
-		name string
-		args any
-	}{
-		{"copy", map[string]any{"from": target, "to": copied}},
-		{"move", map[string]any{"from": copied, "to": moved}},
-		{"remove", map[string]any{"path": moved}},
-	} {
-		result := invoke(step.name, step.args)
-		if result.IsError {
-			t.Fatal(result.Content)
-		}
-	}
-	if _, err := os.Stat(moved); !os.IsNotExist(err) {
-		t.Fatal("temporary moved file was not removed", err)
-	}
-	local := runner{workspace: c.Workspace, local: toolapi.NewLocal()}
+	local := runner{workspace: c.Workspace, local: shell.NewLocal()}
 	for _, workdir := range []string{other, "../other"} {
-		process, err := local.Start(t.Context(), toolapi.Spec{Command: "pwd", Workdir: workdir})
+		process, err := local.Start(t.Context(), shell.Spec{Command: "pwd", Workdir: workdir})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,8 +97,8 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 			t.Fatalf("native workdir %s: %+v %v", workdir, poll, err)
 		}
 	}
-	// Plan exposes the same path semantics while execution authorization stays read-only.
-	setup, err := c.buildTask(t.Context(), toolapi.TaskSpec{Role: "explorer"}, nil)
+	// Explorer sees the same native paths.
+	setup, err := c.buildTask(t.Context(), subagent.Spec{Role: "explorer"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +111,7 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 			t.Fatal("write exposed in explorer")
 		}
 	}
-	result = runSearchTool(t, reader, `{"path":"../other/new.go"}`)
+	result := runSearchTool(t, reader, `{"path":"../other/new.go"}`)
 	if result.IsError || !strings.Contains(result.Content, "package changed") {
 		t.Fatal(result.Content)
 	}
@@ -157,7 +119,6 @@ func TestFileToolsOperateOutsideTheProject(t *testing.T) {
 
 func TestRelativeFilesStartAtCwdAndLegacySessionsMigrate(t *testing.T) {
 	root := t.TempDir()
-	initTestGit(t, root)
 	writeTestFile(t, root, "file.txt", "root")
 	writeTestFile(t, root, "sub/file.txt", "cwd")
 	writeTestFile(t, root, "sub/AGENTS.md", "cwd rules")
@@ -169,7 +130,7 @@ func TestRelativeFilesStartAtCwdAndLegacySessionsMigrate(t *testing.T) {
 	if result.IsError || !strings.HasPrefix(result.Content, "cwd") {
 		t.Fatal(result.Content)
 	}
-	rules := runSearchTool(t, c.Workspace.files().Instructions(), `{"path":"."}`)
+	rules := runSearchTool(t, c.Workspace.files().Read(), `{"path":"AGENTS.md"}`)
 	if rules.IsError || !strings.Contains(rules.Content, "cwd rules") {
 		t.Fatal(rules.Content)
 	}

@@ -127,7 +127,7 @@ func TestCompactionUsesProviderRetryLimit(t *testing.T) {
 				fmt.Fprint(w, `{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Earlier context."}]}]}`)
 			})
 			finish(t, c, prompt.Execute, "first question")
-			run, err := c.Start(t.Context(), prompt.Execute, "second question", false)
+			run, err := c.Start(t.Context(), prompt.Execute, "second question")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -183,7 +183,7 @@ func TestAuthenticationFailureAndInterruptedStream(t *testing.T) {
 					sendTextSSE(w, fmt.Sprintf("Partial reply from attempt %d.", attempt), false)
 				}
 			})
-			run, err := c.Start(t.Context(), prompt.Execute, "failure probe", false)
+			run, err := c.Start(t.Context(), prompt.Execute, "failure probe")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -272,7 +272,7 @@ func TestInterruptedStreamRetriesSameStep(t *testing.T) {
 				}
 			})
 
-			run, err := c.Start(t.Context(), prompt.Execute, "Recover the interrupted stream.", false)
+			run, err := c.Start(t.Context(), prompt.Execute, "Recover the interrupted stream.")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -338,7 +338,7 @@ func TestRateLimitExhaustsTheCoreRetryBudget(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 		fmt.Fprint(w, `{"error":{"message":"fixture rate limit","type":"rate_limit_error"}}`)
 	})
-	run, err := c.Start(t.Context(), prompt.Execute, "retry until the budget is exhausted", false)
+	run, err := c.Start(t.Context(), prompt.Execute, "retry until the budget is exhausted")
 	if err != nil {
 		t.Fatal(err)
 	}

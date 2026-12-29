@@ -10,7 +10,7 @@ import (
 	"clara/internal/setting"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
 )
 
 func checkViewCatalog(t *testing.T, call model.Call, enabled bool) {
@@ -75,15 +75,14 @@ func TestReadRedirectsImagesToView(t *testing.T) {
 
 func TestViewDirectAndScript(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		mode   prompt.Mode
-		review bool
+		name string
+		mode prompt.Mode
 	}{
-		{"execute", prompt.Execute, false}, {"plan", prompt.Plan, false}, {"review", prompt.Execute, true},
+		{"execute", prompt.Execute}, {"plan", prompt.Plan},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
-			initTestGit(t, root)
+
 			writeTestFile(t, root, "shot.png", string(imageFixture(t)))
 			var steps atomic.Int32
 			c, _ := testHost(t, root, fixtureModel{reply: func(call model.Call) (*model.Response, error) {
@@ -101,7 +100,7 @@ func TestViewDirectAndScript(t *testing.T) {
 				}
 				return demoText("ok"), nil
 			}})
-			run, err := c.Start(t.Context(), tc.mode, "Inspect the screenshot.", tc.review)
+			run, err := c.Start(t.Context(), tc.mode, "Inspect the screenshot.")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -173,7 +172,7 @@ func TestViewModelAndChildGrants(t *testing.T) {
 		if err := c.ChangeModel(t.Context(), name, ""); err != nil {
 			t.Fatal(err)
 		}
-		task, err := c.buildTask(t.Context(), tool.TaskSpec{Name: "check", Role: "verifier"}, nil)
+		task, err := c.buildTask(t.Context(), subagent.Spec{Name: "check", Role: "verifier"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

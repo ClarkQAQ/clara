@@ -28,10 +28,20 @@ func (c *Conversation) LatestUserMessage(ctx context.Context) (appwire.MessagePo
 
 func (c *Conversation) messageRead() tool.Tool {
 	return tool.Func(tool.Definition{
-		Name: "message_read", OutputSchema: tool.ResultSchema[appwire.MessagePage](), Description: "Read a saved visible message. Copy sessionId, turnId, sequence and Unicode offset from a message_search hit into anchor. Use offset 0 for the start. Follow continue or earlier for more text, previous or next for adjacent messages in the same branch. Check coverage and unavailable attachments before quoting.",
-		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
-	}, func(ctx context.Context, query appwire.MessageQuery) (tool.Result, error) {
-		page, err := c.ReadMessages(ctx, query)
+		Name: "clara__context__read", OutputSchema: tool.UnionSchema(tool.ResultSchema[appwire.MessagePage](), tool.ResultSchema[session.MessageRange]()),
+		Description: "Read visible messages in this project. Use anchor alone for one message and its neighbours. Copy a list hit's sessionId, turnId, sequence and Unicode offset. Use offset 0 for the start. Without anchor, read the latest messages or set exclusive after_seq and before_seq bounds. Pass next_before_seq as before_seq for older messages. Each text page has up to 8192 characters. Pass continue or earlier as anchor for more. Check coverage and unavailable attachments before quoting.",
+		Effects:     []tool.Effect{tool.EffectRead}, ParallelSafe: true,
+	}, func(ctx context.Context, query session.HistoryQuery) (tool.Result, error) {
+		var page any
+		var err error
+		if query.Anchor != nil {
+			if query.SessionID != "" || query.Before != 0 || query.After != 0 || query.Limit != 0 {
+				return tool.ErrorResult("Use anchor alone for a single message, or omit it for a range."), nil
+			}
+			page, err = c.ReadMessages(ctx, appwire.MessageQuery{Anchor: *query.Anchor})
+		} else {
+			page, err = c.Store.ReadMessageRange(ctx, query)
+		}
 		if err != nil {
 			return tool.ErrorResult(c.Host.Config.Redact(err.Error())), nil
 		}
@@ -41,7 +51,7 @@ func (c *Conversation) messageRead() tool.Tool {
 
 func (c *Conversation) messageSearch() tool.Tool {
 	return tool.Func(tool.Definition{
-		Name: "message_search", OutputSchema: tool.ResultSchema[appwire.SearchPage](), Description: "Search visible conversation text literally, case sensitive. Page by turn with cursor or by occurrence with after. Use message_read to check originals and subsequent corrections. incompleteHistory means older text may be missing.",
+		Name: "clara__context__list", OutputSchema: tool.ResultSchema[appwire.SearchPage](), Description: "List visible messages, or search for literal case-sensitive text. Omit query to list messages. Page by turn with cursor or by occurrence with after. Use clara__context__read to check originals and subsequent corrections. incompleteHistory means older text may be missing.",
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, query appwire.SearchQuery) (tool.Result, error) {
 		page, err := c.Search(ctx, query)
@@ -58,12 +68,13 @@ func (c *Conversation) Fold(ctx context.Context) error {
 	return c.fold(ctx)
 }
 
-func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, review bool) (appwire.ContextSnapshot, error) {
+func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode) (appwire.ContextSnapshot, error) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	role := ""
 	var preview prompt.Window
-	options := preparation{inspect: true, preview: &preview}
+	var base string
+	options := preparation{inspect: true, preview: &preview, previewBase: &base}
 	if turn := c.Store.ActiveTurn(); turn != nil && turn.PlanID != "" {
 		plan, document, err := c.Store.PlanDocument(ctx, turn.PlanID, false)
 		if err != nil {
@@ -71,13 +82,11 @@ func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, rev
 		}
 		options.tracked = &planRun{PlanExecution: session.PlanExecution{Plan: plan}, document: document}
 		mode = prompt.Execute
-	} else if review {
-		mode, role = prompt.Plan, "reviewer"
 	}
 	c.sessionMu.RLock()
 	history, window, inputs := c.Session.PromptSnapshotWithInputs()
 	c.sessionMu.RUnlock()
-	options.runtime = c.turnRuntime(mode, review, options.tracked)
+	options.runtime = c.turnRuntime(mode, options.tracked)
 	items, checklist := c.turnTools(options.tracked, options.runtime)
 	prepare := c.prepare(mode, role, c.model, items, checklist, true, options)
 	_, prepared, err := prepare(ctx, core.PrepareStepFunctionOptions{Messages: history, ContextState: window, Inputs: inputs})
@@ -90,7 +99,7 @@ func (c *Conversation) InspectContext(ctx context.Context, mode prompt.Mode, rev
 		return appwire.ContextSnapshot{}, err
 	}
 	budget := c.compactor(profileOf(c.model))
-	active, injections := preview.Inspect(prompt.Base(prompt.Config{Role: role}))
+	active, injections := preview.Inspect(base)
 	snapshot := appwire.ContextSnapshot{
 		Model: c.model.Model(), Mode: string(mode), RuntimeMode: options.runtime.Mode, ContextWindow: budget.BudgetTokens,
 		CompactionThreshold: budget.BlockingThreshold(), Tokens: appwire.ContextTokens(tokens),

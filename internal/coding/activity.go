@@ -10,7 +10,7 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 )
 
 type activityLog struct {
@@ -26,7 +26,7 @@ func newActivityLog(currentRun func() string, publish func(session.ToolActivity)
 }
 
 func (l *activityLog) start(call model.ToolCallContent) error {
-	if tool.IsQuestion(call.ToolName) {
+	if question.IsTool(call.ToolName) {
 		return nil
 	}
 	l.mu.Lock()
@@ -65,7 +65,7 @@ func (l *activityLog) output(callID string, offset int64, text string) error {
 }
 
 func (l *activityLog) complete(result model.ToolResultContent) error {
-	if tool.IsQuestion(result.ToolName) {
+	if question.IsTool(result.ToolName) {
 		return nil
 	}
 	l.mu.Lock()

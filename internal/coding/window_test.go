@@ -59,13 +59,13 @@ func TestRequestWindowPrefixSurvivesTurnsRuleChangesAndResume(t *testing.T) {
 			var previous, rewindPrefix requestWindow
 			for index, input := range []string{"first task", "plan this", "changed rule", "removed rule"} {
 				if index == 1 {
-					installSkill(t, filepath.Join(c.Workspace.Cwd, ".agents/skills"), "window-test", "Window skill test marker")
+					installSkill(t, filepath.Join(c.Workspace.Cwd, ".clara/skills"), "window-test", "Window skill test marker")
 				}
 				if index == 2 {
 					writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "RULE-FULL-CONTENT-beta")
 				}
 				if index == 3 {
-					if err := c.SetSkillEnabled(t.Context(), filepath.Join(c.Workspace.Cwd, ".agents/skills/window-test"), false); err != nil {
+					if err := c.SetSkillEnabled(t.Context(), filepath.Join(c.Workspace.Cwd, ".clara/skills/window-test"), false); err != nil {
 						t.Fatal(err)
 					}
 					if err := os.Remove(filepath.Join(c.Workspace.Cwd, "AGENTS.md")); err != nil {
@@ -106,7 +106,7 @@ func TestRequestWindowPrefixSurvivesTurnsRuleChangesAndResume(t *testing.T) {
 					if !strings.HasPrefix(text, prompt.Default("base")) || strings.Contains(text, "RULE-FULL-CONTENT") || strings.Contains(text, "<environment_context>") {
 						t.Fatal("developer prefix has the wrong base or contains contextual user data")
 					}
-					for _, section := range []string{"<permissions_instructions>", "<collaboration_mode>", "# File search", "# File edits"} {
+					for _, section := range []string{"<permissions_instructions>", "<collaboration_mode>", "# Command workflow", "# File edits"} {
 						if !strings.Contains(text, section) {
 							t.Fatal("merged policy lost section", section)
 						}
@@ -270,7 +270,7 @@ func TestSuggestionRequestPrefixAndNextTurn(t *testing.T) {
 				})
 				start := func(conv *Conversation, text string) *core.Run {
 					t.Helper()
-					call := conv.Call(prompt.Execute, false)
+					call := conv.Call(prompt.Execute)
 					if key != "" {
 						call.ProviderOptions.PromptCacheKey = &key
 					}

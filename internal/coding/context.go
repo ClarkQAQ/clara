@@ -1,6 +1,7 @@
 package coding
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,34 +16,28 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/shell"
 	"clara/pkg/util/localtime"
 )
 
 func (c *Conversation) hostPolicies(role string, readOnly bool, has map[string]bool) []prompt.Fragment {
-	var agent, permissions, rules, workflow string
+	var agent, permissions, workflow string
 	if role != "" {
 		agent = "Current role: " + role + "."
 	}
-	if has["read"] || has["view"] || has["write"] || has["edit"] || has["shell"] || has["list"] || has["clara__terminal__open"] {
+	if has["read"] || has["view"] || has["write"] || has["edit"] || has["shell"] || has["clara__terminal__open"] {
 		permissions = "Native host paths resolve from cwd. ~/ expands to home."
 		if runtime.GOOS == "windows" {
 			permissions += " / is the root of the current drive or UNC share."
 		}
 	}
 	if readOnly {
-		permissions += " Shell and mutation tools are unavailable."
-	} else if has["shell"] {
+		permissions += " Inspect files and run diagnostics only. Do not change files."
+	}
+	if has["shell"] {
 		permissions += " Shell runs as the current user. Use host SSH for remote access."
-		if timeout := c.Host.Config.Tools.Shell.TimeoutSeconds; timeout != nil {
-			permissions += fmt.Sprintf(" The shell timeout defaults to %d seconds when omitted.", *timeout)
-		}
-	}
-	if has["fs_instructions"] {
-		rules = "Clara supplies global instructions and project rules through cwd. Directory lookups return only project rules."
-	}
-	if has["glob"] || has["grep"] {
-		workflow = "Searches include ignored files and skip .git unless explicitly targeted."
+		seconds := cmp.Or(c.Host.Config.Tools.DefaultTimeoutSeconds, int(core.DefaultToolTimeout/time.Second))
+		permissions += fmt.Sprintf(" The shell timeout defaults to %d seconds. Specify a shorter timeout if needed.", seconds)
 	}
 	if has["clara__terminal__open"] {
 		workflow += " Canceling a turn leaves terminals running."
@@ -51,7 +46,6 @@ func (c *Conversation) hostPolicies(role string, readOnly bool, has map[string]b
 	for _, section := range []struct{ name, text string }{
 		{"permissions_instructions", permissions},
 		{"agent_role", agent},
-		{"context_instructions", rules},
 		{"tool_workflow", workflow},
 	} {
 		text := strings.TrimSpace(section.text)
@@ -75,14 +69,14 @@ func (c *Conversation) inputClock() []prompt.Fragment {
 func (w Workspace) environment(readOnly bool, has map[string]bool) []prompt.Fragment {
 	env := prompt.Environment{Cwd: w.Cwd, WorkspaceRoots: []string{w.Root}}
 	if has == nil || has["shell"] || has["clara__terminal__open"] {
-		env.Shell = tool.LocalShellName()
+		env.Shell = shell.LocalShellName()
 	}
 	switch {
 	case readOnly:
 		env.FileSystemAccess = "read_only"
-	case env.Shell != "" || has["write"] || has["edit"] || has["remove"] || has["move"] || has["copy"] || has["mkdir"]:
+	case env.Shell != "" || has["write"] || has["edit"]:
 		env.FileSystemAccess = "unrestricted"
-	case has["read"] || has["view"] || has["list"]:
+	case has["read"] || has["view"]:
 		env.FileSystemAccess = "read_only"
 	}
 	return env.Fragments()
@@ -109,6 +103,9 @@ func (c *Conversation) compactor(profile setting.Model) prompt.Compactor {
 	connection := config.Connection()
 	compactor := prompt.Compactor{BudgetTokens: profile.WindowTokens(), MaxOutputTokens: profile.MaxOutputTokens,
 		Policy: &policy, MaxRetries: new(retryLimit(connection))}
+	if profile.CloudLimits != nil {
+		compactor.BudgetBytes = profile.CloudLimits.ModelRequestBytes
+	}
 	if !profile.Images() {
 		compactor.Project = withoutImages
 	}
@@ -160,7 +157,7 @@ func activeContextTokens(step core.PrepareStepFunctionOptions, meta session.Meta
 
 func (c *Conversation) fold(ctx context.Context) error {
 	return c.Session.RewritePrompt(ctx, func(history []model.Message, raw json.RawMessage, pinned []core.InputSnapshot) ([]model.Message, json.RawMessage, error) {
-		folded, err := prompt.FoldHistory(history, "Earlier exchanges were folded. Use message_search to retrieve their text when needed.")
+		folded, err := prompt.FoldHistory(history, foldNotice)
 		if err != nil {
 			return nil, nil, err
 		}

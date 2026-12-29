@@ -3,6 +3,7 @@ package coding
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"image"
@@ -16,6 +17,7 @@ import (
 
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	claraimage "clara/pkg/tool/fs/image"
 )
@@ -162,9 +164,13 @@ func LoadAttachment(ctx context.Context, home, cwd, path string, limits setting.
 	}
 	return AttachBytes(ctx, home, filepath.Base(path), data, limits)
 }
+func (c *Conversation) ImageLimits() setting.Images {
+	return c.CurrentConfig().ImagesFor(c.Store.Meta().Model)
+}
+
 func imageOptions(limits setting.Images) claraimage.Options {
 	return claraimage.Options{
-		MaxBytes: limits.MaxSourceBytes, MaxDimension: limits.MaxDimension, MaxOutputPixels: limits.MaxPixels,
+		MaxBytes: limits.MaxSourceBytes, MaxPixels: limits.MaxDecodePixels, MaxEncodedBytes: int64(limits.RequestBytes / 4 * 3), MaxDimension: limits.MaxDimension, MaxOutputPixels: limits.MaxPixels,
 	}
 }
 
@@ -239,7 +245,7 @@ func (b *imageBatch) prepare(ctx context.Context, file model.FilePart, stored bo
 			return model.FilePart{}, err
 		}
 		stored = (format == "jpeg" || format == "png") && max(cfg.Width, cfg.Height) <= b.limits.MaxDimension &&
-			int64(cfg.Width)*int64(cfg.Height) <= b.limits.MaxPixels
+			int64(cfg.Width)*int64(cfg.Height) <= min(b.limits.MaxPixels, b.limits.MaxDecodePixels)
 		file.MediaType = "image/" + format
 	}
 	if !stored {
@@ -283,5 +289,37 @@ func (c *Conversation) prepareAttachments(ctx context.Context, saved []session.A
 		return nil, errors.New("this model does not support image inputs; remove images or switch models")
 	}
 	cfg := c.CurrentConfig()
-	return attachmentFiles(ctx, cfg.Home, saved, cfg.Images)
+	return attachmentFiles(ctx, cfg.Home, saved, cfg.ImagesFor(c.Store.Meta().Model))
+}
+
+// Measure excludes media bytes. User images are binary, while tool results
+// already carry their wire representation.
+func exceedsImageBudget(messages []model.Message, definitions []model.ToolInfo, limits setting.Images) bool {
+	size, count := 0, 0
+	for _, message := range messages {
+		for _, part := range message.Content {
+			if file, ok := model.AsMessagePart[model.FilePart](part); ok && strings.HasPrefix(file.MediaType, "image/") {
+				size += base64.StdEncoding.EncodedLen(len(file.Data))
+				count++
+			}
+			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
+				if media, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](result.Output); ok {
+					for _, file := range media.Parts() {
+						if strings.HasPrefix(file.MediaType, "image/") {
+							size += len(file.Data)
+							count++
+						}
+					}
+				}
+			}
+		}
+	}
+	if count == 0 || limits.RequestBytes <= 0 {
+		return false
+	}
+	if limits.ExceedsAttachmentCount(count) || size > limits.RequestBytes {
+		return true
+	}
+	estimate, err := prompt.Measure("", messages, definitions)
+	return err == nil && estimate.Bytes > limits.RequestBytes-size
 }

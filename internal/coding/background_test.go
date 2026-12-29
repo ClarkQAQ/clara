@@ -14,7 +14,8 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
+	"clara/pkg/tool/terminal"
 )
 
 func sessionFixtureDB(t *testing.T, home string) *sql.DB {
@@ -81,7 +82,7 @@ func TestIdleTerminalCompletionPersistsWithoutRewritingTurn(t *testing.T) {
 	if !bytes.Equal(before, readTranscript()) || c.Session.Active() != nil {
 		t.Fatal("terminal output changed the conversation")
 	}
-	m := tool.NewTerminalManager(tool.LocalTerminals(c.Workspace.Cwd), nil)
+	m := terminal.NewManager(terminal.Local(c.Workspace.Cwd), nil)
 	defer m.Close()
 	if err := m.Restore(c.Store.TerminalState()); err != nil {
 		t.Fatal(err)
@@ -142,7 +143,7 @@ func TestCancelOnlyInterruptsTheWait(t *testing.T) {
 
 func TestTaskTerminalsBelongToTheParentClaraSession(t *testing.T) {
 	c, _ := testWindowHost(t)
-	setup, err := c.buildTask(t.Context(), tool.TaskSpec{Name: "builder", Role: "general"}, nil)
+	setup, err := c.buildTask(t.Context(), subagent.Spec{Name: "builder", Role: "general"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

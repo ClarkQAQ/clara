@@ -81,7 +81,7 @@ func TestToolDetailsSurvivePagingAndHistory(t *testing.T) {
 			failed = full.Error == failure && a.ParentToolCallID != "" && a.ErrorRef != ""
 			continue
 		}
-		if full.Output != text || full.OutputBytes != int64(len(text)) || a.OutputRef == "" || !strings.Contains(a.Output, "read_output") {
+		if full.Output != text || full.OutputBytes != int64(len(text)) || a.OutputRef == "" || !strings.Contains(a.Output, "read") {
 			t.Fatalf("lost paged %s output, expanded bytes %d, preview bytes %d", a.CallID, len(full.Output), len(a.Output))
 		}
 		if a.ParentToolCallID == "" {

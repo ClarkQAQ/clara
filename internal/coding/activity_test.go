@@ -11,13 +11,13 @@ import (
 
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
-	toolapi "clara/pkg/tool"
+	terminaltool "clara/pkg/tool/terminal"
 
 	session "clara/internal/store/code"
 )
 
 func TestMain(m *testing.M) {
-	if toolapi.RunTerminalHost() {
+	if terminaltool.RunHost() {
 		return
 	}
 	os.Exit(m.Run())

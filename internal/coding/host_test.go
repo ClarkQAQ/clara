@@ -12,48 +12,76 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"clara/internal/setting"
+	session "clara/internal/store/code"
+	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
 	toolapi "clara/pkg/tool"
+	filestool "clara/pkg/tool/files"
+	"clara/pkg/tool/shell"
+	"clara/pkg/tool/subagent"
 	"clara/pkg/util/errs"
-
-	"clara/internal/setting"
-	session "clara/internal/store/code"
 )
+
+func TestACPConfigurationResources(t *testing.T) {
+	cfg := setting.Config{Theme: "dark", Resources: map[string]map[string]string{"prompts": {"build": "/project/.clara/prompts/build.md"}}}
+	got := optionsView(cfg, appwire.Selection{}, false)
+	if got.Theme != "dark" || got.Resources["prompts"]["build"] != "/project/.clara/prompts/build.md" {
+		t.Fatal(got)
+	}
+}
 
 func TestACPDiscoveryToolScope(t *testing.T) {
 	c, host := testHost(t, t.TempDir(), DemoModel{})
 	hasDiscovery := func(items []modelapi.AgentTool) bool {
 		return slices.ContainsFunc(items, func(item modelapi.AgentTool) bool {
-			return item.Info().Name == "list_acp_sessions"
+			return item.Info().Name == "clara__subagent__list" && strings.Contains(item.Info().Description, "external ACP")
 		})
 	}
 	if hasDiscovery(c.items) {
 		t.Fatal("ACP discovery requires an external role")
 	}
-	host.Config.ACP = map[string]setting.ACP{"helper": {Command: "unused-fixture"}}
+	host.Config.ACP = map[string]setting.ACP{"helper": {Command: "unused-fixture", ConnectTimeoutSec: 1800}}
+	host.Config.Timeouts.SessionWriteSeconds = 25
 	store := session.New(host.Config.Home, session.Meta{Project: c.Workspace.Root, Cwd: c.Workspace.Cwd})
 	withACP, err := host.Open(t.Context(), c.Workspace, store, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer withACP.Close()
+	if agent := withACP.external.Agents["helper"]; agent.ConnectTimeout != 30*time.Minute || agent.CloseTimeout != 25*time.Second {
+		t.Fatalf("ACP deadlines: %+v", agent)
+	}
 	for _, mode := range []prompt.Mode{prompt.Execute, prompt.Plan} {
-		call := withACP.Call(mode, false)
+		call := withACP.Call(mode)
 		_, prepared, err := call.PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
 		if err != nil || !hasDiscovery(prepared.Tools) {
 			t.Fatalf("ACP discovery unavailable in %s: %v", mode, err)
 		}
-		for _, marker := range []string{"helper", "tools.list_acp_sessions", "tools.spawn_agent", "resume_session_id", "tools.clara__subagent__spawn"} {
+		for _, item := range prepared.Tools {
+			name := item.Info().Name
+			if name == "clara__subagent__list" || name == "clara__subagent__spawn" {
+				configured := item.(configuredTool)
+				if timeout := configured.CallTimeout(modelapi.ToolCall{Input: `{"role":"helper"}`}); timeout != 30*time.Minute {
+					t.Fatalf("%s shortens external initialization to %v", name, timeout)
+				}
+				if timeout := configured.CallTimeout(modelapi.ToolCall{Input: `{"role":"general"}`}); timeout != 0 {
+					t.Fatalf("external timeout applied to local %s: %v", name, timeout)
+				}
+			}
+		}
+		for _, marker := range []string{"helper", "tools.clara__subagent__list", "resume_session_id", "tools.clara__subagent__spawn"} {
 			if !strings.Contains(contextText(prepared.Messages), marker) {
 				t.Errorf("missing %s in %s ACP policy", marker, mode)
 			}
 		}
 	}
-	_, err = withACP.backend.Spawn(t.Context(), toolapi.TaskSpec{
+	_, err = withACP.backend.Spawn(t.Context(), subagent.Spec{
 		Role: "general", Name: "local", Message: "continue", ResumeSessionID: "remote-id",
 	})
 	if !errs.IsCode(err, errs.CodeInvalidArgument) {
@@ -87,7 +115,7 @@ func finish(t *testing.T, c *Conversation, mode prompt.Mode, input string) *core
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	run, err := c.Start(ctx, mode, input, false)
+	run, err := c.Start(ctx, mode, input)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +159,7 @@ func (m fixtureModel) Stream(_ context.Context, call modelapi.Call) (modelapi.St
 func toolReply(name string, args any, step int) *modelapi.Response {
 	body, _ := json.Marshal(args)
 	switch name {
-	case "read", "view", "shell", "edit", "write", "codemode", "handoff", "reply":
+	case "read", "view", "shell", "edit", "write", "codemode", "handoff":
 	default:
 		body, _ = json.Marshal(map[string]string{"code": fmt.Sprintf("return await tools[%q](%s)", name, body)})
 		name = "codemode"
@@ -198,13 +226,13 @@ func TestCodingLoopUsesRealEditAndShell(t *testing.T) {
 
 func TestPlanToolsAndProjectInstructions(t *testing.T) {
 	root := t.TempDir()
-	initTestGit(t, root)
+
 	padding := strings.Repeat("Follow the fixture rule.\n", 1600)
 	writeTestFile(t, root, "AGENTS.md", padding+"project instructions")
 	writeTestFile(t, root, "sub/AGENTS.md", "overridden")
 	writeTestFile(t, root, "sub/AGENTS.override.md", padding+"nearby instructions")
-	writeTestFile(t, root, ".agents/skills/example/SKILL.md", "---\nname: example\ndescription: project skill\n---\nroot secret")
-	writeTestFile(t, root, "sub/.agents/skills/example/SKILL.md", "---\nname: example\ndescription: nearer skill\n---\nonly load on request")
+	writeTestFile(t, root, ".clara/skills/example/SKILL.md", "---\nname: example\ndescription: project skill\n---\nroot secret")
+	writeTestFile(t, root, "sub/.clara/skills/example/SKILL.md", "---\nname: example\ndescription: nearer skill\n---\nonly load on request")
 	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
 		dynamic := contextText(call.Prompt)
 		if !strings.Contains(dynamic, padding+"global instructions") {
@@ -239,17 +267,16 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 				return demoText("Plan ready."), nil
 			}
 		}
-		return toolReply("read_skill", map[string]any{"name": "example"}, 1), nil
+		return toolReply("read", map[string]any{"path": ".clara/skills/example/SKILL.md"}, 1), nil
 	}}
 	c, host := testHost(t, filepath.Join(root, "sub"), model)
 	writeTestFile(t, host.Config.Home, "AGENTS.md", padding+"global instructions")
 	writeTestFile(t, host.Config.Home, "skills/example/SKILL.md", "---\nname: example\ndescription: global skill\n---\nglobal secret")
-	plan := c.Call(prompt.Plan, false)
-	review := c.Call(prompt.Plan, true)
+	plan := c.Call(prompt.Plan)
 	for _, item := range c.items {
 		info := item.Info()
 		switch info.Name {
-		case "write", "edit", "update_plan", "update_goal":
+		case "write", "edit", "clara__plan__update", "update_goal":
 			if err := plan.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); !errs.IsCode(err, errs.CodeForbidden) {
 				t.Errorf("Plan Mode authorization for %s: %v", info.Name, err)
 			}
@@ -257,9 +284,7 @@ func TestPlanToolsAndProjectInstructions(t *testing.T) {
 			if err := plan.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); err != nil {
 				t.Errorf("Plan Mode authorization for %s: %v", info.Name, err)
 			}
-			if err := review.AuthorizeTool(t.Context(), info, modelapi.ToolCall{}); !errs.IsCode(err, errs.CodeForbidden) {
-				t.Errorf("Review authorization for %s: %v", info.Name, err)
-			}
+
 		}
 	}
 	otherExec := modelapi.ToolInfo{Name: "other_exec", Effect: toolapi.EffectExecute}
@@ -434,7 +459,7 @@ func TestAutomaticCompactionKeepsVisibleTurns(t *testing.T) {
 		return response, nil
 	}}
 	c, _ := testHost(t, t.TempDir(), model)
-	prepare := c.Call(prompt.Execute, false).PrepareStep
+	prepare := c.Call(prompt.Execute).PrepareStep
 	_, prepared, err := prepare(t.Context(), core.PrepareStepFunctionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -530,7 +555,7 @@ func TestLocalToolOutputCrossesThresholdBeforeFollowUp(t *testing.T) {
 		steps++
 		switch steps {
 		case 1:
-			response := toolReply("get_plan", struct{}{}, steps)
+			response := toolReply("clara__plan__get", struct{}{}, steps)
 			response.Usage = modelapi.Usage{TotalTokens: threshold - 1}
 			return response, nil
 		case 2:
@@ -574,23 +599,23 @@ func TestLocalToolOutputCrossesThresholdBeforeFollowUp(t *testing.T) {
 
 func TestWorkspacePathsAndSkillResources(t *testing.T) {
 	root := t.TempDir()
-	initTestGit(t, root)
+
 	writeTestFile(t, root, "target.txt", "root content")
 	writeTestFile(t, root, "sub/child/keep.txt", "child content")
-	writeTestFile(t, root, ".agents/skills/demo/SKILL.md", "---\nname: demo\ndescription: resource test\n---\nRead refs/guide.txt")
-	writeTestFile(t, root, ".agents/skills/demo/refs/guide.txt", "resource content")
+	writeTestFile(t, root, "sub/.clara/skills/demo/SKILL.md", "---\nname: demo\ndescription: resource test\n---\nRead refs/guide.txt")
+	writeTestFile(t, root, "sub/.clara/skills/demo/refs/guide.txt", "resource content")
 	space, err := ResolveWorkspace(filepath.Join(root, "sub"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	files := toolapi.NewFiles(space.toolFS())
-	body, _ := json.Marshal(map[string]string{"path": filepath.Join(space.Root, "target.txt")})
+	files := filestool.New(space.toolFS())
+	body, _ := json.Marshal(map[string]string{"path": filepath.Join(root, "target.txt")})
 	reply, err := files.Read().Run(t.Context(), modelapi.ToolCall{Input: string(body)})
 	if err != nil || reply.IsError || reply.Content != "root content" {
 		t.Fatalf("absolute file path %+v %v", reply, err)
 	}
-	localRunner := runner{workspace: space, local: toolapi.NewLocal()}
-	process, err := localRunner.Start(t.Context(), toolapi.Spec{Command: "pwd", Workdir: "child"})
+	localRunner := runner{workspace: space, local: shell.NewLocal()}
+	process, err := localRunner.Start(t.Context(), shell.Spec{Command: "pwd", Workdir: "child"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,35 +624,18 @@ func TestWorkspacePathsAndSkillResources(t *testing.T) {
 	if err != nil || !strings.Contains(poll.Output, filepath.Join(space.Cwd, "child")) {
 		t.Fatalf("relative shell workdir %+v %v", poll, err)
 	}
-	if process, err := localRunner.Start(t.Context(), toolapi.Spec{Command: "pwd", Workdir: "../../outside"}); err == nil {
+	if process, err := localRunner.Start(t.Context(), shell.Spec{Command: "pwd", Workdir: "../../outside"}); err == nil {
 		process.Close()
 		t.Fatal("workdir escaped the project")
 	}
-	catalog, items, err := space.skills(t.Context(), t.TempDir())
+	catalog, err := space.skills(t.Context(), t.TempDir())
 	if err != nil || len(catalog) != 1 || catalog[0].Source == "" {
 		t.Fatalf("skills %+v %v", catalog, err)
 	}
-	var resource modelapi.AgentTool
-	for _, item := range items {
-		if item.Info().Name == "read_skill_resource" {
-			resource = item
-		}
-	}
-	if resource == nil {
-		t.Fatal("resource reader missing")
-	}
-	for path, expected := range map[string]string{"refs/guide.txt": "resource content", "../SKILL.md": ""} {
-		body, _ := json.Marshal(map[string]string{"name": "demo", "path": path})
-		result, err := resource.Run(t.Context(), modelapi.ToolCall{Input: string(body)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if expected == "" && !result.IsError {
-			t.Fatal("skill resource escaped its directory")
-		}
-		if expected != "" && (result.IsError || result.Content != expected) {
-			t.Fatalf("resource %+v", result)
-		}
+	body, _ = json.Marshal(map[string]string{"path": filepath.Join(catalog[0].Source, "refs", "guide.txt")})
+	reply, err = files.Read().Run(t.Context(), modelapi.ToolCall{Input: string(body)})
+	if err != nil || reply.IsError || reply.Content != "resource content" {
+		t.Fatalf("skill file %+v %v", reply, err)
 	}
 }
 
@@ -681,12 +689,12 @@ func TestActiveTurnCompactionContinuesWithoutReplayingTools(t *testing.T) {
 		if steps == 5 {
 			return demoText("Verified."), nil
 		}
-		response := toolReply("get_plan", struct{}{}, steps)
+		response := toolReply("clara__plan__get", struct{}{}, steps)
 		response.Content = append(modelapi.ResponseContent{modelapi.TextContent{Text: strings.Repeat("x", 4000)}}, response.Content...)
 		return response, nil
 	}}
 	c, _ := testHost(t, t.TempDir(), model)
-	_, prepared, err := c.Call(prompt.Execute, false).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
+	_, prepared, err := c.Call(prompt.Execute).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -708,5 +716,58 @@ func TestActiveTurnCompactionContinuesWithoutReplayingTools(t *testing.T) {
 	turns, err := c.Store.Turns()
 	if err != nil || len(turns) != 1 || turns[0].Prompt != task {
 		t.Fatalf("compaction changed the visible turn: %v", err)
+	}
+}
+
+type delayedFinalCheckpoint struct{ *core.MemoryStore }
+
+func (s delayedFinalCheckpoint) Save(ctx context.Context, state core.State) error {
+	if state.ActiveRun == "" && state.Revision > 1 {
+		time.Sleep(15 * time.Second)
+	}
+	return s.MemoryStore.Save(ctx, state)
+}
+
+func TestConversationCloseWaitsForConfiguredCheckpoint(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := &Conversation{Store: session.New("", session.Meta{}), cancel: func() {}}
+		c.Host.Config.Timeouts.SessionWriteSeconds = 20
+		ctx := core.WithToolLimits(t.Context(), c.Host.toolLimits(c.Store))
+		store := delayedFinalCheckpoint{core.NewMemoryStore()}
+		conversation, err := core.NewSession(ctx, core.NewAgent(DemoModel{}), store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Session = conversation
+		if _, err := conversation.Start(ctx, core.AgentStreamCall{Prompt: "CANCEL_SLOW_TURN"}); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		start := time.Now()
+		if err := c.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if elapsed := time.Since(start); elapsed != 15*time.Second {
+			t.Fatalf("close returned after %v", elapsed)
+		}
+		state, err := store.Load(ctx, conversation.ID())
+		if err != nil || state.ActiveRun != "" {
+			t.Fatalf("final checkpoint unavailable: active %s, %v", state.ActiveRun, err)
+		}
+	})
+}
+
+func TestACPExplicitServerDeadlineWins(t *testing.T) {
+	c := &Conversation{}
+	c.Host.Config.ACP = map[string]setting.ACP{"helper": {ConnectTimeoutSec: 3600}}
+	for _, name := range []string{"clara__subagent__list", "clara__subagent__spawn"} {
+		c.Host.Config.Tools.Timeouts = map[string]int{name: 120}
+		item := modelapi.NewAgentTool(name, "fixture", func(context.Context, struct{}, modelapi.ToolCall) (modelapi.ToolResponse, error) {
+			return modelapi.ToolResponse{}, nil
+		})
+		tools := c.configureTools([]modelapi.AgentTool{item}, setting.Model{})
+		if got := tools[0].(configuredTool).CallTimeout(modelapi.ToolCall{Input: `{"role":"helper"}`}); got != time.Hour {
+			t.Fatalf("server deadline lost for %s: %v", name, got)
+		}
 	}
 }

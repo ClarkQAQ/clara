@@ -11,6 +11,7 @@ import (
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	plantool "clara/pkg/tool/plan"
 	"clara/pkg/util/errs"
 )
 
@@ -64,7 +65,7 @@ func (c *Conversation) ApprovePlan(ctx context.Context, source, id string) (*cor
 	store := c.Store
 	if source != "" && source != c.Session.ID() {
 		var err error
-		store, err = session.Open(c.Host.Config.Home, source, c.Workspace.Root)
+		store, err = session.OpenContext(c.Host.Config.Timeouts.Context(ctx), c.Host.Config.Home, source, c.Workspace.Root)
 		if err != nil {
 			return nil, err
 		}
@@ -96,9 +97,6 @@ func (c *Conversation) startPlan(ctx context.Context, store *session.Store, id s
 	if approval {
 		execution.ModeAfterApproval = new(!setting.Enabled(c.Host.Config.DisablePlanModeOnApproval))
 	}
-	if err := c.compactRunHistory(ctx, prompt.Execute); err != nil {
-		return nil, err
-	}
 	call := c.planCall(execution)
 	return c.startRun(session.WithPlanExecution(ctx, execution.PlanExecution), call, true)
 }
@@ -119,7 +117,7 @@ func planExecution(ctx context.Context, store *session.Store, id string, approva
 }
 
 func (c *Conversation) planCall(execution *planRun) core.AgentStreamCall {
-	call := c.call(prompt.Execute, false, execution)
+	call := c.call(prompt.Execute, execution)
 	if !execution.Approval {
 		call.Messages = []model.Message{continuePlan("Continue the approved plan.")}
 	} else if execution.ModeAfterApproval != nil {
@@ -137,7 +135,7 @@ func continuePlan(text string) model.Message {
 }
 
 func (c *Conversation) trackedPlanTools(id string) (model.AgentTool, model.AgentTool) {
-	read := tool.Func(tool.Definition{Name: "get_plan", OutputSchema: tool.ResultSchema[trackedPlanContext](), Description: tool.GetPlanDescription,
+	read := tool.Func(tool.Definition{Name: "clara__plan__get", OutputSchema: tool.ResultSchema[trackedPlanContext](), Description: plantool.GetDescription,
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}, func(context.Context, struct{}) (tool.Result, error) {
 		plan, checklist, ok := c.Store.TrackedPlan(id)
 		if !ok {
@@ -145,7 +143,7 @@ func (c *Conversation) trackedPlanTools(id string) (model.AgentTool, model.Agent
 		}
 		return tool.TextResult(jsonText(planContext(plan, checklist))), nil
 	})
-	update := tool.UpdateTrackedPlan(func(ctx context.Context, update tool.PlanUpdate) error {
+	update := plantool.UpdateTracked(func(ctx context.Context, update plantool.Update) error {
 		return c.Store.UpdateTrackedPlan(ctx, id, update)
 	})
 	return read, update
@@ -155,9 +153,9 @@ type trackedPlanContext struct {
 	Status    string         `json:"status"`
 	Objective string         `json:"objective,omitempty"`
 	Summary   string         `json:"summary,omitempty"`
-	Checklist tool.PlanState `json:"checklist"`
+	Checklist plantool.State `json:"checklist"`
 }
 
-func planContext(plan session.Plan, checklist tool.PlanState) trackedPlanContext {
+func planContext(plan session.Plan, checklist plantool.State) trackedPlanContext {
 	return trackedPlanContext{plan.Status, strings.TrimSpace(plan.Objective), plan.Summary, checklist}
 }

@@ -11,13 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/setting"
+	session "clara/internal/store/code"
 	"clara/pkg/appwire"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"clara/internal/setting"
-	session "clara/internal/store/code"
 )
 
 func TestMCPToolsFromHTTP(t *testing.T) {
@@ -73,9 +72,6 @@ func TestMCPToolsFromHTTP(t *testing.T) {
 	initial.Host.Config.Tools = host.Config.Tools
 	for _, item := range initial.configureTools(remote, setting.Model{}) {
 		want := 7 * time.Second
-		if item.Info().Name == "mcp__fixture_server__echo" {
-			want = 11 * time.Second
-		}
 		if item.Info().Timeout != want {
 			t.Fatalf("MCP deadline without a server override for %s: %v, want %v", item.Info().Name, item.Info().Timeout, want)
 		}
@@ -88,58 +84,6 @@ func TestMCPToolsFromHTTP(t *testing.T) {
 		if result := finish(t, conversation, mode, "Call MCP.").Response.Content.Text(); result != "MCP worked." {
 			t.Fatalf("MCP response in %s: %q", mode, result)
 		}
-	}
-}
-
-func TestReviewChangesAreReadOnlyAndCoverWorktree(t *testing.T) {
-	root := t.TempDir()
-	repo := initTestGit(t, root)
-	writeTestFile(t, root, "tracked.txt", "staged change\n")
-	stageTestFiles(t, repo, "tracked.txt")
-	writeTestFile(t, root, "tracked.txt", "unstaged change\n")
-	writeTestFile(t, root, "untracked.txt", "new file\n")
-	kinds := []string{"staged", "unstaged", "untracked"}
-	expect := []string{"+staged change", "+unstaged change", "untracked.txt"}
-	model := fixtureModel{reply: func(call modelapi.Call) (*modelapi.Response, error) {
-		policy := contextText(call.Prompt)
-		if !strings.Contains(policy, "Current mode: review") || strings.Contains(policy, "<proposed_plan>") {
-			return nil, fmt.Errorf("review inherited planning instructions")
-		}
-		if !strings.Contains(policy, "tools.review_changes") || strings.Contains(policy, "# Command workflow") || strings.Contains(policy, "tools.clara__subagent__spawn") {
-			return nil, fmt.Errorf("review policy disagrees with read-only script tools")
-		}
-		for _, tool := range call.Tools {
-			switch tool.GetName() {
-			case "shell", "edit", "write":
-				return nil, fmt.Errorf("review exposed %s", tool.GetName())
-			}
-		}
-		var results []modelapi.Message
-		for _, message := range call.Prompt {
-			if message.Role == modelapi.MessageRoleTool {
-				results = append(results, message)
-			}
-		}
-		i := len(results)
-		if i > 0 {
-			body, _ := json.Marshal(results[i-1])
-			if !strings.Contains(string(body), expect[i-1]) {
-				return nil, fmt.Errorf("%s result %s", kinds[i-1], body)
-			}
-		}
-		if i == len(kinds) {
-			return demoText("Review completed."), nil
-		}
-		return toolReply("review_changes", map[string]string{"kind": kinds[i]}, i), nil
-	}}
-	c, _ := testHost(t, root, model)
-	run, err := c.Start(t.Context(), prompt.Execute, "/review", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := run.Wait(t.Context())
-	if err != nil || result.Response.Content.Text() != "Review completed." {
-		t.Fatalf("review %v, %v", result, err)
 	}
 }
 
@@ -177,14 +121,14 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 				return demoText("Question answered."), nil
 			}
 		}
-		return toolReply("request_user_input_async", map[string]any{"questions": []map[string]any{
+		return toolReply("clara__question__ask_async", map[string]any{"questions": []map[string]any{
 			{"id": "first", "text": "Pick an option", "options": []string{"option 1", "option 2"}},
 		}}, 1), nil
 	}}
 	c, _ := testHost(t, t.TempDir(), model)
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	run, err := c.Start(ctx, prompt.Execute, "Ask me something.", false)
+	run, err := c.Start(ctx, prompt.Execute, "Ask me something.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +194,7 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 
 func TestQueuedInputDisplayRecordedOnce(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
-	run, err := c.Start(t.Context(), prompt.Execute, "initial", false)
+	run, err := c.Start(t.Context(), prompt.Execute, "initial")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +233,7 @@ func TestACPInputQueueWithdrawalAndFinalBatch(t *testing.T) {
 		}
 		return demoText("Finished."), nil
 	}})
-	run, err := c.Start(ctx, prompt.Execute, "first prompt", false)
+	run, err := c.Start(ctx, prompt.Execute, "first prompt")
 	if err != nil {
 		t.Fatal(err)
 	}

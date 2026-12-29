@@ -49,17 +49,11 @@ func TestConfiguredWebTools(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			home, cwd := t.TempDir(), t.TempDir()
 			t.Setenv("CLARA_CODE_HOME", home)
-			config := `model = "demo"
-[model_providers.fixture]
-base_url = "https://example.com"
-`
+			writeTestFile(t, home, "settings.json", `{"model":"demo"}`)
+			writeTestFile(t, home, "models.json", `{"providers":{"fixture":{"base_url":"https://example.com"}}}`)
 			if tc.search {
-				config += fmt.Sprintf("\n[tools.web_search]\nprovider = \"openserp\"\nbase_url = %q\n", server.URL)
+				writeTestFile(t, home, "tools.json", fmt.Sprintf(`{"web_search":{"provider":"openserp","base_url":%q,"fetch_enabled":%t}}`, server.URL, tc.fetch))
 			}
-			if tc.fetch {
-				config += "fetch_enabled = true\n"
-			}
-			writeTestFile(t, home, "config.toml", config)
 			cfg, err := setting.LoadWith(t.Context(), setting.LoadOptions{Cwd: cwd, Root: cwd})
 			if err != nil {
 				t.Fatal(err)
@@ -84,7 +78,7 @@ base_url = "https://example.com"
 			})
 
 			for _, mode := range []prompt.Mode{prompt.Execute, prompt.Plan} {
-				prepare := conv.Call(mode, false).PrepareStep
+				prepare := conv.Call(mode).PrepareStep
 				_, step, err := prepare(t.Context(), core.PrepareStepFunctionOptions{
 					Messages: []model.Message{model.NewUserMessage("check web tools")},
 				})
@@ -94,9 +88,9 @@ base_url = "https://example.com"
 				var search, fetch model.AgentTool
 				for _, item := range step.Tools {
 					switch item.Info().Name {
-					case "web_search":
+					case "clara__web__search":
 						search = item
-					case "web_fetch":
+					case "clara__web__fetch":
 						fetch = item
 					}
 				}
@@ -104,13 +98,13 @@ base_url = "https://example.com"
 					t.Fatalf("%s: search = %t, fetch = %t; want %t, %t", mode, search != nil, fetch != nil, tc.search, tc.fetch)
 				}
 				if search != nil {
-					result, err := search.Run(t.Context(), model.ToolCall{Name: "web_search", Input: `{"query":"docs"}`})
+					result, err := search.Run(t.Context(), model.ToolCall{Name: "clara__web__search", Input: `{"query":"docs"}`})
 					if err != nil || result.IsError || !strings.Contains(result.Content, sourceURL) {
 						t.Fatalf("%s: search result = %+v, error = %v", mode, result, err)
 					}
 				}
 				if fetch != nil {
-					result, err := fetch.Run(t.Context(), model.ToolCall{Name: "web_fetch", Input: `{"url":"` + sourceURL + `"}`})
+					result, err := fetch.Run(t.Context(), model.ToolCall{Name: "clara__web__fetch", Input: `{"url":"` + sourceURL + `"}`})
 					if err != nil || result.IsError || !strings.Contains(result.Content, "# Docs") {
 						t.Fatalf("%s: fetch result = %+v, error = %v", mode, result, err)
 					}

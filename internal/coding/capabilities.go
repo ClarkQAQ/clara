@@ -1,6 +1,7 @@
 package coding
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -80,9 +81,10 @@ func (c *Conversation) SupportsImages() bool {
 
 type configuredTool struct {
 	model.AgentTool
-	timeout      time.Duration
-	parallel     bool
-	shellTimeout *int
+	timeout  time.Duration
+	parallel bool
+
+	acp map[string]setting.ACP
 }
 
 func (t configuredTool) Info() model.ToolInfo {
@@ -95,22 +97,24 @@ func (t configuredTool) Info() model.ToolInfo {
 	}
 	return info
 }
-func (t configuredTool) Run(ctx context.Context, call model.ToolCall) (model.ToolResponse, error) {
-	if t.timeout > 0 && !t.Info().TaskWait {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, t.timeout)
-		defer cancel()
-	}
-	if t.shellTimeout != nil && t.Info().Name == "shell" {
-		var args map[string]json.RawMessage
-		if json.Unmarshal([]byte(call.Input), &args) == nil && args != nil && args["timeout"] == nil {
-			args["timeout"], _ = json.Marshal(*t.shellTimeout)
-			data, err := json.Marshal(args)
-			if err != nil {
-				return model.ToolResponse{}, err
+func (t configuredTool) CallTimeout(call model.ToolCall) time.Duration {
+	if len(t.acp) > 0 {
+		var args struct{ Role string }
+		if json.Unmarshal([]byte(call.Input), &args) == nil {
+			connect := time.Duration(t.acp[args.Role].ConnectTimeoutSec) * time.Second
+			if connect > 0 {
+				return max(t.timeout, connect)
 			}
-			call.Input = string(data)
 		}
+	}
+	return t.timeout
+}
+
+func (t configuredTool) Run(ctx context.Context, call model.ToolCall) (model.ToolResponse, error) {
+	if t.timeout > 0 && !t.Info().TaskWait && !t.Info().ManagesTimeout {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, t.CallTimeout(call))
+		defer cancel()
 	}
 	return t.AgentTool.Run(ctx, call)
 }
@@ -123,17 +127,25 @@ func (c *Conversation) configureTools(items []model.AgentTool, profile setting.M
 		if info.Name == "view" && !profile.Images() {
 			continue
 		}
-		n := settings.DefaultTimeoutSeconds
-		if value, ok := settings.Timeouts[info.Name]; ok {
-			n = value
+		timeout := info.Timeout
+		if timeout == 0 {
+			timeout = time.Duration(settings.DefaultTimeoutSeconds) * time.Second
 		}
 		if remote, ok := item.(interface{ MCPServer() string }); ok {
 			if server := c.Host.Config.MCP[remote.MCPServer()]; server.ToolTimeoutSec > 0 {
-				n = server.ToolTimeoutSec
+				timeout = time.Duration(server.ToolTimeoutSec) * time.Second
 			}
 		}
-		out = append(out, configuredTool{AgentTool: item, timeout: time.Duration(n) * time.Second,
-			parallel: parallel, shellTimeout: settings.Shell.TimeoutSeconds})
+		configured := configuredTool{AgentTool: item, timeout: timeout, parallel: parallel}
+		switch info.Name {
+		case "clara__subagent__list", "clara__subagent__spawn":
+			configured.acp = c.Host.Config.ACP
+		case "clara__subagent__close":
+			if write := c.Host.Config.Timeouts.SessionWrite(); write > cmp.Or(timeout, core.DefaultToolTimeout) {
+				configured.timeout = write
+			}
+		}
+		out = append(out, configured)
 	}
 	return out
 }

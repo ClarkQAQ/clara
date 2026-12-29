@@ -12,7 +12,7 @@ import (
 	"clara/pkg/core/prompt"
 )
 
-func TestSearchContractAndCorrectionThroughProtocols(t *testing.T) {
+func TestReadContractAndCorrectionThroughProtocols(t *testing.T) {
 	for _, protocol := range []string{"completions", "responses"} {
 		t.Run(protocol, func(t *testing.T) {
 			var requests atomic.Int32
@@ -50,29 +50,29 @@ func TestSearchContractAndCorrectionThroughProtocols(t *testing.T) {
 					if strings.Contains(string(raw), "output_schema") || strings.Contains(string(raw), "outputSchema") {
 						t.Error("script result schema leaked into provider request")
 					}
-					if name == "grep" {
-						t.Error("grep leaked into the direct provider catalog")
+					if name == "grep" || name == "glob" {
+						t.Error("search leaked into the direct provider catalog")
 					}
 					if name == "codemode" && strings.Contains(string(parameters), "code") {
 						found = true
 					}
 				}
-				if !found || !strings.Contains(string(body), "File search") || !strings.Contains(string(body), "global instructions") {
+				if !found || !strings.Contains(string(body), "Command workflow") || !strings.Contains(string(body), "AGENTS.md") {
 					t.Errorf("wire contract or prompt missing: found Code Mode=%v", found)
 				}
 				if step == 2 {
 					discovery := strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(string(body))
-					for _, field := range []string{"query", "include", "include_ignored", "newline-separated text", "Promise<string>", "byte_offset", "omit offset"} {
+					for _, field := range []string{"cwd", "exitCode", "Promise<string>", "byte_offset", "fullOutputPath"} {
 						if !strings.Contains(discovery, field) {
 							t.Errorf("discovered tool schemas lack %s", field)
 						}
 					}
 				}
-				if step == 2 && (!strings.Contains(string(body), "grep: invalid arguments") || !strings.Contains(string(body), "Allowed fields:")) {
+				if step == 2 && (!strings.Contains(string(body), "read: invalid arguments") || !strings.Contains(string(body), "Allowed fields:")) {
 					t.Errorf("failed call did not return actionable error")
 				}
-				if step == 3 && !strings.Contains(string(body), "/internal/layout.go:1:") {
-					t.Errorf("corrected search did not return real file location")
+				if step == 3 && !strings.Contains(string(body), "type cursorPosition struct") {
+					t.Errorf("corrected read did not return file contents")
 				}
 				if step > 3 {
 					t.Errorf("unexpected repeated request %d", step)
@@ -85,9 +85,9 @@ func TestSearchContractAndCorrectionThroughProtocols(t *testing.T) {
 					}
 					return
 				}
-				code := `text(await api("glob", "read")); text(await describeTool("grep")); return await tools.grep({pattern:"cursorPosition"})`
+				code := `text(await api("shell", "read")); text(await describeTool("read")); return await tools.read({pattern:"cursorPosition"})`
 				if step == 2 {
-					code = `return await tools.grep({path:"internal",query:"cursorPosition",include:["*.go"]})`
+					code = `return await tools.read({path:"internal/layout.go"})`
 				}
 				sendCodeModeCall(w, protocol, code, step)
 			})

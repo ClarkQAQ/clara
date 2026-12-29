@@ -88,7 +88,7 @@ func TestLegacyEnvironmentMigrationPreservesMixedChangesAndAnchors(t *testing.T)
 			}
 		}
 	}
-	_, result, err := c.Call(prompt.Execute, false).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{Messages: history, ContextState: original})
+	_, result, err := c.Call(prompt.Execute).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{Messages: history, ContextState: original})
 	if err != nil {
 		t.Fatal(err)
 	}

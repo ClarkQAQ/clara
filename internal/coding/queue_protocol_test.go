@@ -20,7 +20,7 @@ func TestQueueModelRequests(t *testing.T) {
 				sendTextSSE(w, "Done.", true)
 			}
 		})
-		run, err := c.Start(ctx, prompt.Execute, queuefixture.Start, false)
+		run, err := c.Start(ctx, prompt.Execute, queuefixture.Start)
 		if err != nil {
 			t.Fatal(err)
 		}

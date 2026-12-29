@@ -78,7 +78,7 @@ func TestDeepSeekResponsesToolContinuationRetry(t *testing.T) {
 			if err := c.ChangeModel(t.Context(), "fixture", "low"); err != nil {
 				t.Fatal(err)
 			}
-			run, err := c.Start(t.Context(), prompt.Execute, "Check the result.", false)
+			run, err := c.Start(t.Context(), prompt.Execute, "Check the result.")
 			if err != nil {
 				t.Fatal(err)
 			}

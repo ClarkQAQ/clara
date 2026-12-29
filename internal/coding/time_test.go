@@ -13,7 +13,7 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	modelapi "clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
 	"clara/pkg/util/localtime"
 
 	session "clara/internal/store/code"
@@ -72,14 +72,13 @@ func TestClockSharedByModesAndTasks(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	now := time.Date(2026, 11, 8, 1, 2, 3, 0, time.UTC)
 	c.Host.now = func() time.Time { return now }
-	child, err := c.buildTask(t.Context(), tool.TaskSpec{Name: "planner", Role: "explorer"}, nil)
+	child, err := c.buildTask(t.Context(), subagent.Spec{Name: "planner", Role: "explorer"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for index, prepare := range []core.PrepareStepFunction{
-		c.Call(prompt.Execute, false).PrepareStep,
-		c.Call(prompt.Plan, false).PrepareStep,
-		c.Call(prompt.Execute, true).PrepareStep,
+		c.Call(prompt.Execute).PrepareStep,
+		c.Call(prompt.Plan).PrepareStep,
 		child.PrepareStep,
 	} {
 		_, result, err := prepare(t.Context(), core.PrepareStepFunctionOptions{})
@@ -118,7 +117,7 @@ func TestClockRefreshesAfterCompactionForkAndResume(t *testing.T) {
 	check := func(c *Conversation) {
 		t.Helper()
 		messages := c.Session.Messages()
-		_, result, err := c.Call(prompt.Execute, false).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{Messages: messages, ContextState: c.Session.ContextState()})
+		_, result, err := c.Call(prompt.Execute).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{Messages: messages, ContextState: c.Session.ContextState()})
 		if err != nil {
 			t.Fatal(err)
 		}

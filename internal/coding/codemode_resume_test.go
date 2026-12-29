@@ -30,7 +30,7 @@ const content = reports.map(r => r.result.checked).join("\n") + "\n"
 await tools.write({path:"report.md", content})
 const opened = await tools.clara.terminal.open({name:"checks", command:"echo opened >> audit.txt"})
 await tools.clara.terminal.send({window:"checks", keys:["echo before >> audit.txt","Enter"]})
-const answers = await tools.request_user_input({questions:[{id:"next",text:"Proceed with the checks?"}]})
+const answers = await tools.clara__question__ask({questions:[{id:"next",text:"Proceed with the checks?"}]})
 const roster = await tools.clara.subagent.list({archived:true})
 if (roster.agents.length!==2 || roster.agents.some(x=>!x.archived || !x.conversation)) throw Error(JSON.stringify(roster))
 const first = await tools.clara.subagent.answer({name:"first"})
@@ -41,7 +41,7 @@ return {answer:answers[0].answer, same:opened.terminal === sent.terminal, audit:
 	both := make(chan struct{})
 	var parents, children atomic.Int32
 	language := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
-		if slices.ContainsFunc(call.Tools, func(item model.Tool) bool { return item.GetName() == "reply" }) {
+		if strings.Contains(session.Text(call.Prompt[len(call.Prompt)-1]), "Return only a JSON object matching this schema") {
 			n := children.Add(1)
 			if n == 2 {
 				close(both)
@@ -54,7 +54,7 @@ return {answer:answers[0].answer, same:opened.terminal === sent.terminal, audit:
 			brief := session.Text(call.Prompt[len(call.Prompt)-1])
 			for _, name := range []string{"first", "second"} {
 				if strings.Contains(brief, "Check "+name) {
-					return toolReply("reply", map[string]string{"checked": name}, int(n)), nil
+					return demoText(`{"checked":"` + name + `"}`), nil
 				}
 			}
 			return nil, fmt.Errorf("missing child assignment")

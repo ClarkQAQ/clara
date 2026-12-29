@@ -25,9 +25,9 @@ func (DemoModel) Generate(ctx context.Context, call model.Call) (*model.Response
 		return demoText("Show me the next steps"), nil
 	}
 	for _, item := range call.ScriptTools {
-		if item.GetName() == "report_verification" {
+		if item.GetName() == "clara__verification__report" {
 			report := model.ToolCallContent{ToolCallID: "demo-verification", ToolName: "codemode",
-				Input: `{"code":"return await tools.report_verification({status:'passed', evidence:'Demo delivery checked.'})"}`}
+				Input: `{"code":"return await tools.clara__verification__report({status:'passed', evidence:'Demo delivery checked.'})"}`}
 			return demoResponse(report, model.FinishReasonToolCalls), nil
 		}
 	}

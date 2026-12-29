@@ -10,7 +10,8 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	plantool "clara/pkg/tool/plan"
+	"clara/pkg/tool/subagent"
 )
 
 func TestCustomDeploymentEffortReachesBothProtocols(t *testing.T) {
@@ -121,7 +122,7 @@ func TestSwarmTaskEffortReachesBothProtocols(t *testing.T) {
 				if n == 1 {
 					sendCodeModeCall(w, protocol, `
 await tools.clara__subagent__spawn({name:"check",task:"Inspect.",reasoning:"low",wait:true})
-await tools.clara__subagent__update({name:"check",model:null})
+await tools.clara__subagent__configure({name:"check",model:null})
 return await tools.clara__subagent__send({to:"check",message:"Follow up.",wait:true})`, n)
 				} else if protocol == "responses" {
 					sendResponseText(w)
@@ -150,8 +151,8 @@ func TestSpecialEffortOnlyAppliesToMainAgent(t *testing.T) {
 		if err := c.ChangeReasoningSelection(t.Context(), "", "fixture", "low", "high", mode); err != nil {
 			t.Fatal(err)
 		}
-		if level := c.Call(prompt.Plan, true).ProviderOptions.ReasoningEffort; level == nil || *level != "xhigh" {
-			t.Fatalf("%s review effort %v", mode, level)
+		if level := c.Call(prompt.Plan).ProviderOptions.ReasoningEffort; level == nil || *level != "xhigh" {
+			t.Fatalf("%s plan effort %v", mode, level)
 		}
 		for _, tc := range []struct {
 			model, role, reasoning, want string
@@ -167,13 +168,13 @@ func TestSpecialEffortOnlyAppliesToMainAgent(t *testing.T) {
 			{"second", "explorer", "low", "low", false},
 			{"plain", "reviewer", "", "", false},
 		} {
-			ctx := tool.WithPlanMode(t.Context(), tc.plan)
-			setup, err := c.buildTask(ctx, tool.TaskSpec{Model: tc.model, Role: tc.role, Reasoning: tc.reasoning}, nil)
+			ctx := plantool.WithMode(t.Context(), tc.plan)
+			setup, err := c.buildTask(ctx, subagent.Spec{Model: tc.model, Role: tc.role, Reasoning: tc.reasoning}, nil)
 			if err != nil || setup.Effort != tc.want || setup.RuntimeMode != mode {
 				t.Fatalf("%s %+v effort=%q mode=%q: %v", mode, tc, setup.Effort, setup.RuntimeMode, err)
 			}
 		}
-		if _, err := c.buildTask(t.Context(), tool.TaskSpec{Model: "plain", Role: "reviewer", Reasoning: "low"}, nil); err == nil {
+		if _, err := c.buildTask(t.Context(), subagent.Spec{Model: "plain", Role: "reviewer", Reasoning: "low"}, nil); err == nil {
 			t.Fatal("unsupported explicit child effort accepted")
 		}
 	}

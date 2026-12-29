@@ -14,9 +14,7 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
-
-	"github.com/pelletier/go-toml/v2"
+	"clara/pkg/tool/subagent"
 )
 
 func contextText(messages []model.Message) string {
@@ -33,7 +31,7 @@ func TestContextRefreshAndSubmissionOrder(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	path := filepath.Join(c.Workspace.Cwd, "AGENTS.md")
 	writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "first scoped instruction")
-	prepare := c.Call(prompt.Execute, false).PrepareStep
+	prepare := c.Call(prompt.Execute).PrepareStep
 	history := []model.Message{model.NewUserMessage("Actual user task")}
 	for step, expected := range []string{"first scoped instruction", "replacement scoped instruction", ""} {
 		if step == 1 {
@@ -81,12 +79,12 @@ func TestModelWindowAndCompactionThresholds(t *testing.T) {
 	if budget := c.compactor(setting.Model{}); budget.BudgetBytes != 0 || budget.BudgetTokens != 256<<10 {
 		t.Fatal("unknown model lost token fallback")
 	}
-	snapshot, err := c.InspectContext(t.Context(), prompt.Execute, false)
+	snapshot, err := c.InspectContext(t.Context(), prompt.Execute)
 	if err != nil || snapshot.CompactionThreshold != (256<<10)-8000 || snapshot.BackgroundCompactionThreshold == nil || *snapshot.BackgroundCompactionThreshold != (256<<10)-14000 {
 		t.Fatalf("inspection thresholds %+v, %v", snapshot, err)
 	}
 	c.Host.Config.Compaction.BackgroundTokens = new(int64(0))
-	snapshot, err = c.InspectContext(t.Context(), prompt.Execute, false)
+	snapshot, err = c.InspectContext(t.Context(), prompt.Execute)
 	if err != nil || snapshot.BackgroundCompactionThreshold != nil {
 		t.Fatalf("disabled background threshold %+v, %v", snapshot, err)
 	}
@@ -192,16 +190,16 @@ func TestUsageSignatureChangesWithProjection(t *testing.T) {
 
 func TestHostTemplateUsesConfiguredToolDefaults(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
-	config := []byte("[tools.shell]\ntimeout_seconds = 42\n")
-	if err := toml.Unmarshal(config, &c.Host.Config); err != nil {
+	config := []byte(`{"tools":{"default_timeout_seconds":42,"shell":{"timeout_seconds":3}}}`)
+	if err := json.Unmarshal(config, &c.Host.Config); err != nil {
 		t.Fatal(err)
 	}
-	_, prepared, err := c.Call(prompt.Execute, false).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
+	_, prepared, err := c.Call(prompt.Execute).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	policy := contextText(prepared.Messages)
-	for _, text := range []string{"defaults to 42 seconds", "native absolute paths", "oldText", "Current mode: execute"} {
+	for _, text := range []string{"defaults to 42 seconds", "Native host paths", "oldText", "Current mode: execute"} {
 		if !strings.Contains(policy, text) {
 			t.Fatalf("missing tool semantics %s", text)
 		}
@@ -230,8 +228,8 @@ func TestChildReceivesAssignmentAndCanReadCataloguedSkill(t *testing.T) {
 			}
 		}
 		for _, item := range call.ScriptTools {
-			if item.GetName() == "read_skill" {
-				return toolReply("read_skill", map[string]any{"name": "example"}, 1), nil
+			if item.GetName() == "read" {
+				return toolReply("read", map[string]any{"path": ".clara/skills/example/SKILL.md"}, 1), nil
 			}
 		}
 		t.Error("catalogued skill reader filtered out of child tools")
@@ -240,10 +238,10 @@ func TestChildReceivesAssignmentAndCanReadCataloguedSkill(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), m)
 	skill := "---\nname: example\ndescription: test skill\n#" + strings.Repeat("metadata ", 8000) +
 		"\n---\nRead this workflow.\n" + strings.Repeat("Follow the workflow.\n", 4000) + workflowEnd
-	writeTestFile(t, c.Workspace.Cwd, ".agents/skills/example/SKILL.md", skill)
+	writeTestFile(t, c.Workspace.Cwd, ".clara/skills/example/SKILL.md", skill)
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	info, err := c.backend.Spawn(ctx, tool.TaskSpec{Name: "skill_child", Role: "explorer", Message: "Read the example skill."})
+	info, err := c.backend.Spawn(ctx, subagent.Spec{Name: "skill_child", Role: "explorer", Message: "Read the example skill."})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +263,7 @@ func TestQueuedInputPinsRuleRevisionsBeforeTheirMessages(t *testing.T) {
 			case <-t.Context().Done():
 				return nil, t.Context().Err()
 			}
-			return toolReply("get_plan", map[string]any{}, 1), nil
+			return toolReply("clara__plan__get", map[string]any{}, 1), nil
 		}
 		return demoText("Ready."), nil
 	}}
@@ -273,7 +271,7 @@ func TestQueuedInputPinsRuleRevisionsBeforeTheirMessages(t *testing.T) {
 	writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "rule-initial")
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	run, err := c.Start(ctx, prompt.Plan, "task-initial", false)
+	run, err := c.Start(ctx, prompt.Plan, "task-initial")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,11 +345,11 @@ func TestQueuedInputsReturnToDraftAfterCancellation(t *testing.T) {
 			case <-t.Context().Done():
 				return nil, t.Context().Err()
 			}
-			return toolReply("get_plan", map[string]any{}, 1), nil
+			return toolReply("clara__plan__get", map[string]any{}, 1), nil
 		}
 		return demoText("Done."), nil
 	}})
-	run, err := c.Start(ctx, prompt.Plan, "start-planning", false)
+	run, err := c.Start(ctx, prompt.Plan, "start-planning")
 	if err != nil {
 		t.Fatal(err)
 	}

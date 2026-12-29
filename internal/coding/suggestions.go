@@ -23,6 +23,7 @@ func (c *Conversation) startRun(ctx context.Context, call core.AgentStreamCall, 
 		turn = &suggestionTurn{}
 		call.OnSuggestionSource = func(source *core.SuggestionSource) { turn.source = source }
 	}
+	ctx = core.WithToolLimits(ctx, c.Host.toolLimits(c.Store))
 	run, err := c.Session.Start(ctx, call)
 	if err == nil {
 		c.cancelSuggestion()

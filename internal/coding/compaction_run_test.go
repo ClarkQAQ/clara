@@ -39,7 +39,7 @@ func TestManualCompactionPreservesPendingBatch(t *testing.T) {
 	finish(t, c, prompt.Execute, "previous request")
 	history, window := c.Session.PromptSnapshot()
 	pending := []model.Message{model.NewUserMessage("pending request one"), model.NewUserMessage("pending request two")}
-	data, err := c.Call(prompt.Execute, false).CaptureInput(t.Context(), pending[0])
+	data, err := c.Call(prompt.Execute).CaptureInput(t.Context(), pending[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestBackgroundCompactionAppliesBeforeToolContinuation(t *testing.T) {
 			case <-ctx.Done():
 				return nil, errors.New("background compaction did not overlap generation")
 			}
-			return toolReply("get_plan", struct{}{}, steps), nil
+			return toolReply("clara__plan__get", struct{}{}, steps), nil
 		}
 		var applied, original, result bool
 		for _, message := range call.Prompt {
@@ -112,7 +112,7 @@ func TestBackgroundCompactionAppliesBeforeToolContinuation(t *testing.T) {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			return toolReply("get_plan", struct{}{}, steps), nil
+			return toolReply("clara__plan__get", struct{}{}, steps), nil
 		}
 		return demoText("Done."), nil
 	}
@@ -172,7 +172,7 @@ func TestCompactionRecoveryKeepsPendingBatch(t *testing.T) {
 				t.Fatal(err)
 			}
 			finish(t, c, prompt.Execute, "First")
-			call := c.Call(prompt.Execute, false)
+			call := c.Call(prompt.Execute)
 			call.Messages = []model.Message{model.NewUserMessage("one"), model.NewUserMessage("two")}
 			run, err := c.Session.Start(t.Context(), call)
 			if err != nil {

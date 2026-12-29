@@ -12,8 +12,7 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
-	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
 )
 
 func installSkill(t *testing.T, root, name, description string) {
@@ -24,8 +23,8 @@ func installSkill(t *testing.T, root, name, description string) {
 func TestSkillDisablePersistsAndDoesNotFallBackToGlobal(t *testing.T) {
 	c, host := testHost(t, t.TempDir(), DemoModel{})
 	installSkill(t, filepath.Join(host.Config.Home, "skills"), "example", "global skill")
-	installSkill(t, filepath.Join(c.Workspace.Cwd, ".agents/skills"), "example", "project skill")
-	installSkill(t, filepath.Join(c.Workspace.Cwd, ".agents/skills"), "other", "other skill")
+	installSkill(t, filepath.Join(c.Workspace.Cwd, ".clara/skills"), "example", "project skill")
+	installSkill(t, filepath.Join(c.Workspace.Cwd, ".clara/skills"), "other", "other skill")
 	all, err := c.ManageSkills(t.Context())
 	if err != nil || len(all) != 2 || all[0].Description != "project skill" || !all[0].Enabled {
 		t.Fatal(all, err)
@@ -37,20 +36,13 @@ func TestSkillDisablePersistsAndDoesNotFallBackToGlobal(t *testing.T) {
 	if err != nil || len(enabled) != 1 || enabled[0].Name != "other" {
 		t.Fatal("disabled skill survived or fell back to global", enabled, err)
 	}
-	_, result, err := c.Call(prompt.Execute, false).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
+	_, result, err := c.Call(prompt.Execute).PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
 	if err != nil || strings.Contains(contextText(result.Messages), "project skill") || strings.Contains(contextText(result.Messages), "global skill") {
 		t.Fatal("disabled skill entered model catalog", err)
 	}
 	for _, item := range result.Tools {
 		if item.Info().Name == "read_skill" || item.Info().Name == "read_skill_resource" {
-			input := `{"name":"example"}`
-			if item.Info().Name == "read_skill_resource" {
-				input = `{"name":"example","path":"SKILL.md"}`
-			}
-			response, readErr := item.Run(t.Context(), model.ToolCall{Input: input})
-			if readErr == nil && !strings.Contains(response.Content, "unknown skill") {
-				t.Fatal("disabled skill remains readable through catalog tools", response)
-			}
+			t.Fatal("dedicated skill tool still registered")
 		}
 	}
 	// A separately opened conversation, including task preparation, sees the same state.
@@ -63,7 +55,7 @@ func TestSkillDisablePersistsAndDoesNotFallBackToGlobal(t *testing.T) {
 	if err != nil || all[0].Enabled {
 		t.Fatal("disabled preference did not persist", all, err)
 	}
-	child, err := other.buildTask(t.Context(), tool.TaskSpec{Name: "inspect", Role: "explorer"}, nil)
+	child, err := other.buildTask(t.Context(), subagent.Spec{Name: "inspect", Role: "explorer"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +99,7 @@ func TestLegacySkillActivation(t *testing.T) {
 func TestConcurrentSkillPreferencesAndInvalidState(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	for _, name := range []string{"first", "second"} {
-		installSkill(t, filepath.Join(c.Workspace.Cwd, ".agents/skills"), name, name+" workflow")
+		installSkill(t, filepath.Join(c.Workspace.Cwd, ".clara/skills"), name, name+" workflow")
 	}
 	all, err := c.ManageSkills(t.Context())
 	if err != nil {

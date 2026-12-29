@@ -49,8 +49,8 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 				}
 				switch requests.Add(1) {
 				case 1:
-					return toolReply("subagent_task", map[string]any{"task_name": "survey", "role": role,
-						"message": "Inspect the environment.", "fork_history": role == "general"}, 1), nil
+					return toolReply("clara__subagent__spawn", map[string]any{"wait": true, "name": "survey", "role": role,
+						"task": "Inspect the environment.", "context": map[bool]string{true: "fork", false: "fresh"}[role == "general"]}, 1), nil
 				case 2:
 					planningTools = call.Tools
 					if len(call.Prompt) == 0 || !strings.Contains(contextText(call.Prompt[:1]), "Current role: "+role) {
@@ -81,7 +81,7 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 						t.Error("execution follow-up missed the mode update")
 					}
 					if role == "general" {
-						if !reflect.DeepEqual(call.Tools, planningTools) || strings.Contains(body, "Shell and mutation tools are unavailable") {
+						if !reflect.DeepEqual(call.Tools, planningTools) || strings.Contains(body, "<access>read_only</access>") {
 							t.Error("general follow-up lost its command tools")
 						}
 					} else {
@@ -90,9 +90,6 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 					return toolReply("shell", map[string]string{"command": "printf execution-diagnostic"}, 6), nil
 				case 7:
 					expected := "execution-diagnostic"
-					if role != "general" {
-						expected = "tool not found: shell"
-					}
 					if !strings.Contains(output, expected) {
 						t.Errorf("execution follow-up did not restore the role's default permissions: %s", output)
 					}
@@ -119,18 +116,18 @@ func TestPlanDelegationAndExecutionFollowup(t *testing.T) {
 
 func checkReadOnlyCatalog(t *testing.T, call model.Call) {
 	t.Helper()
-	if !strings.Contains(contextText(call.Prompt), "Shell and mutation tools are unavailable") {
+	if !strings.Contains(contextText(call.Prompt), "<access>read_only</access>") {
 		t.Error("read-only command policy missing")
 	}
 	for _, items := range [][]model.Tool{call.Tools, call.ScriptTools} {
 		for _, item := range items {
 			switch item.GetName() {
-			case "shell", "edit", "write", "clara__terminal__open", "clara__terminal__send", "clara__terminal__close":
+			case "edit", "write", "clara__terminal__open", "clara__terminal__send", "clara__terminal__close":
 				t.Errorf("read-only request exposed %q", item.GetName())
 			}
 		}
 	}
-	for _, name := range []string{"read", "clara__terminal__list", "clara__terminal__capture"} {
+	for _, name := range []string{"shell", "read", "clara__terminal__list", "clara__terminal__capture"} {
 		if !slices.ContainsFunc(call.ScriptTools, func(item model.Tool) bool { return item.GetName() == name }) {
 			t.Errorf("read-only request lost %q", name)
 		}
@@ -151,7 +148,7 @@ func TestDelegationContractReachesModelAndInvalidNameCanBeCorrected(t *testing.T
 		}
 		for _, expected := range []string{
 			"tools.clara__subagent__spawn", `api("clara__subagent")`,
-			"explorer and reviewer roles are read-only", "location:", "general can implement",
+			"Explorers and reviewers may use shell", "location:", "general can implement",
 		} {
 			if !strings.Contains(body, expected) {
 				return nil, fmt.Errorf("missing delegation guidance: %s", expected)
@@ -166,20 +163,20 @@ func TestDelegationContractReachesModelAndInvalidNameCanBeCorrected(t *testing.T
 		switch len(outputs) {
 		case 0:
 			for _, item := range call.ScriptTools {
-				if item.GetName() == "spawn_agent" {
+				if item.GetName() == "clara__subagent__spawn" {
 					schema := item.(model.FunctionTool).InputSchema
-					property := schema["properties"].(map[string]any)["task_name"].(map[string]any)
-					if property["pattern"] != "^[a-z0-9_]{1,100}$" {
+					property := schema["properties"].(map[string]any)["name"].(map[string]any)
+					if property["type"] != "string" {
 						return nil, fmt.Errorf("model did not receive task_name schema")
 					}
 				}
 			}
-			return toolReply("spawn_agent", map[string]any{"task_name": "repo-survey", "role": "explorer", "message": "Inspect the project."}, 1), nil
+			return toolReply("clara__subagent__spawn", map[string]any{"name": "repo/survey", "role": "explorer", "task": "Inspect the project."}, 1), nil
 		case 1:
-			if children.Load() != 0 || !strings.Contains(outputs[0], "task_name") || !strings.Contains(outputs[0], "^[a-z0-9_]{1,100}$") {
+			if children.Load() != 0 || !strings.Contains(outputs[0], "name") {
 				return nil, fmt.Errorf("bad name started a child or returned unclear error: %s", outputs[0])
 			}
-			return toolReply("subagent_task", map[string]any{"task_name": "repo_survey", "role": "explorer", "message": "Inspect go.mod and report the module name. Do not modify files."}, 2), nil
+			return toolReply("clara__subagent__spawn", map[string]any{"wait": true, "name": "repo_survey", "role": "explorer", "task": "Inspect go.mod and report the module name. Do not modify files."}, 2), nil
 		case 2:
 			if !strings.Contains(outputs[1], "Inspection complete.") || children.Load() != 1 {
 				return nil, fmt.Errorf("corrected task failed: %s", outputs[1])

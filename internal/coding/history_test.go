@@ -29,7 +29,7 @@ func TestContextInspectionKeepsRunningInputRules(t *testing.T) {
 		}
 	}})
 	writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "initial-rule")
-	run, err := c.Start(ctx, prompt.Plan, "Inspect the project", false)
+	run, err := c.Start(ctx, prompt.Plan, "Inspect the project")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestContextInspectionKeepsRunningInputRules(t *testing.T) {
 	writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "next-rule")
 	check := func(rule string) {
 		t.Helper()
-		preview, err := c.InspectContext(ctx, prompt.Plan, false)
+		preview, err := c.InspectContext(ctx, prompt.Plan)
 		if err != nil || !slices.ContainsFunc(preview.PromptSections, func(section appwire.ContextPrompt) bool {
 			return section.Group == "workspace" && strings.Contains(section.Text, rule)
 		}) {
@@ -65,7 +65,7 @@ func TestConversationContextAndSearchAfterFold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := c.InspectContext(t.Context(), prompt.Execute, false)
+	snapshot, err := c.InspectContext(t.Context(), prompt.Execute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestConversationContextAndSearchAfterFold(t *testing.T) {
 		snapshot.LastPrefix == nil || snapshot.LastPrefix.Reason != "append" || snapshot.LastPrefix.MatchingTokens == 0 {
 		t.Fatal("missing active prompts or injection anchors")
 	}
-	next, err := c.InspectContext(t.Context(), prompt.Plan, false)
+	next, err := c.InspectContext(t.Context(), prompt.Plan)
 	if err != nil || next.LastPrefix == nil || *next.LastPrefix != *snapshot.LastPrefix || !slices.ContainsFunc(next.Injections, func(section appwire.ContextPrompt) bool {
 		return section.Kind == "collaboration_mode" && section.Group == "mode" && section.Operation == "replace" &&
 			section.Before == int64(len(before)+1) && strings.Contains(section.Text, "Current mode: plan")
@@ -222,7 +222,7 @@ func TestTruncatedReplyCoverage(t *testing.T) {
 		response.FinishReason = model.FinishReasonLength
 		return response, nil
 	}})
-	run, err := c.Start(t.Context(), prompt.Execute, "Long task", false)
+	run, err := c.Start(t.Context(), prompt.Execute, "Long task")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestTruncatedReplyCoverage(t *testing.T) {
 func TestArchiveExplicitPromptAndOccurrences(t *testing.T) {
 	ctx := t.Context()
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
-	call := c.Call(prompt.Execute, false)
+	call := c.Call(prompt.Execute)
 	call.Messages = []model.Message{model.NewUserMessage("prefilled user context")}
 	call.Prompt = "actual input actual input"
 	run, err := c.Session.Start(ctx, call)
@@ -261,5 +261,44 @@ func TestArchiveExplicitPromptAndOccurrences(t *testing.T) {
 	if err != nil || len(hits.Matches) < 2 || hits.Matches[0].Position() != latest ||
 		hits.Matches[1].Sequence != latest.Sequence || hits.Matches[1].Offset != 13 {
 		t.Fatalf("occurrence search: %+v, %v", hits, err)
+	}
+}
+
+func TestContextReadRangeAfterFold(t *testing.T) {
+	c, _ := testHost(t, t.TempDir(), DemoModel{})
+	for _, text := range []string{"one", "two", "three"} {
+		finish(t, c, prompt.Execute, text)
+	}
+	if err := c.Fold(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	read := func(input string) session.MessageRange {
+		t.Helper()
+		res, err := c.messageRead().Run(t.Context(), model.ToolCall{Input: input})
+		var page session.MessageRange
+		if err != nil || res.IsError || json.Unmarshal([]byte(res.Content), &page) != nil {
+			t.Fatalf("%s: %s %v", input, res.Content, err)
+		}
+		return page
+	}
+	recent := read(`{"limit":2}`)
+	if len(recent.Messages) != 2 || recent.Messages[0].Message.Text != "three" || recent.Messages[1].Message.Role != "assistant" || recent.NextBefore == 0 {
+		t.Fatal(recent)
+	}
+	previous := read(fmt.Sprintf(`{"before_seq":%d}`, recent.NextBefore))
+	if len(previous.Messages) != 4 || previous.NextBefore != 0 || previous.Messages[0].Message.Text != "one" {
+		t.Fatal(previous)
+	}
+	selected := read(fmt.Sprintf(`{"after_seq":%d,"before_seq":%d}`, previous.Messages[1].Message.Position.Sequence, recent.NextBefore))
+	if len(selected.Messages) != 2 || selected.Messages[0].Message.Text != "two" || selected.Messages[1].Message.Text != "Demo response: two" {
+		t.Fatal(selected)
+	}
+	single := read(fmt.Sprintf(`{"after_seq":%d,"before_seq":%d,"limit":1}`, previous.Messages[1].Message.Position.Sequence, recent.NextBefore))
+	if len(single.Messages) != 1 || single.NextBefore != selected.Messages[1].Message.Position.Sequence {
+		t.Fatal(single)
+	}
+	last := read(fmt.Sprintf(`{"after_seq":%d,"before_seq":%d,"limit":1}`, previous.Messages[1].Message.Position.Sequence, single.NextBefore))
+	if len(last.Messages) != 1 || last.Messages[0].Message.Text != "two" || last.NextBefore != 0 {
+		t.Fatal(last)
 	}
 }

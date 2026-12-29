@@ -6,11 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/jsonschema-go/jsonschema"
+
 	"clara/internal/setting"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"github.com/google/jsonschema-go/jsonschema"
+	"clara/pkg/tool/catalog"
 )
 
 func TestCodeToolCatalogContracts(t *testing.T) {
@@ -20,8 +22,26 @@ func TestCodeToolCatalogContracts(t *testing.T) {
 		return demoText("Done"), nil
 	}})
 	finish(t, c, prompt.Execute, "Inspect")
-	if len(request.ScriptTools) == 0 {
-		t.Fatal("missing script catalog")
+	var direct, shared []string
+	for _, item := range request.Tools {
+		direct = append(direct, item.GetName())
+	}
+	for _, item := range request.ScriptTools {
+		switch catalog.Mode(item.GetName()) {
+		case catalog.Shared:
+			shared = append(shared, item.GetName())
+		case catalog.Script:
+		default:
+			t.Errorf("unexpected script tool %q", item.GetName())
+		}
+	}
+	slices.Sort(direct)
+	slices.Sort(shared)
+	if !slices.Equal(direct, []string{"codemode", "edit", "handoff", "read", "shell", "view", "write"}) {
+		t.Errorf("direct tools = %v", direct)
+	}
+	if !slices.Equal(shared, []string{"edit", "read", "shell", "view", "write"}) {
+		t.Errorf("shared tools = %v", shared)
 	}
 	for _, item := range append(slices.Clone(request.ScriptTools), request.Tools...) {
 		info, ok := item.(model.FunctionTool)
@@ -49,7 +69,7 @@ func TestCodeToolCatalogContracts(t *testing.T) {
 	}
 }
 
-func TestHistoryAndReviewToolArguments(t *testing.T) {
+func TestHistoryToolArguments(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	for _, tc := range []struct {
 		item           model.AgentTool
@@ -59,7 +79,6 @@ func TestHistoryAndReviewToolArguments(t *testing.T) {
 		{c.messageSearch(), `{"query":"x","cursor":{"turnId":"t","sessionId":"s"},"after":{"turnId":"t","sequence":1,"offset":0}}`, "cursor cannot be used"},
 		{c.messageSearch(), `{"query":"x","after":{"turnId":"t","sequence":1,"offset":0}}`, "nextOccurrence"},
 		{c.messageRead(), `{"anchor":{"turnId":"t","sequence":1,"offset":-1}}`, "offset"},
-		{c.Workspace.reviewTool(), `{"kind":"staged","offset":-1}`, "minimum"},
 	} {
 		got := runSearchTool(t, tc.item, tc.input)
 		if !got.IsError || !strings.Contains(got.Content, tc.problem) {

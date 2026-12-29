@@ -32,10 +32,10 @@ func TestCodeSubagentStructuredReply(t *testing.T) {
 			return toolReply("codemode", map[string]string{"code": `return await tools.clara__subagent__spawn({name:"check", task:"Read value.", role:"explorer",location:{folder:"child"}, tools:["read"],once:true, schema:{type:"object",required:["ok"],properties:{ok:{type:"boolean"}}}})`}, n), nil
 		case 2:
 			policy := contextText(call.Prompt)
-			if !strings.Contains(policy, folder) || !strings.Contains(policy, "# Structured result") || strings.Join(names, ",") != "codemode,read,reply" {
+			if !strings.Contains(policy, folder) || strings.Join(names, ",") != "codemode,read" {
 				t.Errorf("child workdir or reply missing: %v", names)
 			}
-			for _, marker := range []string{"# Command workflow", "# File search", "# Skills", "clara__terminal", "clara__subagent__spawn", "tools.shell", "<shell>"} {
+			for _, marker := range []string{"# Command workflow", "# File search", "tools.read_skill", "clara__terminal", "clara__subagent__spawn", "tools.shell", "<shell>"} {
 				if strings.Contains(policy, marker) {
 					t.Errorf("read-only child received %q", marker)
 				}
@@ -45,7 +45,7 @@ func TestCodeSubagentStructuredReply(t *testing.T) {
 			if !strings.Contains(output, "checked") {
 				t.Errorf("wrong child workspace: %s", output)
 			}
-			return toolReply("reply", map[string]bool{"ok": true}, n), nil
+			return demoText(`{"ok":true}`), nil
 		case 4:
 			if !strings.Contains(output, `"ok":true`) {
 				t.Errorf("missing structured reply: %s", output)
@@ -67,8 +67,8 @@ func TestCodeSubagentStructuredReply(t *testing.T) {
 func TestCodeSubagentPolicyFollowsToolAndFolderUpdates(t *testing.T) {
 	base := t.TempDir()
 	writeTestFile(t, base, "child/AGENTS.md", "updated project instructions")
-	installSkill(t, filepath.Join(base, "child", ".agents", "skills"), "inspect", "child-only workflow")
-	installSkill(t, filepath.Join(base, ".agents", "skills"), "private", "parent-only discovery")
+	installSkill(t, filepath.Join(base, "child", ".clara", "skills"), "inspect", "child-only workflow")
+	installSkill(t, filepath.Join(base, ".clara", "skills"), "private", "parent-only discovery")
 	var step atomic.Int32
 	m := fixtureModel{reply: func(call model.Call) (*model.Response, error) {
 		policy := contextText(call.Prompt)
@@ -79,20 +79,20 @@ func TestCodeSubagentPolicyFollowsToolAndFolderUpdates(t *testing.T) {
 			}
 			return toolReply("codemode", map[string]string{"code": `
 await tools.clara__subagent__spawn({name:"probe",task:"Answer from context.",tools:[],wait:true})
-await tools.clara__subagent__update({name:"probe",location:{folder:"child"},tools:["files","read","clara"]})
+await tools.clara__subagent__configure({name:"probe",location:{folder:"child"},tools:["read"]})
 return await tools.clara__subagent__send({to:"probe",message:"Inspect the child folder.",wait:true})`}, n), nil
 		case 2:
 			if len(call.Tools) != 0 || len(call.ScriptTools) != 0 {
 				t.Errorf("answer-only child exposed %d direct and %d script tools", len(call.Tools), len(call.ScriptTools))
 			}
-			for _, marker := range []string{"<codemode>", "# Command workflow", "# File search", "# Skills", "parent-only discovery", "SSH", "<shell>", "<access>unrestricted", "clara__subagent", "clara__terminal"} {
+			for _, marker := range []string{"<codemode>", "# Command workflow", "# File search", "tools.read_skill", "parent-only discovery", "SSH", "<shell>", "<access>unrestricted", "clara__subagent", "clara__terminal"} {
 				if strings.Contains(policy, marker) {
 					t.Errorf("answer-only child received %q", marker)
 				}
 			}
 			return demoText("Context checked."), nil
 		case 3:
-			for _, marker := range []string{"<codemode>", "# File search", "# Skills", "child-only workflow", "updated project instructions", "tools.fs_instructions", "clara__subagent__send"} {
+			for _, marker := range []string{"<codemode>", "child-only workflow", "updated project instructions", "clara__subagent__send"} {
 				if !strings.Contains(policy, marker) {
 					t.Errorf("updated child missing %q", marker)
 				}
@@ -134,7 +134,7 @@ func TestCodeSubagentReplyOnly(t *testing.T) {
 			return toolReply("codemode", map[string]string{"code": `return await tools.clara__subagent__spawn({name:"decide",task:"Return true.",tools:[],once:true,schema:{type:"object",required:["ok"],properties:{ok:{type:"boolean"}}}})`}, n), nil
 		case 2:
 			policy := contextText(call.Prompt)
-			if len(call.Tools) != 1 || call.Tools[0].GetName() != "reply" || len(call.ScriptTools) != 0 {
+			if len(call.Tools) != 0 || len(call.ScriptTools) != 0 {
 				t.Error("structured answer-only task exposed additional tools")
 			}
 			if !strings.HasPrefix(policy, prompt.Base(prompt.Config{Subagent: true, Role: "general"})) || strings.Contains(policy, prompt.Default("base")) {
@@ -145,10 +145,10 @@ func TestCodeSubagentReplyOnly(t *testing.T) {
 					t.Errorf("reply-only policy included %q", marker)
 				}
 			}
-			if !strings.Contains(policy, "# Structured result") || strings.Contains(policy, "codemode") || strings.Contains(policy, "# Skills") {
+			if strings.Contains(policy, "codemode") || strings.Contains(policy, "# Skills") {
 				t.Error("reply-only policy disagrees with tool catalog")
 			}
-			return toolReply("reply", map[string]bool{"ok": true}, n), nil
+			return demoText(`{"ok":true}`), nil
 		case 3:
 			if output := strings.Join(taskToolOutputs(call.Prompt), " "); !strings.Contains(output, `"ok":true`) {
 				t.Errorf("reply failed: %s", output)

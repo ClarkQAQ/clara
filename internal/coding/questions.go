@@ -8,10 +8,10 @@ import (
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 )
 
-func FormQuestions(batch tool.QuestionBatch) wire.QuestionSet {
+func FormQuestions(batch question.Batch) wire.QuestionSet {
 	form := wire.QuestionSet{ID: batch.ID, Sync: batch.Sync}
 	for _, q := range batch.Questions {
 		item := wire.Question{ID: q.ID, ItemID: q.ItemID, Text: q.Text, Header: q.Header, Recommended: q.Recommended}
@@ -35,12 +35,12 @@ func (c *Conversation) answerCall(ctx context.Context, mode prompt.Mode, pending
 			return ctx, call, err
 		}
 		ctx = session.WithPlanExecution(ctx, execution.PlanExecution)
-		call = c.call(prompt.Execute, false, execution)
+		call = c.call(prompt.Execute, execution)
 	} else {
 		if mode == prompt.Plan {
 			ctx = session.WithPlanning(ctx)
 		}
-		call = c.Call(mode, false)
+		call = c.Call(mode)
 	}
 	call.Messages = []model.Message{message}
 	return ctx, call, nil
@@ -54,12 +54,6 @@ func (c *Conversation) StartAnswer(ctx context.Context, mode prompt.Mode, pendin
 	}
 	ctx, call, err := c.answerCall(ctx, mode, pending, message)
 	if err != nil {
-		return nil, err
-	}
-	if _, tracked := session.PlanExecutionFrom(ctx); tracked {
-		mode = prompt.Execute
-	}
-	if err := c.compactRunHistory(ctx, mode); err != nil {
 		return nil, err
 	}
 	return c.startRun(ctx, call, true)

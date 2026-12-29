@@ -49,7 +49,7 @@ func TestLiveCommandOutputAndHistory(t *testing.T) {
 			}})
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
-			run, err := c.Start(ctx, prompt.Execute, "Inspect.", false)
+			run, err := c.Start(ctx, prompt.Execute, "Inspect.")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -177,7 +177,7 @@ func TestScriptOutputHistoryAndPaging(t *testing.T) {
 				if requests == 1 {
 					return toolReply("codemode", map[string]string{"code": limit + `return "界".repeat(12000)`}, 1), nil
 				}
-				if strings.Contains(strings.Join(taskToolOutputs(call.Prompt), ""), "read_output") != (limit != "") {
+				if strings.Contains(strings.Join(taskToolOutputs(call.Prompt), ""), "read") != (limit != "") {
 					t.Error("wrong model preview")
 				}
 				return demoText("Done."), nil
@@ -193,7 +193,7 @@ func TestScriptOutputHistoryAndPaging(t *testing.T) {
 					activity = cell.Tool
 				}
 			}
-			if activity == nil || activity.OutputBytes != fullBytes || activity.OutputRef == "" || activity.OutputIncomplete || strings.Contains(activity.Output, "read_output") {
+			if activity == nil || activity.OutputBytes != fullBytes || activity.OutputRef == "" || activity.OutputIncomplete || strings.Contains(activity.Output, "read") {
 				t.Fatal("missing original script output")
 			}
 			h.Config.Tools.OutputBytes = 4096
