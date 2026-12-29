@@ -20,7 +20,7 @@ func hostPathTools(items []model.AgentTool) []model.AgentTool {
 	for _, tool := range items {
 		info := tool.Info()
 		switch info.Name {
-		case "list", "stat", "fs_instructions", "read", "view", "write", "edit", "remove", "move", "copy", "glob", "grep":
+		case "list", "stat", "fs_instructions", "read", "view", "write", "edit", "mkdir", "remove", "move", "copy", "glob", "grep":
 		default:
 			out = append(out, tool)
 			continue

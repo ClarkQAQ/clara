@@ -200,6 +200,14 @@ func TestCodeModeResumeUsesReceipts(t *testing.T) {
 	scriptResult(t, session.Messages(), "finished")
 }
 
+func TestCodeModeFileOperations(t *testing.T) {
+	for _, name := range []string{"mkdir", "move", "copy", "remove"} {
+		if ScriptNamespace(name) != "files" {
+			t.Fatalf("missing file operation %q", name)
+		}
+	}
+}
+
 func TestCodeModeDoesNotAdvancePastUnknownReceipt(t *testing.T) {
 	var starts atomic.Int32
 	item := model.NewAgentTool("write", "test", func(context.Context, struct{}, ToolCall) (ToolResponse, error) {

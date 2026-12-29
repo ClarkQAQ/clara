@@ -103,7 +103,7 @@ func NewToolActivity(call model.ToolCallContent, now time.Time) ToolActivity {
 	case "move", "copy":
 		activity.Title = strings.ToUpper(call.ToolName[:1]) + call.ToolName[1:]
 		activity.Detail = strings.TrimSpace(args.From + " → " + args.To)
-	case "view", "write", "remove":
+	case "view", "write", "mkdir", "remove":
 		activity.Title = strings.ToUpper(call.ToolName[:1]) + call.ToolName[1:]
 		activity.Detail = args.Path
 	default:

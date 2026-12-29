@@ -2,6 +2,7 @@
 package local
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -137,7 +138,7 @@ func (l *FS) ReadDir(ctx context.Context, value clarafs.Path) ([]clarafs.Entry, 
 		}
 		child, err := clarafs.Join(value, entry.Name())
 		if err != nil {
-			continue
+			return nil, err
 		}
 		out = append(out, clarafs.Entry{
 			Path: child, Name: entry.Name(), Size: info.Size(), Mode: info.Mode(),
@@ -181,6 +182,10 @@ func (l *FS) ReadAt(ctx context.Context, value clarafs.Path, offset, limit int64
 }
 
 func (l *FS) WriteFile(ctx context.Context, value clarafs.Path, data []byte, options clarafs.WriteOptions) (clarafs.Entry, error) {
+	return l.WriteStream(ctx, value, bytes.NewReader(data), options)
+}
+
+func (l *FS) WriteStream(ctx context.Context, value clarafs.Path, reader io.Reader, options clarafs.WriteOptions) (clarafs.Entry, error) {
 	if err := ctx.Err(); err != nil {
 		return clarafs.Entry{}, err
 	}
@@ -205,11 +210,11 @@ func (l *FS) WriteFile(ctx context.Context, value clarafs.Path, data []byte, opt
 		return clarafs.Entry{}, mapError(err)
 	}
 	defer root.Remove(temp)
-	_, writeErr := file.Write(data)
+	_, writeErr := io.Copy(file, reader)
 	if writeErr == nil {
 		writeErr = file.Sync()
 	}
-	if err := errors.Join(writeErr, file.Close()); err != nil {
+	if err := errors.Join(writeErr, file.Close(), ctx.Err()); err != nil {
 		return clarafs.Entry{}, err
 	}
 	if options.Overwrite {
@@ -254,6 +259,18 @@ func (l *FS) Remove(ctx context.Context, value clarafs.Path, options clarafs.Rem
 		return mapError(root.RemoveAll(target))
 	}
 	return mapError(root.Remove(target))
+}
+
+func (l *FS) RemoveVerified(ctx context.Context, p clarafs.Path, expected clarafs.Removal) error {
+	if err := clarafs.EnsureNotRoot(p); err != nil {
+		return err
+	}
+	root, target, err := l.openRoot(ctx, p)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return mapError(expected.RemoveAt(ctx, root, target))
 }
 
 func (l *FS) Rename(ctx context.Context, from, to clarafs.Path) error {
@@ -309,4 +326,13 @@ func (l *FS) Touch(ctx context.Context, value clarafs.Path) error {
 	defer root.Close()
 	now := time.Now()
 	return mapError(root.Chtimes(target, now, now))
+}
+
+func (l *FS) Mkdir(ctx context.Context, value clarafs.Path, mode fs.FileMode) error {
+	root, target, err := l.openRoot(ctx, value)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return mapError(root.Mkdir(target, mode))
 }

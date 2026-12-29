@@ -303,7 +303,7 @@ func ScriptNamespace(name string) string {
 		return "mcp"
 	case "spawn_agent", "send_message", "followup_task", "wait_agent", "list_agents", "close_agent", "interrupt_agent", "subagent_task":
 		return "agents"
-	case "glob", "grep", "list", "stat", "move", "remove", "copy", "fs_instructions":
+	case "glob", "grep", "list", "stat", "mkdir", "move", "remove", "copy", "fs_instructions":
 		return "files"
 	}
 	return "clara"
@@ -352,7 +352,7 @@ func namespaceDescription(ns string) string {
 	case "clara__subagent":
 		return "Coordinate work with named agents."
 	case "files":
-		return "Inspect and search workspace files."
+		return "Inspect, search and manage workspace files and directories."
 	case "mcp":
 		return "Find configured MCP tools."
 	case "clara":

@@ -296,6 +296,9 @@ func fileURL(raw string) (*url.URL, bool) {
 
 func (s *Files) filePath(raw string) (fs.Path, error) {
 	if u, ok := fileURL(raw); ok {
+		if u.Path == "" {
+			return "", errors.New("file URL requires a path")
+		}
 		escaped := strings.ToLower(u.EscapedPath())
 		if strings.Contains(escaped, "%2f") || runtime.GOOS == "windows" && strings.Contains(escaped, "%5c") {
 			return "", errors.New("file URL contains an encoded path separator")

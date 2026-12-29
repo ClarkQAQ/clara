@@ -2,6 +2,7 @@
 package sftp
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -154,9 +155,6 @@ func (s *FS) remote(ctx context.Context, value clarafs.Path, allowFinalLink bool
 		return s.root, ctx.Err()
 	}
 	parts := strings.Split(relative, "/")
-	if len(parts) > 64 || len(relative) > 4096 {
-		return "", errs.New(errs.CodeLimit, "remote path exceeds limits")
-	}
 	target := s.root
 	for i, part := range parts {
 		if err := ctx.Err(); err != nil {
@@ -212,7 +210,7 @@ func (s *FS) ReadDir(ctx context.Context, value clarafs.Path) ([]clarafs.Entry, 
 	for _, info := range items {
 		child, err := clarafs.Join(value, info.Name())
 		if err != nil {
-			continue
+			return nil, err
 		}
 		out = append(out, clarafs.Entry{
 			Path: child, Name: info.Name(), Size: info.Size(), Mode: info.Mode(),
@@ -258,6 +256,10 @@ func (s *FS) ReadAt(ctx context.Context, value clarafs.Path, offset, limit int64
 }
 
 func (s *FS) WriteFile(ctx context.Context, value clarafs.Path, data []byte, options clarafs.WriteOptions) (clarafs.Entry, error) {
+	return s.WriteStream(ctx, value, bytes.NewReader(data), options)
+}
+
+func (s *FS) WriteStream(ctx context.Context, value clarafs.Path, reader io.Reader, options clarafs.WriteOptions) (clarafs.Entry, error) {
 	if err := ctx.Err(); err != nil {
 		return clarafs.Entry{}, err
 	}
@@ -283,7 +285,7 @@ func (s *FS) WriteFile(ctx context.Context, value clarafs.Path, data []byte, opt
 	if err != nil {
 		return clarafs.Entry{}, mapError(err)
 	}
-	_, writeErr := file.Write(data)
+	_, writeErr := io.Copy(file, reader)
 	mode := options.Mode
 	if mode == 0 {
 		mode = 0o644
@@ -291,7 +293,7 @@ func (s *FS) WriteFile(ctx context.Context, value clarafs.Path, data []byte, opt
 	if writeErr == nil {
 		writeErr = file.Chmod(mode)
 	}
-	if err := errors.Join(writeErr, file.Close()); err != nil {
+	if err := errors.Join(writeErr, file.Close(), ctx.Err()); err != nil {
 		return clarafs.Entry{}, errors.Join(err, s.client.Remove(temp))
 	}
 	if options.Overwrite {
@@ -338,39 +340,32 @@ func (s *FS) Remove(ctx context.Context, value clarafs.Path, options clarafs.Rem
 	if !options.Recursive {
 		return mapError(s.client.RemoveDirectory(target))
 	}
-	type entry struct {
-		name      string
-		directory bool
+	return s.removeTree(ctx, target)
+}
+
+func (s *FS) removeTree(ctx context.Context, directory string) error {
+	children, err := s.client.ReadDirContext(ctx, directory)
+	if err != nil {
+		return mapError(err)
 	}
-	var paths []entry
-	walk := s.client.Walk(target)
-	for walk.Step() {
+	for _, child := range children {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := walk.Err(); err != nil {
-			return mapError(err)
-		}
-		if len(paths) >= 10000 {
-			return errs.New(errs.CodeLimit, "remote deletion walk exceeds the entry limit")
-		}
-		paths = append(paths, entry{walk.Path(), walk.Stat().IsDir()})
-	}
-	for i := len(paths) - 1; i >= 0; i-- {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		item := paths[i]
-		if item.directory {
-			err = s.client.RemoveDirectory(item.name)
+		name := path.Join(directory, child.Name())
+		if child.IsDir() {
+			err = s.removeTree(ctx, name)
 		} else {
-			err = s.client.Remove(item.name)
+			err = s.client.Remove(name)
 		}
 		if err != nil {
 			return mapError(err)
 		}
 	}
-	return nil
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return mapError(s.client.RemoveDirectory(directory))
 }
 
 func (s *FS) Rename(ctx context.Context, from, to clarafs.Path) error {
@@ -391,12 +386,18 @@ func (s *FS) Rename(ctx context.Context, from, to clarafs.Path) error {
 	if err := s.client.MkdirAll(path.Dir(target)); err != nil {
 		return err
 	}
-	return s.client.Rename(source, target)
+	return mapError(s.client.Rename(source, target))
 }
 
 func mapError(err error) error {
 	if err == nil {
 		return nil
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) || errors.Is(err, sftp.ErrSSHFxConnectionLost) || errors.Is(err, sftp.ErrSSHFxNoConnection) {
+		return errors.Join(clarafs.ErrOutcomeUnknown, err)
+	}
+	if errors.Is(err, os.ErrExist) {
+		return errs.Wrap(errs.CodeConflict, "remote path already exists", err)
 	}
 	if errors.Is(err, os.ErrNotExist) || strings.Contains(strings.ToLower(err.Error()), "not exist") {
 		return errs.Wrap(errs.CodeNotFound, "remote path not found", err)
@@ -408,3 +409,34 @@ func mapError(err error) error {
 }
 
 var _ clarafs.FS = (*FS)(nil)
+
+func (s *FS) Mkdir(ctx context.Context, value clarafs.Path, mode fs.FileMode) error {
+	target, err := s.remote(ctx, value, false)
+	if err != nil {
+		return err
+	}
+	if err := s.client.Mkdir(target); err != nil {
+		if _, statErr := s.client.Lstat(target); statErr == nil {
+			return errs.Wrap(errs.CodeConflict, "remote path already exists", err)
+		}
+		return mapError(err)
+	}
+	return nil
+}
+
+func (s *FS) RenameNoReplace(ctx context.Context, from, to clarafs.Path) error {
+	// Some servers implement v3 RENAME as a POSIX rename. Recheck just
+	// before publication, and avoid the explicit overwrite extension.
+	if _, err := s.Stat(ctx, to); err == nil {
+		return errs.ErrConflict
+	} else if !errs.IsCode(err, errs.CodeNotFound) {
+		return err
+	}
+	if err := s.Rename(ctx, from, to); err != nil {
+		if _, statErr := s.Stat(ctx, to); statErr == nil {
+			return errs.Wrap(errs.CodeConflict, "remote destination already exists", err)
+		}
+		return err
+	}
+	return nil
+}

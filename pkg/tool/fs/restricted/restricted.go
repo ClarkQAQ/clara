@@ -115,6 +115,16 @@ func (r *FS) Remove(ctx context.Context, path clarafs.Path, options clarafs.Remo
 	return r.base.Remove(ctx, path, options)
 }
 
+func (r *FS) RemoveVerified(ctx context.Context, path clarafs.Path, expected clarafs.Removal) error {
+	if err := r.check(path, false); err != nil {
+		return err
+	}
+	if err := r.check(path, true); err != nil {
+		return err
+	}
+	return clarafs.RemoveVerified(ctx, r.base, path, expected)
+}
+
 func (r *FS) Rename(ctx context.Context, from, to clarafs.Path) error {
 	if err := r.check(from, true); err != nil {
 		return err

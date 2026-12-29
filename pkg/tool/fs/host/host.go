@@ -3,6 +3,7 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -94,30 +95,49 @@ func (f *FS) Stat(ctx context.Context, p corefs.Path) (corefs.Entry, error) {
 }
 
 func (f *FS) ReadDir(ctx context.Context, p corefs.Path) ([]corefs.Entry, error) {
+	var result []corefs.Entry
+	err := f.ReadDirBatches(ctx, p, func(entries []corefs.Entry) error {
+		result = append(result, entries...)
+		return nil
+	})
+	return result, err
+}
+
+// ReadDirBatches lets the device send directory entries while the directory is open.
+func (f *FS) ReadDirBatches(ctx context.Context, p corefs.Path, visit func([]corefs.Entry) error) error {
 	value, err := f.native(ctx, p)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	dir, err := os.Open(value)
 	if err != nil {
-		return nil, mapError(err)
+		return mapError(err)
 	}
-	entries, readErr := dir.ReadDir(-1)
-	if errors.Is(readErr, io.EOF) {
-		readErr = nil
-	}
-	if err := errors.Join(readErr, dir.Close()); err != nil {
-		return nil, mapError(err)
-	}
-	out := make([]corefs.Entry, 0, len(entries))
-	for _, entry := range entries {
-		info, err := f.Stat(ctx, corefs.Path(filepath.Join(value, entry.Name())))
-		if err != nil {
-			return nil, err
+	defer dir.Close()
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		out = append(out, info)
+		// Batch metadata to keep individual device messages small without limiting the directory.
+		entries, err := dir.ReadDir(256)
+		if err != nil && err != io.EOF {
+			return mapError(err)
+		}
+		if len(entries) == 0 {
+			return nil
+		}
+		out := make([]corefs.Entry, len(entries))
+		for i, entry := range entries {
+			info, err := entry.Info()
+			if err != nil {
+				return mapError(err)
+			}
+			out[i] = corefs.Entry{Path: corefs.Path(filepath.ToSlash(filepath.Join(value, entry.Name()))), Name: entry.Name(), Size: info.Size(), Mode: info.Mode(), ModTime: info.ModTime(), IsDir: info.IsDir(), IsLink: isLink(info)}
+		}
+		if err := visit(out); err != nil {
+			return err
+		}
 	}
-	return out, nil
 }
 
 func (f *FS) Open(ctx context.Context, p corefs.Path) (io.ReadCloser, error) {
@@ -152,6 +172,10 @@ func (f *FS) ReadAt(ctx context.Context, p corefs.Path, offset, limit int64) ([]
 }
 
 func (f *FS) WriteFile(ctx context.Context, p corefs.Path, data []byte, options corefs.WriteOptions) (corefs.Entry, error) {
+	return f.WriteStream(ctx, p, bytes.NewReader(data), options)
+}
+
+func (f *FS) WriteStream(ctx context.Context, p corefs.Path, reader io.Reader, options corefs.WriteOptions) (corefs.Entry, error) {
 	value, err := f.native(ctx, p)
 	if err != nil {
 		return corefs.Entry{}, err
@@ -190,7 +214,7 @@ func (f *FS) WriteFile(ctx context.Context, p corefs.Path, data []byte, options 
 	defer os.Remove(temp)
 	writeErr := file.Chmod(mode)
 	if writeErr == nil {
-		_, writeErr = file.Write(data)
+		_, writeErr = io.Copy(file, reader)
 	}
 	if writeErr == nil {
 		writeErr = file.Sync()
@@ -234,7 +258,39 @@ func (f *FS) Remove(ctx context.Context, p corefs.Path, options corefs.RemoveOpt
 	return mapError(os.Remove(value))
 }
 
+func (f *FS) RemoveVerified(ctx context.Context, p corefs.Path, expected corefs.Removal) error {
+	value, err := f.native(ctx, p)
+	if err != nil {
+		return err
+	}
+	if err := ensureNotVolumeRoot(value); err != nil {
+		return err
+	}
+	parent, err := os.OpenRoot(filepath.Dir(value))
+	if err != nil {
+		return mapError(err)
+	}
+	defer parent.Close()
+	return mapError(expected.RemoveAt(ctx, parent, filepath.Base(value)))
+}
+
+func (f *FS) Mkdir(ctx context.Context, p corefs.Path, mode fs.FileMode) error {
+	value, err := f.native(ctx, p)
+	if err != nil {
+		return err
+	}
+	return mapError(os.Mkdir(value, mode))
+}
+
 func (f *FS) Rename(ctx context.Context, from, to corefs.Path) error {
+	return f.rename(ctx, from, to, os.Rename)
+}
+
+func (f *FS) RenameNoReplace(ctx context.Context, from, to corefs.Path) error {
+	return f.rename(ctx, from, to, renameNoReplace)
+}
+
+func (f *FS) rename(ctx context.Context, from, to corefs.Path, move func(string, string) error) error {
 	source, err := f.native(ctx, from)
 	if err != nil {
 		return err
@@ -251,7 +307,7 @@ func (f *FS) Rename(ctx context.Context, from, to corefs.Path) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return mapError(err)
 	}
-	return mapError(os.Rename(source, target))
+	return mapError(move(source, target))
 }
 
 func ensureNotVolumeRoot(value string) error {
@@ -272,6 +328,10 @@ func mapError(err error) error {
 	default:
 		return err
 	}
+}
+
+func (f *FS) RestoreTransfer(ctx context.Context, from, to corefs.Path) error {
+	return f.RenameNoReplace(ctx, from, to)
 }
 
 var _ corefs.FS = (*FS)(nil)

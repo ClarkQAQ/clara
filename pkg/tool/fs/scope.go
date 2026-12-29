@@ -141,6 +141,18 @@ func (s scoped) Remove(ctx context.Context, value Path, options RemoveOptions) e
 	return writer.Remove(ctx, p, options)
 }
 
+func (s scoped) RemoveVerified(ctx context.Context, value Path, expected Removal) error {
+	p, err := Resolve(s.cwd, value.String())
+	if err != nil {
+		return err
+	}
+	storage, ok := s.storage.(FS)
+	if !ok {
+		return errs.ErrUnsupported
+	}
+	return RemoveVerified(ctx, storage, p, expected)
+}
+
 func (s scoped) Rename(ctx context.Context, value Path, to Path) error {
 	p, err := Resolve(s.cwd, value.String())
 	if err != nil {

@@ -195,6 +195,8 @@ Clara stores normalized images by content hash under `attachments/` in the appli
 
 Paths resolve from the current directory. `..` reaches the parent, `/` is the system root and `~/` expands to your home. Reads, edits and overwrites follow symlinks. Moves and deletes act on the link. Use `edit` to replace unique text and `write` to create or fully overwrite a file. In a [batch edit](core.md#read-and-edit-files), every `oldText` must identify a separate region of the same original file. If any match is ambiguous or missing, the whole file stays unchanged.
 
+Code Mode exposes directory and transfer tools under `files`. Use `await tools.mkdir({path: "build/out", parents: true})` to create missing directories. With `tools.copy({from, to})` and `tools.move({from, to})`, supply the exact destination path. An existing destination fails the call unless you pass `overwrite: true`. This replaces the entire destination of the same kind, including any directory entries absent from the source.
+
 `/diff`, `/review` and the branch indicator use go-git. Each Git section returns up to 24 KiB per page to keep individual previews small. Use n/p in `/diff` or follow the byte offsets from `review_changes` until the last page. There is no cumulative byte, worktree entry or ignore rule count limit.
 
 Individual files still show a notice when a staged or unstaged patch involves a file over 1 MiB or an untracked file exceeds 128 KiB. Open the file directly to read its content.

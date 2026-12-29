@@ -4,6 +4,7 @@ package memory
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"io"
 	"io/fs"
 	"sort"
@@ -177,6 +178,9 @@ func (m *FS) mkdirParents(value clarafs.Path) error {
 	if _, ok := m.dirs[value]; ok {
 		return nil
 	}
+	if _, ok := m.files[value]; ok {
+		return errs.ErrConflict
+	}
 	if err := m.mkdirParents(value.Dir()); err != nil {
 		return err
 	}
@@ -194,8 +198,8 @@ func (m *FS) MkdirAll(ctx context.Context, value clarafs.Path, mode fs.FileMode)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.files[clean]; ok {
-		return errs.ErrConflict
+	if _, ok := m.dirs[clean]; ok {
+		return nil
 	}
 	if mode == 0 {
 		mode = 0o755
@@ -208,6 +212,14 @@ func (m *FS) MkdirAll(ctx context.Context, value clarafs.Path, mode fs.FileMode)
 }
 
 func (m *FS) Remove(ctx context.Context, value clarafs.Path, options clarafs.RemoveOptions) error {
+	return m.remove(ctx, value, options.Recursive, nil)
+}
+
+func (m *FS) RemoveVerified(ctx context.Context, name clarafs.Path, expected clarafs.Removal) error {
+	return m.remove(ctx, name, false, &expected)
+}
+
+func (m *FS) remove(ctx context.Context, value clarafs.Path, recursive bool, expected *clarafs.Removal) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -220,18 +232,29 @@ func (m *FS) Remove(ctx context.Context, value clarafs.Path, options clarafs.Rem
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.files[clean]; ok {
+	item, dir := m.dirs[clean]
+	if !dir {
+		var ok bool
+		item, ok = m.files[clean]
+		if !ok {
+			return errs.ErrNotFound
+		}
+	}
+	if expected != nil && (!expected.Matches(entry(clean, item, dir)) || !dir && sha256.Sum256(item.data) != expected.Digest) {
+		return errs.New(errs.CodeConflict, "source changed during transfer")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !dir {
 		delete(m.files, clean)
 		return nil
-	}
-	if _, ok := m.dirs[clean]; !ok {
-		return errs.ErrNotFound
 	}
 	children, err := m.childrenLocked(clean)
 	if err != nil {
 		return err
 	}
-	if len(children) > 0 && !options.Recursive {
+	if len(children) > 0 && !recursive {
 		return errs.New(errs.CodeConflict, "directory is not empty")
 	}
 	for _, child := range children {
@@ -311,6 +334,10 @@ func (m *FS) Rename(ctx context.Context, from, to clarafs.Path) error {
 		}
 	}
 	return nil
+}
+
+func (m *FS) RestoreTransfer(ctx context.Context, from, to clarafs.Path) error {
+	return m.Rename(ctx, from, to)
 }
 
 var _ clarafs.FS = (*FS)(nil)

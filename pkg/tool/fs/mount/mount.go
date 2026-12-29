@@ -49,7 +49,7 @@ func (m *FS) resolve(value clarafs.Path) (clarafs.FS, clarafs.Path, error) {
 		return nil, "", err
 	}
 	for _, item := range m.mounts {
-		if clean == item.prefix || strings.HasPrefix(clean.String(), item.prefix.String()+"/") {
+		if item.prefix == "/" || clean == item.prefix || strings.HasPrefix(clean.String(), item.prefix.String()+"/") {
 			relative := strings.TrimPrefix(clean.String(), item.prefix.String())
 			if relative == "" {
 				relative = "/"
@@ -126,6 +126,42 @@ func (m *FS) WriteFile(ctx context.Context, path clarafs.Path, data []byte, opti
 	return entry, nil
 }
 
+func (m *FS) WriteStream(ctx context.Context, name clarafs.Path, reader io.Reader, options clarafs.WriteOptions) (clarafs.Entry, error) {
+	storage, relative, err := m.resolve(name)
+	if err != nil {
+		return clarafs.Entry{}, err
+	}
+	entry, err := clarafs.WriteStream(ctx, storage, relative, reader, options)
+	entry.Path, _ = clarafs.Clean(name.String())
+	return entry, err
+}
+
+func (m *FS) Transfer(ctx context.Context, from, to clarafs.Path, opts clarafs.TransferOptions) error {
+	src, source, err := m.resolve(from)
+	if err != nil {
+		return err
+	}
+	dst, target, err := m.resolve(to)
+	if err != nil {
+		return err
+	}
+	if src == dst {
+		return clarafs.New(src).Transfer(ctx, source, target, opts)
+	}
+	if target == "/" || opts.Move && source == "/" {
+		return errs.ErrForbidden
+	}
+	return clarafs.TransferTree(ctx, m, from, to, opts, true)
+}
+
+func (m *FS) Mkdir(ctx context.Context, name clarafs.Path, mode fs.FileMode) error {
+	storage, relative, err := m.resolve(name)
+	if err != nil {
+		return err
+	}
+	return clarafs.Mkdir(ctx, storage, relative, mode)
+}
+
 func (m *FS) MkdirAll(ctx context.Context, path clarafs.Path, mode fs.FileMode) error {
 	storage, relative, err := m.resolve(path)
 	if err != nil {
@@ -142,7 +178,29 @@ func (m *FS) Remove(ctx context.Context, path clarafs.Path, options clarafs.Remo
 	return storage.Remove(ctx, relative, options)
 }
 
+func (m *FS) RemoveVerified(ctx context.Context, name clarafs.Path, expected clarafs.Removal) error {
+	storage, relative, err := m.resolve(name)
+	if err != nil {
+		return err
+	}
+	return clarafs.RemoveVerified(ctx, storage, relative, expected)
+}
+
 func (m *FS) Rename(ctx context.Context, from, to clarafs.Path) error {
+	return m.rename(ctx, from, to, func(ctx context.Context, storage clarafs.FS, old, next clarafs.Path) error {
+		return storage.Rename(ctx, old, next)
+	})
+}
+
+func (m *FS) RenameNoReplace(ctx context.Context, from, to clarafs.Path) error {
+	return m.rename(ctx, from, to, clarafs.RenameNoReplace)
+}
+
+func (m *FS) RestoreTransfer(ctx context.Context, from, to clarafs.Path) error {
+	return m.rename(ctx, from, to, clarafs.RestoreTransfer)
+}
+
+func (m *FS) rename(ctx context.Context, from, to clarafs.Path, op func(context.Context, clarafs.FS, clarafs.Path, clarafs.Path) error) error {
 	fromFS, fromPath, err := m.resolve(from)
 	if err != nil {
 		return err
@@ -154,7 +212,7 @@ func (m *FS) Rename(ctx context.Context, from, to clarafs.Path) error {
 	if fromFS != toFS {
 		return errs.New(errs.CodeUnsupported, "cross-mount rename is not supported")
 	}
-	return fromFS.Rename(ctx, fromPath, toPath)
+	return op(ctx, fromFS, fromPath, toPath)
 }
 
 var _ clarafs.FS = (*FS)(nil)
