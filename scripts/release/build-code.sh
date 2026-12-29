@@ -8,7 +8,11 @@ mkdir -p "$1"
 assets_dir="$(cd "$1" && pwd)"
 build_dir="$(mktemp -d)"
 trap 'rm -r -- "$build_dir"' EXIT
-epoch="$(git show -s --format=%ct HEAD)"
+stamp="$(git show -s --date=format-local:%Y%m%d%H%M.%S --format=%cd HEAD)"
+tar_options=(--owner=0 --group=0 --numeric-owner)
+if tar --version | grep -q bsdtar; then
+  tar_options=(--format=ustar --uid=0 --gid=0 --uname '' --gname '')
+fi
 host_os="$(go env GOHOSTOS)"
 host_arch="$(go env GOHOSTARCH)"
 platforms=({linux,darwin,windows}/{amd64,arm64})
@@ -42,9 +46,9 @@ for platform in "${platforms[@]}"; do
     test "$("$binary" --version)" = "Clara Code $VERSION"
   fi
 
+  touch -t "$stamp" "$binary"
   if [[ "$os" == windows ]]; then
     archive="$package.zip"
-    touch -d "@$epoch" "$binary"
     (
       cd "$stage"
       zip -X -q - "$executable" > "$assets_dir/$archive"
@@ -54,7 +58,7 @@ for platform in "${platforms[@]}"; do
     unzip -p "$assets_dir/$archive" "$executable" | cmp - "$binary"
   else
     archive="$package.tar.gz"
-    tar --mtime="@$epoch" --owner=0 --group=0 --numeric-owner -C "$stage" -cf - "$executable" |
+    tar "${tar_options[@]}" -C "$stage" -cf - "$executable" |
       gzip -n > "$assets_dir/$archive"
     test "$(tar -tzf "$assets_dir/$archive")" = "$executable"
     tar -xOzf "$assets_dir/$archive" "$executable" | cmp - "$binary"
