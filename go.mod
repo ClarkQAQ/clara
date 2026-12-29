@@ -2,6 +2,10 @@ module clara
 
 go 1.27.5
 
+replace github.com/coder/acp-go-sdk => ./third_party/acp-go-sdk
+
+replace github.com/coder/websocket => ./third_party/websocket
+
 replace gluglog => forgejo.gulugulu.moe/gulugulu/gluglog v0.0.0-20260624214356-97999f529a76
 
 replace github.com/g4s8/envdoc => github.com/ClarkQAQ/envdoc v0.0.0-20260125153002-669256d50bc7

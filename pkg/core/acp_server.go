@@ -1,7 +1,6 @@
 package core
 
 import (
-	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -9,6 +8,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"io"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -68,7 +68,6 @@ type ACPServer struct {
 	mu       sync.Mutex
 	conn     *sdk.AgentSideConnection
 	sessions map[sdk.SessionId]acpSession
-	prompts  map[string]sdk.PromptRequest
 	closed   bool
 	client   sdk.ClientCapabilities
 	// Serialize lifecycle calls for the same session before acquiring host resources.
@@ -100,7 +99,7 @@ func NewACPServer(config ACPServerConfig) (*ACPServer, error) {
 }
 
 func (s *ACPServer) Serve(ctx context.Context, input io.Reader, output io.Writer) error {
-	conn := sdk.NewAgentSideConnection(s, output, &acpInput{server: s, reader: bufio.NewReader(input)})
+	conn := sdk.NewAgentSideConnection(s, acpFrameWriter{output, s}, input)
 	s.mu.Lock()
 	s.conn = conn
 	s.mu.Unlock()
@@ -113,7 +112,6 @@ func (s *ACPServer) Serve(ctx context.Context, input io.Reader, output io.Writer
 	s.mu.Lock()
 	active := s.sessions
 	s.sessions = nil
-	s.prompts = nil
 	s.closed = true
 	s.mu.Unlock()
 	for _, binding := range active {
@@ -137,13 +135,15 @@ func (s *ACPServer) Initialize(_ context.Context, req sdk.InitializeRequest) (sd
 	if s.config.Logout != nil {
 		auth.Logout = &sdk.LogoutCapabilities{}
 	}
+	meta := map[string]any{ACPFrameCapability: true}
+	maps.Copy(meta, s.config.Meta)
 	return sdk.InitializeResponse{
 		ProtocolVersion: sdk.ProtocolVersionNumber,
 		AgentInfo:       &sdk.Implementation{Name: s.config.Name, Version: s.config.Version},
 		AuthMethods:     append([]sdk.AuthMethod{}, s.config.AuthMethods...),
 		AgentCapabilities: sdk.AgentCapabilities{
 			Auth:                auth,
-			Meta:                s.config.Meta,
+			Meta:                meta,
 			LoadSession:         s.config.LoadSession,
 			PromptCapabilities:  sdk.PromptCapabilities{Image: s.config.Images, EmbeddedContext: true},
 			McpCapabilities:     sdk.McpCapabilities{Http: s.config.MCPHTTP},
@@ -394,9 +394,6 @@ func (s *ACPServer) LoadSession(ctx context.Context, req sdk.LoadSessionRequest)
 }
 
 func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.PromptResponse, error) {
-	if err := s.restorePrompt(ctx, &req); err != nil {
-		return sdk.PromptResponse{}, err
-	}
 	unlock, lockErr := s.lockSession(ctx, req.SessionId)
 	if lockErr != nil {
 		return sdk.PromptResponse{}, lockErr
@@ -473,12 +470,19 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 				return err
 			}
 		}
-		update := sdk.UpdateToolCall(sdk.ToolCallId(id), sdk.WithUpdateStatus(sdk.ToolCallStatusInProgress),
-			sdk.WithUpdateContent([]sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(text))}))
-		if binding.ToolOutputMeta != nil {
-			update.ToolCallUpdate.Meta = binding.ToolOutputMeta(id, offset, offset+int64(len(text)))
+		for {
+			n := pagePrefixBytes(text, ACPTextPage)
+			update := sdk.UpdateToolCall(sdk.ToolCallId(id), sdk.WithUpdateStatus(sdk.ToolCallStatusInProgress),
+				sdk.WithUpdateContent([]sdk.ToolCallContent{sdk.ToolContent(sdk.TextBlock(text[:n]))}))
+			if binding.ToolOutputMeta != nil {
+				update.ToolCallUpdate.Meta = binding.ToolOutputMeta(id, offset, offset+int64(n))
+			}
+			if err := s.SendUpdate(ctx, req.SessionId, update); err != nil || n == len(text) {
+				return err
+			}
+			offset += int64(n)
+			text = text[n:]
 		}
-		return s.SendUpdate(ctx, req.SessionId, update)
 	}
 	start, finish := call.OnToolCall, call.OnToolResult
 	call.OnToolCall = func(item model.ToolCallContent) error {
@@ -513,7 +517,7 @@ func (s *ACPServer) Prompt(ctx context.Context, req sdk.PromptRequest) (sdk.Prom
 		if err == nil && finish != nil {
 			err = finish(item)
 		}
-		if err == nil && status == sdk.ToolCallStatusCompleted && item.ToolName == "update_plan" && binding.Plan != nil {
+		if err == nil && status == sdk.ToolCallStatusCompleted && item.ToolName == "clara__plan__update" && binding.Plan != nil {
 			if entries := binding.Plan(ctx); entries != nil {
 				err = s.SendUpdate(ctx, req.SessionId, sdk.UpdatePlan(entries...))
 			}
@@ -628,7 +632,23 @@ func (s *ACPServer) SendUpdate(ctx context.Context, id sdk.SessionId, update sdk
 	if conn == nil {
 		return nil
 	}
-	return conn.SessionUpdate(ctx, sdk.SessionNotification{SessionId: id, Update: update})
+	send := func() error { return conn.SessionUpdate(ctx, sdk.SessionNotification{SessionId: id, Update: update}) }
+	field := acpUpdateText(&update)
+	if field == nil || *field == nil || len((*field).Text) <= ACPTextPage {
+		return send()
+	}
+	content := **field
+	text := content.Text
+	*field = &content
+	for len(text) > 0 {
+		n := pagePrefixBytes(text, ACPTextPage)
+		content.Text = text[:n]
+		if err := send(); err != nil {
+			return err
+		}
+		text = text[n:]
+	}
+	return nil
 }
 
 func unknownSession() error {

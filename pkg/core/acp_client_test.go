@@ -134,3 +134,43 @@ func TestACPLoadOmitsInternalTurnInput(t *testing.T) {
 		}
 	})
 }
+
+func TestACPClientCloseWaitsForConfiguredCheckpoint(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		server, err := NewACPServer(ACPServerConfig{Open: func(ctx context.Context, _, _ string, _ []sdk.McpServer) (ACPBinding, error) {
+			s, err := NewSession(ctx, NewAgent(nil), nil)
+			return ACPBinding{Session: s, Close: func(context.Context) error {
+				time.Sleep(15 * time.Second)
+				return nil
+			}}, err
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		agent, peer := net.Pipe()
+		done := make(chan error, 1)
+		go func() { done <- server.Serve(ctx, agent, agent) }()
+		defer func() {
+			_ = peer.Close()
+			_ = agent.Close()
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		}()
+		callbacks := &clientCallbacks{updates: make(map[sdk.SessionId]*sessionBuffer)}
+		conn := sdk.NewClientSideConnection(callbacks, peer, peer)
+		if _, err := conn.Initialize(ctx, sdk.InitializeRequest{ProtocolVersion: sdk.ProtocolVersionNumber}); err != nil {
+			t.Fatal(err)
+		}
+		client := &ACPExternal{conn: conn, client: callbacks, closeTimeout: 20 * time.Second}
+		id, err := client.NewSession(ctx, "/workspace")
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := time.Now()
+		if err := client.closeSession(ctx, id); err != nil || time.Since(start) != 15*time.Second {
+			t.Fatalf("close took %s: %v", time.Since(start), err)
+		}
+	})
+}

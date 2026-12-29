@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -16,6 +17,8 @@ import (
 
 // ACPExternalConfig configures an external ACP Agent process.
 type ACPExternalConfig struct {
+	ConnectTimeout    time.Duration
+	CloseTimeout      time.Duration
 	Command           string
 	Args              []string
 	Env               map[string]string
@@ -25,12 +28,13 @@ type ACPExternalConfig struct {
 
 // ACPExternal is one ACP client connection to an external Agent.
 type ACPExternal struct {
-	process   *exec.Cmd
-	conn      *acpsdk.ClientSideConnection
-	client    *clientCallbacks
-	info      acpsdk.InitializeResponse
-	closeOnce sync.Once
-	closeErr  error
+	process      *exec.Cmd
+	conn         *acpsdk.ClientSideConnection
+	client       *clientCallbacks
+	info         acpsdk.InitializeResponse
+	closeTimeout time.Duration
+	closeOnce    sync.Once
+	closeErr     error
 }
 
 // ConnectACPExternal starts and initializes an external ACP Agent.
@@ -59,12 +63,16 @@ func ConnectACPExternal(ctx context.Context, config ACPExternalConfig) (*ACPExte
 	callbacks := &clientCallbacks{
 		permission: config.PermissionHandler, updates: map[acpsdk.SessionId]*sessionBuffer{},
 	}
-	conn := acpsdk.NewClientSideConnection(callbacks, stdin, stdout)
-	initializeCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	conn := acpsdk.NewClientSideConnection(callbacks, stdin, newACPFrameReader(stdout))
+	timeout := config.ConnectTimeout
+	if timeout <= 0 {
+		timeout = ToolLimitsFrom(ctx).Timeout
+	}
+	initializeCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	info, err := conn.Initialize(initializeCtx, acpsdk.InitializeRequest{
 		ProtocolVersion:    acpsdk.ProtocolVersionNumber,
-		ClientCapabilities: acpsdk.ClientCapabilities{},
+		ClientCapabilities: acpsdk.ClientCapabilities{Meta: map[string]any{ACPFrameCapability: true}},
 		ClientInfo:         &acpsdk.Implementation{Name: "clara-core", Version: "dev"},
 	})
 	if err != nil {
@@ -76,7 +84,7 @@ func ConnectACPExternal(ctx context.Context, config ACPExternalConfig) (*ACPExte
 		}
 		return nil, errors.Join(err, killErr, waitErr)
 	}
-	return &ACPExternal{process: command, conn: conn, client: callbacks, info: info}, nil
+	return &ACPExternal{process: command, conn: conn, client: callbacks, info: info, closeTimeout: config.CloseTimeout}, nil
 }
 
 // Initialize returns the negotiated Agent information.
@@ -150,17 +158,22 @@ func (e *ACPExternal) Cancel(ctx context.Context, sessionID acpsdk.SessionId) er
 	return e.conn.Cancel(ctx, acpsdk.CancelNotification{SessionId: sessionID})
 }
 
+func (e *ACPExternal) closeSession(ctx context.Context, sessionID acpsdk.SessionId) error {
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(e.closeTimeout, ToolLimitsFrom(ctx).Timeout))
+	defer cancel()
+	_, err := e.conn.CloseSession(ctx, acpsdk.CloseSessionRequest{SessionId: sessionID})
+	var requestErr *acpsdk.RequestError
+	if errors.As(err, &requestErr) && requestErr.Code == -32601 {
+		return nil
+	}
+	return err
+}
+
 // Close closes the session and the external process.
 func (e *ACPExternal) Close(ctx context.Context, sessionID acpsdk.SessionId) error {
 	e.closeOnce.Do(func() {
 		if sessionID != "" && ctx.Err() == nil {
-			closeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			_, e.closeErr = e.conn.CloseSession(closeCtx, acpsdk.CloseSessionRequest{SessionId: sessionID})
-			cancel()
-			var requestErr *acpsdk.RequestError
-			if errors.As(e.closeErr, &requestErr) && requestErr.Code == -32601 {
-				e.closeErr = nil
-			}
+			e.closeErr = e.closeSession(ctx, sessionID)
 		}
 		killErr := e.process.Process.Kill()
 		if errors.Is(killErr, os.ErrProcessDone) {
