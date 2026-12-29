@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -24,14 +25,20 @@ func useTestModelRelay(t *testing.T, s *Service, endpoint, protocol string, effo
 
 func useTestModelRelayWithModel(t *testing.T, s *Service, endpoint, protocol string, model relay.Model) {
 	t.Helper()
+	useTestModelRelayChannel(t, s, endpoint, protocol, model, nil)
+}
+
+func useTestModelRelayChannel(t *testing.T, s *Service, endpoint, protocol string, model relay.Model, parameters *string) {
+	t.Helper()
 	ctx := t.Context()
-	gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, config.Env{}, s.Log)
+	cfg := config.Env{SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	gateway, err := relay.New(s.DB, auth.Service{DB: s.DB}, cfg, s.Log)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(gateway.Close)
 	channel, err := gateway.PutChannel(ctx, audit.Actor{}, relay.Channel{
-		Name: "fixture", Endpoint: endpoint, Enabled: true, Protocols: []string{protocol}, Models: []string{"fixture"},
+		Name: "fixture", Endpoint: endpoint, Enabled: true, Protocols: []string{protocol}, Models: []string{"fixture"}, Parameters: parameters,
 	})
 	if err != nil {
 		t.Fatal(err)

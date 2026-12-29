@@ -48,8 +48,8 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage != nil || settings.ShowSwarmMode != nil || settings.ShowPersistentMode != nil {
 		t.Fatal("legacy composer preferences should leave visibility settings at their defaults")
 	}
-	if result.Msg.Preferences.Composer.DisablePlanModeOnApproval != nil {
-		t.Fatal("legacy composer preferences should leave plan approval behavior at its default")
+	if settings := result.Msg.Preferences.Composer; settings.DisablePlanModeOnApproval != nil || settings.PromptSuggestions != nil {
+		t.Fatal("legacy composer preferences should preserve omitted defaults")
 	}
 	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "steer"}}, token))
 	if connect.CodeOf(err) != connect.CodeAborted {
@@ -83,7 +83,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 		t.Fatal("appearance overwrote composer")
 	}
 	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
-		Composer: &v1.ComposerSettings{FollowupMode: "queue", ShowContextUsage: proto.Bool(false)}, Version: 1,
+		Composer: &v1.ComposerSettings{FollowupMode: "queue", ShowContextUsage: proto.Bool(false), PromptSuggestions: proto.Bool(false)}, Version: 1,
 	}, token))
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +109,9 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	}
 	if settings := result.Msg.Preferences.Composer; settings.ShowContextUsage == nil || settings.GetShowContextUsage() || settings.FollowupMode != "steer" {
 		t.Fatalf("old client overwrote context usage preference: %v", settings)
+	}
+	if settings := result.Msg.Preferences.Composer; settings.PromptSuggestions == nil || settings.GetPromptSuggestions() {
+		t.Fatalf("old client overwrote disabled prompt suggestions: %v", settings)
 	}
 	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "steer", ShowContextUsage: proto.Bool(true)}, Version: 3,

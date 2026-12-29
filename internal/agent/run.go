@@ -39,6 +39,7 @@ import (
 )
 
 type job struct {
+	suggest                                       func(*core.SuggestionSource, bool)
 	background                                    *prompt.BackgroundSummary
 	turn, conversation, account, title, kind, cwd string
 	modelAlias, effort, runtimeMode               string
@@ -63,6 +64,7 @@ func (j job) privateFilesUsed(images *imageViewSession) bool {
 func (j job) inPlanMode() bool { return j.kind == "ordinary" && j.plan }
 
 type checkpoint struct {
+	suggestion               *core.SuggestionSource
 	MCPBindings              map[string]string       `json:",omitempty"`
 	Script                   json.RawMessage         `json:",omitempty"`
 	DevicePin                *device.DesktopIdentity `json:",omitempty"`
@@ -1738,6 +1740,10 @@ func (s *Service) streamModel(ctx context.Context, j job, state *checkpoint, lan
 			return nil
 		},
 	}
+	if j.suggest != nil {
+		state.suggestion = nil
+		call.OnSuggestionSource = func(source *core.SuggestionSource) { state.suggestion = source }
+	}
 	runtime.Bind(&call)
 	tool.BindQuestions(&call)
 	result, err := engine.Stream(ctx, call)
@@ -1763,13 +1769,27 @@ func (s *Service) saveReasoningText(ctx context.Context, tx *ent.Tx, j job, text
 }
 
 func (s *Service) complete(ctx context.Context, j job, state *checkpoint) (bool, error) {
+	if state.Questions != nil || strings.TrimSpace(state.Final) == "" {
+		state.suggestion = nil
+	}
 	var done bool
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 		if _, err := s.DB.LockAccount(ctx, tx, j.account); err != nil {
 			return err
 		}
 		done = true
-		return finishTurn(ctx, s.DB, tx, j, state, "completed", "")
+		if err := finishTurn(ctx, s.DB, tx, j, state, "completed", ""); err != nil || state.suggestion == nil {
+			return err
+		}
+		if ready, err := canSuggestPrompt(ctx, tx.Client(), j); err != nil || !ready {
+			return tx.Conversation.UpdateOneID(j.conversation).SetSuggestionTurnID("").Exec(ctx)
+		}
+		// Register before the completion notice wakes timeline subscribers.
+		afterSuggestionCommit(tx, func() {
+			j.suggest(state.suggestion, j.temporary || state.PrivateImage)
+			state.suggestion = nil
+		})
+		return nil
 	})
 	if err == nil {
 		s.Log.DebugContext(ctx, "agent run finished", "status", "completed")
@@ -1836,6 +1856,7 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 			return err
 		}
 		if isProposal {
+			state.suggestion = nil
 			if _, err := discardPendingPlans(ctx, tx, j.conversation); err != nil {
 				return err
 			}
@@ -1905,6 +1926,10 @@ func finishTurnForState(ctx context.Context, db *store.Store, tx *ent.Tx, j job,
 		return err
 	}
 	update := tx.Conversation.UpdateOneID(j.conversation).SetStreamFloor(max(chat.StreamFloor, floor))
+	if status == "completed" && state.suggestion != nil {
+		// The turn ID fences late predictions across processes and preference changes.
+		update.SetSuggestionTurnID(j.turn).SetPromptSuggestion("")
+	}
 	if !chat.QueuePaused && status != "completed" {
 		pendingEdit, err := pendingTurnEditExists(ctx, tx.Client(), j.conversation)
 		if err != nil {

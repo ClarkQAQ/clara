@@ -81,6 +81,10 @@ Use `UpdateMessageQueue` with `action=withdraw`, the message ID, the observed qu
 
 ### Reconstruct a timeline
 
+For ordinary and temporary chats, the latest `GetTimeline` snapshot (`before=0`) can include `prompt_suggestion`. When a turn completes, `pending=true` and an empty `text` indicate that this server is predicting a draft for `turn_id`. A ready suggestion has nonempty `text` and `pending=false`. Only ready suggestions survive a server restart. Personal Agent timelines never include suggestions.
+
+Refresh the latest snapshot on turn completion and on each empty `prompt.suggestion` event. Replace the suggestion or clear it when the field is absent, including after a failed or empty prediction. Ignore this field on older pages. Reconnecting or reading snapshots never generates another prediction. Set `ComposerSettings.prompt_suggestions` through `UpdateComposerSettings` with the current composer version. Predictions start enabled. Omitting the field on later writes preserves the saved choice.
+
 Read `process` on the `GetTimeline` or `GetClaraTimeline` page containing the new user message. The stream sends matching `model.selection` events with empty `turn_id`. Changes compare consecutive messages as they enter the timeline, including queued messages. A preference change alone produces no event.
 
 Place `model_change` after `after_message_sequence` (zero goes first). Preserve event order for ties. At a branch, inherited changes go above the divider and local ones below it. Compare `previous` and `current` by alias and runtime mode, falling back to reasoning effort for an empty mode.

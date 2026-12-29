@@ -146,6 +146,13 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				return err
 			}
 			if includeActive {
+				if !selected.Locked && selected.SuggestionTurnID != "" {
+					if selected.PromptSuggestion != "" {
+						msg.PromptSuggestion = &v1.PromptSuggestion{TurnId: selected.SuggestionTurnID, Text: selected.PromptSuggestion}
+					} else if s.Agents != nil && s.Agents.PromptSuggestionPending(selected.SuggestionTurnID) {
+						msg.PromptSuggestion = &v1.PromptSuggestion{TurnId: selected.SuggestionTurnID, Pending: true}
+					}
+				}
 				retryTurn, retryMessage, edit, err := agent.RetryTarget(ctx, tx, selected)
 				if err != nil {
 					return err

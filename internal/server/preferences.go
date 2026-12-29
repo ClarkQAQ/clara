@@ -224,6 +224,12 @@ func (s *Server) savePreference(ctx context.Context, account, field string, vers
 			if current.ComposerVersion != version {
 				return errPreferencesConflict
 			}
+			if composer.PromptSuggestions != nil && !composer.GetPromptSuggestions() &&
+				(current.Composer == nil || current.Composer.PromptSuggestions == nil || current.Composer.GetPromptSuggestions()) {
+				if err := s.Agents.ClearPromptSuggestions(ctx, tx, account); err != nil {
+					return err
+				}
+			}
 			if current.Composer != nil {
 				proto.Merge(current.Composer, composer)
 				saved = current.Composer

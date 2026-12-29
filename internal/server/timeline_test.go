@@ -1,14 +1,17 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
 	"testing"
+	"time"
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/agentcontext"
 	"clara/ent/cloud/contextoperation"
+	"clara/ent/cloud/event"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
@@ -21,6 +24,178 @@ import (
 	"clara/pkg/model"
 	"connectrpc.com/connect"
 )
+
+func TestPromptSuggestionSnapshots(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {
+		ctx := t.Context()
+		f := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, database)
+		app := f.app
+		app.Agents = agent.New(database, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
+		chat, err := app.Agents.Create(ctx, "one", "Chat", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		personal, err := app.Agents.Clara.Ensure(ctx, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		other, err := app.Agents.Create(ctx, "two", "Other", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range []*ent.Conversation{chat, personal, other} {
+			database.Conversation.UpdateOneID(row.ID).SetSuggestionTurnID("source-" + row.ID).SetPromptSuggestion("continue").ExecX(ctx)
+		}
+		check := func(before int64, visible bool) {
+			t.Helper()
+			first, err := app.GetTimeline(ctx, wikiRequest(f, "one", &v1.GetTimelineRequest{Id: chat.ID, Before: before}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := first.Msg.PromptSuggestion
+			if visible != (got != nil) || visible && (got.TurnId != "source-"+chat.ID || got.Text != "continue" || got.Pending) {
+				t.Fatalf("ordinary snapshot before %d: %v", before, got)
+			}
+			// The generic timeline also accepts a personal chat ID.
+			second, err := app.GetTimeline(ctx, wikiRequest(f, "one", &v1.GetTimelineRequest{Id: personal.ID, Before: before}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if second.Msg.PromptSuggestion != nil {
+				t.Fatal("personal chat exposed a stale suggestion")
+			}
+		}
+		check(0, true)
+		check(1, false)
+		check(0, true)
+		update := func(enabled bool, version int64) error {
+			_, err := app.UpdateComposerSettings(ctx, wikiRequest(f, "one", &v1.UpdateComposerSettingsRequest{
+				Composer: &v1.ComposerSettings{FollowupMode: "steer", PromptSuggestions: &enabled}, Version: version,
+			}))
+			return err
+		}
+		if err := update(false, 1); connect.CodeOf(err) != connect.CodeAborted {
+			t.Fatalf("stale disable accepted: %v", err)
+		}
+		check(0, true)
+		if err := update(false, 0); err != nil {
+			t.Fatal(err)
+		}
+		check(0, false)
+		if err := update(true, 1); err != nil {
+			t.Fatal(err)
+		}
+		check(0, false)
+		for _, row := range []*ent.Conversation{chat, personal} {
+			changed := database.Conversation.GetX(ctx, row.ID)
+			if changed.SuggestionTurnID != "" || changed.UpdatedAt != row.UpdatedAt || changed.ReadSequence != row.ReadSequence {
+				t.Fatalf("unexpected conversation state after disabling suggestions: %v", changed)
+			}
+		}
+		notice := database.Event.Query().Where(event.KindEQ(agent.PromptSuggestionEvent)).OnlyX(ctx)
+		if notice.ConversationID != chat.ID || notice.Body != "" {
+			t.Fatal("expected one empty suggestion refresh for the ordinary chat")
+		}
+		if database.Conversation.GetX(ctx, other.ID).PromptSuggestion != "continue" {
+			t.Fatal("cleared a suggestion in another account")
+		}
+	})
+}
+
+type pendingSuggestionDemo struct {
+	agent.Demo
+	started, resume chan struct{}
+}
+
+func (m pendingSuggestionDemo) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	if model.IsSuggestion(ctx) {
+		select {
+		case m.started <- struct{}{}:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		select {
+		case <-m.resume:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return m.Demo.Generate(ctx, call)
+}
+
+func TestPromptSuggestionPendingSnapshots(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+	defer cancel()
+	f := testLibrary(t, 0)
+	app := f.app
+	db := app.Auth.DB
+	language := pendingSuggestionDemo{started: make(chan struct{}), resume: make(chan struct{}, 1)}
+	app.Agents = agent.New(db, app.Blobs, nil, language, 1, app.Log)
+	chat, err := app.Agents.Create(ctx, "one", "Chat", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	temporary, err := app.Agents.CreateTemporaryConversation(ctx, "one", "Temporary", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		app.Agents.Run(ctx)
+	}()
+	defer func() { cancel(); <-done }()
+	for _, c := range []*ent.Conversation{chat, temporary} {
+		text := "hello"
+		if c.Temporary {
+			text = "NO_SUGGESTION"
+		}
+		submitted, err := app.Agents.Submit(ctx, "one", c.ID, agent.SubmitInput{Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-language.started:
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+		read := func(server *Server, before int64) *v1.PromptSuggestion {
+			t.Helper()
+			result, err := server.getTimeline(ctx, "one", &v1.GetTimelineRequest{Id: c.ID, Before: before}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result.PromptSuggestion
+		}
+		for range 2 {
+			if got := read(app, 0); got == nil || !got.Pending || got.TurnId != submitted.TurnID || got.Text != "" {
+				t.Fatalf("pending snapshot: %v", got)
+			}
+		}
+		restarted := &Server{Auth: app.Auth, Agents: agent.New(db, app.Blobs, nil, language, 1, app.Log)}
+		if read(app, 1) != nil || read(restarted, 0) != nil {
+			t.Fatal("a historical page or inactive service exposed a pending suggestion")
+		}
+		changes, stop := db.WatchTimeline(c.ID)
+		defer stop()
+		language.resume <- struct{}{}
+		for !db.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ(agent.PromptSuggestionEvent)).ExistX(ctx) {
+			select {
+			case <-changes:
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			}
+		}
+		got := read(app, 0)
+		if c.Temporary {
+			if got != nil {
+				t.Fatalf("empty prediction remained visible: %v", got)
+			}
+		} else if got == nil || got.Pending || got.TurnId != submitted.TurnID || got.Text == "" || read(restarted, 0).GetText() != got.Text {
+			t.Fatalf("completed suggestion was not restored: %v", got)
+		}
+	}
+}
 
 func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, database *store.Store) {

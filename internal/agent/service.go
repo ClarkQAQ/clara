@@ -92,6 +92,7 @@ type Service struct {
 	summaries             map[string]*conversationSummary
 	titleConversation     string
 	titleCancel           context.CancelFunc
+	suggestionCancels     map[string]context.CancelFunc
 }
 
 func New(database *store.Store, blobs *blob.Store, devices *device.Service, language model.LanguageModel, limit int, logger *slog.Logger) *Service {
@@ -104,6 +105,7 @@ func New(database *store.Store, blobs *blob.Store, devices *device.Service, lang
 	s.tickWake = make(chan struct{}, 1)
 	s.Clara = &ResidentRuntime{service: s, wake: make(chan struct{}, 1)}
 	s.contextCancels = make(map[string]context.CancelFunc)
+	s.suggestionCancels = make(map[string]context.CancelFunc)
 	s.stoppingTurns = make(map[string]job)
 	s.stoppingContexts = make(map[string]string)
 	return s
@@ -307,7 +309,7 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 	create := tx.Conversation.Create().SetID(key).SetAccountID(account).SetTitle(title).SetKind(kind).
 		SetGroupID(project).SetUpdatedAt(now()).SetCwd("local:///mnt").SetManualOrder(order - 1)
 	if kind == conv.KindOrdinary {
-		settings, err := readPlanModeSettings(ctx, tx.Client(), account)
+		settings, err := readComposerSettings(ctx, tx.Client(), account)
 		if err != nil {
 			return nil, err
 		}
@@ -334,13 +336,14 @@ func createConversationRecord(ctx context.Context, tx *ent.Tx, key, account, tit
 	return value, nil
 }
 
-type planModeSettings struct {
+type composerSettings struct {
 	DefaultPlanMode           bool `json:"defaultPlanMode"`
 	DisablePlanModeOnApproval bool `json:"disablePlanModeOnApproval"`
+	PromptSuggestions         bool `json:"promptSuggestions"`
 }
 
-func readPlanModeSettings(ctx context.Context, client *ent.Client, account string) (planModeSettings, error) {
-	settings := planModeSettings{DefaultPlanMode: true, DisablePlanModeOnApproval: true}
+func readComposerSettings(ctx context.Context, client *ent.Client, account string) (composerSettings, error) {
+	settings := composerSettings{DefaultPlanMode: true, DisablePlanModeOnApproval: true, PromptSuggestions: true}
 	row, err := client.AccountPreference.Query().Where(accountpreference.AccountIDEQ(account)).Select(accountpreference.FieldComposer).Only(ctx)
 	if ent.IsNotFound(err) {
 		return settings, nil
@@ -531,6 +534,7 @@ func (s *Service) deleteConversation(ctx context.Context, account, conversation 
 		if err := retireWindows(ctx, tx, conversation); err != nil {
 			return err
 		}
+		s.cancelSuggestionAfterCommit(tx, value.SuggestionTurnID)
 		if err := tx.Conversation.DeleteOneID(conversation).Exec(ctx); err != nil {
 			return err
 		}
@@ -764,7 +768,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if approve {
 				planID = reply
 			}
-			if _, err := createQueuedRun(ctx, tx, value, turn, alias, value.ReasoningEffort, value.PlanMode && !approve, planID); err != nil {
+			if _, err := s.createQueuedRun(ctx, tx, value, turn, alias, value.ReasoningEffort, value.PlanMode && !approve, planID); err != nil {
 				return err
 			}
 			if approve {
@@ -783,6 +787,11 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if tick {
 				turn, deferredInput = "", true
 				queueInput = role != "channel"
+			}
+		}
+		if deferredInput {
+			if err := s.clearPromptSuggestion(ctx, tx, value); err != nil {
+				return err
 			}
 		}
 		captured, err := s.captureInputFiles(ctx, tx, value, "", "", files)
@@ -1173,7 +1182,10 @@ func nextRunSequence(ctx context.Context, tx *ent.Tx, chat *ent.Conversation) (i
 }
 
 // The caller holds the conversation lock.
-func createQueuedRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, alias, effort string, plan bool, tracked ...string) (*ent.Run, error) {
+func (s *Service) createQueuedRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, alias, effort string, plan bool, tracked ...string) (*ent.Run, error) {
+	if err := s.clearPromptSuggestion(ctx, tx, chat); err != nil {
+		return nil, err
+	}
 	sequence, err := nextRunSequence(ctx, tx, chat)
 	if err != nil {
 		return nil, err
@@ -1286,6 +1298,9 @@ func (s *Service) dispatch(ctx context.Context) error {
 		available--
 		s.workers.Go(func() {
 			defer s.release(j, cancel)
+			if settings, err := readComposerSettings(run, s.DB.Client, j.account); err == nil && settings.PromptSuggestions {
+				j.suggest = s.suggestionWorker(ctx, j)
+			}
 			if err := s.run(run, j); err != nil && run.Err() == nil {
 				s.Log.ErrorContext(logging.WithRunID(run, j.turn), "agent run failed", "conversation_id", j.conversation,
 					"kind", j.kind, "error_type", fmt.Sprintf("%T", err))

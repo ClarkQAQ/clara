@@ -56,6 +56,21 @@ func demoScript(id, code string) *model.Response {
 }
 
 func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	if model.IsSuggestion(ctx) {
+		for i := len(call.Prompt) - 2; i >= 0; i-- {
+			input := call.Prompt[i]
+			if !demoInput(input) {
+				continue
+			}
+			for _, part := range input.Content {
+				if text, ok := model.AsMessagePart[model.TextPart](part); ok && strings.Contains(text.Text, "NO_SUGGESTION") {
+					return demoText(""), nil
+				}
+			}
+			break
+		}
+		return demoText("补上回归测试"), nil
+	}
 	for _, item := range call.ScriptTools {
 		if item.GetName() == "report_verification" {
 			return demoScript("demo-verification", `return await tools.report_verification({status:"passed", evidence:"Demo delivery checked."})`), nil

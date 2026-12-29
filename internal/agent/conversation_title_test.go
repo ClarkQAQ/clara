@@ -31,6 +31,9 @@ type conversationTitleTestModel struct {
 }
 
 func (m conversationTitleTestModel) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+	if model.IsSuggestion(ctx) {
+		return m.Demo.Generate(ctx, call)
+	}
 	return m.generate(ctx, call)
 }
 

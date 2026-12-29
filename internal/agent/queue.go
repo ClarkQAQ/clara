@@ -539,6 +539,9 @@ func (s *Service) enqueue(ctx context.Context, account, conversation string, in 
 			}
 		}
 		created := now()
+		if err := s.clearPromptSuggestion(ctx, tx, c); err != nil {
+			return err
+		}
 		captured, err := s.captureInputFiles(ctx, tx, c, root, result.MessageID, files)
 		if err != nil {
 			return err
@@ -734,7 +737,7 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 		}
 		selected := *chat
 		selected.RuntimeMode = item.RuntimeMode
-		if _, err := createQueuedRun(ctx, tx, &selected, turn, item.ModelAlias, item.ReasoningEffort, planID == "" && item.PlanMode && chat.Kind == conv.KindOrdinary, planID); err != nil {
+		if _, err := s.createQueuedRun(ctx, tx, &selected, turn, item.ModelAlias, item.ReasoningEffort, planID == "" && item.PlanMode && chat.Kind == conv.KindOrdinary, planID); err != nil {
 			return err
 		}
 		if planID != "" {

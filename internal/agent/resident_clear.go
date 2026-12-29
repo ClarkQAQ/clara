@@ -66,7 +66,7 @@ func (s *Service) clearClaraMessages(ctx context.Context, tx *ent.Tx, chat *ent.
 	if err := tx.Run.Update().Where(run.ConversationIDEQ(conversation), run.CheckpointNotNil()).ClearCheckpoint().Exec(ctx); err != nil {
 		return err
 	}
-	if err := tx.Conversation.UpdateOneID(conversation).AddQueueVersion(1).Exec(ctx); err != nil {
+	if err := tx.Conversation.UpdateOneID(conversation).AddQueueVersion(1).SetSuggestionTurnID("").SetPromptSuggestion("").Exec(ctx); err != nil {
 		return err
 	}
 	return insertEvent(ctx, s.DB, tx, conversation, "", TimelineClearedEvent, "")

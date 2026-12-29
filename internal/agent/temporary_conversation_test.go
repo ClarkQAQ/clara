@@ -127,6 +127,9 @@ func TestTemporaryConversationDiscardAndPrune(t *testing.T) {
 	if err := s.DB.Event.Update().Where(event.ConversationIDEQ(stale.ID)).SetCreatedAt(expired).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.Emit(ctx, stale.ID, "", PromptSuggestionEvent, ""); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Emit(ctx, recent.ID, "", "state", "recent activity"); err != nil {
 		t.Fatal(err)
 	}

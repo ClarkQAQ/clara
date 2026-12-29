@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"clara/ent/cloud/accountpreference"
 	"clara/ent/cloud/agentcontext"
 	"clara/ent/cloud/message"
 	"clara/internal/agent/prompts"
@@ -21,6 +23,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/calendar"
 	"clara/internal/knowledge"
+	"clara/internal/relay"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -1113,6 +1116,112 @@ func TestModeSwitchPreservesRelayRequestPrefix(t *testing.T) {
 				previous = next
 			}
 		})
+	}
+}
+
+func TestPromptSuggestionRelayPrefix(t *testing.T) {
+	for _, protocol := range []string{"responses", "completions"} {
+		for _, key := range []string{"", "channel-key"} {
+			t.Run(protocol+"/"+key, func(t *testing.T) {
+				ctx := t.Context()
+				s := testService(t)
+				type request struct {
+					Input, Messages     []json.RawMessage
+					Tools, Instructions json.RawMessage
+					Model               string
+					Key                 string `json:"prompt_cache_key"`
+					Effort              string `json:"reasoning_effort"`
+					Reasoning           struct{ Effort string }
+					Choice              string `json:"tool_choice"`
+				}
+				frames := make(chan request, 5)
+				upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					var frame request
+					if err := json.NewDecoder(r.Body).Decode(&frame); err != nil {
+						t.Error(err)
+					}
+					if protocol == "completions" {
+						frame.Input = frame.Messages
+					} else {
+						frame.Effort = frame.Reasoning.Effort
+					}
+					select {
+					case frames <- frame:
+					default:
+						t.Error("unexpected extra prediction")
+					}
+					if frame.Choice != "none" {
+						writeImageViewFixtureResponse(t, w, protocol == "completions", nil)
+						return
+					}
+					if protocol == "completions" {
+						w.Header().Set("Content-Type", "text/event-stream")
+						fmt.Fprint(w, "data: "+`{"id":"cmpl_draft","model":"fixture","choices":[{"index":0,"delta":{"content":"Predicted draft"},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":2,"total_tokens":14,"prompt_tokens_details":{"cached_tokens":8}}}`+"\n\ndata: [DONE]\n\n")
+						return
+					}
+					w.Header().Set("Content-Type", "application/json")
+					fmt.Fprint(w, `{"id":"resp_draft","object":"response","model":"fixture","status":"completed","output":[{"id":"msg_draft","type":"message","role":"assistant","content":[{"type":"output_text","text":"Predicted draft"}]}],"usage":{"input_tokens":12,"output_tokens":2,"total_tokens":14,"input_tokens_details":{"cached_tokens":8}}}`)
+				}))
+				t.Cleanup(upstream.Close)
+				var parameters *string
+				if key != "" {
+					parameters = new(`{"prompt_cache_key":"channel-key"}`)
+				}
+				useTestModelRelayChannel(t, s, upstream.URL, protocol, relay.Model{Efforts: []string{"high"}}, parameters)
+				send := func(id, text string) {
+					t.Helper()
+					if _, err := s.Submit(ctx, "one", id, SubmitInput{Text: text, Mode: "steer", Selection: &ModelSelection{Alias: "fixture", Effort: "high"}}); err != nil {
+						t.Fatal(err)
+					}
+					if err := s.dispatch(ctx); err != nil {
+						t.Fatal(err)
+					}
+					s.workers.Wait()
+				}
+				chat := ordinaryTest(t, s)
+				send(chat.ID, "inspect images")
+				if got := s.DB.Conversation.GetX(ctx, chat.ID); got.PromptSuggestion != "Predicted draft" || len(frames) != 2 {
+					t.Fatalf("prediction = %q, calls = %d", got.PromptSuggestion, len(frames))
+				}
+				if usage, err := readLatestContextUsage(ctx, s.DB.Client, chat.ID); err != nil || usage == nil || usage.Calls != 1 || usage.CacheReadTokens != 0 {
+					t.Fatalf("prediction changed context usage: %+v, %v", usage, err)
+				}
+				if tokens, err := monthUsage(ctx, s.DB.Client, "one"); err != nil || tokens != 14 {
+					t.Fatalf("prediction tokens = %d, err = %v", tokens, err)
+				}
+				s.DB.AccountPreference.Update().Where(accountpreference.AccountIDEQ("one")).SetComposer([]byte(`{"defaultPlanMode":false,"promptSuggestions":false}`)).ExecX(ctx)
+				send(chat.ID, "real follow-up")
+				control := ordinaryTest(t, s)
+				send(control.ID, "inspect images")
+				send(control.ID, "real follow-up")
+				if len(frames) != 5 {
+					t.Fatalf("received %d calls, want 5", len(frames))
+				}
+				main, prediction, next, baseline, reference := <-frames, <-frames, <-frames, <-frames, <-frames
+				for _, frame := range []request{main, prediction, next, baseline, reference} {
+					if frame.Key != key || frame.Model != "fixture" || frame.Effort != "high" || len(frame.Tools) == 0 ||
+						!bytes.Equal(frame.Tools, main.Tools) || !bytes.Equal(frame.Instructions, main.Instructions) {
+						t.Fatalf("request options changed: key %q, model %q, effort %q", frame.Key, frame.Model, frame.Effort)
+					}
+				}
+				n := len(main.Input)
+				if n == 0 || len(prediction.Input) != n+2 || len(next.Input) != n+2 ||
+					!reflect.DeepEqual(main.Input, prediction.Input[:n]) || !reflect.DeepEqual(prediction.Input[:n+1], next.Input[:n+1]) ||
+					!bytes.Contains(prediction.Input[n], []byte("Images inspected.")) {
+					t.Fatalf("main, prediction and next prefixes differ, lengths %d/%d/%d", n, len(prediction.Input), len(next.Input))
+				}
+				if len(baseline.Input) != n || len(reference.Input) != len(next.Input) || !reflect.DeepEqual(reference.Input[:n], baseline.Input) ||
+					!bytes.Equal(reference.Input[n], next.Input[n]) {
+					t.Fatal("prediction changed the stored prefix")
+				}
+				// Only the independent chats' message IDs and timestamps differ.
+				_, actual, _ := bytes.Cut(next.Input[n+1], []byte(" event=user]"))
+				_, expected, _ := bytes.Cut(reference.Input[n+1], []byte(" event=user]"))
+				if !bytes.Equal(actual, expected) || !bytes.Contains(actual, []byte("real follow-up")) || bytes.Equal(next.Input[n+1], prediction.Input[n+1]) {
+					t.Fatal("prediction changed the next real turn")
+				}
+			})
+		}
 	}
 }
 

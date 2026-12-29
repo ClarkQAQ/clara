@@ -134,6 +134,7 @@ func (s *Service) deleteTemporaryConversation(ctx context.Context, tx *ent.Tx, v
 	if err := retireWindows(ctx, tx, value.ID); err != nil {
 		return err
 	}
+	s.cancelSuggestionAfterCommit(tx, value.SuggestionTurnID)
 	return tx.Conversation.DeleteOneID(value.ID).Exec(ctx)
 }
 
@@ -163,7 +164,7 @@ func (s *Service) PruneTemporaryConversations(ctx context.Context) error {
 			if err != nil || busy {
 				return err
 			}
-			latest, err := tx.Event.Query().Where(event.ConversationIDEQ(row.ID)).
+			latest, err := tx.Event.Query().Where(event.ConversationIDEQ(row.ID), event.KindNEQ(PromptSuggestionEvent)).
 				Order(event.ByID(entsql.OrderDesc())).First(ctx)
 			if err != nil && !ent.IsNotFound(err) {
 				return err

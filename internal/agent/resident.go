@@ -344,7 +344,7 @@ func (r *ResidentRuntime) eventRun(ctx context.Context, tx *ent.Tx, c *ent.Conve
 		}
 	}
 	turn := id.New("resident_run")
-	_, err = createQueuedRun(ctx, tx, c, turn, alias, c.ReasoningEffort, false)
+	_, err = s.createQueuedRun(ctx, tx, c, turn, alias, c.ReasoningEffort, false)
 	if err == nil {
 		s.DB.NotifyAccountActivityAfterCommit(tx, c.AccountID)
 	}

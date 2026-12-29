@@ -116,6 +116,14 @@ Compressing, folding, restarting or resetting working context leaves message his
 
 Use `conversation_search` for recent chats or title and message matches. Pass `owner_id` to `message_search`, or set `scope="all"` to search across saved chats. The tool returns message bodies, segments and neighbors, excluding reasoning and calls. Temporary chats can only retrieve their own history.
 
+## Prompt suggestion requests
+
+After an ordinary or temporary chat commits a reply to a user, Cloud can generate one [prompt suggestion](usage.md#prompt-suggestions) in the background. The personal Agent skips prediction for all channels. The worker uses the final successful model request, appends its reply and a prediction instruction, and preserves the model, route, reasoning effort, tools and effective prompt cache key. No tools run for the prediction. The next real request uses the conversation history without the prediction instruction or the unaccepted draft.
+
+Prediction usage counts toward account usage separately from the main turn's context estimate. Prefix reuse is possible when the provider sees matching input. A positive cache read count confirms a hit. A reported zero means no hit. An absent count means the provider did not report it.
+
+The conversation holds the latest suggestion and its source turn. Starting a new turn or disabling predictions invalidates it. A late response cannot overwrite a newer suggestion. Branches start without a suggestion. A prediction does not alter unread counts, chat order or temporary chat expiration.
+
 ## Feedback records
 
 Saved conversations and personal replies accept feedback. The first manual rating in an ordinary chat captures history through that reply, including tool input and output previews. Each preview retains up to 16 KiB of UTF-8 text with a truncation flag. This feedback snapshot is separate from the full command output in chat. Administrators retain the snapshot after edits or withdrawal of the rating, regeneration or conversation deletion. A failed ordinary turn also records execution-error feedback with the structured error and conversation and turn IDs. Deleting the account removes its feedback and snapshots.

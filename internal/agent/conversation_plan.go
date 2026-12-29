@@ -144,7 +144,7 @@ func bindPlanRun(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, key, t
 		return err
 	}
 	if row.State == planPending && chat.PlanMode {
-		settings, err := readPlanModeSettings(ctx, tx.Client(), chat.AccountID)
+		settings, err := readComposerSettings(ctx, tx.Client(), chat.AccountID)
 		if err != nil {
 			return err
 		}
@@ -308,7 +308,7 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 				}
 			}
 			turn = id.New("turn")
-			if _, err := createQueuedRun(ctx, tx, chat, turn, alias, effort, false, key); err != nil {
+			if _, err := s.createQueuedRun(ctx, tx, chat, turn, alias, effort, false, key); err != nil {
 				return err
 			}
 			result, err = tx.ConversationPlan.Get(ctx, key)

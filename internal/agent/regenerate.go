@@ -331,7 +331,7 @@ func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conver
 	replacement := id.New("turn")
 	selected := *chat
 	selected.RuntimeMode = selection.RuntimeMode
-	if _, err := createQueuedRun(ctx, tx, &selected, replacement, selection.Alias, selection.Effort, plan); err != nil {
+	if _, err := s.createQueuedRun(ctx, tx, &selected, replacement, selection.Alias, selection.Effort, plan); err != nil {
 		return "", err
 	}
 	if err := discardRetryOutput(ctx, tx, conversation, target); err != nil {
