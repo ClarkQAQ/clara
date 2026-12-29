@@ -51,7 +51,10 @@ func (s *Service) DesktopFiles(ctx context.Context, account, id string) (corefs.
 }
 
 func (l *desktopLink) entry(ctx context.Context, request appwire.DesktopRequest) (corefs.Entry, error) {
-	r, err := l.call(ctx, request)
+	return desktopEntry(l.call(ctx, request))
+}
+
+func desktopEntry(r appwire.DesktopResponse, err error) (corefs.Entry, error) {
 	if err != nil {
 		return corefs.Entry{}, err
 	}
@@ -66,7 +69,11 @@ func (l *desktopLink) Stat(ctx context.Context, p corefs.Path) (corefs.Entry, er
 }
 
 func (l *desktopLink) ReadDir(ctx context.Context, p corefs.Path) ([]corefs.Entry, error) {
-	r, err := l.call(ctx, appwire.DesktopRequest{Method: "list", Path: p})
+	method := "list"
+	if l.hello.FileTransfers {
+		method = "list.stream"
+	}
+	r, err := l.call(ctx, appwire.DesktopRequest{Method: method, Path: p})
 	return r.Entries, err
 }
 
@@ -77,6 +84,35 @@ type desktopReader struct {
 	offset int64
 	buf    []byte
 	eof    bool
+}
+
+func (r *desktopReader) Close() error { return nil }
+
+func (r *desktopReader) Seek(offset int64, whence int) (int64, error) {
+	switch whence {
+	case io.SeekStart:
+	case io.SeekCurrent:
+		offset += r.offset
+	case io.SeekEnd:
+		entry, err := r.link.Stat(r.ctx, r.path)
+		if err != nil {
+			return 0, err
+		}
+		offset += entry.Size
+	default:
+		return 0, fs.ErrInvalid
+	}
+	if offset < 0 {
+		return 0, fs.ErrInvalid
+	}
+	if offset >= r.offset && offset <= r.offset+int64(len(r.buf)) {
+		r.buf = r.buf[offset-r.offset:]
+	} else {
+		r.buf = nil
+		r.eof = false
+	}
+	r.offset = offset
+	return offset, nil
 }
 
 func (r *desktopReader) Read(b []byte) (int, error) {
@@ -111,7 +147,7 @@ func (l *desktopLink) Open(ctx context.Context, p corefs.Path) (io.ReadCloser, e
 	if entry.IsDir {
 		return nil, fs.ErrInvalid
 	}
-	return io.NopCloser(&desktopReader{ctx: ctx, link: l, path: p}), nil
+	return &desktopReader{ctx: ctx, link: l, path: p}, nil
 }
 
 func (l *desktopLink) ReadFile(ctx context.Context, p corefs.Path, limit int64) ([]byte, error) {
@@ -149,6 +185,44 @@ func (l *desktopLink) WriteFile(ctx context.Context, p corefs.Path, data []byte,
 	return l.entry(ctx, appwire.DesktopRequest{Method: "write", Path: p, Data: data, Mode: o.Mode, CreateDirs: o.CreateDirs, Overwrite: o.Overwrite})
 }
 
+func (l *desktopLink) WriteStream(ctx context.Context, p corefs.Path, body io.Reader, o corefs.WriteOptions) (corefs.Entry, error) {
+	response, err := l.callReader(ctx, appwire.DesktopRequest{Method: "write", Path: p, Mode: o.Mode, CreateDirs: o.CreateDirs, Overwrite: o.Overwrite}, body)
+	return desktopEntry(response, err)
+}
+
+func (l *desktopLink) RealPath(ctx context.Context, p corefs.Path) (corefs.Path, error) {
+	if !l.hello.FileTransfers {
+		return p, nil
+	}
+	e, err := l.entry(ctx, appwire.DesktopRequest{Method: "realpath", Path: p})
+	return e.Path, err
+}
+
+func (l *desktopLink) Mkdir(ctx context.Context, p corefs.Path, mode fs.FileMode) error {
+	if err := CheckDesktopTransfer(l, false); err != nil {
+		return err
+	}
+	_, err := l.call(ctx, appwire.DesktopRequest{Method: "mkdir.single", Path: p, Mode: mode})
+	return err
+}
+
+func (l *desktopLink) RenameNoReplace(ctx context.Context, from, to corefs.Path) error {
+	if err := CheckDesktopTransfer(l, false); err != nil {
+		return err
+	}
+	_, err := l.call(ctx, appwire.DesktopRequest{Method: "rename.exclusive", Path: from, To: to})
+	return err
+}
+
+// CheckDesktopTransfer checks the negotiated capabilities of the pinned connection without sending a request.
+func CheckDesktopTransfer(files corefs.FS, removeSource bool) error {
+	link, ok := files.(*desktopLink)
+	if !ok || !link.hello.FileTransfers || removeSource && !link.hello.VerifiedRemoval {
+		return errs.New(errs.CodeUnsupported, "Update Clara Code on the device and restart the connector to support this file operation.")
+	}
+	return nil
+}
+
 func (l *desktopLink) MkdirAll(ctx context.Context, p corefs.Path, mode fs.FileMode) error {
 	_, err := l.call(ctx, appwire.DesktopRequest{Method: "mkdir", Path: p, Mode: mode})
 	return err
@@ -156,6 +230,14 @@ func (l *desktopLink) MkdirAll(ctx context.Context, p corefs.Path, mode fs.FileM
 
 func (l *desktopLink) Remove(ctx context.Context, p corefs.Path, o corefs.RemoveOptions) error {
 	_, err := l.call(ctx, appwire.DesktopRequest{Method: "remove", Path: p, Recursive: o.Recursive})
+	return err
+}
+
+func (l *desktopLink) RemoveVerified(ctx context.Context, p corefs.Path, expected corefs.Removal) error {
+	if err := CheckDesktopTransfer(l, true); err != nil {
+		return err
+	}
+	_, err := l.call(ctx, appwire.DesktopRequest{Method: "remove.verified", Path: p, Expected: &expected})
 	return err
 }
 

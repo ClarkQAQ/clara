@@ -68,6 +68,9 @@ func TestConnectorSignOutAndRetry(t *testing.T) {
 			t.Error(err)
 			return
 		}
+		if !hello.FileTransfers || !hello.VerifiedRemoval {
+			t.Errorf("missing move capabilities: %+v", hello)
+		}
 		if err := wsjson.Write(r.Context(), conn, appwire.DesktopRequest{Method: "state", Enabled: true}); err != nil {
 			t.Error(err)
 			return

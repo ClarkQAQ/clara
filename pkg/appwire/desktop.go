@@ -15,10 +15,14 @@ const (
 
 // DesktopHello is sent once by a connector after the authenticated upgrade.
 type DesktopHello struct {
-	Terminals    bool   `json:"terminals,omitempty"`
-	OutputChunks bool   `json:"output_chunks,omitempty"`
-	Home         string `json:"home"`
-	Shell        string `json:"shell"`
+	// FileTransfers enables list.stream, mkdir.single, realpath and rename.exclusive.
+	FileTransfers bool `json:"file_transfers,omitempty"`
+	// VerifiedRemoval enables remove.verified for cross-endpoint move sources.
+	VerifiedRemoval bool   `json:"verified_removal,omitempty"`
+	Terminals       bool   `json:"terminals,omitempty"`
+	OutputChunks    bool   `json:"output_chunks,omitempty"`
+	Home            string `json:"home"`
+	Shell           string `json:"shell"`
 }
 
 // DesktopRequest uses a connection-local ID. A write may span several frames
@@ -38,6 +42,7 @@ type DesktopRequest struct {
 	CreateDirs   bool              `json:"create_dirs,omitempty"`
 	Overwrite    bool              `json:"overwrite,omitempty"`
 	Recursive    bool              `json:"recursive,omitempty"`
+	Expected     *corefs.Removal   `json:"expected,omitempty"`
 	Command      string            `json:"command,omitempty"`
 	Env          map[string]string `json:"env,omitempty"`
 	Timeout      time.Duration     `json:"timeout,omitempty"`
@@ -46,6 +51,7 @@ type DesktopRequest struct {
 
 // Each negotiated command frame starts at Offset and has More set.
 // The final status frame carries the total byte count in Offset.
+// Directory listings use the same sequence with entry counts instead of bytes.
 type DesktopResponse struct {
 	StreamError    string         `json:"-"` // Only observed by the receiving host.
 	More           bool           `json:"more,omitempty"`
@@ -53,6 +59,7 @@ type DesktopResponse struct {
 	ID             uint64         `json:"id"`
 	Code           errs.Code      `json:"code,omitempty"`
 	Error          string         `json:"error,omitempty"`
+	OutcomeUnknown bool           `json:"outcome_unknown,omitempty"`
 	Entry          *corefs.Entry  `json:"entry,omitempty"`
 	Entries        []corefs.Entry `json:"entries,omitempty"`
 	Data           []byte         `json:"data,omitempty"`

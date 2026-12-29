@@ -2,9 +2,11 @@ package device
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"clara/internal/apperror"
+	corefs "clara/pkg/tool/fs"
 )
 
 const (
@@ -106,6 +108,7 @@ func desktopFailure(ctx context.Context, id, reason string, cause error) error {
 	message := reason + ": " + cause.Error()
 	switch reason {
 	case DesktopOutcomeUnknown:
+		cause = errors.Join(cause, corefs.ErrOutcomeUnknown)
 		message += ". The request may have run. Verify its effects before continuing. Do not repeat it."
 	case DesktopNotDispatched:
 		message += ". The request was not sent. Keep the original device and directory."

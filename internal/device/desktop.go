@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"clara/internal/auth"
 	"clara/pkg/appwire"
 	"clara/pkg/tool"
+	corefs "clara/pkg/tool/fs"
 	"clara/pkg/util/errs"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -44,6 +46,8 @@ type Desktop struct {
 }
 
 type desktopReply struct {
+	listing     bool
+	entries     []corefs.Entry
 	done        chan appwire.DesktopResponse
 	ready       chan struct{}
 	stream      bool
@@ -55,6 +59,19 @@ type desktopReply struct {
 // accept is called under desktopLink.mu. The final offset also detects a
 // missing last chunk even when the command itself returned exit code zero.
 func (r *desktopReply) accept(frame appwire.DesktopResponse) bool {
+	if r.listing {
+		invalidChunk := frame.More && (len(frame.Entries) == 0 || frame.Code != "" || frame.Error != "")
+		invalidFinal := !frame.More && (len(frame.Entries) != 0 || frame.Error != "" && frame.Code == "")
+		if frame.Offset != int64(len(r.entries)) || invalidChunk || invalidFinal {
+			frame.Entries = nil
+			frame.Code, frame.Error = errs.CodeInternal, "Incomplete desktop directory listing."
+		} else if frame.More {
+			r.entries = append(r.entries, frame.Entries...)
+			return false
+		} else if frame.Code == "" {
+			frame.Entries = r.entries
+		}
+	}
 	if r.stream {
 		invalidChunk := frame.More && (len(frame.Data) == 0 || frame.Code != "" || frame.Error != "")
 		invalidFinal := !frame.More && (len(frame.Data) != 0 || frame.Error != "" && frame.Code == "")
@@ -347,6 +364,10 @@ func (l *desktopLink) setEnabled(enabled bool) {
 }
 
 func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) (appwire.DesktopResponse, error) {
+	return l.callReader(ctx, request, nil)
+}
+
+func (l *desktopLink) callReader(ctx context.Context, request appwire.DesktopRequest, body io.Reader) (appwire.DesktopResponse, error) {
 	var empty appwire.DesktopResponse
 	if l.ctx.Err() != nil {
 		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, errOffline)
@@ -354,16 +375,16 @@ func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) 
 	if err := l.check(ctx); err != nil {
 		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, err)
 	}
-	readOnly := request.Method == "read" || request.Method == "stat" || request.Method == "list" || request.Method == "terminal.read"
+	readOnly := request.Method == "read" || request.Method == "stat" || request.Method == "list" || request.Method == "list.stream" || request.Method == "realpath" || request.Method == "terminal.read"
 	monitor, _ := ctx.Value(monitorKey{}).(*DesktopMonitor)
 	if readOnly || monitor == nil || monitor.OnMutation == nil {
-		return l.dispatch(ctx, request, readOnly)
+		return l.dispatch(ctx, request, body, readOnly)
 	}
 	// Persist intent before the first frame, outside the transport lock.
 	if err := monitor.OnMutation(ctx, true); err != nil {
 		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, err)
 	}
-	response, err := l.dispatch(ctx, request, false)
+	response, err := l.dispatch(ctx, request, body, false)
 	if detail, ok := apperror.Details(err); ok && detail.Reason == DesktopOutcomeUnknown {
 		return response, err
 	}
@@ -373,9 +394,30 @@ func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) 
 	return response, err
 }
 
-func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopRequest, readOnly bool) (appwire.DesktopResponse, error) {
+var uploadBuffers = sync.Pool{New: func() any { return new([appwire.DesktopChunkSize]byte) }}
+
+// Only a clean EOF may finish a write. UnexpectedEOF from the source must abort it.
+func readFrame(ctx context.Context, body io.Reader, buffer []byte) ([]byte, bool, error) {
+	var size int
+	for size < len(buffer) {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		n, err := body.Read(buffer[size:])
+		size += n
+		if err == io.EOF {
+			return buffer[:size], false, nil
+		}
+		if err != nil {
+			return nil, false, err
+		}
+	}
+	return buffer, true, nil
+}
+
+func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopRequest, body io.Reader, readOnly bool) (appwire.DesktopResponse, error) {
 	var empty appwire.DesktopResponse
-	reply := &desktopReply{done: make(chan appwire.DesktopResponse, 1), stream: request.OutputChunks}
+	reply := &desktopReply{done: make(chan appwire.DesktopResponse, 1), stream: request.OutputChunks, listing: request.Method == "list.stream"}
 	if request.Method == "exec" && reply.stream {
 		reply.ready = make(chan struct{}, 1)
 	}
@@ -391,10 +433,22 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 	attempted := false
 	var failure error
 	data := request.Data
+	if body != nil {
+		buffer := uploadBuffers.Get().(*[appwire.DesktopChunkSize]byte)
+		defer uploadBuffers.Put(buffer)
+		data = buffer[:]
+	}
 	for {
-		n := min(len(data), appwire.DesktopChunkSize)
-		request.Data, data = data[:n], data[n:]
-		request.More = len(data) != 0
+		if body == nil {
+			n := min(len(data), appwire.DesktopChunkSize)
+			request.Data, data = data[:n], data[n:]
+			request.More = len(data) != 0
+		} else {
+			request.Data, request.More, failure = readFrame(ctx, body, data)
+			if failure != nil {
+				break
+			}
+		}
 		l.mu.Lock()
 		if l.pending[request.ID] == nil {
 			l.mu.Unlock()
@@ -417,7 +471,7 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 		}
 	}
 	var response appwire.DesktopResponse
-	stream := tool.NewBashStream(ctx)
+	stream := tool.NewShellStream(ctx)
 	sent := 0
 wait:
 	for failure == nil {
@@ -475,6 +529,9 @@ wait:
 			reason = DesktopReadIncomplete
 		}
 		return response, desktopFailure(ctx, l.id, reason, failure)
+	}
+	if response.OutcomeUnknown {
+		return response, desktopFailure(ctx, l.id, DesktopOutcomeUnknown, errors.New(response.Error))
 	}
 	if response.Code != "" {
 		err := errs.New(response.Code, response.Error)

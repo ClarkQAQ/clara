@@ -1,9 +1,11 @@
 package deviceagent
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -34,13 +36,29 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 	defer calls.Wait()
 	defer stop()
 	conn.SetReadLimit(2 * appwire.DesktopChunkSize)
-	hello := appwire.DesktopHello{Terminals: true, OutputChunks: true, Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: tool.LocalShellName()}
+	hello := appwire.DesktopHello{
+		FileTransfers: true, VerifiedRemoval: true, Terminals: true, OutputChunks: true,
+		Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: tool.LocalShellName(),
+	}
 	if err := wsjson.Write(ctx, conn, hello); err != nil {
 		return err
 	}
 	var mu sync.Mutex
 	active := make(map[uint64]context.CancelFunc)
-	uploads := make(map[uint64][]byte)
+	terminalFrames := make(map[uint64][]byte)
+	uploads := make(map[uint64]*io.PipeWriter)
+	cancelUpload := func(id uint64) {
+		if w := uploads[id]; w != nil {
+			_ = w.CloseWithError(context.Canceled)
+			delete(uploads, id)
+		}
+	}
+	cancelUploads := func() {
+		for id := range uploads {
+			cancelUpload(id)
+		}
+	}
+	defer cancelUploads()
 	var ready bool
 	for {
 		var r appwire.DesktopRequest
@@ -51,7 +69,8 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 		case "state":
 			ready = r.Enabled
 			if !ready {
-				clear(uploads)
+				clear(terminalFrames)
+				cancelUploads()
 				mu.Lock()
 				for _, cancel := range active {
 					cancel()
@@ -61,7 +80,8 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 			enabled(ready)
 			continue
 		case "cancel":
-			delete(uploads, r.ID)
+			delete(terminalFrames, r.ID)
+			cancelUpload(r.ID)
 			mu.Lock()
 			if cancel := active[r.ID]; cancel != nil {
 				cancel()
@@ -72,14 +92,30 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 		if !ready || r.ID == 0 {
 			return errors.New("unexpected device request")
 		}
-		if r.Method == "write" || r.Method == "terminal" || r.Method == "terminal.read" {
-			if r.More {
-				uploads[r.ID] = append(uploads[r.ID], r.Data...)
+		var upload *io.PipeReader
+		if r.Method == "write" {
+			if w := uploads[r.ID]; w != nil {
+				if len(r.Data) > 0 {
+					_, _ = w.Write(r.Data)
+				}
+				if !r.More {
+					delete(uploads, r.ID)
+					_ = w.Close()
+				}
 				continue
 			}
-			if previous, ok := uploads[r.ID]; ok {
+			if r.More {
+				upload, uploads[r.ID] = io.Pipe()
+			}
+		}
+		if r.Method == "terminal" || r.Method == "terminal.read" {
+			if r.More {
+				terminalFrames[r.ID] = append(terminalFrames[r.ID], r.Data...)
+				continue
+			}
+			if previous, ok := terminalFrames[r.ID]; ok {
 				r.Data = append(previous, r.Data...)
-				delete(uploads, r.ID)
+				delete(terminalFrames, r.ID)
 			}
 		}
 		callCtx, cancel := context.WithCancel(ctx)
@@ -88,9 +124,15 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 		mu.Unlock()
 		calls.Go(func() {
 			defer cancel()
-			response, err := execute(callCtx, files, r, func(part appwire.DesktopResponse) error {
-				return wsjson.Write(ctx, conn, part)
-			})
+			var response appwire.DesktopResponse
+			var err error
+			if upload != nil {
+				response, err = writeUpload(callCtx, files, r, upload)
+			} else {
+				response, err = execute(callCtx, files, r, func(part appwire.DesktopResponse) error {
+					return wsjson.Write(ctx, conn, part)
+				})
+			}
 			mu.Lock()
 			delete(active, r.ID)
 			mu.Unlock()
@@ -100,7 +142,8 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 			response.ID = r.ID
 			if err != nil {
 				response.Error, response.Code = err.Error(), errs.CodeOf(err)
-				if e, ok := errors.AsType[*errs.Error](err); ok {
+				response.OutcomeUnknown = errors.Is(err, corefs.ErrOutcomeUnknown)
+				if e, ok := errors.AsType[*errs.Error](err); ok && !response.OutcomeUnknown {
 					response.Error = e.Message
 				}
 			}
@@ -109,6 +152,19 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 			}
 		})
 	}
+}
+
+func writeUpload(ctx context.Context, files *host.FS, r appwire.DesktopRequest, pipe *io.PipeReader) (appwire.DesktopResponse, error) {
+	defer pipe.Close()
+	reader := io.MultiReader(bytes.NewReader(r.Data), pipe)
+	entry, err := files.WriteStream(ctx, hostPath(r.Path), reader, corefs.WriteOptions{Mode: r.Mode, CreateDirs: r.CreateDirs, Overwrite: r.Overwrite})
+	if err != nil {
+		// Consume the rest of this request before responding, even if opening the file failed.
+		_, _ = io.Copy(io.Discard, pipe)
+		return appwire.DesktopResponse{}, err
+	}
+	entry.Path = r.Path
+	return appwire.DesktopResponse{Entry: &entry}, nil
 }
 
 // URI paths always start with a slash. On Windows the drive is the first segment.
@@ -143,19 +199,41 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		}
 		entry.Path = r.Path
 		result.Entry = &entry
-	case "list":
-		result.Entries, err = files.ReadDir(ctx, path)
+	case "list", "list.stream":
 		parent := strings.TrimSuffix(r.Path.String(), "/")
-		for i := range result.Entries {
-			e := &result.Entries[i]
-			e.Path = corefs.Path(parent + "/" + e.Name)
-		}
+		err = files.ReadDirBatches(ctx, path, func(entries []corefs.Entry) error {
+			for i := range entries {
+				entries[i].Path = corefs.Path(parent + "/" + entries[i].Name)
+			}
+			if r.Method == "list" {
+				result.Entries = append(result.Entries, entries...)
+				return nil
+			}
+			if err := emit(appwire.DesktopResponse{ID: r.ID, Offset: result.Offset, Entries: entries, More: true}); err != nil {
+				return err
+			}
+			result.Offset += int64(len(entries))
+			return nil
+		})
+	case "realpath":
+		var resolved corefs.Path
+		resolved, err = files.RealPath(ctx, path)
+		result.Entry = &corefs.Entry{Path: corefs.Path(devicePath(resolved))}
+	case "mkdir.single":
+		err = files.Mkdir(ctx, path, r.Mode)
+	case "rename.exclusive":
+		err = files.RenameNoReplace(ctx, path, hostPath(r.To))
 	case "read":
 		result.Data, err = files.ReadAt(ctx, path, r.Offset, min(r.Limit, appwire.DesktopChunkSize))
 	case "mkdir":
 		err = files.MkdirAll(ctx, path, r.Mode)
 	case "remove":
 		err = files.Remove(ctx, path, corefs.RemoveOptions{Recursive: r.Recursive})
+	case "remove.verified":
+		if r.Expected == nil {
+			return result, errs.New(errs.CodeInvalidArgument, "missing source metadata for verified removal")
+		}
+		err = files.RemoveVerified(ctx, path, *r.Expected)
 	case "rename":
 		err = files.Rename(ctx, path, hostPath(r.To))
 	case "terminal", "terminal.read":
