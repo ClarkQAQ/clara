@@ -169,7 +169,7 @@ type Usage struct {
 	OutputTokens       int64 `json:"output_tokens"`
 	TotalTokens        int64 `json:"total_tokens"`
 	InputTokensDetails struct {
-		CachedTokens int64 `json:"cached_tokens"`
+		CachedTokens *int64 `json:"cached_tokens,omitempty"`
 	} `json:"input_tokens_details"`
 	OutputTokensDetails struct {
 		ReasoningTokens int64 `json:"reasoning_tokens"`

@@ -87,13 +87,14 @@ type Info struct {
 
 // Usage reports token and cost accounting.
 type Usage struct {
-	InputTokens      int64   `json:"input_tokens"`
-	OutputTokens     int64   `json:"output_tokens"`
-	TotalTokens      int64   `json:"total_tokens"`
-	ReasoningTokens  int64   `json:"reasoning_tokens"`
-	CacheReadTokens  int64   `json:"cache_read_tokens"`
-	CacheWriteTokens int64   `json:"cache_write_tokens"`
-	CostUSD          float64 `json:"cost_usd,omitempty"`
+	InputTokens       int64   `json:"input_tokens"`
+	OutputTokens      int64   `json:"output_tokens"`
+	TotalTokens       int64   `json:"total_tokens"`
+	ReasoningTokens   int64   `json:"reasoning_tokens"`
+	CacheReadTokens   int64   `json:"cache_read_tokens"`
+	CacheReadReported bool    `json:"cache_read_reported,omitempty"`
+	CacheWriteTokens  int64   `json:"cache_write_tokens"`
+	CostUSD           float64 `json:"cost_usd,omitempty"`
 }
 
 // FinishReason describes why generation stopped.
@@ -218,6 +219,7 @@ func Consume(ctx context.Context, model Model, request Request, observe func(Str
 
 // Add accumulates the usage of a completed model request.
 func (u *Usage) Add(next Usage) {
+	u.CacheReadReported = (u.CacheReadReported || *u == (Usage{})) && next.CacheReadReported
 	u.InputTokens += next.InputTokens
 	u.OutputTokens += next.OutputTokens
 	u.TotalTokens += next.TotalTokens

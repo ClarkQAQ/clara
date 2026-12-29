@@ -536,7 +536,14 @@ func usageResource(usage models.Usage) map[string]any {
 	return map[string]any{
 		"input_tokens": usage.InputTokens, "output_tokens": usage.OutputTokens,
 		"total_tokens":          usage.TotalTokens,
-		"input_tokens_details":  map[string]any{"cached_tokens": usage.CacheReadTokens},
+		"input_tokens_details":  cacheDetails(usage),
 		"output_tokens_details": map[string]any{"reasoning_tokens": usage.ReasoningTokens},
 	}
+}
+
+func cacheDetails(usage models.Usage) map[string]int64 {
+	if !usage.CacheReadReported && usage.CacheReadTokens == 0 {
+		return map[string]int64{}
+	}
+	return map[string]int64{"cached_tokens": usage.CacheReadTokens}
 }

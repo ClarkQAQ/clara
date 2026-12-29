@@ -721,7 +721,9 @@ func fromResponse(resource wire.ResponseResource) (*models.Response, error) {
 			OutputTokens:    resource.Usage.OutputTokens,
 			TotalTokens:     resource.Usage.TotalTokens,
 			ReasoningTokens: resource.Usage.OutputTokensDetails.ReasoningTokens,
-			CacheReadTokens: resource.Usage.InputTokensDetails.CachedTokens,
+		}
+		if cached := resource.Usage.InputTokensDetails.CachedTokens; cached != nil {
+			result.Usage.CacheReadTokens, result.Usage.CacheReadReported = *cached, true
 		}
 	}
 	assistant := message.Message{Role: message.RoleAssistant, Status: message.StatusCompleted}

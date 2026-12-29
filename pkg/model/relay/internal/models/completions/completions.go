@@ -489,10 +489,13 @@ func (s *stream) Close() error {
 }
 
 func fromUsage(usage wire.Usage) models.Usage {
-	return models.Usage{
+	result := models.Usage{
 		InputTokens: usage.PromptTokens, OutputTokens: usage.CompletionTokens,
 		TotalTokens:     usage.TotalTokens,
 		ReasoningTokens: usage.CompletionTokensDetails.ReasoningTokens,
-		CacheReadTokens: usage.PromptTokensDetails.CachedTokens,
 	}
+	if cached := usage.PromptTokensDetails.CachedTokens; cached != nil {
+		result.CacheReadTokens, result.CacheReadReported = *cached, true
+	}
+	return result
 }

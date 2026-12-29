@@ -239,7 +239,7 @@ func completionUsage(usage models.Usage) map[string]any {
 	return map[string]any{
 		"prompt_tokens": usage.InputTokens, "completion_tokens": usage.OutputTokens,
 		"total_tokens":              usage.TotalTokens,
-		"prompt_tokens_details":     map[string]any{"cached_tokens": usage.CacheReadTokens},
+		"prompt_tokens_details":     cacheDetails(usage),
 		"completion_tokens_details": map[string]any{"reasoning_tokens": usage.ReasoningTokens},
 	}
 }
