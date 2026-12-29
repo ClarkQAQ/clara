@@ -57,6 +57,18 @@ go vet ./...
 go test -race ./...
 ```
 
+### Measure workspace operations
+
+Run the same fixtures and toolchain on each revision. Use a separate test database for PostgreSQL. Without `TEST_POSTGRES_DSN`, the workspace benchmarks use SQLite and local object storage.
+
+```sh
+go test ./internal/agentfs ./internal/agent -run '^$' -bench '^BenchmarkWorkspace' -benchtime=1x -count=5 -benchmem
+go test ./internal/agent -run '^$' -bench '^BenchmarkRemoteShell' -benchtime=1x -count=5 -benchmem
+go test ./pkg/tool -run '^$' -bench '^BenchmarkWorkspaceShellOutput$' -benchmem -count=3
+```
+
+The [file benchmarks](../../internal/agentfs/benchmark_test.go) read the last 4 KiB of a 64 MiB + 1 byte file, stream the complete object and copy it within the account. Copy throughput measures logical data, since a same-store copy can reuse the original object. The [remote fixtures](../../internal/agent/workspace_benchmark_test.go) count SSH connections for a directory copy and measure time to the first output callback on a loopback connector and an SSH test server. The [output benchmark](../../pkg/tool/shell_benchmark_test.go) isolates text processing and in-memory storage. Compare medians and ranges. `B/op` measures cumulative allocations, excluding setup. Measure peak resident memory separately using prebuilt test binaries.
+
 ### Check the model gateway
 
 Run `go test ./internal/relay ./internal/server -run '^TestCodex'` for local OAuth, credential transfer, routing, billing and streaming fixtures.

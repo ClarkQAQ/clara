@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func DSN(t *testing.T) string {
+func DSN(t testing.TB) string {
 	t.Helper()
 	raw := os.Getenv("TEST_POSTGRES_DSN")
 	if raw == "" {

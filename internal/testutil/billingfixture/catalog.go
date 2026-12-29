@@ -16,7 +16,7 @@ func Settings(quota int64) billing.Settings {
 	return billing.Settings{DefaultTierID: tier.ID, Tiers: []billing.Tier{tier}}
 }
 
-func Enable(t *testing.T, db *store.Store, quota int64) billing.Settings {
+func Enable(t testing.TB, db *store.Store, quota int64) billing.Settings {
 	t.Helper()
 	settings, err := (billing.Service{DB: db}).SaveCatalog(t.Context(), audit.Actor{}, 0, Settings(quota))
 	if err != nil {

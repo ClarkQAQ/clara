@@ -163,11 +163,11 @@ func reauthorizeFixture(t *testing.T, s *Service, channel Channel) {
 }
 
 func TestCodexRefreshCannotOverwriteReplacements(t *testing.T) {
-	t.Run("SQLite", func(t *testing.T) { testCodexRefreshReplacements(t, func(*testing.T) string { return "" }) })
+	t.Run("SQLite", func(t *testing.T) { testCodexRefreshReplacements(t, func(testing.TB) string { return "" }) })
 	t.Run("Postgres", func(t *testing.T) { testCodexRefreshReplacements(t, postgresfixture.DSN) })
 }
 
-func testCodexRefreshReplacements(t *testing.T, dsn func(*testing.T) string) {
+func testCodexRefreshReplacements(t *testing.T, dsn func(testing.TB) string) {
 	for _, change := range []string{"delete", "import", "login"} {
 		t.Run(change, func(t *testing.T) {
 			s := backupRelayDB(t, 1, "USD", dsn(t))

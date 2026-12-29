@@ -23,12 +23,12 @@ import (
 	"clara/pkg/model"
 )
 
-func testService(t *testing.T) *Service {
+func testService(t testing.TB) *Service {
 	t.Helper()
 	return testServiceAt(t, t.TempDir())
 }
 
-func testServiceAt(t *testing.T, root string) *Service {
+func testServiceAt(t testing.TB, root string) *Service {
 	t.Helper()
 	ctx := context.Background()
 	cfg := config.Env{DataRoot: root, BlobBackend: "localfs", MaxFileBytes: 1 << 20}
@@ -39,7 +39,7 @@ func testServiceAt(t *testing.T, root string) *Service {
 	return testServiceWithDatabase(t, database, cfg)
 }
 
-func testServiceWithDatabase(t *testing.T, database *store.Store, cfg config.Env) *Service {
+func testServiceWithDatabase(t testing.TB, database *store.Store, cfg config.Env) *Service {
 	t.Helper()
 	ctx := t.Context()
 	t.Cleanup(func() { database.Close() })
