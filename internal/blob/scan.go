@@ -192,3 +192,42 @@ func (r scanReaderAt) ReadAt(p []byte, offset int64) (int, error) {
 	defer reader.Close()
 	return io.ReadFull(reader, p)
 }
+
+// ReadScanRange applies the same type limits as OpenScanFile before fetching a
+// slice of an immutable revision. Complete reads still verify the object.
+func (s *Store) ReadScanRange(ctx context.Context, content DownloadContent, offset, limit int64) ([]byte, error) {
+	if offset < 0 || limit < 0 {
+		return nil, fs.ErrInvalid
+	}
+	if cacheableBlobSize(content.Size) || offset == 0 && limit >= content.Size {
+		r, err := s.OpenScanFile(ctx, content)
+		if err != nil {
+			return nil, err
+		}
+		body, err := readBlobBody(r, nil)
+		if err != nil || offset >= int64(len(body)) {
+			return nil, err
+		}
+		return body[offset : offset+min(limit, int64(len(body))-offset)], nil
+	}
+	if s.HasFileOverrides() {
+		r, err := s.OpenScanFile(ctx, content)
+		if err != nil {
+			return nil, err
+		}
+		if err := r.Close(); err != nil {
+			return nil, err
+		}
+	} else if err := s.checkSize("", content.Size); err != nil {
+		return nil, err
+	}
+	if offset >= content.Size || limit == 0 {
+		return nil, nil
+	}
+	n := min(limit, content.Size-offset)
+	body, err := readBlobBody(s.OpenDownloadRange(ctx, content, offset, n))
+	if err == nil && int64(len(body)) != n {
+		return nil, io.ErrUnexpectedEOF
+	}
+	return body, err
+}

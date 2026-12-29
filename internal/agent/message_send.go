@@ -202,7 +202,7 @@ func (s *Service) inspectSticker(ctx context.Context, account, owner string, sou
 	if err != nil {
 		return err
 	}
-	prefix, err := s.attachmentPrefix(ctx, content)
+	prefix, err := s.Blobs.ReadScanRange(ctx, content, 0, 512)
 	if err != nil {
 		return err
 	}
