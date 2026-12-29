@@ -1,23 +1,22 @@
-package blob
+package image
 
 import (
 	"image"
 	"image/color"
 	"math"
 
-	imagefile "clara/pkg/tool/fs/image"
 	"golang.org/x/image/draw"
 )
 
 const blurAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~"
 
 // BlurHash uses normalized coordinates. Sampling a square also handles very thin sources.
-func blurHash(src image.Image, orientation int) string {
+func BlurHash(src image.Image, orientation int) string {
 	const side, nx, ny = 32, 4, 3
 	sample := image.NewRGBA(image.Rect(0, 0, side, side))
 	draw.Draw(sample, sample.Bounds(), image.NewUniform(color.Gray{Y: 128}), image.Point{}, draw.Src)
 	draw.ApproxBiLinear.Scale(sample, sample.Bounds(), src, src.Bounds(), draw.Over, nil)
-	pixels := imagefile.Orient(sample, orientation)
+	pixels := Orient(sample, orientation)
 	var basis [nx][side]float64
 	for i := range basis {
 		for x := range side {

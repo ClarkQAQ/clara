@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	ent "clara/ent/cloud"
+	"clara/pkg/util/frontmatter"
 )
 
 type LibraryMemoryFields struct {
@@ -25,8 +26,8 @@ type LibraryMemoryDocument struct {
 	Revision string `json:"-"`
 }
 
-func readLibraryMemoryFields(document frontmatter, metadata map[string]any, name string) LibraryMemoryFields {
-	result := LibraryMemoryFields{Tags: []string{}, Markdown: document.body}
+func readLibraryMemoryFields(document frontmatter.Document, metadata map[string]any, name string) LibraryMemoryFields {
+	result := LibraryMemoryFields{Tags: []string{}, Markdown: document.Body}
 	result.Title, _ = metadata["title"].(string)
 	if strings.TrimSpace(result.Title) == "" {
 		result.Title, _ = metadata["name"].(string)
@@ -49,7 +50,7 @@ func readLibraryMemoryFields(document frontmatter, metadata map[string]any, name
 }
 
 func editLibraryMemory(raw, name string, edit LibraryMemoryFields, creating bool) ([]byte, error) {
-	document, fields := mapFrontmatter(raw, documentFrontmatterLimit)
+	document, fields := frontmatter.Parse(raw, documentFrontmatterLimit)
 	previous := readLibraryMemoryFields(document, fields, name)
 	edit.Title = strings.TrimSpace(edit.Title)
 	if edit.Title == "" {
@@ -87,27 +88,27 @@ func editLibraryMemory(raw, name string, edit LibraryMemoryFields, creating bool
 		}
 	}
 	updateHeader := titleChanged || descriptionChanged || tagsChanged
-	if !updateHeader && document.header == "" {
-		nested, _ := mapFrontmatter(edit.Markdown, documentFrontmatterLimit)
-		if nested.header != "" {
+	if !updateHeader && document.Header == "" {
+		nested, _ := frontmatter.Parse(edit.Markdown, documentFrontmatterLimit)
+		if nested.Header != "" {
 			fields["title"] = previous.Title
 			updateHeader = true
 		}
 	}
 	if updateHeader {
 		var err error
-		document.header, err = encodeFrontmatter(document.delimiter, fields)
+		document.Header, err = frontmatter.Encode(document.Delimiter, fields)
 		if err != nil {
 			return nil, err
 		}
-		if len(document.header) > documentFrontmatterLimit {
+		if len(document.Header) > documentFrontmatterLimit {
 			return nil, ErrTreeLimit
 		}
 	}
-	if document.header != "" && edit.Markdown != "" && !strings.HasSuffix(document.header, "\n") {
-		document.header += "\n"
+	if document.Header != "" && edit.Markdown != "" && !strings.HasSuffix(document.Header, "\n") {
+		document.Header += "\n"
 	}
-	return []byte(document.header + edit.Markdown), nil
+	return []byte(document.Header + edit.Markdown), nil
 }
 
 func validMemoryLabel(value string, limit int) bool {
@@ -115,7 +116,7 @@ func validMemoryLabel(value string, limit int) bool {
 }
 
 func libraryMemoryView(entry LibraryEntry, body []byte, revision string) LibraryMemoryDocument {
-	document, fields := mapFrontmatter(string(body), documentFrontmatterLimit)
+	document, fields := frontmatter.Parse(string(body), documentFrontmatterLimit)
 	return LibraryMemoryDocument{
 		Entry: entry, LibraryMemoryFields: readLibraryMemoryFields(document, fields, entry.Path), Revision: revision,
 	}

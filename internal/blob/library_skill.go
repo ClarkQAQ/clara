@@ -10,6 +10,7 @@ import (
 	"time"
 
 	ent "clara/ent/cloud"
+	"clara/pkg/util/frontmatter"
 )
 
 type SkillMember struct {
@@ -44,7 +45,7 @@ type SkillEdit struct {
 }
 
 func skillManifest(raw string, edit SkillEdit) ([]byte, error) {
-	document, fields := mapFrontmatter(raw, len(raw))
+	document, fields := frontmatter.Parse(raw, len(raw))
 	if raw == "" {
 		fields["type"] = "skill"
 	}
@@ -56,16 +57,16 @@ func skillManifest(raw string, edit SkillEdit) ([]byte, error) {
 		}
 	}
 	if edit.Body != nil {
-		document.body = *edit.Body
+		document.Body = *edit.Body
 	}
 	if changed {
 		var err error
-		document.header, err = encodeFrontmatter(document.delimiter, fields)
+		document.Header, err = frontmatter.Encode(document.Delimiter, fields)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return []byte(document.header + document.body), nil
+	return []byte(document.Header + document.Body), nil
 }
 
 func (s *Store) skillSnapshot(ctx context.Context, tx *ent.Tx, actor, id string) (LibraryEntry, LibrarySkill, string, error) {
@@ -102,8 +103,8 @@ func (s *Store) skillSnapshot(ctx context.Context, tx *ent.Tx, actor, id string)
 		}
 	}
 	out.Revision = versionFor(members) + ":" + manifestRevision
-	document, fields := mapFrontmatter(manifest, len(manifest))
-	out.Body = document.body
+	document, fields := frontmatter.Parse(manifest, len(manifest))
+	out.Body = document.Body
 	out.Name = item.Name
 	out.Description, _ = fields["description"].(string)
 	return item, out, manifest, nil

@@ -21,8 +21,8 @@ import (
 	"clara/ent/cloud/sharelink"
 	"clara/ent/cloud/storagegrant"
 	"clara/ent/cloud/storageterm"
-	"clara/internal/searchtext"
 	store "clara/internal/store/cloud"
+	"clara/pkg/util/searchtext"
 
 	"entgo.io/ent/dialect/sql"
 )

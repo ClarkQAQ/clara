@@ -3,7 +3,7 @@ package blob
 import (
 	"archive/zip"
 	"bytes"
-	"clara/internal/zipstream"
+	"clara/pkg/util/zipstream"
 	"context"
 	"fmt"
 	"io"

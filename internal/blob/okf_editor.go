@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
+
+	"clara/pkg/util/frontmatter"
 )
 
 // EditorDocument retains the original header byte-for-byte on body-only edits.
@@ -16,11 +18,11 @@ type EditorDocument struct {
 }
 
 func ParseEditorDocument(raw string) (EditorDocument, error) {
-	doc, fields := mapFrontmatter(raw, documentFrontmatterLimit)
-	if doc.header == "" || !utf8.ValidString(raw) || strings.ContainsRune(raw, 0) {
+	doc, fields := frontmatter.Parse(raw, documentFrontmatterLimit)
+	if doc.Header == "" || !utf8.ValidString(raw) || strings.ContainsRune(raw, 0) {
 		return EditorDocument{}, fs.ErrInvalid
 	}
-	return EditorDocument{Fields: fields, Markdown: doc.body, header: doc.header, delimiter: doc.delimiter}, nil
+	return EditorDocument{Fields: fields, Markdown: doc.Body, header: doc.Header, delimiter: doc.Delimiter}, nil
 }
 
 func (doc *EditorDocument) Bytes(metadataChanged bool) ([]byte, error) {
@@ -34,7 +36,7 @@ func (doc *EditorDocument) Bytes(metadataChanged bool) ([]byte, error) {
 			delimiter = "---"
 		}
 		var err error
-		header, err = encodeFrontmatter(delimiter, doc.Fields)
+		header, err = frontmatter.Encode(delimiter, doc.Fields)
 		if err != nil || len(header) > documentFrontmatterLimit {
 			return nil, fs.ErrInvalid
 		}

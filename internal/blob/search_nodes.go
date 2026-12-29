@@ -20,8 +20,8 @@ import (
 	"clara/ent/cloud/file"
 	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/storageterm"
-	"clara/internal/searchtext"
 	store "clara/internal/store/cloud"
+	"clara/pkg/util/searchtext"
 
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"

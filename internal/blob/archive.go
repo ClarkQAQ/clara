@@ -7,7 +7,7 @@ import (
 	"clara/ent/cloud/file"
 	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
-	"clara/internal/zipstream"
+	"clara/pkg/util/zipstream"
 	"context"
 	"database/sql"
 	"encoding/json"

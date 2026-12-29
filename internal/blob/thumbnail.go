@@ -10,8 +10,9 @@ import (
 	"clara/ent/cloud/file"
 	"clara/ent/cloud/trashfile"
 
-	"clara/internal/cache"
+	cachepolicy "clara/internal/cache"
 	imagefile "clara/pkg/tool/fs/image"
+	"clara/pkg/util/cache"
 )
 
 // One two-density rendition serves both the 250px tile and its folder stack.
@@ -28,8 +29,8 @@ type Thumbnail struct {
 }
 
 func newThumbnailCache() *cache.Cache[thumbnailKey, Thumbnail] {
-	return cache.NewWeighted(cache.Blob, func(_ thumbnailKey, v Thumbnail) uint32 {
-		return uint32(max(cap(v.Data), cache.BlobMinWeight))
+	return cache.NewWeighted(cachepolicy.Blob, func(_ thumbnailKey, v Thumbnail) uint32 {
+		return uint32(max(cap(v.Data), cachepolicy.BlobMinWeight))
 	})
 }
 

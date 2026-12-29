@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"clara/pkg/util/frontmatter"
 )
 
 func TestLibraryMemoryLegacyFrontmatter(t *testing.T) {
@@ -44,7 +46,7 @@ func TestLibraryMemoryLegacyFrontmatter(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			document, fields := mapFrontmatter(string(body), documentFrontmatterLimit)
+			document, fields := frontmatter.Parse(string(body), documentFrontmatterLimit)
 			got := readLibraryMemoryFields(document, fields, name)
 			if !reflect.DeepEqual(got, edit) {
 				t.Fatalf("memory edit lost fields: %+v", got)

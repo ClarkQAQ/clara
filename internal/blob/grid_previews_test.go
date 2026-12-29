@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"clara/ent/cloud/file"
-	"clara/internal/cache"
+	cachepolicy "clara/internal/cache"
 )
 
 func TestGridPreviews(t *testing.T) {
@@ -141,7 +141,7 @@ func TestGridThumbnailCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Bypass the raw object cache so every thumbnail regeneration is observable.
-	body := append(buf.Bytes(), make([]byte, cache.BlobObjectMaxBytes)...)
+	body := append(buf.Bytes(), make([]byte, cachepolicy.BlobObjectMaxBytes)...)
 	if err := s.Write(ctx, "one", "/picture.png", body, 0644, true, true); err != nil {
 		t.Fatal(err)
 	}

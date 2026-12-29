@@ -6,6 +6,8 @@ import (
 	"path"
 	"strings"
 
+	"clara/pkg/util/frontmatter"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -27,14 +29,14 @@ type documentLabels struct {
 
 func readDocumentLabels(body string) documentLabels {
 	var meta documentLabels
-	header := splitFrontmatter(body, documentFrontmatterLimit)
-	if header.header == "" {
+	header := frontmatter.Split(body, documentFrontmatterLimit)
+	if header.Header == "" {
 		return documentLabels{}
 	}
-	if !header.decode(&meta) {
+	if !header.Decode(&meta) {
 		// A non-list tags field must not hide an otherwise valid skill.
 		var labels struct{ Name, Title, Description, Type string }
-		if !header.decode(&labels) {
+		if !header.Decode(&labels) {
 			return documentLabels{}
 		}
 		meta = documentLabels{Name: labels.Name, Title: labels.Title, Description: labels.Description, Type: labels.Type}

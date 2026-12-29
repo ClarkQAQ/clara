@@ -9,7 +9,8 @@ import (
 	"path"
 	"slices"
 
-	"clara/internal/cache"
+	cachepolicy "clara/internal/cache"
+	"clara/pkg/util/cache"
 )
 
 type cachedBlob struct {
@@ -19,13 +20,13 @@ type cachedBlob struct {
 }
 
 func newContentCache() *cache.Cache[string, cachedBlob] {
-	return cache.NewWeighted(cache.Blob, func(_ string, value cachedBlob) uint32 {
-		return uint32(max(cap(value.body), cache.BlobMinWeight))
+	return cache.NewWeighted(cachepolicy.Blob, func(_ string, value cachedBlob) uint32 {
+		return uint32(max(cap(value.body), cachepolicy.BlobMinWeight))
 	})
 }
 
 func cacheableBlobSize(size int64) bool {
-	return size >= 0 && size <= cache.BlobObjectMaxBytes
+	return size >= 0 && size <= cachepolicy.BlobObjectMaxBytes
 }
 
 func (s *storage) readFileBlob(ctx context.Context, name, key string, size int64, checksum uint32) ([]byte, error) {

@@ -9,7 +9,7 @@ import (
 	"math"
 	"testing"
 
-	"clara/internal/cache"
+	cachepolicy "clara/internal/cache"
 	"clara/internal/runtimesettings"
 )
 
@@ -28,7 +28,7 @@ func TestScanRangeBoundsAndLimits(t *testing.T) {
 	store, db := testLibrary(t, 0)
 	counter := &rangeBackend{countingBlobBackend: &countingBlobBackend{backend: store.backend}}
 	store.backend = counter
-	data := bytes.Repeat([]byte("x"), cache.BlobObjectMaxBytes+1)
+	data := bytes.Repeat([]byte("x"), cachepolicy.BlobObjectMaxBytes+1)
 	data[len(data)-1] = '!'
 	if err := store.Write(ctx, "one", "/large", data, 0600, false, false); err != nil {
 		t.Fatal(err)

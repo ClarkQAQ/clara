@@ -5,13 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
-	"maps"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	ent "clara/ent/cloud"
 	store "clara/internal/store/cloud"
+	"clara/pkg/util/jsonmerge"
 )
 
 func encodeMeta(meta map[string]any) (json.RawMessage, error) {
@@ -46,7 +46,7 @@ func (s *ScopedStore) patchMeta(ctx context.Context, tx *ent.Tx, account, name s
 	if current.MetaRevision != expected {
 		return current.Entry, ErrVersionConflict
 	}
-	meta := mergeMeta(current.Meta, patch)
+	meta := jsonmerge.Patch(current.Meta, patch)
 	encoded, err := encodeMeta(meta)
 	if err != nil {
 		return Entry{}, err
@@ -61,23 +61,6 @@ func (s *ScopedStore) patchMeta(ctx context.Context, tx *ent.Tx, account, name s
 	previous, _ := encodeMeta(current.Meta)
 	current.Meta, current.MetaRevision = meta, item.MetaRevision
 	return current.Entry, s.recordChange(ctx, tx, account, "meta", item, "", !bytes.Equal(previous, encoded))
-}
-
-func mergeMeta(current, patch map[string]any) map[string]any {
-	updated := make(map[string]any, len(current)+len(patch))
-	maps.Copy(updated, current)
-	for key, value := range patch {
-		switch value := value.(type) {
-		case nil:
-			delete(updated, key)
-		case map[string]any:
-			previous, _ := updated[key].(map[string]any)
-			updated[key] = mergeMeta(previous, value)
-		default:
-			updated[key] = value
-		}
-	}
-	return updated
 }
 
 func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, operation string, entry *ent.File, oldPath string, changed bool) error {

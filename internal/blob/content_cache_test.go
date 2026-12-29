@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/cache"
+	cachepolicy "clara/internal/cache"
 )
 
 type countingBlobBackend struct {
@@ -75,7 +75,7 @@ func TestBlobCacheReusesVerifiedSmallContent(t *testing.T) {
 func TestBlobCacheSkipsLargeAndCorruptedObjects(t *testing.T) {
 	store, backend := blobCacheFixture(t)
 	ctx := t.Context()
-	large := bytes.Repeat([]byte{'x'}, cache.BlobObjectMaxBytes+1)
+	large := bytes.Repeat([]byte{'x'}, cachepolicy.BlobObjectMaxBytes+1)
 	if err := store.Write(ctx, "one", "/large", large, 0600, false, false); err != nil {
 		t.Fatal(err)
 	}

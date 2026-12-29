@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	ent "clara/ent/cloud"
+	"clara/pkg/util/frontmatter"
 )
 
 func isSkillHeader(header string) bool {
@@ -44,11 +45,11 @@ func normalizedPrefix(name string, prefix []byte) ([]byte, bool, error) {
 	if title == "" {
 		return nil, false, fs.ErrInvalid
 	}
-	doc, fields := mapFrontmatter(string(prefix), documentFrontmatterLimit)
-	if doc.header == "" {
+	doc, fields := frontmatter.Parse(string(prefix), documentFrontmatterLimit)
+	if doc.Header == "" {
 		return prefix, false, nil
 	}
-	skill := skillManifestPath(name) && isSkillHeader(doc.header)
+	skill := skillManifestPath(name) && isSkillHeader(doc.Header)
 	if fields["title"] == title && (!skill || fields["name"] == nil || fields["name"] == title) {
 		return prefix, false, nil
 	}
@@ -56,14 +57,14 @@ func normalizedPrefix(name string, prefix []byte) ([]byte, bool, error) {
 	if skill && fields["name"] != nil {
 		fields["name"] = title
 	}
-	h, err := encodeFrontmatter(doc.delimiter, fields)
+	h, err := frontmatter.Encode(doc.Delimiter, fields)
 	if err != nil {
 		return nil, false, err
 	}
 	if len(h) > documentFrontmatterLimit {
 		return nil, false, ErrTreeLimit
 	}
-	return append([]byte(h), prefix[len(doc.header):]...), true, nil
+	return append([]byte(h), prefix[len(doc.Header):]...), true, nil
 }
 
 func normalizeOKFReader(name string, reader io.Reader) (io.Reader, error) {
