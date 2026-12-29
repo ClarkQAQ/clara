@@ -37,6 +37,8 @@ type attemptWriter struct {
 	hideBillingUsage                         bool
 	chunk                                    func()
 	reportError                              func(int, string, string)
+	requestFailure                           *failureRequest
+	desktop                                  bool
 	reasoning                                *responseReasoning
 	privateResponseTools                     []string
 	privateResponse                          bool
@@ -168,6 +170,10 @@ func (w *attemptWriter) event(raw []byte) {
 		return
 	}
 	emit, frame := w.observe(frame)
+	if w.failed && w.committed && w.publicRejection().Code != "" {
+		w.emitFailure()
+		return
+	}
 	if w.hideBillingUsage && len(frame["usage"]) != 0 {
 		var choices []json.RawMessage
 		if parseUsage(frame["usage"]) != nil && json.Unmarshal(frame["choices"], &choices) == nil && len(choices) == 0 {
@@ -246,13 +252,13 @@ func eventData(raw []byte) ([]byte, bool) {
 }
 
 func classifyStreamFailure(status int, e upstreamErrorBody) upstreamFailure {
-	code := e.code()
+	code := e.classifiedCode(status)
 	if code == "" {
 		code = "upstream_stream_error"
 	}
 	if status < 400 || status > 599 {
 		switch code {
-		case "invalid_request", "invalid_request_error", "context_length_exceeded", "previous_response_not_found", "content_policy_violation", "conversion_error":
+		case "invalid_request", "invalid_request_error", "context_length_exceeded", "previous_response_not_found", "content_policy_violation", "conversion_error", model.MissingReasoningCode:
 			status = 400
 		case "rate_limit_error", "rate_limit_exceeded", "usage_limit_reached":
 			status = 429
@@ -301,11 +307,18 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 		w.output = bytes.Clone(content["output"])
 	}
 	errorRaw := content["error"]
-	failed := kind == "response.failed" || kind == "error" || status == "failed" || (len(errorRaw) > 0 && string(errorRaw) != "null")
+	var details struct{ Reason string }
+	raw := content["incomplete_details"]
+	overflow := len(raw) > 0 && json.Unmarshal(raw, &details) == nil && model.ContextFinishError(details.Reason) != nil
+	failed := overflow || kind == "response.failed" || kind == "error" || status == "failed" || (len(errorRaw) > 0 && string(errorRaw) != "null")
 	if failed {
 		w.failed = true
 		var e upstreamErrorBody
-		_ = json.Unmarshal(errorRaw, &e)
+		if overflow {
+			e.Type = "context_length_exceeded"
+		} else {
+			_ = json.Unmarshal(errorRaw, &e)
+		}
 		if kind == "error" && e.code() == "" {
 			e.Code = frame["code"]
 			_ = json.Unmarshal(frame["message"], &e.Message)
@@ -314,7 +327,7 @@ func (w *attemptWriter) observe(frame map[string]json.RawMessage) (bool, map[str
 		_ = json.Unmarshal(frame["status"], &status)
 		failure := classifyStreamFailure(status, e)
 		w.retryStream = retryable(failure.status)
-		if w.reportError != nil {
+		if w.reportError != nil && w.publicRejection().Code != model.MissingReasoningCode {
 			w.reportError(failure.status, failure.code, e.Message)
 		}
 	}
@@ -430,9 +443,32 @@ func parseUsage(raw json.RawMessage) *requestlog.Usage {
 	return usage
 }
 
-func (w *attemptWriter) emitFailure(family string) {
+func (w *attemptWriter) publicRejection() Failure {
+	if w.requestFailure == nil {
+		return Failure{}
+	}
+	failure := w.requestFailure.Load()
+	if failure == nil {
+		return Failure{}
+	}
+	if failure.provider.Code == model.MissingReasoningCode {
+		return failure.diagnostic
+	}
+	if w.desktop && failure.provider.ContextTooLargeErr {
+		return describeFailure(http.StatusBadRequest, "context_length_exceeded")
+	}
+	return Failure{}
+}
+
+func (w *attemptWriter) emitFailure() {
 	frame := map[string]any{"error": map[string]string{"type": "upstream_error", "code": "upstream_error", "message": "The upstream response stream was interrupted"}}
-	if family == "responses" {
+	if rejection := w.publicRejection(); rejection.Code != "" {
+		if w.chat {
+			frame["error"] = map[string]string{"type": "invalid_request_error", "code": rejection.Code, "message": rejection.Message}
+		} else {
+			frame = map[string]any{"type": "error", "code": rejection.Code, "message": rejection.Message}
+		}
+	} else if !w.chat {
 		frame["type"] = "error"
 	}
 	raw, _ := json.Marshal(frame)
@@ -459,6 +495,9 @@ func (w *attemptWriter) commit() {
 		return
 	}
 	w.committed = true
+	if w.requestFailure != nil {
+		w.requestFailure.forwardRetryHeaders(w.header)
+	}
 	for name, values := range w.header {
 		w.target.Header()[name] = values
 	}

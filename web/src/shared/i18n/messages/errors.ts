@@ -352,6 +352,7 @@ export default {
   'error.reason.catalog_error': ['服务暂时无法读取模型路由。', 'The service can’t load model routes right now.'],
   'error.reason.upstream_unavailable': ['当前模型没有可用的上游渠道。', 'No upstream channel is available for this model.'],
   'error.reason.previous_response_not_found': ['模型上游无法续接本轮的上下文。', 'The model provider couldn’t resume the context for this turn.'],
+  'error.reason.missing_reasoning': ['模型未收到上次工具调用的推理内容。', 'The model didn’t receive the reasoning from the previous tool call.'],
   'error.reason.content_policy_violation': ['模型上游因内容限制拒绝了本次请求。', 'The model provider rejected this request under its content policy.'],
   'error.reason.upstream_request_rejected': ['模型上游拒绝了本次请求。', 'The model provider rejected this request.'],
   'error.reason.upstream_error': ['模型上游处理请求失败。', 'The model provider couldn’t process the request.'],

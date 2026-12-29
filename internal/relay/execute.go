@@ -137,7 +137,7 @@ func writeError(w http.ResponseWriter, status int, code, message string) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	kind := "gateway_error"
-	if code == "conversion_error" || code == "invalid_request" || code == "previous_response_not_found" {
+	if code == "conversion_error" || code == "invalid_request" || code == "previous_response_not_found" || code == model.MissingReasoningCode {
 		kind = "invalid_request_error"
 	}
 	return json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"type": kind, "code": code, "message": message}})
@@ -154,6 +154,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	ctx := r.Context()
 	desktop, _ := ctx.Value(desktopRequest{}).(bool)
 	requestFailure, _ := ctx.Value(failureRequestKey{}).(*failureRequest)
+	if requestFailure == nil {
+		requestFailure = &failureRequest{}
+	}
 	_, hasDeadline := ctx.Deadline()
 	titleRequest := internal && hasDeadline && ctx.Value(conversationTitleRequest{}) != nil
 	started := time.Now()
@@ -416,9 +419,8 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if desktop {
 			w.Header().Set(apperror.HTTPCodeHeader, key)
 		}
-		if requestFailure != nil {
-			requestFailure.record(code, key)
-		}
+		requestFailure.record(code, key)
+		requestFailure.forwardRetryHeaders(w.Header())
 		if len(attempts) == 0 || attempts[len(attempts)-1].Status != code {
 			attempts = append(attempts, requestlog.Attempt{Status: code, Result: "failed", Errors: []requestlog.AttemptError{{At: time.Now().UnixMilli(), Status: code, Code: key, Message: message}}})
 		}
@@ -504,9 +506,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			"duration_ms", attempt.DurationMs, "fallback", fallback)
 	}
 	for position, target := range order {
-		if requestFailure != nil {
-			requestFailure.reset()
-		}
+		requestFailure.reset()
 		candidateAttempts++
 		candidate := target.Candidate
 		started := time.Now()
@@ -514,9 +514,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		last := position == len(order)-1
 		attempt := requestlog.Attempt{Channel: candidate.ChannelID, ChannelName: dest.channelName, Model: candidate.Model, KeyID: candidate.KeyID, KeyName: dest.keyName, Protocol: string(dest.upstream.Protocol)}
 		recordError := func(code int, kind, message string) {
-			if requestFailure != nil {
-				requestFailure.record(code, kind)
-			}
+			requestFailure.record(code, kind)
 			if omitBodies {
 				kind, message = "upstream_error", "Model request failed"
 			}
@@ -577,6 +575,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 		}
 		tap := newAttemptWriter(w, alias)
+		tap.requestFailure, tap.desktop = requestFailure, desktop
 		if r.URL.Path == "/v1/responses" {
 			tap.previousID = prevID
 		}
@@ -619,7 +618,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			markChunk(now)
 		}
 		tap.reportError = recordError
-		result := s.try(r, body, value, dest, native, titleRequest, skipDefaultInstructions, tap, requestFailure)
+		result := s.try(r, body, value, dest, native, titleRequest, skipDefaultInstructions, tap)
 		privateResponse = privateResponse || tap.privateResponse
 		if titleRequest && ctx.Err() != nil {
 			result.state, result.retry = "canceled", false
@@ -627,6 +626,15 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if socketOut != nil && result.state == "succeeded" && !tap.stream() {
 			recordError(502, "invalid_stream", "The upstream did not return a Responses event stream")
 			result = attemptResult{502, "failed", true}
+		}
+		var rejection Failure
+		if result.state == "failed" {
+			rejection = tap.publicRejection()
+			if rejection.Code == model.MissingReasoningCode {
+				result.status, result.retry = rejection.HTTPStatus, !tap.committed
+			} else if rejection.Code != "" && !tap.committed {
+				result.retry = false
+			}
 		}
 		finished := time.Now()
 		status = result.status
@@ -636,7 +644,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			attempt.OutputMs = new(finished.Sub(firstChunk).Milliseconds())
 		}
 		attempt.Status, attempt.Result = status, result.state
-		tooLarge := desktop && status == http.StatusRequestEntityTooLarge && !tap.committed
+		tooLarge := desktop && rejection.Code == "" && status == http.StatusRequestEntityTooLarge && !tap.committed
 		if tooLarge {
 			recordError(status, "request_too_large", "The model request exceeds the upstream size limit")
 		} else if result.state == "failed" && len(attempt.Errors) == 0 {
@@ -648,9 +656,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			return
 		}
 		if result.state == "succeeded" {
-			if requestFailure != nil {
-				requestFailure.Store(nil)
-			}
+			requestFailure.Store(nil)
 			successful = &requestlog.Upstream{Channel: candidate.ChannelID, ChannelName: dest.channelName, KeyID: candidate.KeyID, KeyName: dest.keyName, Model: candidate.Model, Protocol: attempt.Protocol}
 			if tap.stream() {
 				tps = outputRate(usage, firstChunk, finished)
@@ -674,7 +680,11 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			return
 		}
 		if result.state == "failed" && tap.committed && !tap.failed && tap.stream() {
-			tap.emitFailure(family)
+			tap.emitFailure()
+		}
+		if rejection.Code != "" && !tap.committed {
+			fail(rejection.HTTPStatus, rejection.Code, rejection.Message)
+			return
 		}
 		if !tap.committed && (result.retry || (result.status >= 400 && result.status != tap.status)) {
 			message := "The upstream rejected the model request"
@@ -771,8 +781,9 @@ func retryable(status int) bool {
 	return status == 401 || status == 403 || status == 429 || status >= 500
 }
 
-func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Model, dest destination, native, titleRequest, skipDefaultInstructions bool, out *attemptWriter, requestFailure *failureRequest) attemptResult {
+func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Model, dest destination, native, titleRequest, skipDefaultInstructions bool, out *attemptWriter) attemptResult {
 	upstream := dest.upstream
+	requestFailure := out.requestFailure
 	doer := &attemptClient{service: s, client: s.client, upstreamIdle: s.upstreamIdle, dest: dest, cap: value.MaxOutput,
 		skipDefaultInstructions: skipDefaultInstructions, reportError: out.reportError, requestFailure: requestFailure}
 	if titleRequest {
@@ -805,10 +816,8 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Mo
 		}
 		if r.URL.Path == "/v1/responses/compact" && slices.Contains([]int{404, 405, 501}, response.StatusCode) {
 			response.Body.Close()
-			if requestFailure != nil {
-				requestFailure.reset()
-				requestFailure.record(400, "conversion_error")
-			}
+			requestFailure.reset()
+			requestFailure.record(400, "conversion_error")
 			writeError(out, 400, "conversion_error", "The upstream does not support responses/compact")
 			out.finish()
 			return attemptResult{400, "failed", false}
@@ -817,9 +826,6 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Mo
 			contentType := response.Header.Get("Content-Type")
 			if contentType != "" {
 				out.Header().Set("Content-Type", contentType)
-			}
-			if retryAfter := response.Header.Get("Retry-After"); retryAfter != "" {
-				out.Header().Set("Retry-After", retryAfter)
 			}
 			out.WriteHeader(response.StatusCode)
 			if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -991,7 +997,7 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 		}
 		failure := upstreamError(prefix)
 		if c.requestFailure != nil {
-			c.requestFailure.upstream = upstreamFailure{status: response.StatusCode, code: failure.code(), kind: failure.Type}
+			c.requestFailure.upstream = upstreamFailure{status: response.StatusCode, code: failure.classifiedCode(response.StatusCode), kind: failure.Type}
 		}
 		c.reportError(response.StatusCode, failure.code(), boundedError(failure.Message))
 	}
@@ -1041,6 +1047,17 @@ func (e upstreamErrorBody) code() string {
 		code = e.Type
 	}
 	return boundedError(code)
+}
+
+func (e upstreamErrorBody) classifiedCode(status int) string {
+	code := e.code()
+	if model.IsContextOverflow(status, code, e.Message) {
+		return "context_length_exceeded"
+	}
+	if model.IsMissingReasoning(status, code, e.Message) {
+		return model.MissingReasoningCode
+	}
+	return code
 }
 
 func upstreamError(raw []byte) upstreamErrorBody {
@@ -1130,6 +1147,7 @@ func (b *watchedBody) observe(raw []byte) {
 	}
 	var data struct {
 		Type         string
+		Message      string
 		Code, Status json.RawMessage
 		Usage        json.RawMessage
 		Error        *upstreamErrorBody
@@ -1137,9 +1155,12 @@ func (b *watchedBody) observe(raw []byte) {
 			FinishReason string `json:"finish_reason"`
 		}
 		Response struct {
-			Status string
-			Usage  json.RawMessage
-			Error  *upstreamErrorBody
+			Status            string
+			Usage             json.RawMessage
+			Error             *upstreamErrorBody
+			IncompleteDetails struct {
+				Reason string
+			} `json:"incomplete_details"`
 		}
 	}
 	if json.Unmarshal(raw, &data) != nil {
@@ -1156,15 +1177,21 @@ func (b *watchedBody) observe(raw []byte) {
 	if usage != nil {
 		b.client.usage = usage
 	}
+	if model.ContextFinishError(data.Response.IncompleteDetails.Reason) != nil {
+		data.Error = &upstreamErrorBody{Type: "context_length_exceeded"}
+	}
 	for _, choice := range data.Choices {
 		b.finished = b.finished || choice.FinishReason != ""
+		if model.ContextFinishError(choice.FinishReason) != nil {
+			data.Error = &upstreamErrorBody{Type: "context_length_exceeded"}
+		}
 	}
 	failure := data.Error
 	if data.Type == "response.failed" || data.Response.Status == "failed" {
 		failure = data.Response.Error
 	}
 	if failure == nil && (data.Type == "error" || data.Type == "response.failed" || data.Response.Status == "failed") {
-		failure = &upstreamErrorBody{Code: data.Code}
+		failure = &upstreamErrorBody{Code: data.Code, Message: data.Message}
 	}
 	if failure == nil {
 		return
@@ -1174,6 +1201,9 @@ func (b *watchedBody) observe(raw []byte) {
 	b.client.streamFailure = classifyStreamFailure(status, *failure)
 	if request := b.client.requestFailure; request != nil && request.upstream.code == "" {
 		request.upstream = b.client.streamFailure
+		if request.upstream.code == model.MissingReasoningCode && b.client.reportError != nil {
+			b.client.reportError(request.upstream.status, failure.code(), failure.Message)
+		}
 		// The SDK distinguishes an explicit HTTP status from an unclassified stream error.
 		if status == 0 && request.upstream.status == http.StatusBadGateway {
 			request.upstream.status = 0

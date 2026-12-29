@@ -662,6 +662,7 @@ export default {
   'chat.retry.timeout': ['模型响应超时', 'Model response timed out'],
   'chat.retry.unavailable': ['模型服务暂时不可用', 'Model temporarily unavailable'],
   'chat.retry.invalid': ['模型响应异常', 'Unexpected model response'],
+  'chat.retry.missingReasoning': ['缺少推理内容', 'Missing reasoning'],
   'chat.retry.route': ['模型路由暂时不可用', 'Model route temporarily unavailable'],
   'chat.retry.wait': [' · 等待 {delay}', ' · Wait {delay}'],
   'chat.time.seconds': ['{amount} 秒', '{amount} sec'],

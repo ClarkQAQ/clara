@@ -4,6 +4,7 @@ package completions
 import (
 	"bytes"
 	"clara/pkg/util/errs"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"clara/pkg/model"
 	openai "clara/pkg/model/internal/wire"
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
@@ -298,12 +300,19 @@ func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) 
 		defer response.Body.Close()
 		payload, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 		var envelope wire.ErrorEnvelope
-		if json.Unmarshal(payload, &envelope) == nil && envelope.Error.Message != "" {
-			return nil, fmt.Errorf("completions: HTTP %d: %s", response.StatusCode, envelope.Error.Message)
+		_ = json.Unmarshal(payload, &envelope)
+		envelope.Error.Message = cmp.Or(envelope.Error.Message, strings.TrimSpace(string(payload)))
+		if err := contextRejection(response.StatusCode, envelope.Error); err != nil {
+			return nil, err
 		}
-		return nil, fmt.Errorf("completions: HTTP %d: %s", response.StatusCode, strings.TrimSpace(string(payload)))
+		return nil, fmt.Errorf("completions: HTTP %d: %s", response.StatusCode, envelope.Error.Message)
 	}
 	return response, nil
+}
+
+func contextRejection(status int, apiError wire.APIError) error {
+	code, _ := apiError.Code.(string)
+	return model.ContextOverflowError(status, cmp.Or(code, apiError.Type), apiError.Message)
 }
 
 type toolCallState struct {
@@ -362,6 +371,9 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 			return s.finish(fmt.Errorf("completions: decode stream chunk: %w", err))
 		}
 		if chunk.Error != nil {
+			if err := contextRejection(0, *chunk.Error); err != nil {
+				return s.finish(err)
+			}
 			return s.finish(errors.New(chunk.Error.Message))
 		}
 		if err := s.accept(chunk); err != nil {
@@ -387,6 +399,9 @@ func (s *stream) accept(chunk wire.StreamChunk) error {
 			continue
 		}
 		if choice.FinishReason != "" {
+			if err := model.ContextFinishError(choice.FinishReason); err != nil {
+				return err
+			}
 			s.finishReason = choice.FinishReason
 		}
 		delta := choice.Delta

@@ -954,8 +954,8 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 		return nil, &yuzu.Error{Title: "no response", Message: "provider returned nil response"}
 	}
 
-	if response.Status == "failed" || response.Error.Message != "" {
-		return nil, responsesFailureError("provider error", response.Error.Message, string(response.Error.Code))
+	if err := responsesRejection(*response); err != nil {
+		return nil, err
 	}
 
 	var content []yuzu.Content
@@ -1055,13 +1055,12 @@ func (o responsesLanguageModel) Generate(ctx context.Context, call yuzu.Call) (*
 	if response.Status == "incomplete" && response.IncompleteDetails.Reason == "" {
 		finishReason = yuzu.FinishReasonOther
 	}
-	truncatedWithToolCalls := hasFunctionCall && (response.Status == "incomplete" || finishReason == yuzu.FinishReasonLength)
-	if truncatedWithToolCalls {
+	if hasFunctionCall && finishReason == yuzu.FinishReasonLength {
 		warnings = append(warnings, yuzu.CallWarning{
 			Type:    yuzu.CallWarningTypeOther,
 			Message: "tool calls were returned but the model hit the token limit; arguments may be truncated",
 		})
-	} else {
+	} else if finishReason == yuzu.FinishReasonToolCalls {
 		for _, tc := range pendingFunctionCalls {
 			content = append(content, tc)
 		}
@@ -1083,13 +1082,10 @@ func mapResponsesFinishReason(reason string, hasFunctionCall bool) yuzu.FinishRe
 	switch reason {
 	case "length", "max_tokens", "max_output_tokens":
 		return yuzu.FinishReasonLength
-	}
-	if hasFunctionCall {
-		return yuzu.FinishReasonToolCalls
-	}
-
-	switch reason {
 	case "":
+		if hasFunctionCall {
+			return yuzu.FinishReasonToolCalls
+		}
 		return yuzu.FinishReasonStop
 	case "content_filter":
 		return yuzu.FinishReasonContentFilter
@@ -1285,10 +1281,15 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 			case "response.completed", "response.incomplete":
 				sawTerminalEvent = true
 				completed := event.AsResponseCompleted().Response
+				if err := responsesRejection(completed); err != nil {
+					yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: err})
+					return
+				}
 				if completed.ID != "" {
 					responseID = completed.ID
 				}
 				usage = responsesUsage(completed)
+				incomplete := event.Type == "response.incomplete" || completed.Status == "incomplete"
 				for index, item := range completed.Output {
 					switch item.Type {
 					case "message", "reasoning":
@@ -1297,7 +1298,7 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 						}
 					case "function_call", "custom_tool_call":
 						hasFunctionCall = true
-						if event.Type == "response.incomplete" {
+						if incomplete || completed.IncompleteDetails.Reason != "" {
 							continue
 						}
 						if item.Status != "" && item.Status != "completed" {
@@ -1338,7 +1339,7 @@ func (o responsesLanguageModel) Stream(ctx context.Context, call yuzu.Call) (yuz
 					}
 				}
 				finishReason = mapResponsesFinishReason(completed.IncompleteDetails.Reason, hasFunctionCall)
-				if event.Type == "response.incomplete" && completed.IncompleteDetails.Reason == "" {
+				if incomplete && completed.IncompleteDetails.Reason == "" {
 					finishReason = yuzu.FinishReasonOther
 				}
 
@@ -1417,13 +1418,20 @@ func responsesErrorStreamError(message, code string) error {
 	return responsesFailureError("response error", message, code)
 }
 
+func responsesRejection(response openai.Response) error {
+	if response.Status == "failed" || response.Error.Message != "" || response.Error.Code != "" {
+		return responsesFailureError("provider error", response.Error.Message, string(response.Error.Code))
+	}
+	return yuzu.ContextFinishError(response.IncompleteDetails.Reason)
+}
+
 func responsesFailureError(title, message, code string) error {
 	if code != "" {
 		message = fmt.Sprintf("%s (code: %s)", message, code)
 	}
-	failure := &yuzu.ProviderError{Title: title, Message: message, ContextTooLargeErr: code == "context_length_exceeded"}
+	failure := &yuzu.ProviderError{Title: title, Message: message, Code: code}
 	parseContextTooLargeError(message, failure)
-	if failure.IsContextTooLarge() {
+	if failure.IsContextTooLarge() || yuzu.IsMissingReasoning(0, code, message) {
 		return failure
 	}
 	return &yuzu.Error{Title: title, Message: message}
@@ -1550,11 +1558,8 @@ func (o responsesLanguageModel) generateObjectWithJSONMode(ctx context.Context, 
 		return nil, toProviderErr(err)
 	}
 
-	if response.Error.Message != "" {
-		return nil, &yuzu.Error{
-			Title:   "provider error",
-			Message: fmt.Sprintf("%s (code: %s)", response.Error.Message, response.Error.Code),
-		}
+	if err := responsesRejection(*response); err != nil {
+		return nil, err
 	}
 
 	// Extract JSON text from response
@@ -1692,6 +1697,10 @@ func (o responsesLanguageModel) streamObjectWithJSONMode(ctx context.Context, ca
 			case "response.completed":
 				sawTerminalEvent = true
 				completed := event.AsResponseCompleted()
+				if err := responsesRejection(completed.Response); err != nil {
+					yield(yuzu.ObjectStreamPart{Type: yuzu.ObjectStreamPartTypeError, Error: err})
+					return
+				}
 				responseID = completed.Response.ID
 				finishReason = mapResponsesFinishReason(completed.Response.IncompleteDetails.Reason, false)
 				var finalText strings.Builder
@@ -1712,6 +1721,10 @@ func (o responsesLanguageModel) streamObjectWithJSONMode(ctx context.Context, ca
 			case "response.incomplete":
 				sawTerminalEvent = true
 				incomplete := event.AsResponseIncomplete()
+				if err := responsesRejection(incomplete.Response); err != nil {
+					yield(yuzu.ObjectStreamPart{Type: yuzu.ObjectStreamPartTypeError, Error: err})
+					return
+				}
 				responseID = incomplete.Response.ID
 				finishReason = mapResponsesFinishReason(incomplete.Response.IncompleteDetails.Reason, false)
 				if finishReason == yuzu.FinishReasonStop {

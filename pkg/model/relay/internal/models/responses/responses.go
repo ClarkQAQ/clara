@@ -4,6 +4,7 @@ package responses
 import (
 	"bytes"
 	"clara/pkg/util/errs"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -388,7 +389,7 @@ func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) 
 		}
 		if err == nil {
 			lastErr = readHTTPError(response)
-			if attempt < c.config.MaxRetries && retryable(response.StatusCode) {
+			if attempt < c.config.MaxRetries && retryable(response.StatusCode) && !model.IsContextOverflowError(lastErr) {
 				delay := retryDelay(response.Header.Get("Retry-After"), attempt)
 				_ = response.Body.Close()
 				if err := wait(ctx, delay); err != nil {
@@ -416,12 +417,10 @@ func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) 
 func readHTTPError(response *http.Response) error {
 	payload, _ := io.ReadAll(io.LimitReader(response.Body, 1<<20))
 	var envelope wire.ErrorEnvelope
-	if json.Unmarshal(payload, &envelope) == nil && envelope.Error.Message != "" {
-		return fmt.Errorf("responses: HTTP %d: %s", response.StatusCode, envelope.Error.Message)
-	}
-	text := strings.TrimSpace(string(payload))
-	if text == "" {
-		text = response.Status
+	_ = json.Unmarshal(payload, &envelope)
+	text := cmp.Or(envelope.Error.Message, strings.TrimSpace(string(payload)), response.Status)
+	if err := model.ContextOverflowError(response.StatusCode, cmp.Or(envelope.Error.Code, envelope.Error.Type), text); err != nil {
+		return err
 	}
 	return fmt.Errorf("responses: HTTP %d: %s", response.StatusCode, text)
 }
@@ -620,6 +619,16 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 			if event.Type == "response.incomplete" {
 				resource.Status = "incomplete"
 			}
+			if resource.IncompleteDetails != nil {
+				if err := model.ContextFinishError(resource.IncompleteDetails.Reason); err != nil {
+					return s.complete(err)
+				}
+			}
+			if e := resource.Error; e != nil {
+				if err := model.ContextOverflowError(0, cmp.Or(e.Code, e.Type), e.Message); err != nil {
+					return s.complete(err)
+				}
+			}
 			if event.Type == "response.completed" {
 				for _, rawItem := range resource.Output {
 					var item wire.FunctionCall
@@ -661,11 +670,14 @@ func (s *stream) Next(ctx context.Context) (models.StreamEvent, error) {
 				ProviderType: event.Type, ProviderData: raw,
 			}, nil
 		case "error":
-			text := "responses stream error"
-			if event.Error != nil && event.Error.Message != "" {
-				text = event.Error.Message
+			code, text := event.Code, event.Message
+			if e := event.Error; e != nil {
+				code, text = cmp.Or(e.Code, e.Type, code), cmp.Or(e.Message, text)
 			}
-			s.pendingErr = errors.New(text)
+			if err := model.ContextOverflowError(0, code, text); err != nil {
+				return s.complete(err)
+			}
+			s.pendingErr = errors.New(cmp.Or(text, "responses stream error"))
 			return models.StreamEvent{
 				Type: models.StreamProviderEvent, ProviderType: event.Type, ProviderData: raw,
 			}, nil

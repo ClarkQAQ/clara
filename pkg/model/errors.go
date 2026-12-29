@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -37,6 +38,7 @@ type ProviderError struct {
 
 	URL             string
 	StatusCode      int
+	Code            string
 	RequestBody     []byte
 	ResponseHeaders map[string]string
 	ResponseBody    []byte
@@ -78,7 +80,10 @@ func (m *ProviderError) Unwrap() error {
 // condition (408, 409, 429, or any 5xx), or if the cause is a transient
 // HTTP/2 transport error.
 func (m *ProviderError) IsRetryable() bool {
-	if m.TransientError {
+	if m.IsContextTooLarge() {
+		return false
+	}
+	if m.TransientError || !m.AuthError && IsMissingReasoning(m.StatusCode, m.Code, m.Message) {
 		return true
 	}
 	// We're mostly mimicking OpenAI's Go SDK here:
@@ -98,6 +103,22 @@ func (m *ProviderError) IsRetryable() bool {
 		m.StatusCode >= http.StatusInternalServerError
 }
 
+// MissingReasoningCode survives relay redaction when an upstream cannot
+// resolve a previous tool turn's reasoning on the current route.
+const MissingReasoningCode = "missing_reasoning"
+
+func IsMissingReasoning(status int, code, message string) bool {
+	if status != 0 && status != http.StatusBadRequest {
+		return false
+	}
+	if code == MissingReasoningCode {
+		return true
+	}
+	lower := strings.ToLower(message)
+	return (strings.Contains(lower, "reasoning_text") || strings.Contains(lower, "reasoning_content")) &&
+		strings.Contains(lower, "must be passed back")
+}
+
 func (m *ProviderError) shouldRetryHeader() bool {
 	if m.ResponseHeaders == nil {
 		return false
@@ -113,7 +134,71 @@ func (m *ProviderError) shouldRetryHeader() bool {
 
 // IsContextTooLarge checks if the error is due to the context exceeding the model's limit.
 func (m *ProviderError) IsContextTooLarge() bool {
-	return m.ContextTooLargeErr || m.ContextMaxTokens > 0 || m.ContextUsedTokens > 0
+	return m.ContextTooLargeErr || m.ContextMaxTokens > 0 || m.ContextUsedTokens > 0 ||
+		!m.AuthError && IsContextOverflow(m.StatusCode, m.Code, m.Message)
+}
+
+// IsContextOverflowError also recognizes provider SDKs returning plain errors.
+// Structured status and codes take precedence over untrusted message text.
+func IsContextOverflowError(err error) bool {
+	var provider *ProviderError
+	if errors.As(err, &provider) {
+		return provider.IsContextTooLarge()
+	}
+	return err != nil && IsContextOverflow(0, "", err.Error())
+}
+
+var contextOverflow = regexp.MustCompile(
+	"^(?:[a-z0-9_ -]+ api error \\(413\\):|413(?:\\s|:|$))|" +
+		"prompt (?:is )?too long|prompt exceeds max length|input (?:is )?too long|" +
+		"context (?:window (?:exceeded|exceeds limit)|length exceeded)|exceeds the context window|" +
+		"maximum (?:context|prompt) length (?:is|of) [0-9,]+|exceeds (?:the )?(?:model'?s )?maximum context length|" +
+		"input token count.*exceeds the maximum|exceeds (?:the )?maximum allowed input length|" +
+		"input .*is longer than the model'?s context length|greater than the context length|" +
+		"prompt token count .*exceeds the limit of|too large for model with [0-9,]+ maximum context length|" +
+		"prompt has [0-9,]+ tokens?, but the configured context size is|too many tokens|token limit exceeded|" +
+		"exceeds the available context size|exceeded model token limit|range of input length should be|" +
+		"reduce the length of the messages|decoded body exceeds [0-9]+ bytes|context_length_exceeded|(?:model_)?context_window_exceeded|" +
+		"\\brequest_too_large\\b")
+
+// IsContextOverflow classifies an upstream rejection before a relay replaces
+// the provider's diagnostic with a public message.
+func IsContextOverflow(status int, code, message string) bool {
+	switch status {
+	case http.StatusRequestEntityTooLarge:
+		return true
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusTooManyRequests:
+		return false
+	}
+	switch code {
+	case "context_length_exceeded", "context_window_exceeded", "model_context_window_exceeded", "request_too_large":
+		return true
+	case "rate_limit_error", "rate_limit_exceeded", "usage_limit_reached", "authentication_error", "permission_error", "overloaded_error":
+		return false
+	}
+	if message == "" {
+		return false
+	}
+	lower := strings.ToLower(strings.TrimSpace(message))
+	return !strings.Contains(lower, "rate limit") && !strings.Contains(lower, "too many requests") &&
+		!strings.Contains(lower, "rate_limit") && !strings.HasPrefix(lower, "429 ") && !strings.HasPrefix(lower, "429:") &&
+		!strings.Contains(lower, "http 429:") &&
+		!strings.Contains(lower, "throttl") && !strings.HasPrefix(lower, "service unavailable:") &&
+		!strings.Contains(lower, "tokens per minute") && contextOverflow.MatchString(lower)
+}
+
+// ContextFinishError detects an explicit context error reported as a finish reason.
+func ContextFinishError(reason string) error {
+	return ContextOverflowError(0, reason, "")
+}
+
+// ContextOverflowError preserves context rejections through protocol conversion
+// even when the destination exposes only an error string.
+func ContextOverflowError(status int, code, message string) error {
+	if !IsContextOverflow(status, code, message) {
+		return nil
+	}
+	return &ProviderError{Message: "context_length_exceeded", ContextTooLargeErr: true}
 }
 
 // NewIncompleteStreamError returns a retryable ProviderError indicating that

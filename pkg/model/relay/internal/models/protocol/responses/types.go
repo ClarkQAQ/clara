@@ -192,6 +192,8 @@ type ErrorEnvelope struct {
 // StreamEvent is one streaming event.
 type StreamEvent struct {
 	Type           string          `json:"type"`
+	Code           string          `json:"code,omitempty"`
+	Message        string          `json:"message,omitempty"`
 	SequenceNumber int64           `json:"sequence_number,omitempty"`
 	Response       json.RawMessage `json:"response,omitempty"`
 	Item           json.RawMessage `json:"item,omitempty"`

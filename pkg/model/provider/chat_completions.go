@@ -357,6 +357,9 @@ func (o languageModel) Generate(ctx context.Context, call yuzu.Call) (*yuzu.Resp
 		return nil, &yuzu.Error{Title: "no response", Message: "no response generated"}
 	}
 	choice := response.Choices[0]
+	if err := yuzu.ContextFinishError(choice.FinishReason); err != nil {
+		return nil, err
+	}
 	content := make([]yuzu.Content, 0, 1+len(choice.Message.ToolCalls)+len(choice.Message.Annotations))
 	text := choice.Message.Content + choice.Message.Refusal
 	if text != "" {
@@ -559,6 +562,10 @@ func (o languageModel) Stream(ctx context.Context, call yuzu.Call) (yuzu.StreamR
 			var finishReason string
 			if len(acc.Choices) > 0 {
 				finishReason = acc.Choices[0].FinishReason
+			}
+			if err := yuzu.ContextFinishError(finishReason); err != nil {
+				yield(yuzu.StreamPart{Type: yuzu.StreamPartTypeError, Error: err})
+				return
 			}
 			mappedFinishReason := o.mapFinishReasonFunc(finishReason)
 			missingFinish, suppressedWithToolCalls := false, false

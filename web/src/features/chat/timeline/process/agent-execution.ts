@@ -63,6 +63,7 @@ const retryReasons: Record<string, string> = {
   get upstream_timeout() { return t('chat.retry.timeout') },
   get upstream_error() { return t('chat.retry.unavailable') },
   get invalid_upstream_response() { return t('chat.retry.invalid') },
+  get missing_reasoning() { return t('chat.retry.missingReasoning') },
   get catalog_error() { return t('chat.retry.route') },
 }
 

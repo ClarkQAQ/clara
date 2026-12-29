@@ -55,6 +55,14 @@ func (r *failureRequest) setHeaders(headers http.Header) {
 	}
 }
 
+func (r *failureRequest) forwardRetryHeaders(headers http.Header) {
+	for _, name := range []string{"retry-after", "retry-after-ms"} {
+		if value := r.headers[name]; value != "" {
+			headers.Set(name, value)
+		}
+	}
+}
+
 func (r *failureRequest) record(status int, code string) {
 	upstream := r.upstream
 	if upstream.status >= 400 {
@@ -77,6 +85,9 @@ func (r *failureRequest) record(status int, code string) {
 		ContextTooLargeErr: diagnostic.Code == "context_length_exceeded",
 	}
 	switch {
+	case diagnostic.Code == model.MissingReasoningCode:
+		provider.StatusCode = http.StatusBadRequest
+		provider.Code = diagnostic.Code
 	case code == "conversion_error" || code == "invalid_request" || code == "invalid_request_error" || upstream.kind == "invalid_request_error" ||
 		diagnostic.Code == "context_length_exceeded" || diagnostic.Code == "content_policy_violation" || diagnostic.Code == "previous_response_not_found":
 		provider.StatusCode = http.StatusBadRequest
@@ -143,8 +154,13 @@ func DiagnoseFailure(err error) Failure {
 		return captured.failure
 	}
 	var provider *model.ProviderError
-	if errors.As(err, &provider) && provider.IsContextTooLarge() {
-		return describeFailure(provider.StatusCode, "context_length_exceeded")
+	if errors.As(err, &provider) {
+		if provider.IsContextTooLarge() {
+			return describeFailure(provider.StatusCode, "context_length_exceeded")
+		}
+		if model.IsMissingReasoning(provider.StatusCode, provider.Code, provider.Message) {
+			return describeFailure(http.StatusBadRequest, model.MissingReasoningCode)
+		}
 	}
 	var timeout net.Error
 	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {
@@ -173,6 +189,8 @@ func describeFailure(status int, code string) Failure {
 		return failure("upstream_access_denied", "The model provider denied access. Check the channel credentials and permissions.")
 	case status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout || code == "upstream_timeout":
 		return failure("upstream_timeout", "The model provider took too long to respond.")
+	case model.IsMissingReasoning(status, code, ""):
+		return failure(code, "The model provider requires reasoning from the previous tool call.")
 	}
 	switch code {
 	case "insufficient_credit":

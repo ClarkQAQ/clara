@@ -207,6 +207,10 @@ func (c cloudClient) Do(req *http.Request) (*http.Response, error) {
 		resp.Body.Close()
 		return nil, errors.Join(ErrCloudLogin, deviceagent.Invalidate(req.Context(), c.home, c.session.Token))
 	}
+	if resp.StatusCode == http.StatusRequestEntityTooLarge && resp.Header.Get("Clara-Error-Code") == "request_too_large" {
+		resp.Body.Close()
+		return nil, errors.New("the request exceeds Clara Cloud's 32 MiB body limit")
+	}
 	resp.Body = cloudBody{resp.Body, c}
 	return resp, nil
 }

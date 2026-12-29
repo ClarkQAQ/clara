@@ -85,6 +85,44 @@ func TestCloudCredentialLifecycle(t *testing.T) {
 	}
 }
 
+func TestCloudRequestSizeAndContextOverflow(t *testing.T) {
+	for _, tc := range []struct {
+		code     string
+		status   int
+		overflow bool
+	}{
+		{"request_too_large", http.StatusRequestEntityTooLarge, false},
+		{"context_length_exceeded", http.StatusBadRequest, true},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Clara-Error-Code", tc.code)
+				w.WriteHeader(tc.status)
+				fmt.Fprintf(w, `{"error":{"code":%q,"message":"rejected"}}`, tc.code)
+			}))
+			defer cloud.Close()
+			login := deviceagent.Session{Instance: cloud.URL, Account: "account", Device: "device", Token: "initial-token"}
+			cfg := Config{Home: t.TempDir(), Endpoint: cloud.URL, DefaultModel: "coding", ModelProvider: CloudProviderID, CloudProvider: CloudProviderID, cloudSession: login}
+			data, _ := json.Marshal(login)
+			configFile(t, filepath.Join(cfg.Home, "cloud", "state.json"), string(data))
+			factory, err := cfg.Factory()
+			if err != nil {
+				t.Fatal(err)
+			}
+			lm, err := factory(t.Context(), "coding")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = lm.Generate(t.Context(), model.Call{Prompt: []model.Message{model.NewUserMessage("test")}})
+			var provider *model.ProviderError
+			overflow := errors.As(err, &provider) && provider.IsContextTooLarge()
+			if err == nil || overflow != tc.overflow || !tc.overflow && !strings.Contains(err.Error(), "32 MiB") {
+				t.Fatalf("overflow = %t: %v", overflow, err)
+			}
+		})
+	}
+}
+
 func TestCloudLocalSessionDefaults(t *testing.T) {
 	ctx := t.Context()
 	home, project := t.TempDir(), t.TempDir()

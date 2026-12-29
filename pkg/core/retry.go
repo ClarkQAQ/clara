@@ -213,7 +213,7 @@ func isRetryableError(err error) bool {
 	if errors.As(err, &providerErr) {
 		return providerErr.IsRetryable()
 	}
-	if isAbortError(err) {
+	if isAbortError(err) || model.IsContextOverflowError(err) {
 		return false
 	}
 	var netErr net.Error

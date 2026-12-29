@@ -3,6 +3,7 @@ package provider
 import (
 	yuzu "clara/pkg/model"
 	openai "clara/pkg/model/internal/wire"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -164,5 +165,110 @@ func TestToProviderErr_StreamErrorMalformedBodyFallsBackToRawMessage(t *testing.
 	}
 	if providerErr.IsRetryable() {
 		t.Error("unparseable stream error body must not be assumed retryable")
+	}
+}
+
+func TestContextFinishReason(t *testing.T) {
+	for _, stream := range []bool{false, true} {
+		t.Run(fmt.Sprintf("stream=%t", stream), func(t *testing.T) {
+			var url string
+			opts := map[string]any{"finish_reason": "model_context_window_exceeded"}
+			if stream {
+				server := newStreamingMockServer()
+				defer server.close()
+				server.prepareStreamResponse(opts)
+				url = server.server.URL
+			} else {
+				server := newMockServer()
+				defer server.close()
+				server.prepareJSONResponse(opts)
+				url = server.server.URL
+			}
+			client, err := New(WithAPIKey("fixture"), WithBaseURL(url))
+			if err != nil {
+				t.Fatal(err)
+			}
+			language, err := client.LanguageModel(t.Context(), "gpt-3.5-turbo")
+			if err != nil {
+				t.Fatal(err)
+			}
+			call := yuzu.Call{Prompt: testPrompt}
+			if stream {
+				parts, openErr := language.Stream(t.Context(), call)
+				if openErr != nil {
+					t.Fatal(openErr)
+				}
+				for part := range parts {
+					if part.Type == yuzu.StreamPartTypeFinish {
+						t.Fatal("unexpected successful finish")
+					}
+					if part.Type == yuzu.StreamPartTypeError {
+						err = part.Error
+					}
+				}
+			} else {
+				_, err = language.Generate(t.Context(), call)
+			}
+			var provider *yuzu.ProviderError
+			if !errors.As(err, &provider) || !provider.IsContextTooLarge() {
+				t.Fatalf("expected context rejection, got %v", err)
+			}
+		})
+	}
+}
+
+func TestResponsesIncompleteContextRejection(t *testing.T) {
+	for _, tc := range []struct {
+		reason string
+		finish yuzu.FinishReason
+	}{
+		{"model_context_window_exceeded", ""},
+		{"content_filter", yuzu.FinishReasonContentFilter},
+		{"unknown", yuzu.FinishReasonOther},
+		{"max_output_tokens", yuzu.FinishReasonLength},
+	} {
+		t.Run(tc.reason, func(t *testing.T) {
+			server := newMockServer()
+			defer server.close()
+			server.response = map[string]any{
+				"id": "resp_1", "status": "incomplete",
+				"incomplete_details": map[string]any{"reason": tc.reason},
+				"output":             []any{map[string]any{"type": "function_call", "status": "completed", "id": "fc", "call_id": "one", "name": "write", "arguments": "{}"}},
+			}
+			call := yuzu.Call{Prompt: testPrompt}
+			response, err := newResponsesProvider(t, server.server.URL).Generate(t.Context(), call)
+			if tc.finish == "" {
+				if !yuzu.IsContextOverflowError(err) || response != nil {
+					t.Fatalf("Generate returned %+v, %v", response, err)
+				}
+			} else if err != nil || response == nil || response.FinishReason != tc.finish || len(response.Content) > 0 {
+				t.Fatalf("unexpected tool result %+v, %v", response, err)
+			}
+			stream := newStreamingMockServer()
+			defer stream.close()
+			event, err := json.Marshal(map[string]any{"type": "response.incomplete", "response": server.response})
+			if err != nil {
+				t.Fatal(err)
+			}
+			stream.chunks = []string{responsesSSEEvent("response.incomplete", string(event))}
+			parts, err := newResponsesProvider(t, stream.server.URL).Stream(t.Context(), call)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var finish yuzu.FinishReason
+			for part := range parts {
+				switch part.Type {
+				case yuzu.StreamPartTypeToolCall:
+					t.Fatalf("incomplete response committed %+v", part)
+				case yuzu.StreamPartTypeFinish:
+					finish = part.FinishReason
+				case yuzu.StreamPartTypeError:
+					err = part.Error
+				}
+			}
+			if finish != tc.finish || (tc.finish == "" && !yuzu.IsContextOverflowError(err)) || (tc.finish != "" && err != nil) {
+				t.Fatalf("Stream returned finish=%q err=%v", finish, err)
+			}
+		})
 	}
 }

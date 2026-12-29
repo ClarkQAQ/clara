@@ -24,15 +24,15 @@ func toProviderErr(err error) error {
 	if errors.As(err, &apiErr) {
 		message := toProviderErrMessage(apiErr)
 		providerErr := &yuzu.ProviderError{
-			Title:              cmp.Or(yuzu.ErrorTitleForStatusCode(apiErr.StatusCode), "provider request failed"),
-			Message:            message,
-			Cause:              apiErr,
-			URL:                apiErr.Request.URL.String(),
-			StatusCode:         apiErr.StatusCode,
-			ContextTooLargeErr: apiErr.Code == "context_length_exceeded" || apiErr.Type == "context_length_exceeded",
-			RequestBody:        apiErr.DumpRequest(true),
-			ResponseHeaders:    toHeaderMap(apiErr.Response.Header),
-			ResponseBody:       apiErr.DumpResponse(true),
+			Title:           cmp.Or(yuzu.ErrorTitleForStatusCode(apiErr.StatusCode), "provider request failed"),
+			Message:         message,
+			Cause:           apiErr,
+			URL:             apiErr.Request.URL.String(),
+			StatusCode:      apiErr.StatusCode,
+			Code:            cmp.Or(apiErr.Code, apiErr.Type),
+			RequestBody:     apiErr.DumpRequest(true),
+			ResponseHeaders: toHeaderMap(apiErr.Response.Header),
+			ResponseBody:    apiErr.DumpResponse(true),
 		}
 
 		parseContextTooLargeError(message, providerErr)
@@ -69,31 +69,32 @@ func toProviderErrFromStreamError(streamErr *openai.StreamError) *yuzu.ProviderE
 	errType := cmp.Or(envelope.Error.Type, envelope.Error.Code)
 
 	err := &yuzu.ProviderError{
-		Title:              "stream error",
-		Message:            cmp.Or(envelope.Error.Message, streamErr.Message),
-		Cause:              streamErr,
-		ResponseBody:       streamErr.Event.Data,
-		TransientError:     yuzu.TransientStreamErrorTypes[errType],
-		ContextTooLargeErr: envelope.Error.Code == "context_length_exceeded" || envelope.Error.Type == "context_length_exceeded",
+		Title:          "stream error",
+		Message:        cmp.Or(envelope.Error.Message, streamErr.Message),
+		Cause:          streamErr,
+		ResponseBody:   streamErr.Event.Data,
+		TransientError: yuzu.TransientStreamErrorTypes[errType],
+		Code:           cmp.Or(envelope.Error.Code, envelope.Error.Type),
 	}
 	parseContextTooLargeError(err.Message, err)
 	return err
 }
 
 func parseContextTooLargeError(message string, providerErr *yuzu.ProviderError) {
+	if !yuzu.IsContextOverflow(providerErr.StatusCode, providerErr.Code, message) {
+		return
+	}
+	providerErr.ContextTooLargeErr = true
 	if matches := contextLengthPattern.FindStringSubmatch(message); matches != nil {
-		providerErr.ContextTooLargeErr = true
 		providerErr.ContextMaxTokens, _ = strconv.Atoi(matches[1])
 		providerErr.ContextUsedTokens, _ = strconv.Atoi(matches[2])
 		return
 	}
 	if matches := inputLengthRangePattern.FindStringSubmatch(message); matches != nil {
-		providerErr.ContextTooLargeErr = true
 		providerErr.ContextMaxTokens, _ = strconv.Atoi(matches[1])
 		return
 	}
 	if matches := inputTooLongPattern.FindStringSubmatch(message); matches != nil {
-		providerErr.ContextTooLargeErr = true
 		providerErr.ContextUsedTokens, _ = strconv.Atoi(matches[1])
 		providerErr.ContextMaxTokens, _ = strconv.Atoi(matches[2])
 	}
@@ -114,8 +115,7 @@ func toHeaderMap(in http.Header) (out map[string]string) {
 	out = make(map[string]string, len(in))
 	for k, v := range in {
 		if l := len(v); l > 0 {
-			out[k] = v[l-1]
-			in[strings.ToLower(k)] = v
+			out[strings.ToLower(k)] = v[l-1]
 		}
 	}
 	return out

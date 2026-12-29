@@ -263,3 +263,39 @@ func TestCompressedRequestPreservesNativeOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestConvertedContextRejection(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		target relay.Protocol
+		status int
+		data   string
+	}{
+		{"chat_http", relay.ProtocolCompletions, 400, `{"error":{"code":"context_length_exceeded","message":"rejected"}}`},
+		{"chat_sse", relay.ProtocolCompletions, 200, `{"error":{"code":"context_length_exceeded","message":"rejected"}}`},
+		{"chat_finish", relay.ProtocolCompletions, 200, `{"choices":[{"index":0,"finish_reason":"model_context_window_exceeded"}]}`},
+		{"responses_http", relay.ProtocolResponses, 413, ""},
+		{"responses_sse", relay.ProtocolResponses, 200, `{"type":"error","code":"context_length_exceeded","message":"rejected"}`},
+		{"responses_failed", relay.ProtocolResponses, 200, `{"type":"response.failed","response":{"status":"failed","error":{"code":"context_length_exceeded","message":"rejected"}}}`},
+		{"responses_incomplete", relay.ProtocolResponses, 200, `{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"model_context_window_exceeded"}}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := protocolHandler(t, tc.target, func(w http.ResponseWriter, _ *http.Request) {
+				if tc.status != 200 {
+					w.WriteHeader(tc.status)
+					_, _ = io.WriteString(w, tc.data)
+					return
+				}
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = fmt.Fprintf(w, "data: %s\n\n", tc.data)
+			})
+			path, body := "/v1/responses", `{"model":"coding","input":"q"}`
+			if tc.target == relay.ProtocolResponses {
+				path, body = "/v1/chat/completions", `{"model":"coding","messages":[{"role":"user","content":"q"}]}`
+			}
+			result := protocolRequest(t, handler, path, body)
+			require.Equal(t, http.StatusBadGateway, result.Code, result.Body.String())
+			require.Contains(t, result.Body.String(), "context_length_exceeded")
+		})
+	}
+}
