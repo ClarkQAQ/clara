@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"clara/pkg/model"
 	corerelay "clara/pkg/model/relay"
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
@@ -220,7 +221,9 @@ func (c *attemptClient) doCodex(r *http.Request, input map[string]json.RawMessag
 			headers.Set("X-Client-Request-Id", key.session)
 		}
 		var response *http.Response
-		if !compact {
+		// Keep the foreground socket's continuation intact while predicting
+		// with the same cache key and full input on a separate HTTP request.
+		if !compact && !model.IsSuggestion(r.Context()) {
 			response, err = c.codexWebSocket(r, headers.Clone(), input, key)
 			if err != nil {
 				return nil, err

@@ -6,13 +6,25 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+
+	"clara/pkg/appwire"
+	"clara/pkg/model"
 )
 
 type desktopRequest struct{}
 
 // ServeDesktopResponses uses the same catalog and gateway as the in-app Agent.
 func (s *Service) ServeDesktopResponses(w http.ResponseWriter, r *http.Request, account string) {
-	r = r.Clone(context.WithValue(r.Context(), desktopRequest{}, true))
+	ctx := context.WithValue(r.Context(), desktopRequest{}, true)
+	switch r.Header.Get(appwire.PromptSuggestionHeader) {
+	case "source":
+		ctx = model.WithSuggestionRequest(ctx, &model.SuggestionRequest{})
+	case "predict":
+		ctx = model.WithSuggestionRequest(ctx, &model.SuggestionRequest{Predict: true, Route: r.Header.Get(appwire.SuggestionRouteHeader)})
+	}
+	r = r.Clone(ctx)
+	r.Header.Del(appwire.PromptSuggestionHeader)
+	r.Header.Del(appwire.SuggestionRouteHeader)
 	r.URL.Path, r.URL.RawPath = "/v1/responses", ""
 	s.execute(w, r, account, true, nil)
 }
@@ -61,10 +73,13 @@ func (m Model) supportsInput(input json.RawMessage) bool {
 	return true
 }
 
-func writeDesktopDemo(w *attemptWriter, stream bool) {
-	const text = "Demo reply from Clara Cloud."
-	const message = `{"type":"message","id":"msg_demo","role":"assistant","status":"completed","content":[{"type":"output_text","text":"` + text + `","annotations":[]}]}`
-	const result = `{"id":"resp_demo","object":"response","model":"demo","status":"completed","output":[` + message + `]}`
+func writeDesktopDemo(w *attemptWriter, stream, predict bool) {
+	text := "Demo reply from Clara Cloud."
+	if predict {
+		text = "Show me an example"
+	}
+	message := `{"type":"message","id":"msg_demo","role":"assistant","status":"completed","content":[{"type":"output_text","text":"` + text + `","annotations":[]}]}`
+	result := `{"id":"resp_demo","object":"response","model":"demo","status":"completed","output":[` + message + `]}`
 	if stream {
 		w.Header().Set("Content-Type", "text/event-stream")
 		for _, event := range []string{

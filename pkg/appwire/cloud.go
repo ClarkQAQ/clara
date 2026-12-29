@@ -1,5 +1,12 @@
 package appwire
 
+// Desktop-only headers associate a prediction with the model route that
+// produced its source. They are consumed before forwarding upstream.
+const (
+	PromptSuggestionHeader = "Clara-Prompt-Suggestion"
+	SuggestionRouteHeader  = "Clara-Suggestion-Route"
+)
+
 type CloudCatalog struct {
 	DefaultAlias string       `json:"default_alias"`
 	Models       []CloudModel `json:"models"`

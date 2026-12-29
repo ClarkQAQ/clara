@@ -21,6 +21,7 @@ import (
 	"clara/internal/billing"
 	"clara/internal/logging"
 	"clara/internal/requestlog"
+	"clara/pkg/appwire"
 	"clara/pkg/model"
 	corerelay "clara/pkg/model/relay"
 )
@@ -38,6 +39,12 @@ type destination struct {
 func (d destination) binding() [32]byte {
 	raw, _ := json.Marshal([]any{d.candidate, d.upstream.BaseURL, d.upstream.Protocol, d.upstream.APIKey, d.codexAccount, d.upstream.Headers, d.params})
 	return sha256.Sum256(raw)
+}
+
+// Locate the candidate without decrypting every channel in the fallback list.
+func (c Candidate) suggestionID() string {
+	raw, _ := json.Marshal(c)
+	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
 func (s *Service) destination(ctx context.Context, candidate Candidate, family string) (destination, error) {
@@ -153,6 +160,8 @@ func newRequest(r *http.Request, raw []byte) *http.Request {
 func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string, internal bool, socket *continuationStore) {
 	ctx := r.Context()
 	desktop, _ := ctx.Value(desktopRequest{}).(bool)
+	suggestion := model.SuggestionRequestFrom(ctx)
+	predict := model.IsSuggestion(ctx)
 	requestFailure, _ := ctx.Value(failureRequestKey{}).(*failureRequest)
 	if requestFailure == nil {
 		requestFailure = &failureRequest{}
@@ -199,10 +208,25 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	socketOut, _ := w.(*socketWriter)
 	warmup := socketOut != nil && socketOut.warm
 	var order []routeTarget
+	var sourceBinding string
 	var prevID, invalidCode, invalidMessage string
 	var previous continuation
 	if valid && err == nil && len(value.Candidates) > 0 {
 		order, err = s.targets(ctx, value)
+		if predict && err == nil && len(order) > 0 {
+			// The prediction can only use its source route. A failed draft
+			// must never advance the active route for the next user turn.
+			var sourceID string
+			sourceID, sourceBinding, _ = strings.Cut(suggestion.Route, ".")
+			i := slices.IndexFunc(order, func(target routeTarget) bool {
+				return target.suggestionID() == sourceID
+			})
+			if i < 0 || sourceBinding == "" {
+				order, err = nil, ErrModel
+			} else {
+				order = order[i : i+1]
+			}
+		}
 		if prior := payload["previous_response_id"]; family == "responses" && len(prior) > 0 && string(prior) != "null" {
 			if json.Unmarshal(prior, &prevID) != nil || prevID == "" {
 				invalidCode, invalidMessage = "invalid_request", "Invalid previous_response_id"
@@ -453,7 +477,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if s.ModelDemo {
 			finalAttempt = newAttemptWriter(w, alias)
 			finalAttempt.logLimit = bodyLimit
-			writeDesktopDemo(finalAttempt, streaming)
+			writeDesktopDemo(finalAttempt, streaming, predict)
 			status, state = http.StatusOK, "succeeded"
 			if finalAttempt.writeErr != nil {
 				state = "canceled"
@@ -556,6 +580,12 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 		}
 		binding := dest.binding()
+		// A channel edit can retain the candidate IDs but change its endpoint,
+		// protocol or cache key. Check the exact destination used for dispatch.
+		if predict && sourceBinding != fmt.Sprintf("%x", binding) {
+			fail(404, "model_not_found", "Model is unavailable")
+			return
+		}
 		body := clonePayload(payload)
 		if prevID != "" && (!native || binding != previous.binding || !previous.native || dest.codexAccount != "") {
 			if !previous.replayable || previous.opaque && binding != previous.binding || !replay(body, previous) {
@@ -575,6 +605,12 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 		}
 		tap := newAttemptWriter(w, alias)
+		if suggestion != nil && !predict {
+			suggestion.Route = fmt.Sprintf("%s.%x", candidate.suggestionID(), binding)
+			if desktop {
+				tap.Header().Set(appwire.SuggestionRouteHeader, suggestion.Route)
+			}
+		}
 		tap.requestFailure, tap.desktop = requestFailure, desktop
 		if r.URL.Path == "/v1/responses" {
 			tap.previousID = prevID
@@ -708,7 +744,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		} else if titleRequest && !tap.stream() || state == "succeeded" && tap.terminal {
 			responseDelivered = true
 		}
-		if !omitBodies && state == "succeeded" && family == "responses" && tap.responseID != "" && r.URL.Path != "/v1/responses/compact" {
+		if !predict && !omitBodies && state == "succeeded" && family == "responses" && tap.responseID != "" && r.URL.Path != "/v1/responses/compact" {
 			key := chainKey{account, alias, tap.responseID}
 			storeFlag := string(body["store"])
 			if socket != nil && storeFlag != "true" {
@@ -939,6 +975,9 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 			continue
 		}
 		input[key] = value
+	}
+	if model.IsSuggestion(r.Context()) && (input["tools"] != nil || input["tool_choice"] != nil) {
+		input["tool_choice"] = json.RawMessage(`"none"`)
 	}
 	if c.cap > 0 && !strings.HasSuffix(r.URL.Path, "/responses/compact") {
 		if c.dest.upstream.Protocol == corerelay.ProtocolResponses {

@@ -200,6 +200,15 @@ func (c cloudClient) Do(req *http.Request) (*http.Response, error) {
 	}
 	req = req.Clone(req.Context())
 	req.Header.Set("Authorization", "Bearer "+c.session.Token)
+	suggestion := model.SuggestionRequestFrom(req.Context())
+	if suggestion != nil {
+		if suggestion.Predict {
+			req.Header.Set(appwire.PromptSuggestionHeader, "predict")
+			req.Header.Set(appwire.SuggestionRouteHeader, suggestion.Route)
+		} else {
+			req.Header.Set(appwire.PromptSuggestionHeader, "source")
+		}
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -211,6 +220,9 @@ func (c cloudClient) Do(req *http.Request) (*http.Response, error) {
 	if resp.StatusCode == http.StatusRequestEntityTooLarge && resp.Header.Get("Clara-Error-Code") == "request_too_large" {
 		resp.Body.Close()
 		return nil, errors.New("the request exceeds Clara Cloud's 32 MiB body limit")
+	}
+	if suggestion != nil && !suggestion.Predict {
+		suggestion.Route = resp.Header.Get(appwire.SuggestionRouteHeader)
 	}
 	resp.Body = cloudBody{resp.Body, c}
 	return resp, nil
