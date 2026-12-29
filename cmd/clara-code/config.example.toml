@@ -58,6 +58,7 @@ supported_reasoning_levels = [] # no explicit reasoning levels
 supports_parallel_tool_calls = false
 
 [tui]
+prompt_suggestions = true # TUI and compatible ACP editors
 color = "auto" # auto (respects NO_COLOR), always, never
 markdown = true
 animations = true

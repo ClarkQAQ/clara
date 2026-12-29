@@ -4,24 +4,27 @@ package appwire
 import "encoding/json"
 
 const (
-	Version               = 1
-	ExecutionCapability   = Namespace + "executionSteps"
-	Namespace             = "dev.claracode/"
-	Prefix                = "_" + Namespace
-	Capability            = Namespace + "extensions"
-	QuestionCapability    = Namespace + "questionGroups"
-	MessageCapability     = Namespace + "messageHistory"
-	PendingCapability     = Namespace + "pendingSummary"
-	QuestionGroup         = Namespace + "questionGroup"
-	QuestionResponse      = Namespace + "questionResponse"
-	PlanCapability        = Namespace + "planWorkflow"
-	RuntimeCapability     = Namespace + "runtimeMode"
-	ModelChangeKey        = Namespace + "modelChange"
-	ImageFilenames        = Namespace + "imageFilenames"
-	ApprovePlan           = Namespace + "approvePlan"
-	ResumePlan            = Namespace + "resumePlan"
-	PlanModeAfterApproval = Namespace + "planModeAfterApproval"
-	PlanApprovalPrompt    = "Please implement the plan."
+	Version                     = 1
+	ExecutionCapability         = Namespace + "executionSteps"
+	Namespace                   = "dev.claracode/"
+	Prefix                      = "_" + Namespace
+	Capability                  = Namespace + "extensions"
+	QuestionCapability          = Namespace + "questionGroups"
+	MessageCapability           = Namespace + "messageHistory"
+	PendingCapability           = Namespace + "pendingSummary"
+	PromptSuggestionsCapability = Namespace + "promptSuggestions"
+	PromptSuggestionPending     = Namespace + "promptSuggestionPending"
+	PromptSuggestionKey         = Namespace + "promptSuggestion"
+	QuestionGroup               = Namespace + "questionGroup"
+	QuestionResponse            = Namespace + "questionResponse"
+	PlanCapability              = Namespace + "planWorkflow"
+	RuntimeCapability           = Namespace + "runtimeMode"
+	ModelChangeKey              = Namespace + "modelChange"
+	ImageFilenames              = Namespace + "imageFilenames"
+	ApprovePlan                 = Namespace + "approvePlan"
+	ResumePlan                  = Namespace + "resumePlan"
+	PlanModeAfterApproval       = Namespace + "planModeAfterApproval"
+	PlanApprovalPrompt          = "Please implement the plan."
 )
 
 type Workspace struct {

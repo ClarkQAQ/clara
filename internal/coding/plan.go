@@ -23,6 +23,9 @@ func (c *Conversation) SetPlanMode(enabled bool) error {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	cancel, err := c.Store.SetPlanMode(enabled)
+	if err == nil {
+		c.cancelSuggestion()
+	}
 	if err == nil && cancel {
 		c.cancelPlanRun()
 	}
@@ -97,7 +100,7 @@ func (c *Conversation) startPlan(ctx context.Context, store *session.Store, id s
 		return nil, err
 	}
 	call := c.planCall(execution)
-	return c.Session.Start(session.WithPlanExecution(ctx, execution.PlanExecution), call)
+	return c.startRun(session.WithPlanExecution(ctx, execution.PlanExecution), call, true)
 }
 
 func planExecution(ctx context.Context, store *session.Store, id string, approval bool) (*planRun, error) {

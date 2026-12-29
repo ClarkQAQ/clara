@@ -65,6 +65,19 @@ func TestCacheUsageAggregatesWeightedRoundsAndResumes(t *testing.T) {
 	if err := store.Save(t.Context(), state); err != nil {
 		t.Fatal(err)
 	}
+	before = store.Meta()
+	if err := store.RecordSuggestionUsage(t.Context(), model.Usage{InputTokens: 90, OutputTokens: 10, CacheReadReported: true}); err != nil {
+		t.Fatal(err)
+	}
+	if rate, ok := store.Meta().SuggestionCache.Efficiency(); !ok || rate != 0 {
+		t.Fatal("explicit cache miss lost", rate, ok)
+	}
+	if err := store.RecordSuggestionUsage(t.Context(), model.Usage{InputTokens: 10, OutputTokens: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := store.Meta().SuggestionCache.Efficiency(); ok || store.Meta().Updated != before.Updated {
+		t.Fatal("missing cache report or session timestamp changed")
+	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -73,6 +86,9 @@ func TestCacheUsageAggregatesWeightedRoundsAndResumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer resumed.Close()
+	if got := resumed.Meta(); got.SuggestionCache.Requests != 2 || got.SuggestionUsage.TotalTokens != 115 || got.TotalUsage != before.TotalUsage {
+		t.Fatal("prediction counters not persisted separately", got.SuggestionUsage)
+	}
 	if resumed.Meta().SessionCache != meta.SessionCache || resumed.Meta().RoundCache != meta.RoundCache {
 		t.Fatal("cache counters not persisted")
 	}
@@ -81,7 +97,7 @@ func TestCacheUsageAggregatesWeightedRoundsAndResumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer fork.Close()
-	if fork.Meta().SessionCache.Requests != 0 || fork.Meta().RoundCache.Requests != 0 {
+	if fork.Meta().SessionCache.Requests != 0 || fork.Meta().RoundCache.Requests != 0 || fork.Meta().SuggestionCache.Requests != 0 || fork.Meta().SuggestionUsage.TotalTokens != 0 {
 		t.Fatal("fork inherited consumption")
 	}
 }

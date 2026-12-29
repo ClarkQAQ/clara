@@ -37,6 +37,7 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 		Meta: map[string]any{
 			wire.Capability: wire.Version, wire.ExecutionCapability: true, wire.PlanCapability: true, wire.RuntimeCapability: true,
 			wire.QuestionCapability: true, wire.MessageCapability: true, wire.PendingCapability: true,
+			wire.PromptSuggestionsCapability: true, wire.PromptSuggestionPending: true,
 		},
 		Extension: func(ctx context.Context, method string, params json.RawMessage) (any, error) {
 			return h.acpExtension(ctx, server, &live, method, params)
@@ -159,6 +160,8 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 		return core.ACPBinding{}, errors.New(h.Config.Redact(err.Error()))
 	}
 	planExtension := hasClaraPlanExtension(client)
+	suggestions := hasClaraExtension(client) && client.Meta[wire.PromptSuggestionsCapability] == true
+	reportPending := client.Meta[wire.PromptSuggestionPending] == true
 	if id == "" && !planExtension {
 		if err := conversation.SetPlanMode(false); err != nil {
 			return core.ACPBinding{}, errors.Join(err, conversation.Close())
@@ -203,11 +206,32 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 			return nil
 		},
 		SetOption: entry.setOption,
+		Cancel:    conversation.CancelSuggestion,
 		PromptMeta: func(run *core.Run) map[string]any {
 			if !hasClaraExtension(client) {
 				return nil
 			}
-			return map[string]any{wire.Namespace + "runId": run.ID}
+			meta := map[string]any{wire.Namespace + "runId": run.ID}
+			if !suggestions {
+				return meta
+			}
+			started := conversation.Suggest(run, func(ctx context.Context, text string) {
+				if current, ok := live.Load(id); !ok || current != entry || text == "" && !reportPending {
+					return
+				}
+				update := &acpsdk.SessionSessionInfoUpdate{Meta: map[string]any{wire.Namespace + "runId": run.ID}}
+				if text != "" {
+					update.Meta[wire.PromptSuggestionKey] = text
+				}
+				if reportPending {
+					update.Meta[wire.PromptSuggestionPending] = false
+				}
+				_ = server.SendUpdate(ctx, acpsdk.SessionId(id), acpsdk.SessionUpdate{SessionInfoUpdate: update})
+			})
+			if reportPending && started {
+				meta[wire.PromptSuggestionPending] = true
+			}
+			return meta
 		},
 		ToolMeta: func(call model.ToolCallContent) map[string]any {
 			if !hasClaraExtension(client) {
@@ -261,7 +285,7 @@ func (h Host) openACP(ctx context.Context, id, cwd string, servers []acpsdk.McpS
 					return nil, err
 				}
 			}
-			run, err := conversation.Session.Start(ctx, call)
+			run, err := conversation.startRun(ctx, call, suggestions)
 			if err == nil && hasClaraExtension(client) {
 				if change, ok := store.ModelChangeForRun(run.ID); ok {
 					update := &acpsdk.SessionSessionInfoUpdate{Meta: map[string]any{wire.ModelChangeKey: change}}

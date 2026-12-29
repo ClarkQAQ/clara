@@ -32,6 +32,7 @@ type ACPBinding struct {
 	CanClose       func(context.Context, sdk.CloseSessionRequest) error
 	Plan           func(context.Context) []sdk.PlanEntry
 	PromptMeta     func(*Run) map[string]any
+	Cancel         func()
 	ToolMeta       func(model.ToolCallContent) map[string]any
 	ToolOutputMeta func(callID string, offset, nextOffset int64) map[string]any
 	ToolResultMeta func(model.ToolResultContent) map[string]any
@@ -557,6 +558,9 @@ func (call AgentStreamCall) hasStreamObservers() bool {
 
 func (s *ACPServer) Cancel(_ context.Context, req sdk.CancelNotification) error {
 	if binding, ok := s.lookup(req.SessionId); ok {
+		if binding.Cancel != nil {
+			binding.Cancel()
+		}
 		if run := binding.Session.Active(); run != nil {
 			run.Cancel()
 		}

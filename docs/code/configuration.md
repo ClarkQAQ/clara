@@ -133,9 +133,14 @@ Set `[tui]` options for color, Markdown, animation, hints and previews. Under `[
 
 ```toml
 [tui]
+prompt_suggestions = true
 expand_steps = false
 status_line = ["state", "model", "context", "session_cache_efficiency", "round_cache_efficiency"]
 ```
+
+`prompt_suggestions` defaults to true for the terminal and [ACP editors that opt in](acp.md#prompt-suggestions). Set it to false in the user or project configuration, or run `clara-code -c tui.prompt_suggestions=false` for one launch. This setting remains local when using a Cloud model. Static input examples stay available.
+
+Each eligible reply can trigger one background model request. It reuses the main request's model, reasoning effort, instructions, tools and cache key when present. Clara appends the reply and prediction instructions to the same input prefix. The provider determines actual cache hits. High reasoning effort can increase latency and cost. `/status` includes prediction tokens in total usage and reports their cache efficiency separately from the main session and round.
 
 The `expand_steps` preference applies only to compatible ACP clients. In the TUI, [execution steps](terminals.md#single-commands-and-execution-steps) stay visible. Direct calls use up to two wrapped rows for the command and two for its output by default. Positive `tool_output_lines` values override the output length. Zero hides output previews for direct calls and scripts. Errors remain visible. Remap **Ctrl+O** with `toggle_steps` under `[tui.keymap.composer]`.
 

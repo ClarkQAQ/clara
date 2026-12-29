@@ -61,6 +61,8 @@ type Meta struct {
 	ContextTokens                         *int64          `json:",omitempty"`
 	ContextMessageCount                   int             `json:",omitempty"`
 	TotalUsage                            modelapi.Usage
+	SuggestionUsage                       modelapi.Usage `json:",omitzero"`
+	SuggestionCache                       CacheUsage     `json:",omitzero"`
 	UsageIncomplete                       bool
 	UsageCursor                           uint64
 	SessionCache                          CacheUsage `json:",omitzero"`
@@ -605,6 +607,38 @@ func ReportedTokens(usage modelapi.Usage) int64 {
 	return total
 }
 
+func addUsage(total *modelapi.Usage, usage modelapi.Usage) {
+	total.InputTokens += usage.InputTokens
+	total.OutputTokens += usage.OutputTokens
+	total.TotalTokens += usage.TotalTokens
+	total.ReasoningTokens += usage.ReasoningTokens
+	total.CacheReadTokens += usage.CacheReadTokens
+}
+
+// RecordSuggestionUsage updates only billing metadata. A prediction must not
+// advance the transcript, the context window or the session's sort key.
+func (s *Store) RecordSuggestionUsage(ctx context.Context, usage modelapi.Usage) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.db == nil {
+		return errs.ErrConflict
+	}
+	meta := s.data.Meta
+	usage.TotalTokens = ReportedTokens(usage)
+	meta.SuggestionCache.add(usage)
+	meta.SuggestionUsage.CacheReadReported = !meta.SuggestionCache.Incomplete
+	addUsage(&meta.SuggestionUsage, usage)
+	body, err := json.Marshal(meta)
+	if err != nil {
+		return err
+	}
+	if err := s.db.Session.UpdateOneID(meta.ID).SetMetadata(body).Exec(ctx); err != nil {
+		return err
+	}
+	s.data.Meta = meta
+	return nil
+}
+
 func collectUsage(meta *Meta, events []core.Event) {
 	gap := len(events) > 0 && events[0].Sequence > meta.UsageCursor+1
 	if gap {
@@ -643,11 +677,7 @@ func collectUsage(meta *Meta, events []core.Event) {
 						meta.clearContextUsage()
 						meta.LastUsage = &usage
 					}
-					meta.TotalUsage.InputTokens += usage.InputTokens
-					meta.TotalUsage.OutputTokens += usage.OutputTokens
-					meta.TotalUsage.TotalTokens += usage.TotalTokens
-					meta.TotalUsage.ReasoningTokens += usage.ReasoningTokens
-					meta.TotalUsage.CacheReadTokens += usage.CacheReadTokens
+					addUsage(&meta.TotalUsage, usage)
 				}
 			} else {
 				meta.UsageIncomplete = true
@@ -950,6 +980,7 @@ func (s *Store) Fork(ctx context.Context, index int) (*Store, error) {
 	}
 	meta.clearContextUsage()
 	meta.TotalUsage, meta.UsageCursor, meta.UsageIncomplete = modelapi.Usage{}, 0, false
+	meta.SuggestionUsage, meta.SuggestionCache = modelapi.Usage{}, CacheUsage{}
 	meta.SessionCache, meta.RoundCache, meta.CacheRunID = CacheUsage{}, CacheUsage{}, ""
 	prefix := turnPrefix{Messages: s.data.State.Messages, ContextState: s.data.State.ContextState, Inputs: s.data.State.Inputs}
 	turns := s.data.Turns

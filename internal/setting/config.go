@@ -98,15 +98,16 @@ type ACP struct {
 	Env     map[string]string `toml:"env"`
 }
 type TUI struct {
-	ExpandSteps     bool                         `toml:"expand_steps"`
-	InputBytes      int                          `toml:"input_bytes"`
-	Color           string                       `toml:"color"`
-	Markdown        *bool                        `toml:"markdown"`
-	Animations      *bool                        `toml:"animations"`
-	ShowTooltips    *bool                        `toml:"show_tooltips"`
-	ToolOutputLines *int                         `toml:"tool_output_lines"`
-	StatusLine      []string                     `toml:"status_line"`
-	Keymap          map[string]map[string]string `toml:"keymap"`
+	PromptSuggestions *bool                        `toml:"prompt_suggestions"`
+	ExpandSteps       bool                         `toml:"expand_steps"`
+	InputBytes        int                          `toml:"input_bytes"`
+	Color             string                       `toml:"color"`
+	Markdown          *bool                        `toml:"markdown"`
+	Animations        *bool                        `toml:"animations"`
+	ShowTooltips      *bool                        `toml:"show_tooltips"`
+	ToolOutputLines   *int                         `toml:"tool_output_lines"`
+	StatusLine        []string                     `toml:"status_line"`
+	Keymap            map[string]map[string]string `toml:"keymap"`
 }
 type Shell struct {
 	BufferBytes    int  `toml:"buffer_bytes"`

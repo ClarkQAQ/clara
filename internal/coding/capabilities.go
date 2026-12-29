@@ -215,6 +215,7 @@ func (c *Conversation) setReasoningSelection(ctx context.Context, sel appwire.Se
 	if err := c.Store.SetResolvedSelection(sel, runtime...); err != nil {
 		return err
 	}
+	c.cancelSuggestion()
 	c.model = next
 	c.refreshed.Store(&config)
 	return nil

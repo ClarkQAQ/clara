@@ -29,6 +29,16 @@ With version 1, advertise `dev.claracode/pendingSummary: true` to receive `_meta
 
 `session/list` returns up to 100 sessions per page with a target of 512 KiB of encoded entries. `_dev.claracode/session/history` returns up to 20 turns with a target of 2 MiB of stored transcripts. Both methods return an oversized first item on its own to advance the cursor. Follow the cursor to retrieve the remaining items.
 
+## Prompt suggestions
+
+Advertise `dev.claracode/extensions` version 1 and `dev.claracode/promptSuggestions` set to true in client capability metadata. Check the same agent capabilities. The local [prompt suggestions setting](configuration.md#terminal-ui) controls generation independently of capability support. Other clients incur no prediction requests.
+
+An eligible `session/prompt` returns without waiting for prediction. A suggestion arrives as a `session/update` of type `session_info_update`. Read the string in `_meta["dev.claracode/promptSuggestion"]` and match the notification's `sessionId` and `_meta["dev.claracode/runId"]` to the prompt response.
+
+To display a waiting indicator, also advertise `dev.claracode/promptSuggestionPending` as true and check the same agent capability. The `end_turn` response includes `_meta["dev.claracode/promptSuggestionPending"]` set to true only when prediction started. The matching update sets it to false and includes `promptSuggestion` only when a draft is available. An empty result or failure ends the wait in the same way. Clients without this capability receive only actual suggestions.
+
+If an update arrives first, keep it until the matching successful response and apply it immediately without starting a wait. Display the matching suffix locally. Accept into the draft and wait for explicit submission. Clear the indicator and discard pending and visible suggestions on cancellation, a new prompt, a model or mode change, or switching, closing or reopening sessions. Ignore late results even if the session ID is reused. A cancelled prediction can end without an update. History replay never generates suggestions.
+
 ## Git changes
 
 Call `_dev.claracode/git/diff` with the absolute `cwd`, a `kind` of `staged`, `unstaged` or `untracked`, and an initial `offset` of zero. Append each response's `text` and pass `next` as the next byte offset for the same section until it returns `-1`. Pages use the [same previews as the terminal](usage.md#files-and-git) with no cumulative offset limit. Each request reads the current worktree. Restart at zero if the changes move between pages.

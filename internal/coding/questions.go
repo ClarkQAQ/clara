@@ -62,5 +62,5 @@ func (c *Conversation) StartAnswer(ctx context.Context, mode prompt.Mode, pendin
 	if err := c.compactRunHistory(ctx, mode); err != nil {
 		return nil, err
 	}
-	return c.Session.Start(ctx, call)
+	return c.startRun(ctx, call, true)
 }

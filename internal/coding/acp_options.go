@@ -213,6 +213,7 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 		e.mu.Lock()
 		e.mode = value
 		e.mu.Unlock()
+		e.chat.CancelSuggestion()
 		return nil
 	case "model":
 		data, _ := base64.RawURLEncoding.DecodeString(value)

@@ -67,6 +67,26 @@ func TestLayeredConfigurationAndRepeatedOverrides(t *testing.T) {
 	}
 }
 
+func TestPromptSuggestionsConfig(t *testing.T) {
+	home, root := t.TempDir(), t.TempDir()
+	t.Setenv("CLARA_CODE_HOME", home)
+	load := func(want bool, overrides ...string) {
+		t.Helper()
+		cfg, err := LoadWith(t.Context(), LoadOptions{Cwd: root, Root: root, Overrides: overrides})
+		if err != nil || Enabled(cfg.TUI.PromptSuggestions) != want {
+			t.Fatalf("want suggestions %t, got %t, %v", want, Enabled(cfg.TUI.PromptSuggestions), err)
+		}
+	}
+	path := filepath.Join(home, "config.toml")
+	configFile(t, path, exampleConfig)
+	load(true)
+	configFile(t, path, exampleConfig+"\n[tui]\nprompt_suggestions=false\n")
+	load(false)
+	configFile(t, filepath.Join(root, ".agents", "clara-code.toml"), "[tui]\nprompt_suggestions=true\n")
+	load(true)
+	load(false, "tui.prompt_suggestions=false")
+}
+
 func TestPlanApprovalModeSetting(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	t.Setenv("CLARA_CODE_HOME", home)

@@ -37,6 +37,10 @@ type Conversation struct {
 	Session         *core.Session
 	sessionMu       sync.RWMutex
 	startMu         sync.Mutex
+	lifetime        context.Context
+	suggestion      *suggestionTurn
+	stopSuggestion  context.CancelFunc
+	suggestionJobs  sync.WaitGroup
 	refreshed       atomic.Pointer[setting.Config]
 
 	model      modelapi.LanguageModel
@@ -112,7 +116,7 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	ctx = core.WithToolLimits(ctx, h.toolLimits(store))
 	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	c := &Conversation{Host: h, Workspace: workspace, Store: store,
-		plan: &toolapi.MemoryPlan{}, cancel: cancel}
+		plan: &toolapi.MemoryPlan{}, lifetime: lifetime, cancel: cancel}
 	cleanup := func(err error) (*Conversation, error) {
 		return nil, errors.Join(err, c.Close())
 	}
@@ -559,7 +563,7 @@ func (c *Conversation) start(ctx context.Context, mode prompt.Mode, text string,
 	for _, input := range queued {
 		call.Messages = append(call.Messages, input.Message)
 	}
-	return c.Session.Start(ctx, call)
+	return c.startRun(ctx, call, true)
 }
 
 func (c *Conversation) compactRunHistory(ctx context.Context, mode prompt.Mode) error {
@@ -852,6 +856,8 @@ func (c *Conversation) compact(ctx context.Context, modes ...prompt.Mode) error 
 
 func (c *Conversation) Close() error {
 	c.cancel()
+	c.CancelSuggestion()
+	c.suggestionJobs.Wait()
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	var err error
