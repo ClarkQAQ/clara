@@ -63,7 +63,7 @@ func (a *app) continuePlan(allowPersistent bool) {
 		}
 		return
 	}
-	a.startTurn("", "", nil, false, true, func(ctx context.Context) (*core.Run, error) {
+	a.startTurn(nil, "", false, true, func(ctx context.Context) (*core.Run, error) {
 		return a.conv.ResumePlan(ctx, plan.ID)
 	})
 }

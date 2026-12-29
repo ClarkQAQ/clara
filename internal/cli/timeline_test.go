@@ -3,12 +3,87 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode/utf8"
 )
+
+func TestCompactionSteeringPTY(t *testing.T) {
+	release := make(chan struct{})
+	var turns atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		var request struct{ Stream bool }
+		if err != nil || json.Unmarshal(body, &request) != nil {
+			t.Error("invalid completion request")
+			return
+		}
+		if !request.Stream {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-release:
+			}
+			w.Header().Set("Content-Type", "application/json")
+			fmt.Fprint(w, `{"id":"summary","choices":[{"message":{"role":"assistant","content":"Earlier discussion."},"finish_reason":"stop"}]}`)
+			return
+		}
+		n := turns.Add(1)
+		if n == 3 {
+			text := string(body)
+			first, second := strings.Index(text, "queued-first"), strings.Index(text, "queued-second")
+			if first < 0 || second <= first || strings.Contains(text, "still-editing") {
+				t.Error("queued messages missing, reordered or mixed with the draft")
+			}
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprintf(w, "data: "+`{"id":"reply","choices":[{"index":0,"delta":{"content":"Reply %d."},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n", n)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("CLARA_CODE_ENDPOINT", server.URL+"/v1")
+	t.Setenv("CLARA_CODE_PROTOCOL", "completions")
+	t.Setenv("CLARA_CODE_MODEL", "fixture")
+	t.Setenv("CLARA_CODE_API_KEY", "fixture")
+	t.Setenv("NO_COLOR", "1")
+	p := startConfiguredPTY(t, t.TempDir(), "--cwd", t.TempDir())
+	p.await(t, 0, "Ready")
+	send := func(keys, expect string) {
+		t.Helper()
+		mark := len(p.output())
+		p.send(t, keys)
+		p.await(t, mark, expect)
+	}
+	for i, text := range []string{"old prompt", "recent prompt"} {
+		mark := len(p.output())
+		send(text+"\r", fmt.Sprintf("Reply %d.", i+1))
+		p.await(t, mark, "Ready")
+	}
+	send("/compact\r", "Compacting context")
+	send("withdraw-on-cancel\r", "Pending steering #1 · withdraw-on-cancel")
+	send("\x1b", "Conversation interrupted")
+	send("\x15/compact\r", "Compacting context")
+	send("queued-first\r", "Pending steering #1 · queued-first")
+	send("queued-second\r", "Pending steering #2 · queued-second")
+	send("still-editing", "❯ still-editing")
+	if turns.Load() != 2 {
+		t.Fatal("sent a prompt during compaction")
+	}
+	mark := len(p.output())
+	close(release)
+	p.await(t, mark, "Context compacted")
+	p.await(t, mark, "Reply 3.")
+	p.await(t, mark, "❯ still-editing")
+	if turns.Load() != 3 {
+		t.Fatal("expected one turn for both queued prompts")
+	}
+}
 
 func TestTranscriptMarkersInTmux(t *testing.T) {
 	call := startTmux(t, t.TempDir(), "--demo", "--cwd", t.TempDir())

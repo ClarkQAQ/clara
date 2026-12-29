@@ -161,6 +161,8 @@ The agent can use `message_search` in the current session or with `scope: "proje
 
 `/context` displays the prompt, up to 20 recent history messages, tools and estimated usage without a model call. `/fold` keeps the latest complete exchange in working context. `/compact` requests a summary. Both leave earlier messages available for search and replay. [How context works](prompts.md)
 
+While `/compact` runs, you can keep typing, select skills and attach images. Enter adds a pending steering message. Use `/queue` to edit it. When compaction finishes, Clara sends the queued messages together in submission order and leaves your unsent draft in place. If you interrupt compaction with Esc or it fails, the messages return to the editor ahead of your draft.
+
 ## Skills
 
 Type `$` at a word boundary, filter by name or description and press Enter or Tab to insert a skill. Shell variables such as `$HOME` stay literal. Arrow keys and Delete treat a mention as a unit. With color enabled, skill mentions and inline image markers stay highlighted in queued and sent messages. The agent reads the selected definition with `read_skill` and supporting files with `read_skill_resource`.

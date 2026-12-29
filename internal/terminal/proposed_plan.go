@@ -61,7 +61,7 @@ func (a *app) implementPlan(source, id string) {
 	draft := a.editor
 	attachments := a.attachments
 	a.attachments = nil
-	a.startTurn("", appwire.PlanApprovalPrompt, nil, false, true, func(ctx context.Context) (*core.Run, error) {
+	a.startTurn(nil, appwire.PlanApprovalPrompt, false, true, func(ctx context.Context) (*core.Run, error) {
 		return a.conv.ApprovePlan(ctx, source, id)
 	})
 	if a.run != nil {

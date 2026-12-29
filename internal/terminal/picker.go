@@ -138,7 +138,7 @@ func (a *app) handlePicker(input key) bool {
 		switch p.kind {
 		case "queue":
 			a.picker = nil
-			queue := a.conv.Session.InputQueue()
+			queue := a.inputQueue()
 			for _, item := range queue.Pending {
 				if item.ID == selected.id {
 					a.restoreInput(item, queue.Version)

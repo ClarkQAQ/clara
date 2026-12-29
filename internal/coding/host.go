@@ -527,6 +527,14 @@ func (c *Conversation) Start(ctx context.Context, mode prompt.Mode, text string,
 }
 
 func (c *Conversation) StartWithAttachments(ctx context.Context, mode prompt.Mode, text string, review bool, saved []session.Attachment) (*core.Run, error) {
+	return c.start(ctx, mode, text, review, saved, nil)
+}
+
+func (c *Conversation) StartQueued(ctx context.Context, mode prompt.Mode, queued []core.QueuedInput) (*core.Run, error) {
+	return c.start(ctx, mode, "", false, nil, queued)
+}
+
+func (c *Conversation) start(ctx context.Context, mode prompt.Mode, text string, review bool, saved []session.Attachment, queued []core.QueuedInput) (*core.Run, error) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	if err := c.ensureModel(ctx); err != nil {
@@ -548,6 +556,9 @@ func (c *Conversation) StartWithAttachments(ctx context.Context, mode prompt.Mod
 	}
 	call.Prompt = text
 	call.Files = files
+	for _, input := range queued {
+		call.Messages = append(call.Messages, input.Message)
+	}
 	return c.Session.Start(ctx, call)
 }
 
@@ -867,18 +878,26 @@ func (c *Conversation) QueueInput(ctx context.Context, run *core.Run, text strin
 	return c.QueueAttachments(ctx, run, text, follow, nil)
 }
 
-func (c *Conversation) QueueAttachments(ctx context.Context, run *core.Run, text string, follow bool, saved []session.Attachment) (bool, error) {
+func (c *Conversation) PrepareInput(ctx context.Context, text string, saved []session.Attachment) (modelapi.Message, error) {
 	files, err := c.prepareAttachments(ctx, saved)
+	if err != nil {
+		return modelapi.Message{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return modelapi.Message{}, err
+	}
+	return modelapi.NewUserMessage(text, files...), nil
+}
+
+func (c *Conversation) QueueAttachments(ctx context.Context, run *core.Run, text string, follow bool, saved []session.Attachment) (bool, error) {
+	input, err := c.PrepareInput(ctx, text, saved)
 	if err != nil {
 		return false, err
 	}
-	if err := ctx.Err(); err != nil {
-		return false, err
-	}
 	if follow {
-		err = run.FollowUp(modelapi.NewUserMessage(text, files...))
+		err = run.FollowUp(input)
 	} else {
-		err = run.Steer(modelapi.NewUserMessage(text, files...))
+		err = run.Steer(input)
 	}
 	if err != nil {
 		return false, err

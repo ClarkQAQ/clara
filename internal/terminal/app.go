@@ -57,6 +57,7 @@ type app struct {
 	op                   <-chan operationResult
 	stopOp               context.CancelFunc
 	opLabel              string
+	compaction           *compactionQueue
 	loginLink            <-chan string
 	mcpProgress          <-chan mcp.StartupProgress
 	picker               *picker
@@ -68,7 +69,7 @@ type app struct {
 	windowUpdates        <-chan windowUpdate
 	windowRaw            atomic.Bool
 	attachments          []session.Attachment
-	submittedAttachments []session.Attachment
+	submittedPromptCells []session.Cell
 	pendingDraft         editor
 	attachmentResults    <-chan attachmentResult
 
@@ -95,7 +96,6 @@ type app struct {
 	lastAnimation  time.Time
 	streamID       string
 	sawText        bool
-	submitted      string
 	dirty          bool
 }
 
@@ -259,7 +259,9 @@ func Run(ctx context.Context, options Options) (err error) {
 			if result.search != nil {
 				a.historySearch = *result.search
 			}
-			if result.cloudCommand != "" {
+			if a.compaction != nil {
+				a.finishCompaction(result.err)
+			} else if result.cloudCommand != "" {
 				a.finishCloudCommand(result)
 			} else if result.err != nil {
 				if a.conv == nil && !a.options.PickSession {
@@ -288,10 +290,8 @@ func Run(ctx context.Context, options Options) (err error) {
 				if result.planID != "" {
 					a.implementPlan(result.planSource, result.planID)
 				}
-			} else if result.label != "" || result.compacted {
-				if result.label != "" {
-					a.view.message("notice", result.label)
-				}
+			} else if result.label != "" {
+				a.view.message("notice", result.label)
 				a.editor.insert(a.operationDraft.text)
 				a.operationDraft.replace("")
 			}
@@ -537,18 +537,21 @@ func (a *app) switchSession(id string, fork bool, at int, draft, label string, a
 }
 
 func (a *app) start(text string, review bool) {
-	a.startTurn(text, text, a.attachments, !review && a.mode == prompt.Plan, false, func(ctx context.Context) (*core.Run, error) {
-		return a.conv.StartWithAttachments(ctx, a.mode, text, review, a.attachments)
+	files := slices.Clone(a.attachments)
+	a.startTurn([]session.Cell{promptCell(text, files)}, "", !review && a.mode == prompt.Plan, false, func(ctx context.Context) (*core.Run, error) {
+		return a.conv.StartWithAttachments(ctx, a.mode, text, review, files)
 	})
+	if a.run == nil {
+		a.restoreDraft(text, files)
+	} else {
+		a.attachments = nil
+	}
 }
 
-func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attachment, planning, tracked bool, start func(context.Context) (*core.Run, error)) {
+func (a *app) startTurn(inputs []session.Cell, visiblePrompt string, planning, tracked bool, start func(context.Context) (*core.Run, error)) {
 	state, err := a.conv.Store.Load(a.ctx, a.conv.Session.ID())
 	if err != nil {
 		a.notice(err)
-		if input != "" || len(attachments) > 0 {
-			a.setDraft(input, attachments)
-		}
 		return
 	}
 	cursor := uint64(0)
@@ -556,7 +559,6 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 		cursor = state.Events[n-1].Sequence
 	}
 	ctx, cancel := context.WithCancel(a.ctx)
-	userInput := input != "" || len(attachments) > 0
 	compactions := a.conv.Store.CompactionCount()
 	run, err := start(ctx)
 	a.syncModelConfig()
@@ -567,18 +569,11 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 	if err != nil {
 		cancel()
 		a.notice(err)
-		if userInput {
-			a.setDraft(input, attachments)
-		}
 		return
 	}
 	a.run, a.stopRun = run, cancel
 	a.runHasPlan, a.runPlanning = tracked, planning
-	a.submitted = input
-	a.submittedAttachments = slices.Clone(attachments)
-	if userInput {
-		a.attachments = nil
-	}
+	a.submittedPromptCells = inputs
 	a.activity.start()
 	a.toolGroup = nil
 	a.runGoalMarkers = nil
@@ -589,8 +584,13 @@ func (a *app) startTurn(input, visiblePrompt string, attachments []session.Attac
 		}
 	}
 	a.runHistoryStart = a.view.droppedCells + len(a.view.history)
-	a.view.cell(promptCell(visiblePrompt, a.submittedAttachments))
-	a.replayAttachments(a.submittedAttachments)
+	if visiblePrompt != "" {
+		a.view.cell(promptCell(visiblePrompt, nil))
+	}
+	for _, cell := range inputs {
+		a.view.cell(cell)
+		a.replayAttachments(cell.Attachments)
+	}
 	events := make(chan runEvent, 128)
 	a.events = events
 	conversation := a.conv.Session
@@ -706,12 +706,11 @@ func (a *app) onRunEvent(update runEvent) {
 			a.view.message("notice", "Interrupted")
 		case update.err != nil:
 			a.runError(update.err)
-			if a.editor.text == "" && len(a.pendingInput) == 0 && (a.submitted != "" || len(a.submittedAttachments) > 0) {
-				a.restoreDraft(a.submitted, a.submittedAttachments)
+			if a.editor.text == "" && len(a.pendingInput) == 0 {
+				a.prependInputs(a.submittedPromptCells)
 			}
 		}
-		a.submitted = ""
-		a.submittedAttachments = nil
+		a.submittedPromptCells = nil
 		a.activity = activityState{}
 		a.view.archiveThrough(a.loadedTurns)
 		a.syncGoalMarkers()

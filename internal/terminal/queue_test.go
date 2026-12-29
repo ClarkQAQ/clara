@@ -10,8 +10,127 @@ import (
 	"clara/internal/coding"
 	session "clara/internal/store/code"
 	"clara/pkg/core"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
+
+func TestCompactionQueuesComposerInputs(t *testing.T) {
+	a := testApp(t)
+	terminalSkill(t, a, "alpha", "First skill")
+	path := writeTestImage(t, a)
+	for _, text := range []string{"first", "second"} {
+		a.submit(text)
+		finishGoalViewTurn(t, a)
+	}
+	a.view.color = true
+	a.mode = prompt.Plan
+	a.submit("/compact")
+	enter := func(input string) {
+		t.Helper()
+		a.handle(key{code: "text", text: input})
+		a.handle(key{code: "enter"})
+	}
+	enter(`/attach "` + path + `"`)
+	if a.attachmentResults == nil {
+		t.Fatal("/attach did not start loading")
+	}
+	a.acceptAttachments(<-a.attachmentResults)
+	a.handle(key{code: "ctrl-g"})
+	if a.picker == nil || a.picker.kind != "attachments" {
+		t.Fatal("missing attachment picker")
+	}
+	a.handle(key{code: "escape"})
+	a.handle(key{code: "text", text: " $al"})
+	if !strings.Contains(strings.Join(a.pane().rows, "\n"), "First skill") {
+		t.Fatal("missing skill picker")
+	}
+	a.handle(key{code: "tab"})
+	enter("check")
+	a.handle(key{code: "paste", text: path})
+	a.handle(key{code: "enter"})
+	enter("/queue follow later")
+	const first = "[Image #1] $alpha check"
+	rows := a.queueRows()
+	if a.run != nil || len(rows) != 3 || !strings.Contains(rows[0], "Pending steering #1") ||
+		!strings.Contains(rows[0], accent+"[Image #1]"+reset) || !strings.Contains(rows[0], accent+"$alpha"+reset) ||
+		!strings.Contains(rows[1], "Pending steering #2") || !strings.Contains(rows[2], "Follow-up queued #3") {
+		t.Fatalf("pending inputs: %q", rows)
+	}
+	enter("/queue")
+	a.handle(key{code: "down"})
+	a.handle(key{code: "down"})
+	a.handle(key{code: "enter"})
+	if a.editor.text != "later" || len(a.queueRows()) != 2 {
+		t.Fatalf("edit pending input: %q, %q", a.editor.text, a.queueRows())
+	}
+	a.handle(key{code: "left"})
+	result := <-a.op
+	a.stopOp()
+	a.op = nil
+	a.finishCompaction(result.err)
+	if result.err != nil || !result.compacted || a.run == nil || !a.runPlanning {
+		t.Fatalf("compaction: %+v, output %s", result, a.view.buf.String())
+	}
+	finishGoalViewTurn(t, a)
+	if a.editor.text != "later" || a.editor.at != 4 || len(a.queueRows()) != 0 {
+		t.Fatalf("draft after compaction: %+v", a.editor)
+	}
+	turn, err := a.conv.Store.ReadTurn(2)
+	if err != nil || !turn.Planning || turn.Prompt != first || len(turn.Attachments) != 1 ||
+		len(turn.Cells) == 0 || turn.Cells[0].Kind != "user" || turn.Cells[0].Text != path || a.conv.Store.TurnCount() != 3 {
+		t.Fatalf("turn after compaction: %+v, %v", turn, err)
+	}
+	if out := a.view.buf.String(); strings.Count(out, accent+"$alpha"+reset) != 1 || strings.Count(out, accent+"[Image #1]"+reset) != 1 {
+		t.Fatalf("sent prompts: %q", out)
+	}
+}
+
+func TestCompactionReturnsQueuedInputsOnErrorOrInterrupt(t *testing.T) {
+	for _, interrupt := range []bool{false, true} {
+		a := testApp(t)
+		if interrupt {
+			a.submit("earlier")
+			finishGoalViewTurn(t, a)
+		}
+		terminalSkill(t, a, "alpha", "First skill")
+		image, err := coding.LoadAttachment(t.Context(), a.host.Config.Home, a.space.Cwd, writeTestImage(t, a), a.host.Config.Images)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.submit("/compact")
+		original := a.op
+		a.submit("/search other")
+		if a.op != original || a.editor.text != "/search other" {
+			t.Fatal("search replaced compaction")
+		}
+		a.setDraft("$alpha [Image #1]", []session.Attachment{image})
+		a.handle(key{code: "enter"})
+		a.submit("/queue edit 1")
+		if a.editor.text != "$alpha [Image #1]" || len(a.attachments) != 1 || len(a.queueRows()) != 0 {
+			t.Fatalf("withdrawn message: %+v", a.editor)
+		}
+		a.handle(key{code: "enter"})
+		a.submit("next")
+		a.setDraft("draft [Image #1]", []session.Attachment{image})
+		result := <-a.op
+		if interrupt {
+			// Esc can reach the UI before it processes a completed summary.
+			if result.err != nil || !result.compacted {
+				t.Fatalf("compaction: %+v", result)
+			}
+			a.handle(key{code: "escape"})
+		} else if result.err == nil {
+			t.Fatal("expected compaction to fail on empty history")
+		}
+		a.stopOp()
+		a.op = nil
+		a.finishCompaction(result.err)
+		if a.run != nil || a.busy() || len(a.queueRows()) != 0 || len(a.editor.skills) != 1 || len(a.attachments) != 2 ||
+			a.editor.text != "$alpha [Image #1]\nnext\ndraft [Image #2]" {
+			t.Fatalf("lost draft after compaction, interrupt=%v: %+v", interrupt, a.editor)
+		}
+	}
+}
 
 func TestQueuedPromptHighlightsSurviveDeliveryAndReplay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

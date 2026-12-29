@@ -279,7 +279,7 @@ func TestRetryClearsOnResponseAndFinalFailurePreservesDraft(t *testing.T) {
 			a := testApp(t)
 			a.run = &core.Run{ID: "failed"}
 			a.stopRun = func() {}
-			a.submitted = "Retry this prompt"
+			a.submittedPromptCells = []session.Cell{promptCell("Retry this prompt", nil)}
 			a.editor.replace(draft)
 			a.activity.start()
 			a.activity.retry = &session.RetryStatus{Attempt: 1, Limit: 3}

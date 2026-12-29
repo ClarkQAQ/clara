@@ -383,7 +383,7 @@ func (a *app) submitQuestions(form *questionForm) {
 			}
 		} else {
 			tracked := pending.PlanID != ""
-			a.startTurn("", replies.Display(), nil, a.mode == prompt.Plan && !tracked, tracked, func(ctx context.Context) (*core.Run, error) {
+			a.startTurn(nil, replies.Display(), a.mode == prompt.Plan && !tracked, tracked, func(ctx context.Context) (*core.Run, error) {
 				return a.conv.StartAnswer(ctx, a.mode, pending, msg)
 			})
 			if a.run == nil {

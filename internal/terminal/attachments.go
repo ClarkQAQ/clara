@@ -46,7 +46,7 @@ func (a *app) loadAttachments(paths []string, original string) bool {
 		return false
 	}
 	home, cwd, limits := a.host.Config.Home, a.space.Cwd, a.host.Config.Images.Defaults()
-	owner := a.conv.Session.ID()
+	owner := a.conv.Store.Meta().ID
 	out := make(chan attachmentResult, 1)
 	a.attachmentResults = out
 	ctx := a.ctx
@@ -88,7 +88,7 @@ func (a *app) loadAttachments(paths []string, original string) bool {
 }
 func (a *app) acceptAttachments(result attachmentResult) {
 	a.attachmentResults = nil
-	if a.conv == nil || result.owner != a.conv.Session.ID() {
+	if a.conv == nil || result.owner != a.conv.Store.Meta().ID {
 		return
 	}
 	pending := -1

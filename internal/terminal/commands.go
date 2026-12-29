@@ -16,7 +16,15 @@ import (
 
 func (a *app) handle(input key) bool {
 	input = a.bindKey(input)
-	if a.op == nil && a.picker == nil && a.question == nil {
+	if a.op != nil && a.compaction == nil {
+		if input.code == "escape" || input.code == "ctrl-c" {
+			a.stopOp()
+		} else {
+			a.operationDraft.key(input)
+		}
+		return false
+	}
+	if a.picker == nil && a.question == nil {
 		if input.code == "ctrl-v" {
 			a.loadAttachments(nil, "")
 			return false
@@ -27,14 +35,6 @@ func (a *app) handle(input key) bool {
 		}
 	}
 
-	if a.op != nil {
-		if input.code == "escape" || input.code == "ctrl-c" {
-			a.stopOp()
-		} else {
-			a.operationDraft.key(input)
-		}
-		return false
-	}
 	if a.question != nil {
 		form := a.question
 		if (input.code == "escape" && !form.editingNotes()) || input.code == "ctrl-c" {
@@ -71,7 +71,7 @@ func (a *app) handle(input key) bool {
 	}
 	switch input.code {
 	case "ctrl-c":
-		if a.run != nil {
+		if a.busy() {
 			a.interrupt()
 			return false
 		}
@@ -83,12 +83,12 @@ func (a *app) handle(input key) bool {
 		}
 		return true
 	case "ctrl-d":
-		if a.editor.text == "" && len(a.attachments) == 0 && a.run == nil {
+		if a.editor.text == "" && len(a.attachments) == 0 && !a.busy() {
 			return true
 		}
 	case "escape":
 		switch {
-		case a.run != nil:
+		case a.busy():
 			a.interrupt()
 		case a.editor.text == "" && len(a.attachments) == 0 && len(a.prompts) > 0:
 			if a.primed {
@@ -101,7 +101,7 @@ func (a *app) handle(input key) bool {
 		}
 		return false
 	case "backtab":
-		if a.run == nil || (a.runHasPlan && a.mode == prompt.Plan) {
+		if !a.busy() || (a.runHasPlan && a.mode == prompt.Plan) {
 			a.setPlanMode(a.mode != prompt.Plan)
 		}
 		return false
@@ -154,11 +154,7 @@ func (a *app) submit(line string) bool {
 	command, _ := splitCommand(line)
 	if !strings.HasPrefix(command, "/") || strings.Contains(command[1:], "/") {
 		a.recordInput(line)
-		if a.run != nil {
-			a.steer(line, false)
-		} else {
-			a.start(line, false)
-		}
+		a.steer(line, false)
 		return false
 	}
 	spec, arg, known := parseCommand(line)
@@ -187,8 +183,8 @@ func (a *app) submit(line string) bool {
 	if a.conv == nil {
 		return false
 	}
-	if a.run != nil && !spec.busy {
-		a.notice(errors.New("finish or cancel the current turn before using " + spec.name))
+	if blocked := a.commandBlockedBy(spec); blocked != "" {
+		a.notice(errors.New("finish or cancel " + blocked + " before using " + spec.name))
 		a.editor.replace(line)
 		return false
 	}
@@ -216,11 +212,7 @@ func (a *app) submit(line string) bool {
 	case "/queue", "/queue edit":
 		a.queueCommand(spec.name, arg)
 	case "/queue follow":
-		if a.run != nil {
-			a.steer(arg, true)
-		} else {
-			a.start(arg, false)
-		}
+		a.steer(arg, true)
 	case "/attach":
 		paths, ok, err := coding.ImagePaths(arg, a.space.Cwd)
 		if err != nil {
@@ -283,6 +275,7 @@ func (a *app) submit(line string) bool {
 	case "/compact":
 		mode := a.mode
 		count := a.conv.Store.CompactionCount()
+		a.compaction = &compactionQueue{attachments: make(map[string][]session.Attachment)}
 		a.operation("Compacting context", func(ctx context.Context) operationResult {
 			err := a.conv.Compact(ctx, mode)
 			return operationResult{err: err, compacted: a.conv.Store.CompactionCount() != count}
@@ -354,7 +347,19 @@ func (a *app) report(title, empty string, lines []string) {
 	a.view.message("notice", title+"\n"+strings.Join(lines, "\n"))
 }
 
+func (a *app) busy() bool {
+	return a.run != nil || a.compaction != nil
+}
+
 func (a *app) steer(text string, follow bool) {
+	if a.compaction != nil {
+		a.queueDuringCompaction(text, follow)
+		return
+	}
+	if a.run == nil {
+		a.start(text, false)
+		return
+	}
 	accepted, err := a.conv.QueueAttachments(a.ctx, a.run, text, follow, a.attachments)
 	if err != nil && !accepted {
 		if a.conv.Session.Active() == nil {
@@ -376,10 +381,12 @@ func (a *app) steer(text string, follow bool) {
 }
 
 func (a *app) interrupt() {
-	if a.run == nil {
-		return
+	if a.compaction != nil {
+		a.compaction.interrupted = true
+		a.stopOp()
+	} else if a.run != nil {
+		a.cancelTurn()
 	}
-	a.cancelTurn()
 }
 
 func resumePriority(meta session.Meta) int {

@@ -1,7 +1,9 @@
 package terminal
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -9,9 +11,68 @@ import (
 
 	session "clara/internal/store/code"
 	"clara/pkg/core"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 )
+
+// Manual compaction replaces the session. Keep new inputs in the UI until
+// the replacement can accept them together as the next turn.
+type compactionQueue struct {
+	core.InputQueue
+	attachments map[string][]session.Attachment
+	interrupted bool
+}
+
+func (a *app) inputQueue() core.InputQueue {
+	if a.compaction != nil {
+		return a.compaction.InputQueue
+	}
+	if a.conv == nil || a.conv.Session == nil {
+		return core.InputQueue{}
+	}
+	return a.conv.Session.InputQueue()
+}
+
+func (a *app) queueDuringCompaction(text string, follow bool) {
+	message, err := a.conv.PrepareInput(a.ctx, text, a.attachments)
+	if err != nil {
+		a.setDraft(text, a.attachments)
+		a.notice(err)
+		return
+	}
+	q := a.compaction
+	q.Version++
+	id := strconv.FormatUint(q.Version, 10)
+	q.Pending = append(q.Pending, core.QueuedInput{ID: id, Sequence: q.Version, Message: message, FollowUp: follow})
+	q.attachments[id] = a.attachments
+	a.attachments = nil
+}
+
+func (a *app) finishCompaction(err error) {
+	q := a.compaction
+	a.compaction = nil
+	if a.picker != nil && a.picker.kind == "queue" {
+		a.picker = nil
+	}
+	var inputs []session.Cell
+	for _, item := range q.Pending {
+		inputs = append(inputs, promptCell(session.Text(item.Message), q.attachments[item.ID]))
+	}
+	if q.interrupted || errors.Is(err, context.Canceled) {
+		a.view.message("notice", "Interrupted")
+	} else if err != nil {
+		a.notice(err)
+	} else if len(inputs) > 0 {
+		a.startTurn(inputs, "", a.mode == prompt.Plan, false, func(ctx context.Context) (*core.Run, error) {
+			return a.conv.StartQueued(ctx, a.mode, q.Pending)
+		})
+		if a.run != nil {
+			return
+		}
+	}
+	a.prependInputs(inputs)
+}
 
 func queueText(item core.QueuedInput) string {
 	text := session.Text(item.Message)
@@ -33,11 +94,8 @@ func queueLabel(item core.QueuedInput) string {
 }
 
 func (a *app) queueRows() []string {
-	if a.conv == nil || a.conv.Session == nil {
-		return nil
-	}
 	var rows []string
-	for _, item := range a.conv.Session.InputQueue().Pending {
+	for _, item := range a.inputQueue().Pending {
 		images := 0
 		for _, part := range item.Message.Content {
 			if file, ok := model.AsMessagePart[model.FilePart](part); ok && strings.HasPrefix(file.MediaType, "image/") {
@@ -52,7 +110,7 @@ func (a *app) queueRows() []string {
 }
 
 func (a *app) queueCommand(command, arg string) {
-	q := a.conv.Session.InputQueue()
+	q := a.inputQueue()
 	if command == "/queue" {
 		if len(q.Pending) == 0 {
 			a.hint = "No pending messages"
@@ -92,6 +150,12 @@ func (a *app) restoreReturnedInputs() {
 }
 
 func (a *app) restoreInput(item core.QueuedInput, version uint64) bool {
+	if q := a.compaction; q != nil {
+		q.Pending = slices.DeleteFunc(q.Pending, func(input core.QueuedInput) bool { return input.ID == item.ID })
+		a.prependDraft(session.Text(item.Message), q.attachments[item.ID])
+		delete(q.attachments, item.ID)
+		return true
+	}
 	files, err := a.conv.Store.InputAttachments(item.Message)
 	if err != nil {
 		a.notice(err)
@@ -115,11 +179,21 @@ func (a *app) restoreInput(item core.QueuedInput, version uint64) bool {
 		}
 		return true
 	}
+	a.prependDraft(session.Text(item.Message), files)
+	return true
+}
+
+func (a *app) prependDraft(text string, files []session.Attachment) {
 	current := a.editor
-	a.setDraft(session.Text(item.Message), files)
+	a.setDraft(text, files)
 	a.editor.appendDraft(current)
 	a.syncDraftImages()
-	return true
+}
+
+func (a *app) prependInputs(inputs []session.Cell) {
+	for _, cell := range slices.Backward(inputs) {
+		a.prependDraft(cell.Text, cell.Attachments)
+	}
 }
 
 func (a *app) showDeliveredInputs(event core.Event) {

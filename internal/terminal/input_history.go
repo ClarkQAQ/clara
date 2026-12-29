@@ -27,7 +27,7 @@ func (a *app) recordInput(text string) {
 	if err := a.loadInputHistory(); err != nil {
 		a.notice(err)
 	}
-	entry := session.InputHistoryEntry{SessionID: a.conv.Session.ID(), Timestamp: time.Now().UTC(), Text: text, Attachments: slices.Clone(a.attachments), Kind: "prompt"}
+	entry := session.InputHistoryEntry{SessionID: a.conv.Store.Meta().ID, Timestamp: time.Now().UTC(), Text: text, Attachments: slices.Clone(a.attachments), Kind: "prompt"}
 	command, _ := splitCommand(text)
 	if strings.HasPrefix(command, "/") && !strings.Contains(command[1:], "/") {
 		entry.Kind = "command"

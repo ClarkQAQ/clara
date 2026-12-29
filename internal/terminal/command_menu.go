@@ -146,6 +146,23 @@ func (a *app) menuMatches() []commandSpec {
 	return matches
 }
 
+func (a *app) commandBlockedBy(spec commandSpec) string {
+	if a.compaction != nil {
+		switch spec.name {
+		case "/skills":
+			return ""
+		case "/search", "/run answer", "/plan pause", "/plan discard", "/plan off":
+			return "context compaction"
+		}
+		if !spec.busy {
+			return "context compaction"
+		}
+	} else if a.run != nil && !spec.busy {
+		return "the current turn"
+	}
+	return ""
+}
+
 func (a *app) commandRows(available int) []string {
 	matches := a.menuMatches()
 	if len(matches) == 0 || available <= 0 {
@@ -163,8 +180,8 @@ func (a *app) commandRows(available int) []string {
 	for i := start; i < min(len(matches), start+limit); i++ {
 		spec := matches[i]
 		description := spec.description
-		if a.run != nil && !spec.busy && spec.kind != submenu {
-			description += " (after current turn)"
+		if blocked := a.commandBlockedBy(spec); blocked != "" && spec.kind != submenu {
+			description += " (after " + strings.TrimPrefix(blocked, "the ") + ")"
 		}
 		style := dim
 		if i == a.commandMenu.selected {
@@ -227,9 +244,9 @@ func (a *app) handleCommandMenu(input key) (handled, exit bool) {
 			a.completeCommand(spec)
 			return true, false
 		}
-		if a.run != nil && !spec.busy {
+		if blocked := a.commandBlockedBy(spec); blocked != "" {
 			a.recordInput(spec.name)
-			a.hint = "Finish or interrupt the current turn to use " + spec.name
+			a.hint = "Finish or interrupt " + blocked + " to use " + spec.name
 			return true, false
 		}
 		a.editor.replace("")
