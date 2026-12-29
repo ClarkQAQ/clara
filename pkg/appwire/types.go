@@ -70,14 +70,16 @@ type Model struct {
 }
 
 type Options struct {
-	CloudProvider string    `json:"cloudProvider,omitempty"`
-	CloudLoggedIn bool      `json:"cloudLoggedIn"`
-	CloudError    string    `json:"cloudError,omitempty"`
-	CloudWarning  string    `json:"cloudWarning,omitempty"`
-	Models        []Model   `json:"models"`
-	Selection     Selection `json:"selection"`
-	NeedsSetup    bool      `json:"needsSetup"`
-	ConfigPath    string    `json:"configPath"`
+	Theme         string                       `json:"theme,omitempty"`
+	Resources     map[string]map[string]string `json:"resources,omitempty"`
+	CloudProvider string                       `json:"cloudProvider,omitempty"`
+	CloudLoggedIn bool                         `json:"cloudLoggedIn"`
+	CloudError    string                       `json:"cloudError,omitempty"`
+	CloudWarning  string                       `json:"cloudWarning,omitempty"`
+	Models        []Model                      `json:"models"`
+	Selection     Selection                    `json:"selection"`
+	NeedsSetup    bool                         `json:"needsSetup"`
+	ConfigPath    string                       `json:"configPath"`
 }
 
 type Setup struct {

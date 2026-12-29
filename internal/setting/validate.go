@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"clara/pkg/core"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -22,6 +23,13 @@ func (c Config) validateCompaction(path string, policy Compaction) error {
 		if value != nil && *value < 0 {
 			return c.invalid(path+"."+key, "must be nonnegative")
 		}
+	}
+	return nil
+}
+
+func (c Config) validatePagerLines() error {
+	if c.TUI.PagerLines != nil && *c.TUI.PagerLines <= 0 {
+		return c.invalid("tui.pager_lines", "must be a positive integer")
 	}
 	return nil
 }
@@ -50,11 +58,14 @@ func (c Config) validate() error {
 		if p.RequestMaxRetries != nil && (*p.RequestMaxRetries < 0 || *p.RequestMaxRetries > 5) {
 			return c.invalid(path+".request_max_retries", "must be between 0 and 5")
 		}
-		if p.RequestTimeoutMS < 0 || p.StreamIdleTimeoutMS < 0 || p.RequestTimeoutMS > 86_400_000 || p.StreamIdleTimeoutMS > 86_400_000 {
-			return c.invalid(path, "request timeouts must be between 0 and 86400000 ms")
+		if p.RequestTimeoutMS != nil && !validDuration(*p.RequestTimeoutMS, time.Millisecond) || p.StreamIdleTimeoutMS != nil && !validDuration(*p.StreamIdleTimeoutMS, time.Millisecond) {
+			return c.invalid(path, "request timeouts must be nonnegative durations in milliseconds")
 		}
 		for name, m := range p.Models {
 			key := path + ".models." + name
+			if m.RequestTimeoutMS != nil && !validDuration(*m.RequestTimeoutMS, time.Millisecond) || m.StreamIdleTimeoutMS != nil && !validDuration(*m.StreamIdleTimeoutMS, time.Millisecond) {
+				return c.invalid(key, "request timeouts must be nonnegative durations in milliseconds")
+			}
 			if strings.TrimSpace(name) == "" || m.ContextWindow < 0 || m.MaxOutputTokens < 0 {
 				return c.invalid(key, "invalid model name or context/output budget")
 			}
@@ -104,8 +115,11 @@ func (c Config) validate() error {
 	if c.TUI.ToolOutputLines != nil && (*c.TUI.ToolOutputLines < 0 || *c.TUI.ToolOutputLines > 1000) {
 		return c.invalid("tui.tool_output_lines", "must be between 0 and 1000")
 	}
+	if err := c.validatePagerLines(); err != nil {
+		return err
+	}
 	for _, field := range c.TUI.StatusLine {
-		if !slices.Contains([]string{"state", "model", "context", "directory", "git_branch", "session_cache_efficiency", "round_cache_efficiency"}, field) {
+		if !slices.Contains([]string{"state", "model", "context", "directory", "session_cache_efficiency", "round_cache_efficiency"}, field) {
 			return c.invalid("tui.status_line", "unknown status field")
 		}
 	}
@@ -122,22 +136,24 @@ func (c Config) validate() error {
 			return c.invalid(name, "must be nonnegative")
 		}
 	}
-	if c.Tools.TaskWaitSeconds < 0 || c.Tools.TaskWaitSeconds > 86400 {
-		return c.invalid("tools.task_wait_seconds", "must be between 0 and 86400")
+	if err := c.validateTimeouts(); err != nil {
+		return err
 	}
-	if c.Tools.DefaultTimeoutSeconds < 0 || c.Tools.DefaultTimeoutSeconds > 86400 {
-		return c.invalid("tools.default_timeout_seconds", "must be between 0 and 86400")
-	}
-	for name, n := range c.Tools.Timeouts {
-		if name == "bash" || name == "exec_command" {
-			return c.invalid("tools.timeouts."+name, "removed command tool. Use tools.timeouts.shell")
-		}
-		if n < 0 || n > 86400 {
-			return c.invalid("tools.timeouts."+name, "must be between 0 and 86400")
+	for name, channel := range c.Tools.Channels {
+		if !validDuration(channel.RequestTimeoutSeconds, time.Second) {
+			return c.invalid("tools.channels."+name, "timeouts must be nonnegative durations in seconds")
 		}
 	}
-	if timeout := c.Tools.Shell.TimeoutSeconds; timeout != nil && (*timeout < 1 || *timeout > 86400) {
-		return c.invalid("tools.shell.timeout_seconds", "must be between 1 and 86400 seconds or omitted")
+	for name, agent := range c.ACP {
+		if !validDuration(agent.ConnectTimeoutSec, time.Second) {
+			return c.invalid("acp_agents."+name+".connect_timeout_sec", "must be a nonnegative duration in seconds")
+		}
+	}
+	if !validDuration(c.Tools.DefaultTimeoutSeconds, time.Second) {
+		return c.invalid("tools.default_timeout_seconds", "must be a nonnegative duration in seconds")
+	}
+	if !validDuration(c.Tools.WebSearch.RequestTimeoutSeconds, time.Second) {
+		return c.invalid("tools.web_search.request_timeout_seconds", "must be a nonnegative duration in seconds")
 	}
 	if _, err := c.WebSearchProvider(); err != nil {
 		return err
@@ -146,12 +162,12 @@ func (c Config) validate() error {
 		if m.ProtocolVersion != "" && !slices.Contains(sdkmcp.SupportedProtocolVersions(), m.ProtocolVersion) {
 			return c.invalid("mcp_servers."+name+".protocol_version", "unsupported MCP protocol version")
 		}
-		if m.ConnectTimeoutSec < 0 || m.ToolTimeoutSec < 0 || m.ConnectTimeoutSec > 86400 || m.ToolTimeoutSec > 86400 {
-			return c.invalid("mcp_servers."+name, "timeouts must be between 0 and 86400 seconds")
+		if !validDuration(m.ToolTimeoutSec, time.Second) {
+			return c.invalid("mcp_servers."+name, "timeouts must be nonnegative durations in seconds")
 		}
 	}
 	i := c.Images.Defaults()
-	if i.MaxAttachments < -1 || i.MaxAttachments > 16 || i.MaxSourceBytes < 1 || i.MaxSourceBytes > 64<<20 || i.MaxPixels < 1 || i.MaxPixels > 64_000_000 || i.MaxDimension < 1 || i.MaxDimension > 8192 || i.MaxTotalBytes < -1 || i.MaxTotalBytes > 16<<20 {
+	if i.MaxAttachments < -1 || i.MaxSourceBytes < 1 || i.MaxDecodePixels < 1 || i.MaxPixels < 1 || i.MaxDimension < 1 || i.MaxTotalBytes < -1 {
 		return c.invalid("images", "invalid attachment count, dimensions or byte limit")
 	}
 	return nil

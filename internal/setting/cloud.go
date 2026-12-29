@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"clara/internal/deviceagent"
 	"clara/pkg/appwire"
 	"clara/pkg/model"
+	"clara/pkg/util/httputil"
 )
 
 const CloudProviderID = "clara-cloud"
@@ -90,7 +92,7 @@ func (c Config) loadCloud(ctx context.Context, fetch bool) (Config, error) {
 		case !c.CloudLoggedIn():
 			c.CloudError = ErrCloudLogin
 		case fetch:
-			catalog, c.CloudError = FetchCloudCatalog(ctx, c.Home, c.cloudSession)
+			catalog, c.CloudError = FetchCloudCatalog(c.Timeouts.Context(ctx), c.Home, c.cloudSession)
 			if ctx.Err() != nil {
 				return Config{}, ctx.Err()
 			}
@@ -100,6 +102,8 @@ func (c Config) loadCloud(ctx context.Context, fetch bool) (Config, error) {
 			if c.CloudError == nil && len(catalog.Models) == 0 {
 				c.CloudError = errors.New("no Clara Cloud models available")
 			}
+		case c.ModelProvider != id:
+			catalog = cachedModels(c.Home, c.cloudSession)
 		}
 	}
 	p := Provider{Name: "Clara Cloud", WireAPI: "responses", Models: make(map[string]Model)}
@@ -113,7 +117,7 @@ func (c Config) loadCloud(ctx context.Context, fetch bool) (Config, error) {
 			ID: item.Alias, DisplayName: item.DisplayName, Priority: i,
 			ReplayReasoning: item.ReplayReasoning,
 			ContextWindow:   item.ContextWindow, MaxOutputTokens: item.MaxOutputTokens,
-			cloudCompaction: item.Compaction, InputModalities: append([]string{}, item.Modalities...),
+			cloudCompaction: item.Compaction, CloudLimits: item.Limits, InputModalities: append([]string{}, item.Modalities...),
 			SupportedReasoningLevels: []model.ReasoningEffort{}, ReasoningLabels: make(map[string]string),
 		}
 		for _, level := range item.ReasoningLevels {
@@ -157,6 +161,8 @@ func (m Model) ResolveEfforts(agent, plan string) (string, string, string) {
 
 func FetchCloudCatalog(ctx context.Context, home string, session deviceagent.Session) (appwire.CloudCatalog, error) {
 	var catalog appwire.CloudCatalog
+	ctx, cancel := context.WithTimeout(ctx, deviceagent.RequestTimeout(ctx))
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, session.Instance+"/api/desktop/models", nil)
 	if err != nil {
 		return catalog, err
@@ -171,6 +177,12 @@ func FetchCloudCatalog(ctx context.Context, home string, session deviceagent.Ses
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&catalog); err != nil {
 		return appwire.CloudCatalog{}, fmt.Errorf("fetch Cloud model list: %w", err)
+	}
+	if err := saveModels(ctx, home, session, catalog); err != nil {
+		if errors.Is(err, errCloudChanged) || errors.Is(err, ErrCloudLogin) || ctx.Err() != nil {
+			return appwire.CloudCatalog{}, err
+		}
+		slog.Warn("Could not save Cloud model catalog", "error", err)
 	}
 	return catalog, nil
 }
@@ -209,7 +221,7 @@ func (c cloudClient) Do(req *http.Request) (*http.Response, error) {
 			req.Header.Set(appwire.PromptSuggestionHeader, "source")
 		}
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httputil.Client(0).Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -218,8 +230,12 @@ func (c cloudClient) Do(req *http.Request) (*http.Response, error) {
 		return nil, errors.Join(ErrCloudLogin, deviceagent.Invalidate(req.Context(), c.home, c.session.Token))
 	}
 	if resp.StatusCode == http.StatusRequestEntityTooLarge && resp.Header.Get("Clara-Error-Code") == "request_too_large" {
-		resp.Body.Close()
-		return nil, errors.New("the request exceeds Clara Cloud's 32 MiB body limit")
+		defer resp.Body.Close()
+		var rejection struct{ Error struct{ Message string } }
+		if json.NewDecoder(resp.Body).Decode(&rejection) == nil && rejection.Error.Message != "" {
+			return nil, errors.New(rejection.Error.Message)
+		}
+		return nil, errors.New("the model request exceeds the Clara Cloud request size limit")
 	}
 	if suggestion != nil && !suggestion.Predict {
 		suggestion.Route = resp.Header.Get(appwire.SuggestionRouteHeader)

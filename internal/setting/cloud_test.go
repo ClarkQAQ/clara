@@ -23,7 +23,7 @@ func TestCloudCredentialLifecycle(t *testing.T) {
 			login := deviceagent.Session{Account: "account", Device: "device", Token: "initial-token"}
 			save := func(state deviceagent.Session) {
 				data, _ := json.Marshal(state)
-				configFile(t, filepath.Join(home, "cloud", "state.json"), string(data))
+				configFile(t, filepath.Join(home, "cloud.json"), string(data))
 			}
 			received, proceed := make(chan struct{}), make(chan struct{})
 			cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -98,13 +98,13 @@ func TestCloudRequestSizeAndContextOverflow(t *testing.T) {
 			cloud := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Clara-Error-Code", tc.code)
 				w.WriteHeader(tc.status)
-				fmt.Fprintf(w, `{"error":{"code":%q,"message":"rejected"}}`, tc.code)
+				fmt.Fprintf(w, `{"error":{"code":%q,"message":"the model request exceeds 67108864 bytes"}}`, tc.code)
 			}))
 			defer cloud.Close()
 			login := deviceagent.Session{Instance: cloud.URL, Account: "account", Device: "device", Token: "initial-token"}
 			cfg := Config{Home: t.TempDir(), Endpoint: cloud.URL, DefaultModel: "coding", ModelProvider: CloudProviderID, CloudProvider: CloudProviderID, cloudSession: login}
 			data, _ := json.Marshal(login)
-			configFile(t, filepath.Join(cfg.Home, "cloud", "state.json"), string(data))
+			configFile(t, filepath.Join(cfg.Home, "cloud.json"), string(data))
 			factory, err := cfg.Factory()
 			if err != nil {
 				t.Fatal(err)
@@ -116,7 +116,7 @@ func TestCloudRequestSizeAndContextOverflow(t *testing.T) {
 			_, err = lm.Generate(t.Context(), model.Call{Prompt: []model.Message{model.NewUserMessage("test")}})
 			var provider *model.ProviderError
 			overflow := errors.As(err, &provider) && provider.IsContextTooLarge()
-			if err == nil || overflow != tc.overflow || !tc.overflow && !strings.Contains(err.Error(), "32 MiB") {
+			if err == nil || overflow != tc.overflow || !tc.overflow && !strings.Contains(err.Error(), "67108864 bytes") {
 				t.Fatalf("overflow = %t: %v", overflow, err)
 			}
 		})
@@ -130,7 +130,8 @@ func TestCloudLocalSessionDefaults(t *testing.T) {
 	t.Setenv("CLARA_CODE_API_KEY", "local-environment")
 	t.Setenv("CLARA_CODE_MODEL_PROVIDER", "")
 	t.Setenv("CLARA_CODE_ENDPOINT", "")
-	configFile(t, filepath.Join(home, "config.toml"), "model_provider='clara-cloud'\nmodel='missing'\n[model_providers.local]\nbase_url='https://local.invalid/v1'\n")
+	configFile(t, filepath.Join(home, "settings.json"), `{"model_provider":"clara-cloud","model":"missing"}`)
+	configFile(t, filepath.Join(home, "models.json"), `{"providers":{"local":{"base_url":"https://local.invalid/v1"}}}`)
 	config, err := LoadWith(ctx, LoadOptions{Root: project, Cwd: project})
 	if err != nil || !errors.Is(config.CloudError, ErrCloudLogin) || len(config.Models) != 0 || config.Connection().APIKey != "" {
 		t.Fatalf("Cloud profile synthesized offline: %v", err)
@@ -147,10 +148,9 @@ func TestCloudDefaultWithProjectProviderCollision(t *testing.T) {
 	for _, key := range []string{"MODEL", "MODEL_PROVIDER", "ENDPOINT", "PROTOCOL", "API_KEY"} {
 		t.Setenv("CLARA_CODE_"+key, "")
 	}
-	configFile(t, filepath.Join(home, "config.toml"), "model_provider='clara-cloud'\nmodel='coding'\n")
-	project := filepath.Join(dir, ".agents", "clara-code.toml")
-	const local = "[model_providers.clara-cloud]\nbase_url='http://localhost:9000/v1'\n"
-	configFile(t, project, local)
+	configFile(t, filepath.Join(home, "settings.json"), `{"model_provider":"clara-cloud","model":"coding"}`)
+	project := filepath.Join(dir, ".clara", "settings.json")
+	configFile(t, filepath.Join(dir, ".clara", "models.json"), `{"providers":{"clara-cloud":{"base_url":"http://localhost:9000/v1"}}}`)
 	t.Setenv("CLARA_CODE_API_KEY", "local-key")
 	load := func() Config {
 		t.Helper()
@@ -164,7 +164,7 @@ func TestCloudDefaultWithProjectProviderCollision(t *testing.T) {
 	if !cfg.UsingCloud() || cfg.ModelProvider != "@clara-cloud" || !errors.Is(cfg.CloudError, ErrCloudLogin) || len(cfg.Providers["clara-cloud"].Models) != 0 {
 		t.Fatalf("local project captured Cloud default: %q", cfg.ModelProvider)
 	}
-	configFile(t, project, "model_provider='clara-cloud'\n"+local)
+	configFile(t, project, `{"model_provider":"clara-cloud"}`)
 	cfg = load()
 	if cfg.UsingCloud() || cfg.Connection().BaseURL != "http://localhost:9000/v1" {
 		t.Fatal("explicit project model_provider ignored")
@@ -182,5 +182,57 @@ func TestCloudDefaultWithProjectProviderCollision(t *testing.T) {
 	cfg = load()
 	if cfg.UsingCloud() || cfg.ModelProvider != "clara-cloud" || cfg.Connection().BaseURL != "http://localhost:8080/v1" {
 		t.Fatal("existing environment provider was replaced by Cloud")
+	}
+}
+
+func TestCloudStateAndCatalogsAreSeparateFromLocalKeys(t *testing.T) {
+	ctx := t.Context()
+	home, cwd := t.TempDir(), t.TempDir()
+	t.Setenv("CLARA_CODE_HOME", home)
+	auth := `{"providers":{},"cloud":{"device_id":"unused"}}`
+	configFile(t, filepath.Join(home, "auth.json"), auth)
+	configFile(t, filepath.Join(cwd, ".clara", "cloud.json"), "invalid")
+	configFile(t, filepath.Join(cwd, ".clara", "auth.json"), "invalid")
+	cfg, err := LoadWith(ctx, LoadOptions{Cwd: cwd, DeferCloud: true})
+	if err != nil || cfg.CloudLoggedIn() || cfg.CloudError != nil {
+		t.Fatal("unexpected credentials", err, cfg.CloudError)
+	}
+	login := deviceagent.Session{Device: "test", Instance: "https://cloud.invalid", Account: "user", Token: "fixture"}
+	data, _ := json.Marshal(login)
+	configFile(t, filepath.Join(home, "cloud.json"), string(data))
+	cfg, err = cfg.RefreshCloudLogin(ctx)
+	if err != nil || !cfg.CloudLoggedIn() {
+		t.Fatal("missing root login", err, cfg.CloudError)
+	}
+	if err := saveModels(ctx, home, login, appwire.CloudCatalog{DefaultAlias: "model"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveCatalog(ctx, home, login, "tools-store.json", appwire.CloudTools{Image: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"models-store.json", "tools-store.json"} {
+		if _, err := os.Stat(filepath.Join(home, "cloud", name)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(home, name)); !os.IsNotExist(err) {
+			t.Errorf("unexpected local catalog %q", name)
+		}
+	}
+	if cachedModels(home, login).DefaultAlias != "model" || !cachedCatalog[appwire.CloudTools](home, login, "tools-store.json").Image {
+		t.Fatal("missing cached catalogs")
+	}
+	switched := login
+	switched.Account = "other"
+	if cachedModels(home, switched).DefaultAlias != "" || cachedCatalog[appwire.CloudTools](home, switched, "tools-store.json").Image {
+		t.Fatal("catalog crossed account boundary")
+	}
+	if err := deviceagent.Invalidate(ctx, home, login.Token); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := deviceagent.ReadSession(home); err != nil || got.Device != login.Device || got.Token != "" || got.Account != "" {
+		t.Fatal("unexpected session after invalidation", err)
+	}
+	if body, err := os.ReadFile(filepath.Join(home, "auth.json")); err != nil || string(body) != auth {
+		t.Error("Cloud changed local credentials", err)
 	}
 }

@@ -31,6 +31,30 @@ func (c Config) Connection() Provider {
 	// Programmatic hosts may supply resolved connection values directly.
 	return Provider{BaseURL: c.Endpoint, WireAPI: c.Protocol, APIKey: c.APIKey, Models: c.Models}
 }
+func (p Provider) requestClient(name string) requestClient {
+	profile := p.Models[name]
+	wait, idle := p.RequestTimeoutMS, p.StreamIdleTimeoutMS
+	waitSource, idleSource := "provider.request_timeout_ms", "provider.stream_idle_timeout_ms"
+	if profile.RequestTimeoutMS != nil {
+		wait, idle = profile.RequestTimeoutMS, nil
+		waitSource = "model.request_timeout_ms"
+	}
+	if profile.StreamIdleTimeoutMS != nil {
+		idle = profile.StreamIdleTimeoutMS
+		idleSource = "model.stream_idle_timeout_ms"
+	}
+	duration := 10 * time.Minute
+	if wait != nil {
+		duration = time.Duration(*wait) * time.Millisecond
+	}
+	client := requestClient{timeout: duration, idle: duration, waitSource: waitSource, idleSource: waitSource}
+	if idle != nil {
+		client.idle = time.Duration(*idle) * time.Millisecond
+		client.idleSource = idleSource
+	}
+	return client
+}
+
 func (c Config) Factory() (func(context.Context, string) (model.LanguageModel, error), error) {
 	p := c.Connection()
 	if c.UsingCloud() && c.CloudError != nil {
@@ -59,7 +83,7 @@ func (c Config) Factory() (func(context.Context, string) (model.LanguageModel, e
 		reasoningModels = append(reasoningModels, name)
 	}
 	slices.Sort(reasoningModels)
-	transport := provider.WithHTTPClient(requestClient{timeout: time.Duration(p.RequestTimeoutMS) * time.Millisecond, idle: time.Duration(p.StreamIdleTimeoutMS) * time.Millisecond})
+	transport := provider.WithHTTPClient(p.requestClient(c.DefaultModel))
 	if c.UsingCloud() {
 		transport = provider.WithHTTPClient(cloudClient{c.Home, c.cloudSession})
 	}
@@ -71,6 +95,9 @@ func (c Config) Factory() (func(context.Context, string) (model.LanguageModel, e
 }
 func (c Config) Redact(text string) string {
 	keys := []string{c.cloudSession.Token, c.APIKey, os.Getenv("CLARA_CODE_API_KEY"), os.Getenv("CLARA_CORE_API_KEY"), c.Tools.WebSearch.apiKey()}
+	for _, ch := range c.Tools.Channels {
+		keys = append(keys, ch.APIKey)
+	}
 	providers := []Provider{c.Connection()}
 	for _, p := range c.Providers {
 		providers = append(providers, p)

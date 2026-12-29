@@ -1,76 +1,127 @@
 # Configure Clara Code
 
-Use `/status` to see the active settings and `/model` to try a different selection. The [example TOML](../../cmd/clara-code/config.example.toml) covers all settings. Start with the provider you use and add project overrides only where needed.
+Use `/config` to change saved preferences. Use `/status` to see the active settings and `/model` to try a different selection. See the [example JSON files](../../cmd/clara-code/example) for a complete setup.
 
 ## First launch
 
 Choose **Sign in with Clara Cloud** to open a browser and load your account's [available models](#clara-cloud-models). To connect directly, choose **Configure a model provider** and enter its ID, protocol, base URL and model ID. Supply a key and token limits if needed. Shift+Tab goes back and Esc returns to the menu.
 
-The last step saves your selection in the user `config.toml` and preserves existing interface preferences. Demo, resume and ACP sessions skip this menu.
+The last step saves your choice in `settings.json`, your provider in `models.json` and its API key in `auth.json`. Existing interface preferences stay in place. Demo, resume and ACP sessions skip this menu.
+
+## Edit saved preferences
+
+Open `/config` in a conversation. Press Tab to switch between **Global** and **Project**. The picker keeps the same field selected. Use ↑/↓ to choose a setting, Enter to edit and Enter again to save. Switching tabs discards an unconfirmed choice. Esc goes back or closes the picker.
+
+- **Global** edits `~/.clara/settings.json`. Select **Default** to restore the built-in value shown in parentheses.
+- **Project** edits `.clara/settings.json` in the conversation's working directory. Select **Inherit** to use the global value shown in parentheses, or the built-in value when the global key is absent. Only the Global tab appears when both scopes share a directory.
+
+The picker covers prompt suggestions, Plan startup and approval behavior, runtime mode, terminal color, Markdown, animation, tooltips, ACP step expansion and transcript page length. **Transcript page lines** applies the next time you open **Ctrl+O**. Other changes apply on the next launch.
+
+Clara validates edits against the saved files before writing. It preserves concurrent manual changes and reports conflicts. Use [`-c`](#command-line-overrides) for temporary overrides.
 
 ## Configuration files and precedence
 
-Find the data directory below, or set `CLARA_CODE_HOME` to use another directory on any supported platform.
+Clara Code uses `~/.clara/` on every platform. Set `CLARA_CODE_HOME` to select a different global data directory. Files are optional JSON objects.
 
-| Platform | Default data directory |
+| File | Contents |
 | --- | --- |
-| Linux | `~/.local/share/clara-code`, or `clara-code` under `XDG_DATA_HOME` when set |
-| macOS | `~/Library/Application Support/ClaraCode` |
-| Windows | `%LOCALAPPDATA%\ClaraCode` |
+| [settings.json](../../cmd/clara-code/example/settings.json) | Default model, reasoning, runtime mode, compaction, theme, terminal preferences, images and external ACP roles |
+| [models.json](../../cmd/clara-code/example/models.json) | Local services under `providers` and their model catalogs |
+| [auth.json](../../cmd/clara-code/example/auth.json) | Local API keys under `providers` or `channels`. Global only. |
+| `cloud.json` | Shared Cloud sign-in with `device_id`, `instance`, `account_id` and `token`. Managed by login and logout. Global only. |
+| [tools.json](../../cmd/clara-code/example/tools.json) | Local tool preferences, [channels](channels.md) and tool deadlines |
+| [mcp.json](../../cmd/clara-code/example/mcp.json) | MCP servers by name |
+| [keybindings.json](../../cmd/clara-code/example/keybindings.json) | Terminal shortcuts by context |
+| `cloud/models-store.json`, `cloud/tools-store.json` | Generated Cloud catalogs scoped to the signed-in account and instance |
 
 Clara resolves `--cwd` first. Later sources take precedence over earlier ones.
 
 1. Built-in defaults.
-2. `config.toml` in the data directory.
-3. `.agents/clara-code.toml` in each directory from the canonical Git root to the selected working directory. Outside Git, Clara loads only the selected directory's file.
+2. Global JSON files.
+3. Project JSON files in `.clara/` directly inside the selected working directory. Project `auth.json` and `cloud.json` files and configuration in ancestor `.clara/` directories are ignored. A directory that also serves as the global data directory is loaded once.
 4. `CLARA_CODE_*` environment overrides.
 5. Repeated `-c/--config key=value` overrides in argument order.
 6. Dedicated `-m/--model` selection.
 
-Resume reloads the saved working directory's configuration and reapplies environment and CLI overrides. A project file can define commands, provider URLs, headers and credentials. The data directory and working directory are resolved independently.
-
-Each TOML file can contain up to 1 MiB. If saving a default would exceed that size, the file stays unchanged. For older files, move top-level `endpoint`, `protocol`, `api_key_*` and `[models]` values into the tables below. Saved sessions remain usable.
+Launching in `web/` uses `web/.clara/` as the only project configuration. [Instruction files](#rules-and-skills) have their own discovery order. Resume loads the saved working directory's configuration and reapplies launch overrides. No repository detection is involved. To switch from an older setup, copy the settings you want into the new files. Code only reads the JSON layout.
 
 ## Model providers
 
-The provider key picks a service. The model key picks an entry within its catalog. Replace the example URL, credential and capabilities with values supported by your endpoint.
+Select a provider and its model alias in `settings.json`.
 
-```toml
-model = "deepseek-flash"
-model_provider = "gulugulu"
-model_reasoning_effort = "high"
-plan_mode_reasoning_effort = "high"
-default_plan_mode = true
-disable_plan_mode_on_approval = true
+```json
+{
+  "model_provider": "gateway",
+  "model": "coding",
+  "model_reasoning_effort": "high",
+  "plan_mode_reasoning_effort": "high",
+  "default_plan_mode": true,
+  "disable_plan_mode_on_approval": true
+}
+```
 
-[model_providers.gulugulu]
-name = "Gulugulu"
-base_url = "https://gateway.example/v1"
-wire_api = "responses" # or completions
-api_key = "REPLACE_ME"
-request_max_retries = 3
-stream_idle_timeout_ms = 120000
+Define the service in `models.json`. Replace the example URL and capabilities with those supported by your endpoint.
 
-[model_providers.gulugulu.models.deepseek-flash]
-context_window = 1048576
-input_modalities = ["text", "image"]
-default_reasoning_level = "high"
-supported_reasoning_levels = ["low", "high", "max"]
+```json
+{
+  "providers": {
+    "gateway": {
+      "name": "Gateway",
+      "base_url": "https://gateway.example/v1",
+      "wire_api": "responses",
+      "request_max_retries": 3,
+      "request_timeout_ms": 600000,
+      "stream_idle_timeout_ms": 120000,
+      "models": {
+        "coding": {
+          "context_window": 1048576,
+          "input_modalities": ["text", "image"],
+          "default_reasoning_level": "high",
+          "supported_reasoning_levels": ["low", "high", "max"]
+        }
+      }
+    }
+  }
+}
+```
+
+Add the matching entry in the global `auth.json`.
+
+```json
+{"providers": {"gateway": {"api_key": "REPLACE_ME"}}}
 ```
 
 ### Requests and retries
 
 - Set `wire_api` to `responses` or `completions`. Set `api_key` or override it with `CLARA_CODE_API_KEY`. Providers can also supply literal or environment-backed headers.
-- Set total request and stream idle deadlines independently. `request_max_retries` covers eligible connection and stream failures, including unexpected EOF, per model step. The default is three retries after 5, 10 and 20 seconds. A valid provider delay can override the wait. Zero disables retries.
+- Set `request_timeout_ms` on a direct provider in `models.json` to control connection setup, TLS, upload stalls and the wait for the first model output. The default is 600,000 ms. Upload progress restarts the wait, and the full interval starts again when the request has been sent.
+- Set `stream_idle_timeout_ms` to limit gaps between outputs. Omit it to use the provider's wait. Text, reasoning, tool arguments and audio count as output for JSON and streaming responses. Headers, heartbeats and empty events leave the timer unchanged. Total generation can run longer than either interval.
+- A model with both fields omitted inherits the provider's pair. A model with only `request_timeout_ms` set uses that value for both phases. An explicit idle value overrides only the idle phase. An explicit zero disables the corresponding timer. A timeout ends the current attempt. Code uses the Cloud route's effective settings for Cloud models.
+- `request_max_retries` covers eligible connection and stream failures, including unexpected EOF, per model step. The default is three retries after 5, 10 and 20 seconds. A valid provider delay can override the wait. Zero disables retries.
 - For DeepSeek Responses models, Code sends the saved `reasoning_text` with the tool call even when it also has an encrypted reference. If an upstream explicitly asks for missing reasoning, Code retries the model step with the saved text and tool results. This uses the same retry budget and leaves completed tools untouched. A generic HTTP 400 does not trigger this recovery.
 - Add an API `id` when the catalog name differs from the upstream ID. Entries also support names, descriptions, priority, visibility, context and output budgets, modalities, reasoning, summaries, verbosity and parallel tool calls. With no modalities listed, Clara allows text and images.
-- For Responses, explicit effort applies to configured aliases too. Use `default_reasoning_summary = "none"` to omit `reasoning.summary`. The wire accepts `auto`, `concise` and `detailed`.
+- For Responses, explicit effort applies to configured aliases too. Use `"default_reasoning_summary": "none"` to omit `reasoning.summary`. The wire accepts `auto`, `concise` and `detailed`.
+
+The model's wait also covers an HTTP or HTTPS proxy tunnel. Active requests have no separate global HTTP deadline. See [Cloud processing limits](../cloud/limits.md) for provider and managed-model settings.
+
+### Image input
+
+For direct providers, configure `images` in `settings.json`. Code uses these settings for pasted files, ACP submissions and the local `view` tool.
+
+| Key | Scope and behavior |
+| --- | --- |
+| `max_source_bytes` | Reject a larger source file before decoding. Defaults to 16 MiB. |
+| `max_decode_pixels` | Reject a source whose width times height exceeds this count. Omit to use the larger of 64 million pixels and `max_pixels`. |
+| `max_pixels`, `max_dimension` | Resize the model copy to fit the pixel count and longest side. Defaults to 64 million pixels and 2,048 pixels. |
+| `max_attachments`, `max_total_bytes` | Limit images and combined normalized bytes per submission. Omit, use zero or use `-1` to disable either limit. |
+
+A Cloud model's [catalog entry](../cloud/api.md#models) supplies its file, pixel, dimension, count and request-size budgets. Selecting another model or refreshing the catalog updates these budgets. Code includes base64 image data and tool results when checking history against the model's request budget. A local provider with no byte budget relies on its context window and ordinary compaction policy.
 
 ### Session or user default
 
-Choose **Current session only** in [`/model`](usage.md#model-and-reasoning-selection) when a project supplies the provider or changes its mapping. A user default must resolve to the same provider and model using the user file alone.
+Choose **Current session only** in [`/model`](usage.md#model-and-reasoning-selection) when a project supplies the provider or changes its mapping. A user default must resolve to the same provider and model using the global files alone.
 
-**Set as user default** updates the following fields and preserves other settings and comments. Project, environment and CLI overrides still apply to new sessions. Existing sessions retain their selections.
+**Set as user default** updates only the selected fields in `settings.json`. Clara rereads the file before writing. It preserves manual edits and deletions made since loading, saves independent changes and reports conflicting fields. Project, environment and CLI overrides still apply to new sessions. Existing sessions retain their selections.
 
 | Key | Effect |
 | --- | --- |
@@ -87,15 +138,17 @@ Two other top-level settings control the workflow. `default_plan_mode` starts ne
 
 Use [Cloud sign-in](usage.md#using-clara-cloud) to obtain a catalog. A saved default can look like this when your account has the alias `coding`.
 
-```toml
-model_provider = "clara-cloud"
-model = "coding"
-model_reasoning_effort = "high"
-plan_mode_reasoning_effort = ""
-runtime_mode = ""
+```json
+{
+  "model_provider": "clara-cloud",
+  "model": "coding",
+  "model_reasoning_effort": "high",
+  "plan_mode_reasoning_effort": "",
+  "runtime_mode": ""
+}
 ```
 
-Clara keeps the login, credentials and catalog outside TOML. The virtual provider uses `clara-cloud`, prepending `@` until the name is unique if a local provider already owns it. Use the full alias and provider ID shown by `/model`.
+Code keeps the login in `cloud.json` and the generated catalog in `cloud/models-store.json`. Cloud locks and generated catalogs share the `cloud/` directory. Signing out retains the installation ID and instance. The virtual provider uses `clara-cloud`, prepending `@` until the name is unique if a local provider already owns it. Use the full alias and provider ID shown by `/model`.
 
 The catalog includes models enabled for in-app access under the same tier and billing rules as the WebUI. It supplies modalities, token budgets and reasoning levels. Code refreshes it at login, on opening a Cloud conversation and in `/model`. One turn reuses its catalog.
 
@@ -119,7 +172,7 @@ clara-code
 
 ```sh
 clara-code --cwd /path/to/project \
-  -c 'model_provider="gulugulu"' \
+  -c 'model_provider="gateway"' \
   -c 'plan_mode_reasoning_effort="max"' \
   -c 'tui.status_line=["model","context","directory"]'
 clara-code -c 'model_providers."my.gateway"={base_url="http://localhost:8080/v1",wire_api="completions"}'
@@ -129,60 +182,93 @@ Each `-c` splits at the first `=`. Values parse as TOML with a string fallback. 
 
 ## Terminal UI
 
-Set `[tui]` options for color, Markdown, animation, hints and previews. Under `[tui.keymap.<context>]` remap actions for `composer`, `picker`, `question` or `rewind`. Key conflicts within a context stop startup. Text entry, IME and bracketed paste keep their native behavior.
+Configure `tui` in `settings.json` for color, Markdown, animation, hints and previews. In `keybindings.json`, remap actions for `composer`, `picker`, `question` or `rewind`. Key conflicts within a context stop startup. Text entry, IME and bracketed paste keep their native behavior.
 
-```toml
-[tui]
-prompt_suggestions = true
-expand_steps = false
-status_line = ["state", "model", "context", "session_cache_efficiency", "round_cache_efficiency"]
+```json
+{
+  "tui": {
+    "prompt_suggestions": true,
+    "expand_steps": false,
+    "pager_lines": 1000,
+    "status_line": ["state", "model", "context", "session_cache_efficiency", "round_cache_efficiency"]
+  }
+}
 ```
 
-`prompt_suggestions` defaults to true for the terminal and [ACP editors that opt in](acp.md#prompt-suggestions). Set it to false in the user or project configuration, or run `clara-code -c tui.prompt_suggestions=false` for one launch. This setting remains local when using a Cloud model. Static input examples stay available.
+`prompt_suggestions` defaults to true for the terminal and [ACP editors that opt in](acp.md#prompt-suggestions). Set it to false in the user or project configuration, or run `clara-code -c tui.prompt_suggestions=false` for one launch. This setting remains local when using a Cloud model. Turning off predictions keeps command and shortcut tips available.
 
 Each eligible reply can trigger one background model request. It reuses the main request's model, reasoning effort, instructions, tools and cache key when present. Clara appends the reply and prediction instructions to the same input prefix. The provider determines actual cache hits. High reasoning effort can increase latency and cost. `/status` includes prediction tokens in total usage and reports their cache efficiency separately from the main session and round.
 
-The `expand_steps` preference applies only to compatible ACP clients. In the TUI, [execution steps](terminals.md#single-commands-and-execution-steps) stay visible. Direct calls use up to two wrapped rows for the command and two for its output by default. Positive `tool_output_lines` values override the output length. Zero hides output previews for direct calls and scripts. Errors remain visible. Remap **Ctrl+O** with `toggle_steps` under `[tui.keymap.composer]`.
+The `expand_steps` preference applies only to compatible ACP clients. In the TUI, [execution steps](terminals.md#single-commands-and-execution-steps) stay visible. Direct calls use up to two wrapped rows for the command and two for its output by default. Positive `tool_output_lines` values override the output length. Zero hides output previews for direct calls and scripts. Errors remain visible. Remap the read-only transcript shortcut **Ctrl+O** with `toggle_steps` in the `composer` section of `keybindings.json`.
 
-Add `directory` or `git_branch` to the list or use `[]` to hide the left fields. The order is the display order.
+Use **Transcript page lines** in `/config` or set `tui.pager_lines` to a positive integer. The default is 1,000 wrapped content rows per **Ctrl+O** page, excluding the footer. The setting controls how much of the snapshot Clara writes to the terminal at once. It does not limit total history. If the terminal drops earlier rows, choose a smaller page size and reopen the viewer. For a single launch, use `clara-code -c tui.pager_lines=500`.
+
+Add `directory` to the list or use `[]` to hide the left fields. The order is the display order.
 
 - **Context** shows the latest measured request or an estimate marked `≈` after compaction. Percentages subtract a 12,000-token baseline. Cumulative usage appears in `/status`.
 - **Cache efficiency** divides cached input tokens by all input tokens over the session or the current run, including tool continuations and steering. While idle, the round field shows the last run. Counters survive recovery, model changes and compaction. New sessions and forks start fresh. Incomplete data or no input shows `unknown`. A reported zero shows `0.0%`.
 
+## Account, device and session timeouts
+
+Use the `timeouts` object in `settings.json`. The values are whole seconds. Zero or omission selects the default for that operation. The standalone `login`, `logout` and `device` commands read the user file and accept `-c` overrides independently of project and model configuration. If the file cannot be read as a JSON object, these commands still accept launch overrides and use defaults for the remaining fields. For example, use `clara-code device -c timeouts.http_seconds=90` to change one launch.
+
+| Key under `timeouts` | Default | Scope |
+| --- | --- | --- |
+| `login_seconds` | 300 | Total browser authorization window, including the callback and token exchange. Expiry ends the attempt. |
+| `http_seconds` | 60 | Each ordinary request, including account status, token exchange, logout, catalog refresh, MCP initialization and the foreground device handshake. An established device connection can outlast this interval. |
+| `session_write_seconds` | 10 for checkpoints, task events and session database locks, 2 for input history and skill settings | One persistence operation, including final checkpoints after cancellation. SQLite uses a signed 32-bit millisecond busy timeout, so values above 2,147,483 whole seconds fail validation. |
+| `clipboard_seconds` | 4 | One system clipboard read. Expiry interrupts the read. |
+
+A positive `session_write_seconds` also sets the time allowed to finish pending writes on close. The main session, local task group and each external ACP agent get separate waits. The shutdown wait defaults to 12 seconds. A normal ACP close uses the tool deadline unless an explicit close deadline applies. An external process can be terminated if its close deadline expires.
+
+Cloud model requests follow the effective Cloud processing limits for the selected model and upstream channel. Account request deadlines apply only to login, logout and discovery.
+
 ## Tool deadlines
+
+The table uses CLI paths. In `tools.json`, omit the leading `tools.`. The `tui` section belongs in `settings.json`.
 
 | Setting | What it controls |
 | --- | --- |
-| `tools.default_timeout_seconds` and `tools.timeouts` | Ordinary tool deadlines and named overrides |
+| `tools.default_timeout_seconds` | One tool execution in whole seconds. The default is 600. Channel overrides can extend or shorten it. |
 | `tools.parallel` | Concurrent independent reads |
-| `tools.task_concurrency` and `tools.task_wait_seconds` | Number of child tasks and one wait interval. Children continue after a wait expires. |
-| `tools.output_bytes` | Output page size. Use `read_output` for the rest, even after reopening the session. |
-| `tools.shell.timeout_seconds` | Default command deadline in seconds, from 1 to 86400. The `shell` argument `timeout` overrides it. Omit for no separate command deadline. |
+| `tools.task_concurrency` | Concurrent child tasks. Each wait uses the tool deadline or a shorter requested interval. Children continue when a wait expires. |
+| `tools.output_bytes` | Output page size. Use `read` for the rest, even after reopening the session. |
 | `tools.shell.buffer_bytes` | Bytes of already-read process output retained after polling. Zero or omission retains 1 MiB. Unread output remains available. |
 | `tui.input_bytes` | Local submission size. Rejected drafts remain editable. |
 
-`tools.timeouts.shell` overrides `tools.default_timeout_seconds` for the entire tool call. The earlier of the tool and command deadlines applies. [Interactive terminals](usage.md#background-commands) run separately.
+Tool, command, model and connection deadlines accept values beyond 24 hours. The duration must fit in Go's signed 64-bit nanosecond representation. Zero or omission inherits the next applicable tool deadline. A caller can still cancel an operation earlier.
 
-When upgrading, rename `[tools.bash]` to `[tools.shell]` and `tools.timeouts.bash` to `tools.timeouts.shell`. Apply the same changes to older `exec_command` settings and remove `yield_seconds`. Legacy keys fail validation in user and project files and in `-c` overrides. Clara also checks the user file before saving a selection. Use the current MCP identifier for each named timeout.
+A shell command uses the tool deadline. The `timeout` argument can shorten the wait. [Interactive terminals](usage.md#background-commands) run separately.
+
+Upgrades accept but ignore legacy `tools.timeouts`, `tools.shell.timeout_seconds`, `tools.task_wait_seconds`, `timeouts.cloud_request_seconds`, `timeouts.device_connect_seconds`, MCP `connect_timeout_sec` and speech probe and handshake timers. This applies to user files, project files and launch overrides. Explicit channel and MCP tool overrides stay in effect.
 
 ## Web search and fetch
 
-```toml
-[tools.web_search]
-provider = "deepseek"
-api_key_env = "DEEPSEEK_API_KEY"
-fetch_enabled = true
-query_runes = 1024
-results = 50
+A local search channel uses a separate service. For example, add this object in `tools.json`.
+
+```json
+{
+  "web_search": {
+    "provider": "deepseek",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "fetch_enabled": true,
+    "query_runes": 1024,
+    "results": 50
+  }
+}
 ```
 
-Choose `deepseek` with a key environment variable (default endpoint `https://api.deepseek.com`) or `openserp` with the instance `base_url`. Both enable `web_search` for Code and ACP. Fetching individual pages requires `fetch_enabled = true`. Omit the provider to disable both tools.
+Choose `deepseek` with a key environment variable (default endpoint `https://api.deepseek.com`) or `openserp` with the instance `base_url`. Both enable `clara__web__search` for Code and ACP. Set `web_search.request_timeout_seconds` in `tools.json` to override the deadline for both operations. The HTTP request uses the same deadline. Local page fetching requires `fetch_enabled`. With no local search provider, setting only `fetch_enabled` to `false` disables Cloud fetching while keeping Cloud search available. Set `enabled` to `false` to disable the channel. When a local channel is absent, a signed-in session can use a matching Cloud channel. Local validation and execution errors are returned directly. See [tool channels](channels.md).
 
 ## MCP servers
 
-Set `enabled` on each `[mcp_servers.<name>]` entry. Code supports stdio and HTTP transports, headers, environment variables and separate connection and tool deadlines. Use `[acp_agents]` for external ACP roles.
+Set `enabled` for each server in `mcp.json`. Code supports stdio and HTTP transports, headers, environment variables and per-server execution deadlines. Define external ACP roles under `acp_agents` in `settings.json`.
 
-A positive `tool_timeout_sec` on a server applies to every call to that server, including calls by subagents. Otherwise Code uses the tool's [Code Mode identifier](../../pkg/codemode/README.md) in `tools.timeouts`, falling back to `tools.default_timeout_seconds`. Keep the original server name in `[mcp_servers.<name>]` even when its script identifier contains a hash.
+MCP connection and discovery use `timeouts.http_seconds`. If initialization expires, Code reports the failure and skips an optional server. A required MCP server failure stops startup.
+
+For external ACP roles, `connect_timeout_sec` can override the initialization timeout. Otherwise the tool execution deadline applies. The enclosing list or spawn operation allows a longer explicit initialization window.
+
+A positive `tool_timeout_sec` on a server applies to every call to that server, including calls by subagents. Zero or omission inherits `tools.default_timeout_seconds`. Keep the original server name in `mcp.json` even when its script identifier contains a hash.
 
 Leave `protocol_version` empty for automatic negotiation. To pin a version for a single launch of an existing `auv` server, use `clara-code -c 'mcp_servers.auv.protocol_version="2025-03-26"'`. This starts the handshake with `initialize`. [Diagnose startup](usage.md#mcp-connections)
 
@@ -190,17 +276,17 @@ Leave `protocol_version` empty for automatic negotiation. To pin a version for a
 
 Clara Code uses the raw model window from the Cloud catalog or the provider model’s `context_window`. If the window is unknown, it estimates 262,144 tokens. The model’s `max_output_tokens` controls generation separately.
 
-```toml
-[compaction]
-reserve_tokens = 16384
-background_tokens = 32768
-keep_recent_tokens = 20000
-
-[model_providers.gateway.models.coding.compaction]
-reserve_tokens = 32768
+```json
+{
+  "compaction": {
+    "reserve_tokens": 16384,
+    "background_tokens": 32768,
+    "keep_recent_tokens": 20000
+  }
+}
 ```
 
-All three settings are nonnegative token counts. The first table shows the shared defaults. The second table changes one value for the direct model `gateway/coding`. Omit a model key to inherit its global value. Cloud aliases inherit the catalog’s effective compaction settings for each model unless a local `[compaction]` key overrides them. Code also accepts launch overrides such as `-c compaction.background_tokens=0`. Saved percentage settings have no effect.
+All three settings are nonnegative token counts. The example shows the shared defaults in `settings.json`. To override one setting for the direct model `gateway/coding`, add `"compaction": {"reserve_tokens": 32768}` to that model in `models.json`. Omit a model key to inherit its global value. Cloud aliases inherit the catalog's effective compaction settings unless a local `compaction` key overrides them. Code also accepts launch overrides such as `-c compaction.background_tokens=0`.
 
 | Setting | Effect |
 | --- | --- |
@@ -212,9 +298,14 @@ Both thresholds use strict greater-than comparisons and stop at zero. Summary re
 
 ## Rules and skills
 
-| Scope | Rules | Skills |
-| --- | --- | --- |
-| User data directory | `AGENTS.md` | `skills/<name>/SKILL.md` |
-| Project, from repository root down | `AGENTS.md` | `.agents/skills/<name>/SKILL.md` |
+Clara reads global `AGENTS.md` from the data directory first. It then visits every directory from the filesystem root through the selected working directory in order. Within each directory, `AGENTS.override.md` takes precedence over `AGENTS.md`. Duplicate files are included once. Each submitted input captures its own instruction revisions.
 
-Declare a skill's `name` and `description` in YAML or TOML front matter. Clara checks rules each step, includes the initial rules in full and appends changes as needed. It loads skill bodies on demand. [Manage skills in the terminal](usage.md#skills)
+A `SYSTEM.md` replaces the built-in system prompt. An `APPEND_SYSTEM.md` adds to the selected prompt. Code looks for each file independently in the current directory's `.clara/` first, then the global data directory.
+
+Keep personal skills in `~/.clara/skills/<name>/SKILL.md` and project skills in `.clara/skills/<name>/SKILL.md` in the current working directory. Declare each skill's `name` and `description` in YAML or TOML front matter. A project definition wins by name. The agent opens the catalogued file and its resources with `read`. [Manage skills in the terminal](usage.md#skills).
+
+## Prompt, theme and extension discovery
+
+Code indexes Markdown templates in `prompts/`, JSON themes in `themes/` and extension files or packages in `extensions/`. Each directory is optional. The current directory's `.clara/` overrides same-name global entries. Template and theme names omit the file extension. Extension entries use their exact names.
+
+Set `"theme": "ocean"` in `settings.json` to record a client theme preference. The terminal exposes this preference and the selected resource paths in `/status`. ACP clients can read them from [config/get](acp.md#clara-cloud-and-model-selection). Clients choose how to apply templates and themes. Discovery never executes extension code.

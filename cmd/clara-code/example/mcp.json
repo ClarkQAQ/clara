@@ -1,0 +1,25 @@
+{
+  "files": {
+    "enabled": false,
+    "command": "/path/to/mcp-server",
+    "args": [
+      "--stdio"
+    ],
+    "env": {
+      "EXAMPLE": "value"
+    },
+    "required": false,
+    "tool_timeout_sec": 60
+  },
+  "docs": {
+    "enabled": false,
+    "url": "http://127.0.0.1:8765/mcp",
+    "http_headers": {
+      "X-Client": "clara-code"
+    },
+    "env_http_headers": {
+      "Authorization": "MCP_AUTHORIZATION"
+    },
+    "tool_timeout_sec": 60
+  }
+}

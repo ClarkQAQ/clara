@@ -36,8 +36,8 @@ func TestInitialConfigurationGuards(t *testing.T) {
 		t.Fatal("missing configuration did not trigger setup")
 	}
 
-	project := filepath.Join(cwd, ".agents", "clara-code.toml")
-	configFile(t, project, "# No models in this project.\n")
+	project := filepath.Join(cwd, ".clara", "settings.json")
+	configFile(t, project, `{"tui":{"color":"auto"}}`)
 	if !load().NeedsSetup() {
 		t.Fatal("project settings without a provider skipped setup")
 	}
@@ -49,10 +49,10 @@ func TestInitialConfigurationGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	global := filepath.Join(home, "config.toml")
-	const original = "# Another process created this.\n"
+	global := filepath.Join(home, "settings.json")
+	const original = `{"tui":{"color":"never"}}`
 	configFile(t, global, original)
-	if err := writeInitial(t.Context(), global, []byte("replacement")); err == nil {
+	if _, err := initial.SaveInitial(t.Context(), draft); err == nil {
 		t.Fatal("initial write replaced an existing configuration")
 	}
 	if got, err := os.ReadFile(global); err != nil || string(got) != original {
@@ -61,8 +61,14 @@ func TestInitialConfigurationGuards(t *testing.T) {
 }
 
 func TestFirstRunWithUISettings(t *testing.T) {
-	original := "# Keep my theme\n[tui]\ncolor = 'never'\n[model_providers]\n"
-	c, path, _ := selectionFixture(t, original, "")
+	original := `{"tui":{"color":"never"}}`
+	path := filepath.Join(t.TempDir(), "settings.json")
+	t.Setenv("CLARA_CODE_HOME", filepath.Dir(path))
+	configFile(t, path, original)
+	c, err := LoadWith(t.Context(), LoadOptions{Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !c.NeedsSetup() {
 		t.Fatal("missing initial setup")
 	}
@@ -71,7 +77,7 @@ func TestFirstRunWithUISettings(t *testing.T) {
 	if err != nil || loaded.NeedsSetup() || loaded.DefaultModel != draft.ModelID || loaded.ModelProvider != draft.ProviderID || loaded.TUI.Color != "never" {
 		t.Fatal("invalid result", err)
 	}
-	if raw, err := os.ReadFile(path); err != nil || !strings.Contains(string(raw), "# Keep my theme\n") || !strings.Contains(string(raw), "[tui]\ncolor = 'never'\n") {
+	if raw, err := os.ReadFile(path); err != nil || !strings.Contains(string(raw), `"color": "never"`) {
 		t.Fatal("setup changed existing settings", err)
 	}
 	if _, err := loaded.SaveInitial(t.Context(), draft); err == nil {

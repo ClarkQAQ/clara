@@ -1,60 +1,35 @@
 package setting
 
 import (
-	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
-	"clara/internal/filelock"
 	"clara/pkg/appwire"
 	"clara/pkg/core"
 	"clara/pkg/model"
-
-	"github.com/pelletier/go-toml/v2"
-	"github.com/pelletier/go-toml/v2/unstable"
+	"clara/pkg/util/filelock"
+	"clara/pkg/util/jsonmerge"
 )
 
-func decodeUserConfig(body []byte) (Config, error) {
-	var layer map[string]any
-	if err := toml.Unmarshal(body, &layer); err != nil {
-		return Config{}, err
-	}
-	if err := checkShellKeys(layer); err != nil {
-		return Config{}, err
-	}
-	discardObsoleteSettings(layer)
-	data, err := toml.Marshal(layer)
-	if err != nil {
-		return Config{}, err
-	}
-	var user Config
-	err = toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields().Decode(&user)
-	return user, err
+type settingsSnapshot struct {
+	sync.Mutex
+	base map[string]any
 }
 
-func readUserConfig(home string) ([]byte, Config, error) {
-	body, err := os.ReadFile(filepath.Join(home, "config.toml"))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, Config{}, err
-	}
-	user, err := decodeUserConfig(body)
-	if errors.Is(err, errLegacyShellConfig) {
-		return nil, Config{}, fmt.Errorf("invalid user config.toml: %w", err)
-	}
-	if err != nil {
-		return nil, Config{}, errors.New("invalid user config.toml")
-	}
-	return body, user, nil
+func userConfig(ctx context.Context, home string, settings map[string]any) (Config, error) {
+	return savedConfig(ctx, []string{home}, "settings.json", settings)
 }
 
 // CanSaveSelection checks the user file independently of project and launch overrides.
 func (c Config) CanSaveSelection(sel appwire.Selection) error {
-	_, user, err := readUserConfig(c.Home)
+	user, err := userConfig(context.Background(), c.Home, nil)
 	if err != nil {
 		return err
 	}
@@ -96,127 +71,79 @@ func (c Config) checkSelection(user Config, sel appwire.Selection) error {
 }
 
 func (c Config) SaveSelection(ctx context.Context, sel appwire.Selection) error {
-	return editUserConfig(ctx, c.Home, func(user Config, body []byte) ([]byte, error) {
-		if err := c.checkSelection(user, sel); err != nil {
-			return nil, err
-		}
-		return updateRootStrings(body, map[string]string{
-			"model_provider": sel.Provider, "model": sel.Model, "model_reasoning_effort": sel.Effort,
-			"plan_mode_reasoning_effort": sel.PlanEffort, "runtime_mode": sel.RuntimeMode,
-		})
-	})
+	return c.saveSettings(ctx, map[string]any{
+		"model_provider": sel.Provider, "model": sel.Model, "model_reasoning_effort": sel.Effort,
+		"plan_mode_reasoning_effort": sel.PlanEffort, "runtime_mode": sel.RuntimeMode,
+	}, &sel)
 }
 
-func editUserConfig(ctx context.Context, home string, edit func(Config, []byte) ([]byte, error)) error {
+func configLock(ctx context.Context, home string) (*os.File, error) {
 	if err := os.MkdirAll(home, 0700); err != nil {
+		return nil, err
+	}
+	return filelock.Acquire(ctx, filepath.Join(home, "config.lock"))
+}
+
+func writeJSON(ctx context.Context, path string, old []byte, next any) error {
+	data, err := json.MarshalIndent(next, "", "  ")
+	if err != nil {
 		return err
 	}
-	lock, err := filelock.Acquire(ctx, filepath.Join(home, "config.lock"))
+	return filelock.Replace(ctx, path, old, append(data, '\n'))
+}
+
+func (c Config) saveSettings(ctx context.Context, edits map[string]any, selection *appwire.Selection) error {
+	lock, err := configLock(ctx, c.Home)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	body, user, err := readUserConfig(home)
+	if selection != nil {
+		user, err := userConfig(ctx, c.Home, nil)
+		if err != nil {
+			return err
+		}
+		if err := c.checkSelection(user, *selection); err != nil {
+			return err
+		}
+	}
+	path := filepath.Join(c.Home, "settings.json")
+	current, body, err := readObject(path)
 	if err != nil {
 		return err
 	}
-	next, err := edit(user, body)
-	if err != nil || bytes.Equal(body, next) {
-		return err
+	snapshot := c.userSettings
+	if snapshot == nil {
+		snapshot = &settingsSnapshot{}
 	}
-	if len(next) > maxConfigBytes {
-		return errors.New("user config.toml would exceed 1 MiB")
+	snapshot.Lock()
+	defer snapshot.Unlock()
+	changed, conflicts := jsonmerge.Apply(snapshot.base, current, edits)
+	if changed {
+		if err := publishConfig(ctx, []string{c.Home}, "settings.json", body, current); err != nil {
+			return err
+		}
 	}
-	check, err := decodeUserConfig(next)
+	snapshot.base = current
+	return manualChanges("settings.json", conflicts)
+}
+
+func manualChanges(name string, conflicts []string) error {
+	if len(conflicts) == 0 {
+		return nil
+	}
+	return fmt.Errorf("kept manual %s changes to %s", name, strings.Join(conflicts, ", "))
+}
+
+func publishConfig(ctx context.Context, dirs []string, name string, body []byte, current map[string]any) error {
+	check, err := savedConfig(ctx, dirs, name, current)
 	if err != nil {
-		return errors.New("could not update user config.toml")
+		return err
 	}
 	if err := check.validate(); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(home, ".config-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	_, err = file.Write(next)
-	if err := errors.Join(err, file.Sync(), file.Close(), ctx.Err()); err != nil {
-		return err
-	}
-	path := filepath.Join(home, "config.toml")
-	if body == nil {
-		// A config created by another process must survive the first write.
-		if err := os.Link(file.Name(), path); errors.Is(err, os.ErrExist) {
-			return configAlreadyExists(path)
-		} else {
-			return err
-		}
-	}
-	return os.Rename(file.Name(), path)
-}
-
-func lineEnding(body []byte) []byte {
-	if bytes.Contains(body, []byte("\r\n")) {
-		return []byte("\r\n")
-	}
-	return []byte("\n")
-}
-
-// Replace only root value spans. Re-encoding a decoded TOML document loses its comments.
-func updateRootStrings(body []byte, values map[string]string) ([]byte, error) {
-	var parser unstable.Parser
-	parser.Reset(body)
-	var out bytes.Buffer
-	start, end := 0, len(body)
-	for parser.NextExpression() {
-		expr := parser.Expression()
-		if expr.Kind != unstable.KeyValue {
-			end = bytes.LastIndexByte(body[:expr.Child().Raw.Offset], '\n') + 1
-			break
-		}
-		key := expr.Key()
-		if !key.Next() || !key.IsLast() {
-			continue
-		}
-		name := string(key.Node().Data)
-		value, ok := values[name]
-		if !ok {
-			continue
-		}
-		delete(values, name)
-		node := expr.Value()
-		if node.Kind != unstable.String {
-			return nil, fmt.Errorf("expected a string for %s", name)
-		}
-		if value == string(node.Data) {
-			continue
-		}
-		data, err := toml.Marshal(map[string]string{name: value})
-		if err != nil {
-			return nil, err
-		}
-		_, encoded, _ := bytes.Cut(data, []byte(" = "))
-		out.Write(body[start:node.Raw.Offset])
-		out.Write(bytes.TrimSpace(encoded))
-		start = int(node.Raw.Offset + node.Raw.Length)
-	}
-	if err := parser.Error(); err != nil {
-		return nil, errors.New("invalid user config.toml")
-	}
-	out.Write(body[start:end])
-	if len(values) > 0 {
-		fields, err := toml.Marshal(values)
-		if err != nil {
-			return nil, err
-		}
-		eol := lineEnding(body)
-		if end > 0 && body[end-1] != '\n' {
-			out.Write(eol)
-		}
-		out.Write(bytes.ReplaceAll(fields, []byte("\n"), eol))
-	}
-	out.Write(body[end:])
-	return out.Bytes(), nil
+	return writeJSON(ctx, filepath.Join(dirs[len(dirs)-1], name), body, current)
 }
 
 // StageSelection resolves a direct /model change without publishing it before confirmation.

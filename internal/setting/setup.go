@@ -1,13 +1,12 @@
 package setting
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"path/filepath"
+	"slices"
 
-	"github.com/pelletier/go-toml/v2"
+	"clara/pkg/util/jsonmerge"
 )
 
 type InitialConfig struct {
@@ -41,79 +40,98 @@ func (setup InitialConfig) provider() map[string]any {
 		"wire_api": setup.WireAPI,
 		"models":   map[string]any{setup.ModelID: profile},
 	}
-	if setup.APIKey != "" {
-		provider["api_key"] = setup.APIKey
-	}
 	return provider
 }
 
 func (c Config) SaveInitial(ctx context.Context, setup InitialConfig) (Config, error) {
-	path := filepath.Join(c.Home, "config.toml")
-	if c.hasConfigFile {
-		if !c.NeedsSetup() {
-			return Config{}, configAlreadyExists(path)
-		}
-		return c.addProvider(ctx, setup)
+	if setup.ProviderID == "" || setup.ModelID == "" || setup.BaseURL == "" {
+		return Config{}, errors.New("enter a provider, model and provider URL")
 	}
-	initial := map[string]any{
-		"model":           setup.ModelID,
-		"model_provider":  setup.ProviderID,
-		"model_providers": map[string]any{setup.ProviderID: setup.provider()},
-	}
-	body, err := toml.Marshal(initial)
-	if err != nil {
-		return Config{}, errors.New("could not encode initial configuration")
-	}
-	loaded, err := loadWith(ctx, c.Options, c.Home, initial)
+	lock, err := configLock(ctx, c.Home)
 	if err != nil {
 		return Config{}, err
 	}
-	if _, err := loaded.Factory(); err != nil {
+	defer lock.Close()
+	options := c.Options
+	options.SkipCloud = true
+	current, err := loadWith(ctx, options, c.Home)
+	if err != nil {
 		return Config{}, err
 	}
-	if err := writeInitial(ctx, path, body); err != nil {
+	if !current.NeedsSetup() || !slices.Equal(current.Sources, c.Sources) {
+		return Config{}, errors.New("configuration changed; restart Clara Code to load it")
+	}
+
+	modelsPath := filepath.Join(c.Home, "models.json")
+	models, modelsData, err := readObject(modelsPath)
+	if err != nil {
 		return Config{}, err
 	}
-	return loaded, nil
-}
-
-func configAlreadyExists(path string) error {
-	return fmt.Errorf("configuration %s already exists; restart Clara Code to load it", path)
-}
-
-func writeInitial(ctx context.Context, path string, body []byte) error {
-	return editUserConfig(ctx, filepath.Dir(path), func(_ Config, existing []byte) ([]byte, error) {
-		if existing != nil {
-			return nil, configAlreadyExists(path)
-		}
-		return body, nil
-	})
-}
-
-func (c Config) addProvider(ctx context.Context, s InitialConfig) (Config, error) {
-	if s.ModelID == "" || s.BaseURL == "" {
-		return Config{}, errors.New("enter a model and provider URL")
+	providers, ok := models["providers"].(map[string]any)
+	if !ok {
+		providers = make(map[string]any)
+		models["providers"] = providers
 	}
-	err := editUserConfig(ctx, c.Home, func(user Config, body []byte) ([]byte, error) {
-		if _, ok := user.Providers[s.ProviderID]; ok {
-			return nil, errors.New("provider ID already exists")
-		}
-		rows, err := toml.Marshal(map[string]any{"model_providers": map[string]any{s.ProviderID: s.provider()}})
+	if _, ok := current.Providers[setup.ProviderID]; ok {
+		return Config{}, errors.New("provider ID already exists")
+	}
+	providers[setup.ProviderID] = setup.provider()
+
+	settingsPath := filepath.Join(c.Home, "settings.json")
+	settings, settingsData, err := readObject(settingsPath)
+	if err != nil {
+		return Config{}, err
+	}
+	base := c.userSettings
+	if base == nil {
+		base = &settingsSnapshot{}
+	}
+	base.Lock()
+	defer base.Unlock()
+	_, conflicts := jsonmerge.Apply(base.base, settings, map[string]any{"model": setup.ModelID, "model_provider": setup.ProviderID})
+	if len(conflicts) != 0 {
+		return Config{}, errors.New("settings.json changed; restart Clara Code to load it")
+	}
+
+	check, err := userConfig(ctx, c.Home, settings)
+	if err != nil {
+		return Config{}, err
+	}
+	newProvider, err := decodeConfig(map[string]any{"model_providers": providers}, nil)
+	if err != nil {
+		return Config{}, err
+	}
+	check.Providers = newProvider.Providers
+	provider := check.Providers[setup.ProviderID]
+	provider.APIKey = setup.APIKey
+	check.Providers[setup.ProviderID] = provider
+	if err := check.validate(); err != nil {
+		return Config{}, err
+	}
+	if _, err := check.Factory(); err != nil {
+		return Config{}, err
+	}
+	if setup.APIKey != "" {
+		path := filepath.Join(c.Home, "auth.json")
+		auth, raw, err := readObject(path)
 		if err != nil {
-			return nil, errors.New("could not encode model provider")
+			return Config{}, err
 		}
-		rows = bytes.TrimPrefix(rows, []byte("[model_providers]\n"))
-		next, err := updateRootStrings(body, map[string]string{"model_provider": s.ProviderID, "model": s.ModelID})
-		if err != nil {
-			return nil, err
+		keys, ok := auth["providers"].(map[string]any)
+		if !ok {
+			keys = map[string]any{}
+			auth["providers"] = keys
 		}
-		eol := lineEnding(body)
-		next = append(next, eol...)
-		next = append(next, bytes.ReplaceAll(rows, []byte("\n"), eol)...)
-		return next, nil
-	})
-	if err != nil {
+		keys[setup.ProviderID] = map[string]any{"api_key": setup.APIKey}
+		if err := writeJSON(ctx, path, raw, auth); err != nil {
+			return Config{}, err
+		}
+	}
+	if err := writeJSON(ctx, modelsPath, modelsData, models); err != nil {
 		return Config{}, err
 	}
-	return loadWith(ctx, c.Options, c.Home, nil)
+	if err := writeJSON(ctx, settingsPath, settingsData, settings); err != nil {
+		return Config{}, err
+	}
+	return loadWith(ctx, c.Options, c.Home)
 }
