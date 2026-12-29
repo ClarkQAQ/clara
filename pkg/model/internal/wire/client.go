@@ -14,17 +14,17 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
+
+	"clara/pkg/util/httputil"
 )
 
 // DefaultBaseURL is the OpenAI API endpoint used when no base URL is set.
 const DefaultBaseURL = "https://api.openai.com/v1"
 
 const (
-	defaultResponseHeaderTimeout = 10 * time.Minute
-	maxRetryDelay                = 30 * time.Second
-	initialRetryDelay            = 500 * time.Millisecond
+	maxRetryDelay     = 30 * time.Second
+	initialRetryDelay = 500 * time.Millisecond
 )
 
 // HTTPClient is the interface a caller-supplied HTTP client must implement.
@@ -257,7 +257,7 @@ func (c Client) newRequest(ctx context.Context, url string, body []byte, config 
 func (c requestConfig) transport() func(*http.Request) (*http.Response, error) {
 	client := c.client
 	if client == nil {
-		client = defaultHTTPClient()
+		client = httputil.Client(0)
 	}
 	next := func(request *http.Request) (*http.Response, error) {
 		return client.Do(request)
@@ -271,19 +271,6 @@ func (c requestConfig) transport() func(*http.Request) (*http.Response, error) {
 	}
 	return next
 }
-
-func defaultHTTPClient() HTTPClient {
-	return defaultClientOnce()
-}
-
-var defaultClientOnce = sync.OnceValue(func() HTTPClient {
-	if transport, ok := http.DefaultTransport.(*http.Transport); ok {
-		cloned := transport.Clone()
-		cloned.ResponseHeaderTimeout = defaultResponseHeaderTimeout
-		return &http.Client{Transport: cloned}
-	}
-	return &http.Client{Transport: http.DefaultTransport}
-})
 
 // marshalBody encodes the request parameters, forcing stream mode when the
 // call is streamed.

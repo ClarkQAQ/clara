@@ -22,17 +22,11 @@ func (h *Handler) serveWebSocket(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	conn.SetReadLimit(MaxRequestBodyBytes)
+	conn.SetReadLimit(int64(h.config.MaxRequestBodyBytes))
 	defer conn.CloseNow()
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	ws := &socket{conn, newChainStore(64)}
-	expiry := time.AfterFunc(time.Hour, func() {
-		_ = ws.sendError(ctx, http.StatusBadRequest, "websocket_connection_limit_reached", "Open a new WebSocket connection")
-		cancel()
-	})
-	defer expiry.Stop()
-
 	// Keep reading control frames so disconnects cancel an in-flight request.
 	frames := make(chan []byte)
 	go func() {
@@ -52,6 +46,9 @@ func (h *Handler) serveWebSocket(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-ctx.Done():
+			return
+		case <-time.After(h.config.WebSocketLifetime):
+			_ = ws.sendError(ctx, http.StatusBadRequest, "websocket_connection_limit_reached", "Open a new WebSocket connection")
 			return
 		case raw := <-frames:
 			req := r.Clone(ctx)

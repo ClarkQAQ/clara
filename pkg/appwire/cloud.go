@@ -12,15 +12,26 @@ type CloudCatalog struct {
 	Models       []CloudModel `json:"models"`
 }
 
+// CloudModelLimits carries effective byte and image budgets, including system defaults.
+type CloudModelLimits struct {
+	ModelRequestBytes int   `json:"model_request_bytes"`
+	ImageBytes        int64 `json:"image_bytes"`
+	ImagePixels       int64 `json:"image_pixels"`
+	InputImages       int   `json:"input_images"`
+	ImageOutputPixels int64 `json:"image_output_pixels"`
+	ImageEdge         int   `json:"image_edge"`
+}
+
 type CloudModel struct {
-	Alias           string           `json:"alias"`
-	DisplayName     string           `json:"display_name"`
-	ContextWindow   int64            `json:"context_window"`
-	MaxOutputTokens int64            `json:"max_output_tokens"`
-	Compaction      *CloudCompaction `json:"compaction,omitempty"`
-	Modalities      []string         `json:"modalities"`
-	ReasoningLevels []ReasoningLevel `json:"reasoning_levels"`
-	ReplayReasoning bool             `json:"replay_reasoning,omitempty"`
+	Limits          *CloudModelLimits `json:"limits,omitempty"`
+	Alias           string            `json:"alias"`
+	DisplayName     string            `json:"display_name"`
+	ContextWindow   int64             `json:"context_window"`
+	MaxOutputTokens int64             `json:"max_output_tokens"`
+	Compaction      *CloudCompaction  `json:"compaction,omitempty"`
+	Modalities      []string          `json:"modalities"`
+	ReasoningLevels []ReasoningLevel  `json:"reasoning_levels"`
+	ReplayReasoning bool              `json:"replay_reasoning,omitempty"`
 }
 
 type ReasoningLevel struct {

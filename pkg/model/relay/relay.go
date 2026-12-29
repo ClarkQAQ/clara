@@ -42,8 +42,12 @@ type Upstream struct {
 
 // Config configures a Relay handler.
 type Config struct {
-	Upstreams map[string]Upstream
-	Default   string
+	// MaxRequestBodyBytes limits decoded requests. Zero uses the package default.
+	MaxRequestBodyBytes int
+	// WebSocketLifetime reclaims idle downstream connections between turns. Zero uses one hour.
+	WebSocketLifetime time.Duration
+	Upstreams         map[string]Upstream
+	Default           string
 	// StrictModels rejects explicit aliases missing from Upstreams.
 	StrictModels bool
 	Authorize    func(*http.Request) error
@@ -57,6 +61,18 @@ type Handler struct {
 
 // New creates a Relay handler.
 func New(config Config) (*Handler, error) {
+	if config.MaxRequestBodyBytes < 0 {
+		return nil, errors.New("relay: negative request size")
+	}
+	if config.MaxRequestBodyBytes == 0 {
+		config.MaxRequestBodyBytes = MaxRequestBodyBytes
+	}
+	if config.WebSocketLifetime < 0 {
+		return nil, errors.New("relay: negative WebSocket lifetime")
+	}
+	if config.WebSocketLifetime == 0 {
+		config.WebSocketLifetime = time.Hour
+	}
 	if len(config.Upstreams) == 0 {
 		return nil, errors.New("relay: at least one upstream is required")
 	}
@@ -212,6 +228,14 @@ const MaxRequestBodyBytes = 32 << 20
 // ReadRequestBody decodes and closes the incoming JSON body. Converters receive
 // uncompressed JSON, so a second pass must not decode the same request again.
 func ReadRequestBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
+	return ReadRequestBodyLimit(w, r, MaxRequestBodyBytes)
+}
+
+// ReadRequestBodyLimit enforces the caller's decoded model request budget.
+func ReadRequestBodyLimit(w http.ResponseWriter, r *http.Request, limit int) ([]byte, error) {
+	if limit == 0 {
+		limit = MaxRequestBodyBytes
+	}
 	defer r.Body.Close()
 	body := r.Body
 	if strings.EqualFold(r.Header.Get("Content-Encoding"), "zstd") {
@@ -223,7 +247,7 @@ func ReadRequestBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 		body = io.NopCloser(decoder)
 		r.Header.Del("Content-Encoding")
 	}
-	return io.ReadAll(http.MaxBytesReader(w, body, MaxRequestBodyBytes))
+	return io.ReadAll(http.MaxBytesReader(w, body, int64(limit)))
 }
 
 func writeJSONError(w http.ResponseWriter, status int, code, message string) {

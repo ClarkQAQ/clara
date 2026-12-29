@@ -3,6 +3,7 @@ package relay
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,7 +53,11 @@ func (h *Handler) handleResponses(w http.ResponseWriter, r *http.Request, ws *so
 		}
 	}
 
-	raw, err := ReadRequestBody(w, r)
+	raw, err := ReadRequestBodyLimit(w, r, h.config.MaxRequestBodyBytes)
+	if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		fail(http.StatusRequestEntityTooLarge, "request_too_large", fmt.Sprintf("The model request exceeds %d bytes", tooLarge.Limit))
+		return
+	}
 	var data fields
 	if err != nil || json.Unmarshal(raw, &data) != nil || data == nil {
 		fail(400, "invalid_request", "Invalid Responses request")

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	openai "clara/pkg/model/internal/wire"
+	"clara/pkg/util/httputil"
 )
 
 func (u Upstream) post(r *http.Request, data fields) (*http.Response, error) {
@@ -33,7 +34,7 @@ func (u Upstream) post(r *http.Request, data fields) (*http.Response, error) {
 	}
 	client := u.HTTPClient
 	if client == nil {
-		client = http.DefaultClient
+		client = httputil.Client(0)
 	}
 	return client.Do(req)
 }

@@ -6,11 +6,11 @@ import (
 
 // Converter exposes the existing protocol conversion to callers that manage routing.
 // The caller resolves continuation IDs before handing the request to the converter.
-type Converter struct{}
+type Converter struct{ MaxRequestBodyBytes int }
 
-func (Converter) ServeHTTP(w http.ResponseWriter, r *http.Request, alias string, upstream Upstream) {
+func (c Converter) ServeHTTP(w http.ResponseWriter, r *http.Request, alias string, upstream Upstream) {
 	handler := Handler{
-		config: Config{Upstreams: map[string]Upstream{alias: upstream}, Default: alias, StrictModels: true},
+		config: Config{MaxRequestBodyBytes: c.MaxRequestBodyBytes, Upstreams: map[string]Upstream{alias: upstream}, Default: alias, StrictModels: true},
 	}
 	switch r.URL.Path {
 	case "/v1/responses", "/v1/responses/compact":

@@ -58,11 +58,13 @@ func (d *eventStreamDecoder) Next() bool {
 	for d.scanner.Scan() {
 		line := d.scanner.Bytes()
 		if len(line) == 0 {
-			if len(data) == 0 {
+			data = bytes.TrimSpace(data)
+			if len(data) == 0 || bytes.Equal(data, []byte("{}")) || bytes.Equal(data, []byte("null")) || eventType == "ping" || eventType == "heartbeat" {
+				data = nil
 				eventType = ""
 				continue
 			}
-			d.event = Event{Type: eventType, Data: bytes.TrimSpace(data)}
+			d.event = Event{Type: eventType, Data: data}
 			return true
 		}
 		name, value, _ := bytes.Cut(line, []byte(":"))

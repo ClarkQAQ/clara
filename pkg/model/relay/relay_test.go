@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	relayconnector "clara/pkg/model/relay"
 	"github.com/coder/websocket"
@@ -56,6 +57,33 @@ func TestRelayResponsesAndCompletions(t *testing.T) {
 	handler.ServeHTTP(streamRecorder, streamRequest)
 	if !strings.Contains(streamRecorder.Body.String(), "event: response.completed") {
 		t.Fatalf("stream = %s", streamRecorder.Body.String())
+	}
+}
+
+func TestConfiguredWebSocketLifetime(t *testing.T) {
+	config := relayconnector.Config{WebSocketLifetime: -time.Second, Upstreams: map[string]relayconnector.Upstream{
+		"default": {BaseURL: "http://example.invalid", Protocol: relayconnector.ProtocolResponses},
+	}}
+	if _, err := relayconnector.New(config); err == nil {
+		t.Fatal("accepted negative WebSocket lifetime")
+	}
+	config.WebSocketLifetime = 25 * time.Millisecond
+	handler, err := relayconnector.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/v1/responses", nil) //nolint:bodyclose // The WebSocket owns the response.
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	var frame struct{ Error struct{ Code string } }
+	if err := wsjson.Read(ctx, conn, &frame); err != nil || frame.Error.Code != "websocket_connection_limit_reached" {
+		t.Fatalf("connection expiry: %+v, %v", frame, err)
 	}
 }
 

@@ -3,6 +3,7 @@ package relay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -15,7 +16,11 @@ import (
 )
 
 func (h *Handler) handleCompletions(w http.ResponseWriter, r *http.Request) {
-	raw, err := ReadRequestBody(w, r)
+	raw, err := ReadRequestBodyLimit(w, r, h.config.MaxRequestBodyBytes)
+	if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		writeJSONError(w, http.StatusRequestEntityTooLarge, "request_too_large", fmt.Sprintf("The model request exceeds %d bytes", tooLarge.Limit))
+		return
+	}
 	var data fields
 	if err != nil || json.Unmarshal(raw, &data) != nil {
 		writeJSONError(w, 400, "invalid_request", "Invalid Chat Completions request")

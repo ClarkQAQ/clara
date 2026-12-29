@@ -3,7 +3,6 @@ package completions
 
 import (
 	"bytes"
-	"clara/pkg/util/errs"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -15,13 +14,14 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"clara/pkg/model"
 	openai "clara/pkg/model/internal/wire"
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
 	wire "clara/pkg/model/relay/internal/models/protocol/completions"
+	"clara/pkg/util/errs"
+	"clara/pkg/util/httputil"
 )
 
 const defaultUserAgent = "clara-core/dev"
@@ -66,7 +66,7 @@ func New(config Config) (*Client, error) {
 	}
 	config.Headers = config.Headers.Clone()
 	if config.HTTPClient == nil {
-		config.HTTPClient = &http.Client{Timeout: 10 * time.Minute}
+		config.HTTPClient = httputil.Client(0)
 	}
 	if config.UserAgent == "" {
 		config.UserAgent = defaultUserAgent
