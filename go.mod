@@ -8,16 +8,13 @@ replace github.com/g4s8/envdoc => github.com/ClarkQAQ/envdoc v0.0.0-202601251530
 
 require (
 	ariga.io/atlas v0.36.2-0.20250730182955-2c6300d0a3e1
-	codeberg.org/gruf/go-ffmpreg v0.6.22
 	connectrpc.com/connect v1.20.0
 	entgo.io/ent v0.14.6
 	fiatjaf.com/nostr v0.0.0-20261109232600-26892fc52a80
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Eyevinn/mp4ff v0.64.0
 	github.com/HugoSmits86/nativewebp v1.3.0
-	github.com/JohannesKaufmann/html-to-markdown/v2 v2.5.2
 	github.com/MoeForge/moejs v0.2.0-alpha.7
-	github.com/benhoyt/goawk v1.31.0
 	github.com/caarlos0/env/v11 v11.4.1
 	github.com/cenkalti/backoff/v4 v4.3.0
 	github.com/charmbracelet/x/ansi v0.11.8
@@ -31,7 +28,6 @@ require (
 	github.com/emersion/go-message v0.18.2
 	github.com/go-git/go-git/v5 v5.19.3
 	github.com/go-webauthn/webauthn v0.18.2
-	github.com/goccy/go-yaml v1.19.2
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/gofrs/flock v0.13.2
 	github.com/gogpu/systray v0.4.3
@@ -40,7 +36,6 @@ require (
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 	github.com/gotd/td v0.161.0
 	github.com/hinshun/vt10x v0.0.0-20220301184237-5011da428d02
-	github.com/itchyny/gojq v0.12.19
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/joho/godotenv v1.5.1
 	github.com/kaptinlin/jsonschema v0.9.9
@@ -63,7 +58,6 @@ require (
 	github.com/tcolgate/mp3 v0.0.0-20170426193717-e79c5a46d300
 	github.com/tetratelabs/wazero v1.12.0
 	github.com/thesyncim/gopus v0.1.2
-	github.com/ulikunitz/xz v0.5.15
 	gluglog v0.0.0-00010101000000-000000000000
 	go.jetify.com/typeid v1.3.0
 	go.yaml.in/yaml/v3 v3.0.5
@@ -77,7 +71,6 @@ require (
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.62.0
-	mvdan.cc/sh/v3 v3.14.1
 )
 
 require (
@@ -100,7 +93,6 @@ require (
 	github.com/ClickHouse/clickhouse-go-linter v1.2.1 // indirect
 	github.com/Djarvur/go-err113 v0.1.1 // indirect
 	github.com/ImVexed/fasturl v0.0.0-20230304231329-4e41488060f3 // indirect
-	github.com/JohannesKaufmann/dom v0.3.1 // indirect
 	github.com/Masterminds/semver v1.4.2 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/Masterminds/sprig v2.15.0+incompatible // indirect
@@ -192,6 +184,7 @@ require (
 	github.com/go-webgpu/goffi v0.6.10 // indirect
 	github.com/go-xmlfmt/xmlfmt v1.1.3 // indirect
 	github.com/gobwas/glob v0.2.3 // indirect
+	github.com/goccy/go-yaml v1.19.2 // indirect
 	github.com/godoc-lint/godoc-lint v0.11.4 // indirect
 	github.com/gofrs/uuid/v5 v5.2.0 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
@@ -230,7 +223,6 @@ require (
 	github.com/huandu/xstrings v1.5.0 // indirect
 	github.com/imdario/mergo v0.3.4 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
-	github.com/itchyny/timefmt-go v0.1.8 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect

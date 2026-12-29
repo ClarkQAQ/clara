@@ -1,8 +1,0 @@
-{
-  "script": "/bin/readonly X=1 && echo ok",
-  "expected": {
-    "stdout": "ok\n",
-    "stderr": "",
-    "exitCode": 0
-  }
-}

@@ -1,8 +1,0 @@
-{
-  "script": "/bin/wait && echo ok",
-  "expected": {
-    "stdout": "ok\n",
-    "stderr": "",
-    "exitCode": 0
-  }
-}
