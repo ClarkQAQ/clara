@@ -83,8 +83,12 @@ func TestPersistentReviewKeepsReportsFromStepsAndJoin(t *testing.T) {
 	r := Runtime{Mode: core.Persistent, State: &RuntimeState{}, Tasks: scope}
 	history := []model.Message{model.NewUserMessage("Check the integration")}
 	scope.mail = []TaskInfo{{Name: "api", Result: "contract checked"}}
-	r.Step(nil, history)
+	original := r.PrepareStep(nil, history, nil, false)
 	scope.mail = []TaskInfo{{Name: "ui", Result: "client checked"}}
+	retry := r.PrepareStep(nil, history, original, true)
+	if len(retry) != 2 || retry[0].Kind != "agent_reports" || !strings.Contains(retry[0].Text, "contract checked") || retry[1].Source != "runtime clock" {
+		t.Fatalf("context retry lost the original report or clock: %v", retry)
+	}
 	decision, err := r.review(t.Context(), history, "candidate")
 	if err != nil || !strings.Contains(decision.Feedback, "client checked") || strings.Contains(decision.Feedback, "contract checked") {
 		t.Fatalf("unexpected reports at join: %+v, %v", decision, err)

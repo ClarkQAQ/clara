@@ -104,21 +104,38 @@ func MaxTokensUsed(maxTokens int64) StopCondition {
 
 // PrepareStepFunctionOptions contains the options for preparing a step in an agent execution.
 type PrepareStepFunctionOptions struct {
+	session *Session
 	// Tools is the local catalog after the call's ActiveTools selection.
 	Tools          []AgentTool
 	DisableHandoff bool
+	// RecoverContext requests forced compaction before the only retry of
+	// this step. Messages excludes the failed model attempt.
+	RecoverContext bool
 	Steps          []StepResult
 	StepNumber     int
 	Model          LanguageModel
 	Messages       []Message
 	ContextState   json.RawMessage
 	Inputs         []InputSnapshot
+	// PendingInputs keeps the input boundary across a retry after Inputs were committed.
+	PendingInputs int
+	// MaxRetries is the request retry policy supplied by the call or agent.
+	MaxRetries *int
 }
 
 // PrepareStepResult contains the result of preparing a step in an agent execution.
 type PrepareStepResult struct {
 	Model    LanguageModel
 	Messages []Message
+	// Compacted marks a blocking summary for this generation. A background
+	// handoff does not consume the single blocking recovery opportunity.
+	Compacted bool
+	// A positive ContextWindow enables overflow recovery. On recovery the
+	// host must return a compacted History before another request is sent.
+	ContextWindow int64
+	// MaxOutputTokens is the intended output limit before context clamping.
+	// It detects early length stops and does not change the provider request.
+	MaxOutputTokens int64
 	// History replaces the working transcript and, when configured, checkpoints it.
 	// Messages can separately add context for the current request.
 	History         []Message
@@ -132,6 +149,9 @@ type PrepareStepResult struct {
 	Tools           []AgentTool
 	// ContextState checkpoints host state; nil keeps it, JSON null clears it.
 	ContextState json.RawMessage
+	// RecordUsage updates the prepared window after a successful generation,
+	// before local tools run. A nil checkpoint leaves ContextState unchanged.
+	RecordUsage func(Usage) (json.RawMessage, error)
 }
 
 // ToolCallRepairOptions contains the options for repairing a tool call.
@@ -765,6 +785,27 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 	var steps []StepResult
 	var totalUsage Usage
 	var contextState json.RawMessage
+	checkpointContext := func(history []Message, state json.RawMessage) error {
+		if state != nil && !json.Valid(state) {
+			return errors.New("invalid host context state")
+		}
+		if history != nil {
+			initialPrompt, responseMessages = slices.Clone(history), nil
+			if opts.OnHistory != nil {
+				if err := opts.OnHistory(initialPrompt); err != nil {
+					return err
+				}
+			}
+		}
+		if state == nil {
+			return nil
+		}
+		contextState = slices.Clone(state)
+		if opts.OnContextState != nil {
+			return opts.OnContextState(slices.Clone(contextState))
+		}
+		return nil
+	}
 	stepCleanup := func() {}
 
 	// Start agent stream
@@ -778,7 +819,9 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			opts.OnError(failure)
 		}
 	}()
-	for stepNumber := 0; ; stepNumber++ {
+	var recoveryCause error
+	for {
+		stepNumber := len(steps)
 		stepCleanup()
 		stepCleanup = func() {}
 		if err := ctx.Err(); err != nil {
@@ -787,7 +830,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 		if a.settings.maxSteps > 0 && stepNumber >= a.settings.maxSteps {
 			return &AgentResult{Steps: steps, Response: finalResponse(steps), TotalUsage: totalUsage, Messages: append(initialPrompt, responseMessages...)}, fmt.Errorf("agent step limit reached")
 		}
-		if opts.Steer != nil {
+		if recoveryCause == nil && opts.Steer != nil {
 			responseMessages = append(responseMessages, opts.Steer()...)
 		}
 		stepInputMessages := append(slices.Clone(initialPrompt), responseMessages...)
@@ -800,20 +843,48 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			stepToolChoice = *call.ToolChoice
 		}
 		var disableAllTools, disableHandoff bool
+		var limits recoveryLimits
+		var compacted bool
+		var recordUsage func(Usage) (json.RawMessage, error)
 		stepOptions := call.ProviderOptions
 		stepTools := callableTools(a.settings.tools, stepActiveTools, false)
 		// Apply step preparation if provided
 		if call.PrepareStep != nil {
 			updatedCtx, prepared, err := call.PrepareStep(ctx, PrepareStepFunctionOptions{
-				Model:        stepModel,
-				Tools:        slices.Clone(stepTools),
-				Steps:        steps,
-				StepNumber:   stepNumber,
-				Messages:     stepInputMessages,
-				ContextState: slices.Clone(contextState),
+				Model:          stepModel,
+				Tools:          slices.Clone(stepTools),
+				Steps:          steps,
+				StepNumber:     stepNumber,
+				RecoverContext: recoveryCause != nil,
+				MaxRetries:     call.MaxRetries,
+				Messages:       stepInputMessages,
+				ContextState:   slices.Clone(contextState),
 			})
+			if recoveryCause != nil && (err != nil || prepared.History == nil) {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				if isAbortError(err) {
+					return nil, err
+				}
+				// Retain the original rejection when no replacement could be
+				// prepared, without losing the underlying compaction failure.
+				if err != nil {
+					recoveryCause = errors.Join(recoveryCause, err)
+				}
+				if opts.OnModelError != nil {
+					opts.OnModelError(recoveryCause, true)
+				}
+				return nil, recoveryCause
+			}
 			if err != nil {
 				return nil, err
+			}
+			compacted = prepared.Compacted
+			limits = recoveryLimits{window: prepared.ContextWindow, output: prepared.MaxOutputTokens}
+			recordUsage = prepared.RecordUsage
+			if call.MaxOutputTokens != nil && *call.MaxOutputTokens > 0 {
+				limits.output = *call.MaxOutputTokens
 			}
 
 			if updatedCtx != nil {
@@ -826,28 +897,14 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 				}
 			}
 
-			if prepared.ContextState != nil && !json.Valid(prepared.ContextState) {
-				return nil, errors.New("invalid host context state")
+			if err := checkpointContext(prepared.History, prepared.ContextState); err != nil {
+				return nil, err
 			}
 			if prepared.History != nil {
-				initialPrompt, responseMessages = slices.Clone(prepared.History), nil
 				stepInputMessages = slices.Clone(initialPrompt)
-				if opts.OnHistory != nil {
-					if err := opts.OnHistory(initialPrompt); err != nil {
-						return nil, err
-					}
-				}
 			}
 			if prepared.Messages != nil {
 				stepInputMessages = prepared.Messages
-			}
-			if prepared.ContextState != nil {
-				contextState = slices.Clone(prepared.ContextState)
-				if opts.OnContextState != nil {
-					if err := opts.OnContextState(slices.Clone(contextState)); err != nil {
-						return nil, err
-					}
-				}
 			}
 			if prepared.Model != nil {
 				stepModel = prepared.Model
@@ -910,7 +967,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 		preparedTools := prepareTools(stepTools, providerTools, stepActiveTools)
 
 		// Start step stream
-		if opts.OnStepStart != nil {
+		if recoveryCause == nil && opts.OnStepStart != nil {
 			if err := opts.OnStepStart(stepNumber); err != nil {
 				return nil, err
 			}
@@ -995,7 +1052,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 				return nil, errors.New("model returned no stream")
 			}
 
-			attempt := &streamAttempt{}
+			attempt := &streamAttempt{limits: limits}
 			err := attempt.read(stepCtx, stream, stepOpts)
 			if attempt.canReplay {
 				needsReset = attempt.published
@@ -1004,7 +1061,21 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			attempt.terminalErr = err
 			return attempt, nil
 		})
+		if err == nil && attempt.retryLength && attempt.terminalErr == nil {
+			err = ErrOutputTruncated
+			needsReset = attempt.published
+			totalUsage = addUsage(totalUsage, attempt.response.Usage)
+		}
 		if err != nil {
+			if recoveryCause == nil && !compacted && stepCtx.Err() == nil && limits.recoverable(err) {
+				if needsReset {
+					if resetErr := opts.OnStreamReset(); resetErr != nil {
+						return nil, resetErr
+					}
+				}
+				recoveryCause = err
+				continue
+			}
 			if opts.OnModelError != nil && stepCtx.Err() == nil {
 				opts.OnModelError(err, true)
 			}
@@ -1021,6 +1092,16 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 				return nil, err
 			}
 		}
+		reason := attempt.response.FinishReason
+		if recordUsage != nil && resuming == nil && (reason == FinishReasonStop || reason == FinishReasonToolCalls) {
+			state, err := recordUsage(attempt.response.Usage)
+			if err != nil {
+				return nil, err
+			}
+			if err := checkpointContext(nil, state); err != nil {
+				return nil, err
+			}
+		}
 		truncated := attempt.response.FinishReason == FinishReasonLength
 		result, err := a.completeStep(stepCtx, attempt, opts, stepTools, stepInputMessages, stepSystemPrompt)
 		if err != nil {
@@ -1031,6 +1112,7 @@ func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (f
 			return nil, err
 		}
 		steps = append(steps, result.StepResult)
+		recoveryCause = nil
 		totalUsage = addUsage(totalUsage, result.StepResult.Usage)
 
 		// Call step finished callback
@@ -1342,6 +1424,8 @@ type rawToolCall struct {
 }
 
 type streamAttempt struct {
+	limits       recoveryLimits
+	retryLength  bool
 	deferred     []StreamPart
 	feedback     string
 	replacement  string
@@ -1391,6 +1475,13 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		// Discard a recoverable length finish before any observer commits it.
+		if part.Type == StreamPartTypeFinish && part.FinishReason == FinishReasonLength &&
+			!part.ProviderExecuted && attempt.replayable(opts) && attempt.limits.earlyLength(part.Usage) {
+			attempt.retryLength = true
+			attempt.response.Usage = part.Usage
+			return nil
+		}
 		if part.ProviderExecuted || part.Type == StreamPartTypeFinish {
 			attempt.committed = true
 			attempt.providerTool = attempt.providerTool || part.ProviderExecuted
@@ -1432,6 +1523,7 @@ func (attempt *streamAttempt) read(ctx context.Context, stream StreamResponse, o
 				active.text.WriteString(part.Delta)
 			}
 			if opts.BeforeFinish != nil && opts.OnTextPreview != nil {
+				attempt.published = true
 				if err := opts.OnTextPreview(part.Delta); err != nil {
 					return err
 				}

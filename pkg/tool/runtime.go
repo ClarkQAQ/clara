@@ -124,6 +124,20 @@ func (r *Runtime) collectReports() string {
 	return mail
 }
 
+// PrepareStep reuses reports from a rejected request on context recovery.
+// Mail received since that request belongs to the next step.
+func (r *Runtime) PrepareStep(fragments []prompt.Fragment, history []model.Message, previous []prompt.Fragment, recovering bool) []prompt.Fragment {
+	if !recovering {
+		return r.Step(fragments, history)
+	}
+	for _, fragment := range previous {
+		if fragment.Kind == "agent_reports" {
+			fragments = append(fragments, fragment)
+		}
+	}
+	return r.WithClock(fragments)
+}
+
 func (r *Runtime) Step(fragments []prompt.Fragment, history []model.Message) []prompt.Fragment {
 	if r == nil {
 		return fragments

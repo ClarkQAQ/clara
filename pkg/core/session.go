@@ -403,12 +403,24 @@ func (s *Session) execute(ctx context.Context, run *Run, call AgentStreamCall) {
 	call.CodeMode = mode
 	defer run.cancel()
 	prepare, onContext := call.PrepareStep, call.OnContextState
+	if engine, ok := s.engine.(*agent); ok && prepare == nil {
+		prepare = engine.settings.prepareStep
+	}
 	var replacementContext json.RawMessage
 	if prepare != nil {
+		var pending int
 		call.PrepareStep = func(ctx context.Context, step PrepareStepFunctionOptions) (context.Context, PrepareStepResult, error) {
 			s.mu.Lock()
+			step.session = s
 			step.ContextState, step.Inputs = s.promptStateLocked()
 			s.mu.Unlock()
+			if !step.RecoverContext {
+				pending = 0
+				if len(step.Inputs) != 0 {
+					pending = len(step.Messages) - step.Inputs[0].At
+				}
+			}
+			step.PendingInputs = pending
 			next, result, err := prepare(ctx, step)
 			replacementContext = nil
 			if err == nil && result.History != nil {

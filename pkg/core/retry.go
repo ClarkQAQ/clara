@@ -107,8 +107,33 @@ type RetryOptions struct {
 // AgentStreamCall.OnStreamReset for the handling of published output.
 type OnRetryCallback = func(err *ProviderError, delay time.Duration)
 
+type recoveryLimits struct {
+	window, output int64
+}
+
+func (l recoveryLimits) recoverable(err error) bool {
+	if l.window <= 0 || isAbortError(err) {
+		return false
+	}
+	return errors.Is(err, ErrOutputTruncated) || model.IsContextOverflowError(err)
+}
+
+func (l recoveryLimits) earlyLength(usage Usage) bool {
+	if l.window <= 0 {
+		return false
+	}
+	// Some providers silently trim the input to a full window and return
+	// no output. Count cached tokens even when no output limit is known.
+	fullInput := usage.InputTokens+usage.CacheReadTokens >= l.window-l.window/100
+	return l.output > 0 && usage.OutputTokens < l.output || usage.OutputTokens == 0 && fullInput
+}
+
+func (s *streamAttempt) replayable(call AgentStreamCall) bool {
+	return !s.committed && (!s.published || call.OnStreamReset != nil)
+}
+
 func (s *streamAttempt) interrupted(call AgentStreamCall, err error) error {
-	s.canReplay = !s.committed && (!s.published || call.OnStreamReset != nil)
+	s.canReplay = s.replayable(call)
 	return normalizeStreamError(err)
 }
 

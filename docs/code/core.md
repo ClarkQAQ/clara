@@ -194,7 +194,11 @@ call := core.AgentStreamCall{
 
 Replay consumers should drop the failed attempt's text, reasoning and partial tool input at `model.stream_reset`. ACP can retry until it delivers text or reasoning. A provider-executed tool closes the retry window.
 
-For total input, add `model.Usage.InputTokens` and `CacheReadTokens`. Check `CacheReadReported` to distinguish an explicit zero from missing data. Positive legacy counts remain usable. Core checkpoints step-completion events alongside the transcript so a host can update usage before the next request.
+Set `PrepareStepResult.ContextWindow` to the model window in tokens to enable one compact-and-retry attempt per step. On a provider context rejection, Core calls `PrepareStep` again with `RecoverContext` set and the original step number. It omits the failed output and leaves completed tool calls in history. Return the compacted `History` to proceed. Declining the rewrite returns the original error. A failed rewrite preserves both the original rejection and the compaction error. Set `PrepareStepResult.Compacted` when the current generation already ran blocking compaction to prevent another attempt. Use `prompt.PendingInputCount(step)` to preserve the unsent batch across retries even after the input snapshots have been checkpointed. This retry is independent of the transport retry count. Hosts with a task mailbox can call `runtime.PrepareStep(fragments, history, window.Snapshot, step.RecoverContext)` to reuse reports already read by the rejected request and leave new mail queued for the next step.
+
+For a length stop, Core compares output tokens with the requested `MaxOutputTokens`, falling back to `PrepareStepResult.MaxOutputTokens` when unset. Output below that limit qualifies for recovery. A zero-output response with input including cache reads at or above 99% of the window also qualifies. A completed response stays in history even when reported input exceeds the window. The next request uses the updated usage to check compaction before generation.
+
+For total input, add `model.Usage.InputTokens` and `CacheReadTokens`. Check `CacheReadReported` to distinguish an explicit zero from missing data. Positive legacy counts remain usable. `PrepareStepResult.RecordUsage` can return an updated context checkpoint after successful generation. Core saves it before dispatching local tools. A recording or storage error stops the step without replaying it.
 
 ### Media
 
