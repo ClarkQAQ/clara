@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"clara/internal/coding/tools/channels"
 	"clara/internal/setting"
 	"clara/pkg/model"
 )
@@ -81,16 +82,38 @@ func (c *Conversation) refreshCloud(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := c.refreshChannels(ctx, config); err != nil {
+		return err
+	}
 	c.model = next
+	return nil
+}
+
+func (c *Conversation) refreshChannels(ctx context.Context, config setting.Config) error {
+	catalog, err := channels.New(ctx, config, c.channelServers)
+	if err != nil {
+		return err
+	}
+	c.channels.Store(catalog)
 	c.refreshed.Store(&config)
 	return nil
 }
 
 func (c *Conversation) ensureModel(ctx context.Context) error {
 	cfg := c.CurrentConfig()
-	if cfg.UsingCloud() && cfg.CloudChanged() {
-		if err := c.refreshCloud(ctx); err != nil {
-			return err
+	if cfg.CloudChanged() {
+		if cfg.UsingCloud() {
+			if err := c.refreshCloud(ctx); err != nil {
+				return err
+			}
+		} else {
+			updated, err := cfg.RefreshCloudLogin(ctx)
+			if err != nil {
+				return err
+			}
+			if err := c.refreshChannels(ctx, updated); err != nil {
+				return err
+			}
 		}
 	}
 	if unavailable, ok := c.model.(unavailableModel); ok {

@@ -17,7 +17,7 @@ import (
 	"clara/internal/setting"
 	session "clara/internal/store/code"
 	"clara/pkg/core/prompt"
-	"clara/pkg/tool"
+	"clara/pkg/tool/subagent"
 )
 
 func cloudFixtureLogin(t *testing.T, home, address, token string) {
@@ -26,7 +26,7 @@ func cloudFixtureLogin(t *testing.T, home, address, token string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeTestFile(t, home, "cloud/state.json", string(state))
+	writeTestFile(t, home, "cloud.json", string(state))
 }
 
 func cloudFixtureHost(t *testing.T, home, project string) (Host, Workspace) {
@@ -54,6 +54,8 @@ func TestCloudCatalogConversation(t *testing.T) {
 			t.Error("missing shared login")
 		}
 		switch r.URL.Path {
+		case "/api/desktop/tools":
+			fmt.Fprint(w, `{}`)
 		case "/api/desktop/models":
 			lists.Add(1)
 			fmt.Fprintf(w, `{"default_alias":%q,"models":[{"alias":%q,"context_window":128000,"max_output_tokens":16000,"compaction":{"reserve_tokens":8000,"background_tokens":0,"keep_recent_tokens":5000},"modalities":["text"],"replay_reasoning":true,"reasoning_levels":[{"level":"high","display_name":"High quality"}]}]}`, alias, alias)
@@ -86,15 +88,15 @@ func TestCloudCatalogConversation(t *testing.T) {
 				w.Header().Set("Content-Type", "text/event-stream")
 				responseEvent(w, "response.reasoning_summary_text.delta", map[string]any{"item_id": "rs", "delta": "Preview"})
 				responseEvent(w, "response.reasoning_text.delta", map[string]any{"item_id": "rs", "delta": "Original thought"})
-				sendCodeModeCall(w, "responses", `return await tools.grep({path:"src",query:"fixtureMarker",include:["*.go"]})`, request)
+				sendCodeModeCall(w, "responses", `return await tools.read({path:"src/fixture.go"})`, request)
 				return
 			case 2:
 				raw := string(body.Input)
 				if pos := strings.Index(raw, "Original thought"); pos < 0 || pos > strings.Index(raw, `"type":"function_call"`) || strings.Contains(raw, "Preview") {
 					t.Error("expected inline reasoning before the tool call")
 				}
-				if strings.Count(string(body.Input), "fixture.go:1:") != 1 {
-					t.Error("expected one search result from the local workspace")
+				if strings.Count(string(body.Input), "type fixtureMarker struct") != 1 {
+					t.Error("expected one file result from the local workspace")
 				}
 			}
 			sendResponseText(w)
@@ -107,8 +109,8 @@ func TestCloudCatalogConversation(t *testing.T) {
 	home, project := t.TempDir(), t.TempDir()
 	cloudFixtureLogin(t, home, cloud.URL, "fixture-session")
 	writeTestFile(t, project, "src/fixture.go", "type fixtureMarker struct{}\n")
-	const settings = "model_provider='clara-cloud'\nmodel_reasoning_effort='high'\nplan_mode_reasoning_effort='xhigh'\n[compaction]\nkeep_recent_tokens = 12288\n"
-	writeTestFile(t, home, "config.toml", settings)
+	const settings = `{"model_provider":"clara-cloud","model_reasoning_effort":"high","plan_mode_reasoning_effort":"xhigh","compaction":{"keep_recent_tokens":12288}}`
+	writeTestFile(t, home, "settings.json", settings)
 	h, ws := cloudFixtureHost(t, home, project)
 	chat, err := h.Open(t.Context(), ws, session.NewDraft(home, session.Meta{Project: ws.Root, Cwd: ws.Cwd}), nil)
 	if err != nil {
@@ -122,7 +124,7 @@ func TestCloudCatalogConversation(t *testing.T) {
 	if budget := chat.compactor(cfg.Models[alias]); budget.BudgetTokens != 128000 || budget.BlockingThreshold() != 120000 || budget.Policy.BackgroundTokens != 0 || budget.Policy.KeepRecentTokens != 12288 {
 		t.Fatal("incorrect Cloud input budget")
 	}
-	child, err := chat.buildTask(t.Context(), tool.TaskSpec{Role: "explorer"}, nil)
+	child, err := chat.buildTask(t.Context(), subagent.Spec{Role: "explorer"}, nil)
 	if err != nil || chat.compactor(profileOf(child.Model)).BlockingThreshold() != 120000 {
 		t.Fatalf("child profile: %v", err)
 	}
@@ -138,7 +140,7 @@ func TestCloudCatalogConversation(t *testing.T) {
 		t.Fatal("unexpected repeat warning or catalog count", err)
 	}
 	finish(t, chat, prompt.Plan, "Test Plan fallback")
-	if data, err := os.ReadFile(filepath.Join(home, "config.toml")); err != nil || string(data) != settings {
+	if data, err := os.ReadFile(filepath.Join(home, "settings.json")); err != nil || string(data) != settings {
 		t.Fatal("implicit configuration write", err)
 	}
 }
@@ -159,6 +161,10 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 			if r.Header.Get("Authorization") != "Bearer "+token {
 				t.Error("wrong Cloud login")
 			}
+			if r.URL.Path == "/api/desktop/tools" {
+				fmt.Fprint(w, `{}`)
+				return
+			}
 			if r.URL.Path == "/api/desktop/models" {
 				fmt.Fprintf(w, `{"default_alias":%q,"models":[{"alias":%q,"reasoning_levels":[]}]}`, alias, alias)
 				return
@@ -176,7 +182,8 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 	first := cloud("coding", "first-token")
 	second := cloud("next", "second-token")
 	cloudFixtureLogin(t, home, first, "first-token")
-	writeTestFile(t, home, "config.toml", fmt.Sprintf("model_provider='clara-cloud'\nmodel='coding'\n[model_providers.clara-cloud]\nbase_url=%q\napi_key='local-key'\n", local.URL))
+	writeTestFile(t, home, "settings.json", `{"model_provider":"clara-cloud","model":"coding"}`)
+	writeTestFile(t, home, "models.json", fmt.Sprintf(`{"providers":{"clara-cloud":{"base_url":%q,"api_key":"local-key"}}}`, local.URL))
 	h, ws := cloudFixtureHost(t, home, project)
 	c, err := h.Open(t.Context(), ws, session.NewDraft(home, session.Meta{Project: ws.Root, Cwd: ws.Cwd}), nil)
 	if err != nil {
@@ -211,7 +218,7 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if _, err := c.Start(t.Context(), prompt.Execute, "no fallback", false); err == nil || !strings.Contains(err.Error(), "coding") {
+	if _, err := c.Start(t.Context(), prompt.Execute, "no fallback"); err == nil || !strings.Contains(err.Error(), "coding") {
 		t.Fatalf("missing model was silently replaced: %v", err)
 	}
 	if err := c.ChangeSelection(t.Context(), id, "next", "", prompt.Execute); err != nil {
@@ -219,7 +226,7 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 	}
 	finish(t, c, prompt.Execute, "new Cloud")
 	cloudFixtureLogin(t, home, first, "first-token")
-	if _, err := c.Start(t.Context(), prompt.Execute, "stale", false); err == nil || !strings.Contains(err.Error(), "next") {
+	if _, err := c.Start(t.Context(), prompt.Execute, "stale"); err == nil || !strings.Contains(err.Error(), "next") {
 		t.Fatalf("stale provider: %v", err)
 	}
 	if err := c.ChangeSelection(t.Context(), id, "coding", "", prompt.Execute); err != nil {
@@ -228,7 +235,7 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 	if err := deviceagent.Invalidate(t.Context(), home, "first-token"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Start(t.Context(), prompt.Execute, "logged out", false); !errors.Is(err, setting.ErrCloudLogin) {
+	if _, err := c.Start(t.Context(), prompt.Execute, "logged out"); !errors.Is(err, setting.ErrCloudLogin) {
 		t.Fatalf("logout error %v", err)
 	}
 	if err := c.ChangeSelection(t.Context(), "clara-cloud", "coding", "", prompt.Execute); err != nil {
@@ -238,4 +245,43 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 	if cloudCalls.Load() != 2 || localCalls.Load() != 2 {
 		t.Fatalf("requests local=%d Cloud=%d", localCalls.Load(), cloudCalls.Load())
 	}
+}
+
+func TestLocalModelTracksCloudToolLogin(t *testing.T) {
+	home, project := t.TempDir(), t.TempDir()
+	writeTestFile(t, home, "settings.json", `{"model_provider":"local","model":"fixture"}`)
+	writeTestFile(t, home, "models.json", `{"providers":{"local":{"base_url":"http://example.invalid/v1","models":{"fixture":{}}}}}`)
+	h, ws := cloudFixtureHost(t, home, project)
+	c, err := h.Open(t.Context(), ws, session.NewDraft(home, session.Meta{Project: ws.Root, Cwd: ws.Cwd}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	catalog := func(want bool) {
+		t.Helper()
+		if err := c.ensureModel(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var seen bool
+		for _, item := range c.channels.Load().Tools(ws.Native, true) {
+			if item.Info().Name == "clara__image__generate" {
+				seen = true
+			}
+		}
+		if seen != want || c.CurrentConfig().ModelProvider != "local" {
+			t.Fatalf("image=%t, provider=%q", seen, c.CurrentConfig().ModelProvider)
+		}
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/desktop/tools" || r.Header.Get("Authorization") != "Bearer login" {
+			t.Error("unexpected model catalog or device request")
+		}
+		io.WriteString(w, `{"image":true}`)
+	}))
+	defer srv.Close()
+	catalog(false)
+	cloudFixtureLogin(t, home, srv.URL, "login")
+	catalog(true)
+	writeTestFile(t, home, "cloud.json", `{}`)
+	catalog(false)
 }
