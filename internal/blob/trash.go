@@ -100,6 +100,10 @@ func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string
 	if err != nil {
 		return err
 	}
+	return s.removeEntries(ctx, tx, account, entry, entries)
+}
+
+func (s *ScopedStore) removeEntries(ctx context.Context, tx *ent.Tx, account string, entry Entry, entries []fileEntry) error {
 	if s.kind == Space && s.conversation != "" {
 		visible := entries[:0]
 		for _, item := range entries {
@@ -122,7 +126,7 @@ func (s *ScopedStore) removeTree(ctx context.Context, tx *ent.Tx, account string
 			return err
 		}
 	}
-	if err := s.deleteTree(ctx, tx, account, entry.Path); err != nil {
+	if err := s.deleteTreeMatching(ctx, tx, account, entry.Path, len(entries)); err != nil {
 		return err
 	}
 	if s.kind != Space {

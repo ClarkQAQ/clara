@@ -204,8 +204,15 @@ func (s *ScopedStore) subtreeFiles(ctx context.Context, client *ent.Client, acco
 // Paths are unique in each account and scope. Use the last byte path as the
 // cursor so every page has the same order on SQLite and PostgreSQL.
 func visitFilesByPath(ctx context.Context, query *ent.FileQuery, visit func(fileEntry)) error {
+	return visitFileRows(ctx, query.WithBlob(), func(row *ent.File) error {
+		visit(nodeEntry(row))
+		return nil
+	})
+}
+
+func visitFileRows(ctx context.Context, query *ent.FileQuery, visit func(*ent.File) error) error {
 	const pageSize = 1000
-	query.WithBlob().Order(ent.Asc(file.FieldPath)).Limit(pageSize)
+	query.Order(ent.Asc(file.FieldPath)).Limit(pageSize)
 	var after []byte
 	for {
 		page := query.Clone()
@@ -217,7 +224,9 @@ func visitFilesByPath(ctx context.Context, query *ent.FileQuery, visit func(file
 			return err
 		}
 		for _, row := range rows {
-			visit(nodeEntry(row))
+			if err := visit(row); err != nil {
+				return err
+			}
 		}
 		if len(rows) < pageSize {
 			return nil
@@ -329,6 +338,10 @@ func (s *ScopedStore) renameFile(ctx context.Context, tx *ent.Tx, entry fileEntr
 }
 
 func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name string) error {
+	return s.deleteTreeMatching(ctx, tx, account, name, 0)
+}
+
+func (s *ScopedStore) deleteTreeMatching(ctx context.Context, tx *ent.Tx, account, name string, expected int) error {
 	if err := s.checkProjectFolders(ctx, tx, account, name); err != nil {
 		return err
 	}
@@ -351,7 +364,10 @@ func (s *ScopedStore) deleteTree(ctx context.Context, tx *ent.Tx, account, name 
 	if s.kind == Space {
 		remove.Where(s.visibleWorkspaceNode())
 	}
-	_, err = remove.Exec(ctx)
+	count, err := remove.Exec(ctx)
+	if err == nil && expected > 0 && count != expected {
+		return ErrVersionConflict
+	}
 	if err == nil && s.kind == Space && skillManifestPath(name) {
 		return s.syncSkillHeader(ctx, tx, account, name, "", time.Now().UnixMilli())
 	}

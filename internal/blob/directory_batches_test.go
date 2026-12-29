@@ -63,6 +63,26 @@ func TestDirectoryListingsPastTenThousandEntries(t *testing.T) {
 	if err != nil || len(workspace) != count {
 		t.Fatalf("workspace contains %d files: %v", len(workspace), err)
 	}
+	snapshot, err := store.PrepareTransferSource(ctx, "one", "/shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for offset := 0; offset < count; {
+		entries, total, err := snapshot.Page(ctx, "/", offset, 256)
+		if err != nil || total != count || len(entries) == 0 {
+			t.Fatalf("transfer page at %d = %d/%d, %v", offset, len(entries), total, err)
+		}
+		for i, entry := range entries {
+			content, err := snapshot.Download(ctx, entry.Path)
+			if err != nil || content.Path != workspace[offset+i].Path || content.Revision != digest {
+				t.Fatalf("transfer entry %d: %+v, %v", offset+i, content, err)
+			}
+		}
+		offset += len(entries)
+	}
+	if err := snapshot.Check(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if err := db.Read(ctx, func(tx *ent.Tx) error {
 		folder, err := store.ListChatFolder(ctx, tx, "one", chat.ID, attachment.Path)
 		if err != nil || len(folder) != count {

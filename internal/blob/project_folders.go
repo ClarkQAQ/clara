@@ -87,6 +87,10 @@ func (s *Store) freeProjectPath(ctx context.Context, client *ent.Client, account
 }
 
 func (s *ScopedStore) checkProjectFolders(ctx context.Context, tx *ent.Tx, owner, root string) error {
+	return s.validateProjectFolders(ctx, tx, owner, root, true)
+}
+
+func (s *ScopedStore) validateProjectFolders(ctx context.Context, tx *ent.Tx, owner, root string, notify bool) error {
 	if s.kind != Space {
 		return nil
 	}
@@ -131,6 +135,8 @@ func (s *ScopedStore) checkProjectFolders(ctx context.Context, tx *ent.Tx, owner
 			return ErrProjectFolderInUse
 		}
 	}
-	s.db.NotifyAccountActivityAfterCommit(tx, owner)
+	if notify {
+		s.db.NotifyAccountActivityAfterCommit(tx, owner)
+	}
 	return nil
 }

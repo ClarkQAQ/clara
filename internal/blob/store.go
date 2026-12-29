@@ -679,40 +679,10 @@ func (s *ScopedStore) Rename(ctx context.Context, account, oldName, newName stri
 // RenameReplacing moves a tree and applies the scope's removal policy to an
 // existing target in the same transaction.
 func (s *ScopedStore) RenameReplacing(ctx context.Context, account, from, to string) error {
-	from, err := s.mutableTree(from)
-	if err != nil {
-		return err
+	if from == to {
+		return s.Rename(ctx, account, from, to)
 	}
-	to, err = s.mutableTree(to)
-	if err != nil {
-		return err
-	}
-	if strings.HasPrefix(to, from+"/") || strings.HasPrefix(from, to+"/") {
-		return fs.ErrInvalid
-	}
-	return s.writeUploads(ctx, account, func(tx *ent.Tx, uploads *[]string) error {
-		client := tx.Client()
-		source, err := s.stat(ctx, client, account, from)
-		if err != nil || from == to {
-			return err
-		}
-		if err := s.isDirectory(ctx, client, account, path.Dir(to)); err != nil {
-			return err
-		}
-		target, err := s.stat(ctx, client, account, to)
-		switch {
-		case err == nil:
-			if source.Mode.IsDir() != target.Mode.IsDir() {
-				return fs.ErrInvalid
-			}
-			if err := s.removeTree(ctx, tx, account, target); err != nil {
-				return err
-			}
-		case !errors.Is(err, fs.ErrNotExist):
-			return err
-		}
-		return s.renameTree(ctx, tx, account, from, to, uploads)
-	})
+	return s.transferTree(ctx, account, from, to, TreeTransfer{Move: true, Overwrite: true}, false, nil)
 }
 
 func (s *ScopedStore) renameTree(ctx context.Context, tx *ent.Tx, account, from, to string, uploads *[]string) error {
@@ -792,6 +762,10 @@ func (s *ScopedStore) copyTree(ctx context.Context, tx *ent.Tx, account, from, t
 	if err != nil {
 		return err
 	}
+	return s.copyEntries(ctx, tx, account, entries, uploads)
+}
+
+func (s *ScopedStore) copyEntries(ctx context.Context, tx *ent.Tx, account string, entries []fileEntry, uploads *[]string) error {
 	now := time.Now()
 	var size int64
 	for i := range entries {
@@ -802,7 +776,7 @@ func (s *ScopedStore) copyTree(ctx context.Context, tx *ent.Tx, account, from, t
 			entries[i].librarySource, entries[i].createdAt = "created", now.UnixMilli()
 		}
 	}
-	if err := s.checkQuota(ctx, client, account, size, now.UnixMilli()); err != nil {
+	if err := s.checkQuota(ctx, tx.Client(), account, size, now.UnixMilli()); err != nil {
 		return err
 	}
 	if err := s.createFiles(ctx, tx, account, entries); err != nil {
