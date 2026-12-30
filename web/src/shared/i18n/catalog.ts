@@ -7,6 +7,7 @@ import calendar from './messages/calendar'
 import chat from './messages/chat'
 import common from './messages/common'
 import connections from './messages/connections'
+import containers from './messages/containers'
 import documents from './messages/documents'
 import errors from './messages/errors'
 import face from './messages/face'
@@ -28,6 +29,7 @@ export const catalogs = {
   chat,
   common,
   connections,
+  containers,
   documents,
   errors,
   face,
@@ -50,6 +52,7 @@ export const messages = {
   ...chat,
   ...common,
   ...connections,
+  ...containers,
   ...documents,
   ...errors,
   ...face,

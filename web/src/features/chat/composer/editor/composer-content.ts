@@ -20,7 +20,7 @@ export function isInlinePart(part: unknown): part is InlinePart {
   if (!value || typeof value !== 'object') return false
   if (part.case === 'chat') return 'conversationId' in value && typeof value.conversationId === 'string' &&
     'title' in value && typeof value.title === 'string'
-  if (part.case === 'device') return 'kind' in value && (value.kind === 'ssh' || value.kind === 'desktop') &&
+  if (part.case === 'device') return 'kind' in value && (value.kind === 'ssh' || value.kind === 'desktop' || value.kind === 'container') &&
     'id' in value && typeof value.id === 'string' && 'name' in value && typeof value.name === 'string'
   if ('description' in value && typeof value.description !== 'string') return false
   if (part.case === 'skill') return 'path' in value && typeof value.path === 'string' &&

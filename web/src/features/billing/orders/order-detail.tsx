@@ -1,4 +1,5 @@
 import { useErrorMessage } from '../../../shared/errors/use-error-message'
+import { quota } from '../../containers/model'
 import { t } from '../../../shared/i18n'
 import { Fragment, useState } from 'react'
 import { api } from '../../../shared/api/api'
@@ -44,6 +45,7 @@ export function OrderDetail({order: initial, admin, close, initialError}: {
     } finally {setBusy(false)}
   }
   const {timezone} = usePreferences()
+  const containers = quota(order.containersJson)
   const money = (value: string) => billingAmountLabel(value, order.currency)
   return <>
     <dl className="log-fields">
@@ -54,6 +56,7 @@ export function OrderDetail({order: initial, admin, close, initialError}: {
       {order.tierName && <>
         <dt>{operationLabels[order.operation] || t('billing.order.tier')}</dt><dd>{order.tierName} · {termLabel(order.duration)}</dd>
       </>}
+      {containers && <><dt>{t('container.title')}</dt><dd>{containers}</dd></>}
       {order.code && <><dt>{t('billing.redemptionCode')}</dt><dd>{order.code}</dd></>}
       {order.kind !== 'redeem' && <>
         {order.tierId && <><dt>{t('billing.order.originalPrice')}</dt><dd>{money(order.price)}</dd></>}

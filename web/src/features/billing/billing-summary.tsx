@@ -1,3 +1,4 @@
+import { quota } from '../containers/model'
 import { t } from '../../shared/i18n'
 import { ChevronRight } from 'lucide-react'
 import type { BillingOverview } from '../../rpc/cloud/v1/billing_pb'
@@ -14,7 +15,8 @@ function PlanRow({data: {overview, sub, renewalStatus}, action, open}: {data: Bi
   const end = sub?.endsAt ? formatAccountTime(sub.endsAt, timezone, {dateStyle: 'long'}) : ''
   const description = sub ? (end ? t(renew ? 'billing.plan.renewal' : 'billing.plan.expiry', {date: end}) : t('billing.plan.permanent')) :
     overview.subscription && t('billing.plan.ended', {name: overview.subscription.name})
-  return <SettingRow label={planLabel(overview) || t('billing.plan.none')} description={description}>
+  const detail = [description, quota(overview.containersJson)].filter(Boolean).join(' · ')
+  return <SettingRow label={planLabel(overview) || t('billing.plan.none')} description={detail || undefined}>
     <button type="button" className="chip" onClick={open}>{action}</button>
   </SettingRow>
 }

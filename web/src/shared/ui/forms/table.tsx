@@ -40,7 +40,7 @@ export function RowActions({label, items}: {label: string; items: SidebarMenuIte
         setAnchor(event.currentTarget)
       }}><DotsIcon aria-hidden="true" /></button>
     {anchor && <SidebarMenu anchor={anchor} label={label} items={actions} close={() => setAnchor(null)}
-      align="end" compact className="workspace-row-menu" clipWithin=".panel-table-scroll" />}
+      align="end" compact portal={anchor.closest('dialog') ?? undefined} className="workspace-row-menu" clipWithin=".panel-table-scroll" />}
   </>
 }
 

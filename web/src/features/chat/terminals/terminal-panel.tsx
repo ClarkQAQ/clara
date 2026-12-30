@@ -15,7 +15,7 @@ import './terminal-panel.css'
 type Props = {id: string; target: string; close: () => void; report: (reason: unknown) => void}
 
 function remote(cwd: string) {
-  return /^(device|sftp|ssh):\/\//i.test(cwd)
+  return /^(device|sftp|ssh|container):\/\//i.test(cwd)
 }
 
 function TerminalTarget({choose}: {choose: (cwd: string) => void}) {
@@ -24,8 +24,8 @@ function TerminalTarget({choose}: {choose: (cwd: string) => void}) {
     const result = await api.searchDevices({query, cursor: offset ? cursor.current : ''}, {signal})
     if (!signal.aborted) cursor.current = result.nextCursor
     const options = result.devices.map(({kind, id, name}) => ({
-      value: (kind === 'ssh' ? 'ssh://' : 'device://') + id + '/',
-      label: kind === 'ssh' ? 'SSH · ' + name : name,
+      value: (kind === 'container' ? 'container://' : kind === 'ssh' ? 'ssh://' : 'device://') + id + '/',
+      label: kind === 'container' ? t('container.title') + ' · ' + name : kind === 'ssh' ? 'SSH · ' + name : name,
     }))
     const total = offset + options.length
     return {options, total, nextOffset: result.nextCursor ? total : undefined}
@@ -193,7 +193,7 @@ export default function TerminalPanel({id, target, close, report}: Props) {
         input.current.focus()
       }} />
       <label>{t('chat.terminal.cwd')}<input ref={input} name="cwd" required defaultValue={remote(cwd) ? cwd : ''}
-        pattern={remote(cwd) ? undefined : "(device|ssh|sftp)://.+"} placeholder="device://…/ · ssh://…/" /></label>
+        pattern={remote(cwd) ? undefined : "(device|ssh|sftp|container)://.+"} placeholder="container://…/ · device://…/ · ssh://…/" /></label>
     </EditDialog> : dialog && <EditDialog title={t('chat.terminal.rename')} close={() => setDialog(undefined)}
       save={data => change('rename', {window: dialog.terminal, name: field(data, 'name')})}>
       <input ref={input} name="name" aria-label={t('common.name')} defaultValue={dialog.name}

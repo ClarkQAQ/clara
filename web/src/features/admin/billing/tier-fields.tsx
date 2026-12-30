@@ -5,9 +5,11 @@ import {
   SubscriptionBenefitSchema, SubscriptionQuotaWindowSchema, ToolRightSchema, type BillingRights,
   type SubscriptionTier,
 } from '../../../rpc/cloud/v1/billing_pb'
+import { useContainers } from '../../containers/api'
+import { TierContainerFields } from '../../containers/policy-fields'
 import { api } from '../../../shared/api/api'
 import { ChipSelect, Switch } from '../../../shared/ui/form-controls'
-import { usePanel } from '../../../shared/ui/forms/panels'
+import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
 import { SettingsGroup } from '../../../shared/ui/forms/settings-components'
 import { PlusIcon, TrashIcon } from '../../../shared/ui/openai-icons'
 import { SidebarMenu } from '../../../shared/ui/sidebar-menu'
@@ -27,7 +29,8 @@ export function useRightsOptions() {
     }))
   })
   const channels = usePanel(signal => api.listToolChannels({}, {signal}))
-  return {models, channels}
+  const containers = useContainers(true, false)
+  return {models, channels, containers}
 }
 
 const allServices = '*'
@@ -168,6 +171,8 @@ export function TierFields({tier, multiple, currency, isDefault, setDefault, upd
         <button type="button" className="chip" onClick={() => update({windows: [...tier.windows, newWindow()]})}><PlusIcon />{t('admin.quota.add')}</button>
       </>}
     </SettingsGroup>
+    <PanelStatus {...options.containers} />
+    <TierContainerFields state={options.containers.data} json={tier.containersJson} update={containersJson => update({containersJson})} />
     <SettingsGroup title={t('admin.tier.features')} variant="card" className="billing-form-group">
       <RightsFields id={tier.id} options={options} value={tier.rights!} change={rights => update({rights})} />
     </SettingsGroup>

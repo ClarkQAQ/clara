@@ -1,4 +1,5 @@
 import { useErrorMessage } from '../../shared/errors/use-error-message'
+import { quota } from '../containers/model'
 import { t } from '../../shared/i18n'
 import { CreditCard } from 'lucide-react'
 import { useState } from 'react'
@@ -18,6 +19,7 @@ export function ManagePlan({data: {overview, sub, preferences: p, renewable, aut
   const {timezone} = usePreferences()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useErrorMessage()
+  const containers = quota(overview.containersJson)
   const monthly = renewable?.defaultDuration === 'monthly'
   async function toggle(enabled: boolean) {
     setBusy(true)
@@ -33,6 +35,7 @@ export function ManagePlan({data: {overview, sub, preferences: p, renewable, aut
     <h2>{t('billing.plan.manage')}</h2>
     <dl>
       <div><dt>{t('billing.plan.yours')}</dt><dd>{planLabel(overview) || t('billing.plan.none')}</dd></div>
+      {containers && <div><dt>{t('container.title')}</dt><dd>{containers}</dd></div>}
       {sub && <>
         <div><dt>{t('billing.plan.starts')}</dt><dd>{formatAccountTime(sub.startsAt, timezone)}</dd></div>
         <div><dt>{t('billing.plan.expires')}</dt><dd>{subscriptionEndLabel(sub.endsAt, timezone)}</dd></div>

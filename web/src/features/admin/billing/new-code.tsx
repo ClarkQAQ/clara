@@ -1,3 +1,4 @@
+import { quota } from '../../containers/model'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { BillingCatalog, RedemptionCode } from '../../../rpc/cloud/v1/billing_pb'
@@ -28,6 +29,7 @@ export function NewCode({catalog, close, created}: {catalog: BillingCatalog; clo
   const tiers = catalogTiers(catalog).filter(tier => !tier.archived)
   const [tierId, setTierId] = useState(tiers[0]?.id ?? '')
   const tier = kind === 'subscription' ? tiers.find(tier => tier.id === tierId) : undefined
+  const containers = quota(tier?.containersJson)
   return <EditDialog title={t('admin.code.new')} close={close} submit={t('common.create')} save={async form => {
     const amount = field(form, 'amount')
     if (!tier && !/[1-9]/.test(amount)) throw new DisplayError(() => t('admin.code.invalidAmount'))
@@ -51,6 +53,7 @@ export function NewCode({catalog, close, created}: {catalog: BillingCatalog; clo
       </select></label> : <label>{t('admin.code.amount')}{catalog.currency && t('admin.currency', {currency: catalog.currency})}
         <input required name="amount" inputMode="decimal" pattern={billingAmountPattern} /></label>}
     </div>
+    {containers && <p>{containers}</p>}
     <div className="panel-repeat">
       <LimitField name="maxUses" label={t('admin.code.maxUses')} />
       <LimitField name="perAccount" label={t('admin.code.maxPerUser')} />

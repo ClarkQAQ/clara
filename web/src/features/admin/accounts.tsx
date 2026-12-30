@@ -1,5 +1,5 @@
 import { t } from '../../shared/i18n'
-import { BadgeCheck, ReceiptText, Wallet } from 'lucide-react'
+import { BadgeCheck, Box, ReceiptText, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
 import { api } from '../../shared/api/api'
@@ -22,6 +22,7 @@ import { billingAmountLabel, subscriptionEndLabel } from '../billing/billing-dis
 import { BillingHistory } from '../billing/orders/billing-history'
 import { Connections } from '../connections/connections'
 import { AdminEntityButton, AdminRefreshButton, AdminText, type AdminHeading } from './admin-components'
+import { AccountAssignment } from '../containers/assignment'
 import { AccountBillingDialog } from './billing/admin-account-billing'
 import { adminPlanLabel } from './billing/admin-billing-values'
 
@@ -53,6 +54,7 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
     }),
   })
   const [edit,setEdit]=useState<Account|'new'>()
+  const [assign, setAssign] = useState<Account>()
   const [connections, setConnections] = useState<Account>()
   const [billing, setBilling] = useState<{account: Account; view: 'subscription' | 'balance' | 'entries'}>()
   const [remove,setRemove]=useState<Account>()
@@ -105,6 +107,7 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
         const actions: SidebarMenuItem[] = [
           {id: 'edit', label: t('common.edit'), icon: <EditIcon aria-hidden="true" />, action: () => setEdit(account)},
           {id: 'connections', label: t('admin.account.connections'), icon: <DesktopIcon aria-hidden="true" />, action: () => setConnections(account)},
+          {id: 'assign', label: t('container.assignAccount'), icon: <Box aria-hidden="true" />, action: () => setAssign(account)},
           {id: 'link', label: t('admin.account.link'), icon: <LinkIcon aria-hidden="true" />, disabled: account.disabled || issuing,
             action: () => void createLink(account)},
           {id: 'subscription', label: t('admin.account.subscription'), icon: <BadgeCheck aria-hidden="true" />, separated: true,
@@ -128,6 +131,7 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
         ]}
       })} />}
     <ListContinuation {...panel} columns={8} />
+    {assign && <AccountAssignment account={assign} close={() => setAssign(undefined)} />}
     {connections && <Connections key={connections.id} report={report} admin={{account: connections, close: () => setConnections(undefined)}} />}
     {billing && (billing.view === 'entries'
       ? <Dialog className="billing-history-dialog" title={t('admin.account.balanceHistory')} description={accountNameWithIdentity(billing.account)} close={() => setBilling(undefined)}>

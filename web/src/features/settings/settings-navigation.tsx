@@ -1,6 +1,6 @@
 import { t } from '../../shared/i18n'
 import { useState, type Ref } from 'react'
-import { CreditCard, Gauge, UserRound } from 'lucide-react'
+import { Box, CreditCard, Gauge, UserRound } from 'lucide-react'
 import { ArchiveIcon, ArrowLeftIcon, DesktopIcon, PaletteIcon, SettingsIcon, SettingsSliderIcon, ShieldLockIcon, StorageIcon } from '../../shared/ui/openai-icons'
 import { NavList, NavSearch, type NavigationIcon } from '../../shared/ui/forms/navigation'
 import { isSecuritySubpage, securityPageTitles, settingsPageSection, type SettingsSection } from './settings-route'
@@ -12,6 +12,7 @@ export const settingsNavGroups = () => [
     ['appearance', t('settings.appearance'), PaletteIcon],
     ['personalization', t('app.personalization'), SettingsSliderIcon],
     ['devices', t('settings.connections'), DesktopIcon],
+    ['containers', t('container.title'), Box],
   ]},
   {title: t('settings.account'), items: [
     ['account', t('settings.account'), UserRound],

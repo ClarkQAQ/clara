@@ -1,3 +1,4 @@
+import { quota } from '../../containers/model'
 import { t } from '../../../shared/i18n'
 import { toolLabels } from '../../billing/tool-rights'
 import { useRef, useState } from 'react'
@@ -98,10 +99,13 @@ function SubscriptionEditor({label, overview, tiers, close, save}: {
   const [tierId, setTierId] = useState(available[0]?.id ?? '')
   const selecting = operation === 'open' || operation === 'change'
 
+  const currentQuota = quota(overview.billing!.containersJson)
+  const targetQuota = selecting && quota(available.find(tier => tier.id === tierId)?.containersJson)
   const summary = <dl className="log-fields">
     <dt>{t('admin.account')}</dt><dd>{label}</dd>
     <dt>{t('admin.subscription.currentTier')}</dt><dd>{adminPlanLabel(overview.billing) || t('admin.account.unsubscribed')}</dd>
     {active && <><dt>{t('admin.expires')}</dt><dd>{subscriptionEndLabel(subscription.endsAt, timezone)}</dd></>}
+    {currentQuota && <><dt>{t('container.title')}</dt><dd>{currentQuota}</dd></>}
     {rights && <>
       <dt>{t('admin.storage')}</dt><dd>{rights.storageDisabled ? t('admin.unavailable') : rights.storageBytes ? formatBytes(rights.storageBytes) : t('admin.unlimited')}</dd>
       <dt>{t('admin.subscription.agent')}</dt><dd>{rights.personalAgent ? t('admin.available') : t('admin.unavailable')}</dd>
@@ -132,6 +136,7 @@ function SubscriptionEditor({label, overview, tiers, close, save}: {
         {available.map(tier => <option key={tier.id} value={tier.id}>{tier.name} · {tier.term}</option>)}
       </select>
     </label>}
+    {targetQuota && <p>{targetQuota}</p>}
     {operation === 'end' && <p>{t('admin.subscription.endWarning')}</p>}
     {operation === 'change' && <p>{t('admin.subscription.switchWarning')}</p>}
   </EditDialog>

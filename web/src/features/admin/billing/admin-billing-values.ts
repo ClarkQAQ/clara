@@ -1,6 +1,7 @@
 import { t } from '../../../shared/i18n'
 import { clone, create, equals } from '@bufbuild/protobuf'
 import { millisecondSetting, byteSizeSetting, durationNanoseconds } from '../system/admin-settings-values'
+import { parsePolicy } from '../../containers/model'
 import { effectivePlan } from '../../billing/billing-display'
 import { DisplayError } from '../../../shared/errors/errors'
 import { SubscriptionPlanSchema, SubscriptionTierSchema, type BillingCatalog, type BillingOverview, type SubscriptionPlan, type SubscriptionTier } from '../../../rpc/cloud/v1/billing_pb'
@@ -52,6 +53,9 @@ export function planInput(plan: SubscriptionPlan, form: FormData) {
   const labels = new Set<string>()
   const tiers = plan.tiers.map((item, index) => {
     const tier = tierInput(item, form)
+    const policy = parsePolicy(tier.containersJson)
+    if (policy?.count && policy.poolIds?.length === 0) throw new DisplayError(() => t('container.poolRequired'))
+    if (!policy?.count) tier.containersJson = ''
     if (plan.tiers.length > 1 && !tier.label) throw new DisplayError(() => t('admin.tier.missingName', {index: index + 1}))
     if (labels.has(tier.label)) throw new DisplayError(() => t('admin.tier.duplicate', {name: tier.label}))
     labels.add(tier.label)

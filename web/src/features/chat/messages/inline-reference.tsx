@@ -1,6 +1,6 @@
 import { t } from '../../../shared/i18n'
 import { createContext, useContext, useEffect, useState } from 'react'
-import { MessageCircle, Sparkles } from 'lucide-react'
+import { Box, MessageCircle, Sparkles } from 'lucide-react'
 import { api } from '../../../shared/api/api'
 import { inlineLabel, type DeviceReference, type InlinePart, type InlineReferencePart } from '../composer/editor/composer-content'
 import { knowledgePath, type KnowledgeRoute } from '../../knowledge/knowledge-route'
@@ -23,6 +23,7 @@ export function conversationHash(id: string) {
 }
 
 export function deviceAppearance(device: DeviceReference) {
+  if (device.kind === 'container') return {icon: Box, description: t('container.title')}
   return device.kind === 'ssh'
     ? {icon: TerminalIcon, description: t('chat.reference.ssh')}
     : {icon: DesktopIcon, description: t('chat.reference.local')}

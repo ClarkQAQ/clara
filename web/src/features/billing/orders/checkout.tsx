@@ -1,4 +1,5 @@
 import { useErrorMessage } from '../../../shared/errors/use-error-message'
+import { quota } from '../../containers/model'
 import { t } from '../../../shared/i18n'
 import { Check, CircleCheck, CreditCard, FlaskConical, LockKeyhole } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -45,6 +46,7 @@ export function Checkout({input, catalog, preferences, close}: {
   const topup = 'topup' in input
   const recharge = topup || 'order' in input && input.order.kind === 'recharge'
   const current = order ?? quote?.order
+  const containers = quota(current?.containersJson)
   const money = (value: string) => billingAmountLabel(value, currency)
   const paid = order?.state === 'succeeded'
   const pending = order && ['pending', 'processing'].includes(order.state)
@@ -169,6 +171,7 @@ export function Checkout({input, catalog, preferences, close}: {
               <dd>{current.tierName} · {termLabel(current.duration)}</dd>
               {(!order || paid) && <><dt>{t('billing.plan.expires')}</dt><dd>{subscriptionEndLabel(current.endsAt, timezone)}</dd></>}
             </>}
+            {containers && <><dt>{t('container.title')}</dt><dd>{containers}</dd></>}
             {current.amount && (!order || paid) && <><dt>{t('billing.checkout.credited')}</dt><dd>{money(current.amount)}</dd></>}
             {current.kind !== 'redeem' && <><dt>{topup || current.amount ? t('billing.checkout.price') : t('billing.plan.price')}</dt><dd>{money(current.price)}</dd></>}
             {current.credit !== '0' && <><dt>{t('billing.checkout.previousCredit')}</dt><dd>−{money(current.credit)}</dd></>}

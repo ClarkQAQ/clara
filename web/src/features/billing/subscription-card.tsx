@@ -1,8 +1,9 @@
+import { quota } from '../containers/model'
 import { t } from '../../shared/i18n'
 import { toolLabels } from './tool-rights'
 import { useRef, useState, type ReactNode } from 'react'
 import {
-  Atom, Bot, Brain, BriefcaseBusiness, Calendar, Check, Code, Database, FileText, Gauge, Globe, Image, Layers,
+  Atom, Bot, Box, Brain, BriefcaseBusiness, Calendar, Check, Code, Database, FileText, Gauge, Globe, Image, Layers,
   MessagesSquare, Mic, Search, Shield, Sparkles, Wallet, Wrench, Zap, type LucideIcon,
 } from 'lucide-react'
 import { durationInputValue, durationUnits } from '../admin/system/admin-settings-values'
@@ -139,12 +140,15 @@ export function SubscriptionCard({plan, currency, footer, tierId, onTierChange, 
 }
 
 function TierBenefits({tier}: {tier: SubscriptionTier}) {
+  const containers = quota(tier.containersJson)
+  const resources = containers && <li><Box aria-hidden="true" /><span>{containers}</span></li>
   if (tier.benefits.length) return <ul>{tier.benefits.map(({icon, text}, index) => {
     const Icon = Object.hasOwn(benefitIcons, icon) ? benefitIcons[icon] : Check
     return <li key={index}><Icon aria-hidden="true" /><span>{text}</span></li>
-  })}</ul>
+  })}{resources}</ul>
   const tools = toolLabels(tier.rights)
   return <ul>
+    {resources}
     {tier.unlimited && <li><Gauge />{t('billing.plan.unlimited')}</li>}
     {tier.balanceOnly && <li><Gauge />{t('billing.plan.balanceOnly')}</li>}
     {tier.windows.map((item, index) => {

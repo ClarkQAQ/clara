@@ -1,5 +1,5 @@
 import { t } from '../../shared/i18n'
-import { BadgeCheck, CreditCard, HardDrive, ReceiptText, Ticket, Wallet, Wrench } from 'lucide-react'
+import { BadgeCheck, Box, CreditCard, HardDrive, ReceiptText, Ticket, Wallet, Wrench } from 'lucide-react'
 import { adminPages, canonicalPagePath } from '../../app/routing/app-routes'
 import { ApiKeysIcon, ArchiveIcon, FeedbackIcon, HistoryIcon, NotebookCheckIcon, RobotIcon, SettingsIcon, SettingsSliderIcon, TerminalIcon, UsersIcon } from '../../shared/ui/openai-icons'
 
@@ -16,6 +16,7 @@ export const adminNavGroups = () => [
   ]},
   {title:t('admin.nav.system'), items:[
     ['settings',t('admin.nav.runtime'),SettingsIcon],['limits',t('admin.nav.limits'),SettingsSliderIcon],['blobs',t('admin.nav.files'),HardDrive],
+    ['containers',t('container.title'),Box],
     ['backup',t('admin.nav.backup'),ArchiveIcon],['diagnostics',t('admin.nav.diagnostics'),TerminalIcon],['audit',t('admin.nav.audit'),NotebookCheckIcon],
   ]},
 ] as const

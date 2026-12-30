@@ -27,6 +27,7 @@ export type Frame = Shell & {
   nextOffset: number
   windows?: Shell[]
   busy?: boolean
+  closed?: boolean
   control?: 'available' | 'driving' | 'following'
 }
 export type Action = (body: Record<string, unknown>, signal?: AbortSignal) => Promise<Frame>
@@ -45,6 +46,7 @@ export function TerminalView({shell, request, report, interrupt}: TerminalViewPr
   const [modifiers, setModifiers] = useState({ctrl: false, alt: false})
   const held = useRef(modifiers)
   const [lost, setLost] = useState(false)
+  const [ended, setEnded] = useState(false)
   const {terminal, running} = shell
   function hold(next: typeof modifiers) {
     held.current = next
@@ -68,6 +70,8 @@ export function TerminalView({shell, request, report, interrupt}: TerminalViewPr
     const fit = new FitAddon()
     term.loadAddon(fit)
     term.open(host)
+    let ended = false
+    setEnded(false)
     let offset = 0
     let timer = 0
     let control: Frame['control']
@@ -105,6 +109,11 @@ export function TerminalView({shell, request, report, interrupt}: TerminalViewPr
         if (frame.size > (term.options.scrollback ?? 0)) term.options.scrollback = frame.size
         term.write(frame.output)
       }
+      if (frame.closed && frame.nextOffset === offset) {
+        ended = true
+        setEnded(true)
+        term.options.disableStdin = true
+      }
       offset = frame.nextOffset
     }
     function read() {
@@ -114,11 +123,11 @@ export function TerminalView({shell, request, report, interrupt}: TerminalViewPr
         } catch {
           if (!signal.aborted) setLost(true)
         }
-        if (running && !signal.aborted) timer = window.setTimeout(read, document.hidden ? 1500 : 250)
+        if (running && !ended && !signal.aborted) timer = window.setTimeout(read, document.hidden ? 1500 : 250)
       })
     }
     function send(input: {text: string} | {keys: string[]}) {
-      if (!running) return
+      if (!running || ended) return
       enqueue(async () => {
         fit.fit()
         const data = {op: 'send', window: terminal, requestId: crypto.randomUUID(), ...input, offset, cols: term.cols, rows: term.rows}
@@ -166,6 +175,7 @@ export function TerminalView({shell, request, report, interrupt}: TerminalViewPr
   }, [terminal, request, running, report, interrupt])
 
   function status() {
+    if (ended) return t('chat.terminal.ended')
     if (lost || shell.status === 'reconnecting') return t('chat.terminal.reconnecting')
     if (shell.status === 'interrupted') return t('chat.terminal.interrupted')
     if (shell.status === 'opening') return t('chat.terminal.opening')
@@ -174,8 +184,8 @@ export function TerminalView({shell, request, report, interrupt}: TerminalViewPr
   }
   return <>
     <div className="terminal-screen" ref={container} />
-    {(lost || shell.status !== 'running') && <small role="status">{status()}</small>}
-    {running && <div className="terminal-keys" role="toolbar" aria-label={t('chat.terminal.keys')} onPointerDown={event => event.preventDefault()}>
+    {(ended || lost || shell.status !== 'running') && <small role="status">{status()}</small>}
+    {running && !ended && <div className="terminal-keys" role="toolbar" aria-label={t('chat.terminal.keys')} onPointerDown={event => event.preventDefault()}>
       <button type="button" aria-pressed={modifiers.ctrl} onClick={() => hold({...modifiers, ctrl: !modifiers.ctrl})}>Ctrl</button>
       <button type="button" aria-pressed={modifiers.alt} onClick={() => hold({...modifiers, alt: !modifiers.alt})}>Alt</button>
       <button type="button" onClick={() => press.current('Escape')}>Esc</button>

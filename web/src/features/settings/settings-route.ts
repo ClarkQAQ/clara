@@ -38,7 +38,7 @@ export function settingsPath(section: SettingsSection) {
 }
 
 export function deviceSettingsPath({kind, id}: DeviceReference) {
-  return settingsPath('devices') + '?' + new URLSearchParams({[kind]: id})
+  return settingsPath(kind === 'container' ? 'containers' : 'devices') + '?' + new URLSearchParams({[kind]: id})
 }
 
 export function deviceSettingsTarget(search: string) {

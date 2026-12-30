@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
 import { PageHeading } from '../../shared/ui/forms/settings-components'
+import { AdminContainers } from '../containers/admin-containers'
 import { Accounts } from './accounts'
 import type { AdminHeading } from './admin-components'
 import { AdminFeedback } from './admin-feedback'
@@ -22,7 +23,7 @@ import { Diagnostics } from './system/diagnostics'
 
 const panels = {
   accounts: Accounts, channels: Channels, toolChannels: ToolChannels, models: Models, requests: Requests, feedback: AdminFeedback,
-  audit: Audit, blobs: AdminBlobs, backup: AdminBackup, diagnostics: Diagnostics, subscriptions: AdminSubscriptions,
+  audit: Audit, containers: AdminContainers, blobs: AdminBlobs, backup: AdminBackup, diagnostics: Diagnostics, subscriptions: AdminSubscriptions,
   balances: AdminBalances, redemptionCodes: AdminRedemptionCodes, orders: AdminOrders, paymentProviders: AdminPaymentProviders,
 }
 

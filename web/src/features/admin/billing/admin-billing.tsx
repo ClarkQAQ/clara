@@ -11,7 +11,7 @@ import './admin-billing.css'
 
 export function catalogTiers(catalog?: BillingCatalog) {
   return catalog?.plans.flatMap(plan => plan.tiers.map(tier => ({
-    id: tier.id, name: tierName(plan, tier), term: termLabel(plan.term), archived: plan.archived,
+    id: tier.id, containersJson: tier.containersJson, name: tierName(plan, tier), term: termLabel(plan.term), archived: plan.archived,
   }))) ?? []
 }
 

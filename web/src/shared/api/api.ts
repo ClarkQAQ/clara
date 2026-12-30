@@ -9,7 +9,8 @@ import { apiURL } from './requests'
 
 const rpcOptions: ConnectTransportOptions = {
   baseUrl: apiURL('/rpc').href,
-  fetch: (input, options) => typeof input === 'string' && (input.endsWith('/DiscardTemporaryConversation') || input.endsWith('/CancelCodexLogin'))
+  fetch: (input, options) => typeof input === 'string' && (input.endsWith('/DiscardTemporaryConversation') || input.endsWith('/CancelCodexLogin') ||
+      input.endsWith('/ContainerAction') && new Headers(options?.headers).has('Clara-Detach'))
     ? fetch(input, { ...options, keepalive: true })
     : fetch(input, options),
   interceptors: [next => async request => {

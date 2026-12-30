@@ -31,6 +31,7 @@
     "appearance": "/settings/appearance",
     "personalization": "/settings/personalization",
     "devices": "/settings/devices",
+    "containers": "/settings/containers",
     "archive": "/settings/archive",
     "storage": "/settings/storage"
   },
@@ -50,6 +51,7 @@
     "settings": "/admin/settings",
     "limits": "/admin/limits",
     "blobs": "/admin/blobs",
+    "containers": "/admin/containers",
     "backup": "/admin/backup",
     "diagnostics": "/admin/diagnostics"
   }
