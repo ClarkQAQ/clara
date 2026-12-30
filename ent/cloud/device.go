@@ -35,6 +35,16 @@ type Device struct {
 	Enabled bool `json:"enabled,omitempty"`
 	// CheckedAt holds the value of the "checked_at" field.
 	CheckedAt int64 `json:"checked_at,omitempty"`
+	// LastSeenAt holds the value of the "last_seen_at" field.
+	LastSeenAt int64 `json:"last_seen_at,omitempty"`
+	// StatusSpec holds the value of the "status_spec" field.
+	StatusSpec []byte `json:"status_spec,omitempty"`
+	// SpecSampledAt holds the value of the "spec_sampled_at" field.
+	SpecSampledAt int64 `json:"spec_sampled_at,omitempty"`
+	// StatusSnapshot holds the value of the "status_snapshot" field.
+	StatusSnapshot []byte `json:"status_snapshot,omitempty"`
+	// StatusCheckedAt holds the value of the "status_checked_at" field.
+	StatusCheckedAt int64 `json:"status_checked_at,omitempty"`
 	// Connected holds the value of the "connected" field.
 	Connected bool `json:"connected,omitempty"`
 	// ProbeFailure holds the value of the "probe_failure" field.
@@ -74,9 +84,11 @@ func (*Device) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case device.FieldStatusSpec, device.FieldStatusSnapshot:
+			values[i] = new([]byte)
 		case device.FieldEnabled, device.FieldConnected:
 			values[i] = new(sql.NullBool)
-		case device.FieldID, device.FieldCheckedAt, device.FieldRevision:
+		case device.FieldID, device.FieldCheckedAt, device.FieldLastSeenAt, device.FieldSpecSampledAt, device.FieldStatusCheckedAt, device.FieldRevision:
 			values[i] = new(sql.NullInt64)
 		case device.FieldAccountID, device.FieldAlias, device.FieldAddress, device.FieldUsername, device.FieldFingerprint, device.FieldKeyID, device.FieldJumpAlias, device.FieldProbeFailure, device.FieldProbeFailureAlias:
 			values[i] = new(sql.NullString)
@@ -154,6 +166,36 @@ func (_m *Device) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field checked_at", values[i])
 			} else if value.Valid {
 				_m.CheckedAt = value.Int64
+			}
+		case device.FieldLastSeenAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field last_seen_at", values[i])
+			} else if value.Valid {
+				_m.LastSeenAt = value.Int64
+			}
+		case device.FieldStatusSpec:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field status_spec", values[i])
+			} else if value != nil {
+				_m.StatusSpec = *value
+			}
+		case device.FieldSpecSampledAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field spec_sampled_at", values[i])
+			} else if value.Valid {
+				_m.SpecSampledAt = value.Int64
+			}
+		case device.FieldStatusSnapshot:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field status_snapshot", values[i])
+			} else if value != nil {
+				_m.StatusSnapshot = *value
+			}
+		case device.FieldStatusCheckedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field status_checked_at", values[i])
+			} else if value.Valid {
+				_m.StatusCheckedAt = value.Int64
 			}
 		case device.FieldConnected:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -246,6 +288,21 @@ func (_m *Device) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("checked_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CheckedAt))
+	builder.WriteString(", ")
+	builder.WriteString("last_seen_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LastSeenAt))
+	builder.WriteString(", ")
+	builder.WriteString("status_spec=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StatusSpec))
+	builder.WriteString(", ")
+	builder.WriteString("spec_sampled_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SpecSampledAt))
+	builder.WriteString(", ")
+	builder.WriteString("status_snapshot=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StatusSnapshot))
+	builder.WriteString(", ")
+	builder.WriteString("status_checked_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StatusCheckedAt))
 	builder.WriteString(", ")
 	builder.WriteString("connected=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Connected))

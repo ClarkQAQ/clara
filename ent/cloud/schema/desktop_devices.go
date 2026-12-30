@@ -25,6 +25,10 @@ func (DesktopDevice) Fields() []ent.Field {
 		field.String("name").NotEmpty(),
 		field.String("custom_name").Default(""),
 		field.Int64("last_seen_at"),
+		field.Bytes("status_spec").Optional(),
+		field.Int64("spec_sampled_at").Default(0),
+		field.Bytes("status_snapshot").Optional(),
+		field.Int64("status_checked_at").Default(0),
 		field.Bool("enabled").Default(true),
 	}
 }

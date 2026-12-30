@@ -331,8 +331,12 @@ service CloudService {
   rpc SearchDevices(SearchDevicesRequest) returns (SearchDevicesResponse);
   // ListDevices lists the current account's SSH connections, public keys and desktop devices.
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  // GetDeviceStatus reads the latest background check and current conversation activity.
+  rpc GetDeviceStatus(GetDeviceStatusRequest) returns (GetDeviceStatusResponse);
   // CloseHostedTerminal stops a managed window on the current account.
   rpc CloseHostedTerminal(CloseHostedTerminalRequest) returns (CloseHostedTerminalResponse);
+  // RemovePendingTerminalClose stops retrying a previously requested shutdown.
+  rpc RemovePendingTerminalClose(RemovePendingTerminalCloseRequest) returns (RemovePendingTerminalCloseResponse);
   // PutDevice saves an SSH device configuration on the current account.
   rpc PutDevice(PutDeviceRequest) returns (PutDeviceResponse);
   // SetDeviceEnabled enables or disables an SSH connection on the current account.
@@ -435,10 +439,18 @@ service CloudService {
   //
   // Requires administrator privileges.
   rpc AdminListDevices(AdminListDevicesRequest) returns (ListDevicesResponse);
+  // AdminGetDeviceStatus reads the latest device check and omits chat details for other accounts.
+  //
+  // Requires administrator privileges.
+  rpc AdminGetDeviceStatus(AdminGetDeviceStatusRequest) returns (GetDeviceStatusResponse);
   // AdminCloseHostedTerminal stops a managed window on the specified account.
   //
   // Requires administrator privileges.
   rpc AdminCloseHostedTerminal(AdminCloseHostedTerminalRequest) returns (CloseHostedTerminalResponse);
+  // AdminRemovePendingTerminalClose stops retrying an account's pending shutdown.
+  //
+  // Requires administrator privileges.
+  rpc AdminRemovePendingTerminalClose(AdminRemovePendingTerminalCloseRequest) returns (RemovePendingTerminalCloseResponse);
   // AdminPutDevice saves an SSH configuration for the specified account.
   //
   // Requires administrator privileges.

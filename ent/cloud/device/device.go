@@ -30,6 +30,16 @@ const (
 	FieldEnabled = "enabled"
 	// FieldCheckedAt holds the string denoting the checked_at field in the database.
 	FieldCheckedAt = "checked_at"
+	// FieldLastSeenAt holds the string denoting the last_seen_at field in the database.
+	FieldLastSeenAt = "last_seen_at"
+	// FieldStatusSpec holds the string denoting the status_spec field in the database.
+	FieldStatusSpec = "status_spec"
+	// FieldSpecSampledAt holds the string denoting the spec_sampled_at field in the database.
+	FieldSpecSampledAt = "spec_sampled_at"
+	// FieldStatusSnapshot holds the string denoting the status_snapshot field in the database.
+	FieldStatusSnapshot = "status_snapshot"
+	// FieldStatusCheckedAt holds the string denoting the status_checked_at field in the database.
+	FieldStatusCheckedAt = "status_checked_at"
 	// FieldConnected holds the string denoting the connected field in the database.
 	FieldConnected = "connected"
 	// FieldProbeFailure holds the string denoting the probe_failure field in the database.
@@ -63,6 +73,11 @@ var Columns = []string{
 	FieldJumpAlias,
 	FieldEnabled,
 	FieldCheckedAt,
+	FieldLastSeenAt,
+	FieldStatusSpec,
+	FieldSpecSampledAt,
+	FieldStatusSnapshot,
+	FieldStatusCheckedAt,
 	FieldConnected,
 	FieldProbeFailure,
 	FieldProbeFailureAlias,
@@ -88,6 +103,12 @@ var (
 	DefaultEnabled bool
 	// DefaultCheckedAt holds the default value on creation for the "checked_at" field.
 	DefaultCheckedAt int64
+	// DefaultLastSeenAt holds the default value on creation for the "last_seen_at" field.
+	DefaultLastSeenAt int64
+	// DefaultSpecSampledAt holds the default value on creation for the "spec_sampled_at" field.
+	DefaultSpecSampledAt int64
+	// DefaultStatusCheckedAt holds the default value on creation for the "status_checked_at" field.
+	DefaultStatusCheckedAt int64
 	// DefaultConnected holds the default value on creation for the "connected" field.
 	DefaultConnected bool
 	// DefaultProbeFailure holds the default value on creation for the "probe_failure" field.
@@ -149,6 +170,21 @@ func ByEnabled(opts ...sql.OrderTermOption) OrderOption {
 // ByCheckedAt orders the results by the checked_at field.
 func ByCheckedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCheckedAt, opts...).ToFunc()
+}
+
+// ByLastSeenAt orders the results by the last_seen_at field.
+func ByLastSeenAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLastSeenAt, opts...).ToFunc()
+}
+
+// BySpecSampledAt orders the results by the spec_sampled_at field.
+func BySpecSampledAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSpecSampledAt, opts...).ToFunc()
+}
+
+// ByStatusCheckedAt orders the results by the status_checked_at field.
+func ByStatusCheckedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStatusCheckedAt, opts...).ToFunc()
 }
 
 // ByConnected orders the results by the connected field.

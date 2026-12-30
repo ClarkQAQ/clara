@@ -60,6 +60,46 @@ func (_c *DesktopDeviceCreate) SetLastSeenAt(v int64) *DesktopDeviceCreate {
 	return _c
 }
 
+// SetStatusSpec sets the "status_spec" field.
+func (_c *DesktopDeviceCreate) SetStatusSpec(v []byte) *DesktopDeviceCreate {
+	_c.mutation.SetStatusSpec(v)
+	return _c
+}
+
+// SetSpecSampledAt sets the "spec_sampled_at" field.
+func (_c *DesktopDeviceCreate) SetSpecSampledAt(v int64) *DesktopDeviceCreate {
+	_c.mutation.SetSpecSampledAt(v)
+	return _c
+}
+
+// SetNillableSpecSampledAt sets the "spec_sampled_at" field if the given value is not nil.
+func (_c *DesktopDeviceCreate) SetNillableSpecSampledAt(v *int64) *DesktopDeviceCreate {
+	if v != nil {
+		_c.SetSpecSampledAt(*v)
+	}
+	return _c
+}
+
+// SetStatusSnapshot sets the "status_snapshot" field.
+func (_c *DesktopDeviceCreate) SetStatusSnapshot(v []byte) *DesktopDeviceCreate {
+	_c.mutation.SetStatusSnapshot(v)
+	return _c
+}
+
+// SetStatusCheckedAt sets the "status_checked_at" field.
+func (_c *DesktopDeviceCreate) SetStatusCheckedAt(v int64) *DesktopDeviceCreate {
+	_c.mutation.SetStatusCheckedAt(v)
+	return _c
+}
+
+// SetNillableStatusCheckedAt sets the "status_checked_at" field if the given value is not nil.
+func (_c *DesktopDeviceCreate) SetNillableStatusCheckedAt(v *int64) *DesktopDeviceCreate {
+	if v != nil {
+		_c.SetStatusCheckedAt(*v)
+	}
+	return _c
+}
+
 // SetEnabled sets the "enabled" field.
 func (_c *DesktopDeviceCreate) SetEnabled(v bool) *DesktopDeviceCreate {
 	_c.mutation.SetEnabled(v)
@@ -124,6 +164,14 @@ func (_c *DesktopDeviceCreate) defaults() {
 		v := desktopdevice.DefaultCustomName
 		_c.mutation.SetCustomName(v)
 	}
+	if _, ok := _c.mutation.SpecSampledAt(); !ok {
+		v := desktopdevice.DefaultSpecSampledAt
+		_c.mutation.SetSpecSampledAt(v)
+	}
+	if _, ok := _c.mutation.StatusCheckedAt(); !ok {
+		v := desktopdevice.DefaultStatusCheckedAt
+		_c.mutation.SetStatusCheckedAt(v)
+	}
 	if _, ok := _c.mutation.Enabled(); !ok {
 		v := desktopdevice.DefaultEnabled
 		_c.mutation.SetEnabled(v)
@@ -156,6 +204,12 @@ func (_c *DesktopDeviceCreate) check() error {
 	}
 	if _, ok := _c.mutation.LastSeenAt(); !ok {
 		return &ValidationError{Name: "last_seen_at", err: errors.New(`cloud: missing required field "DesktopDevice.last_seen_at"`)}
+	}
+	if _, ok := _c.mutation.SpecSampledAt(); !ok {
+		return &ValidationError{Name: "spec_sampled_at", err: errors.New(`cloud: missing required field "DesktopDevice.spec_sampled_at"`)}
+	}
+	if _, ok := _c.mutation.StatusCheckedAt(); !ok {
+		return &ValidationError{Name: "status_checked_at", err: errors.New(`cloud: missing required field "DesktopDevice.status_checked_at"`)}
 	}
 	if _, ok := _c.mutation.Enabled(); !ok {
 		return &ValidationError{Name: "enabled", err: errors.New(`cloud: missing required field "DesktopDevice.enabled"`)}
@@ -211,6 +265,22 @@ func (_c *DesktopDeviceCreate) createSpec() (*DesktopDevice, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.LastSeenAt(); ok {
 		_spec.SetField(desktopdevice.FieldLastSeenAt, field.TypeInt64, value)
 		_node.LastSeenAt = value
+	}
+	if value, ok := _c.mutation.StatusSpec(); ok {
+		_spec.SetField(desktopdevice.FieldStatusSpec, field.TypeBytes, value)
+		_node.StatusSpec = value
+	}
+	if value, ok := _c.mutation.SpecSampledAt(); ok {
+		_spec.SetField(desktopdevice.FieldSpecSampledAt, field.TypeInt64, value)
+		_node.SpecSampledAt = value
+	}
+	if value, ok := _c.mutation.StatusSnapshot(); ok {
+		_spec.SetField(desktopdevice.FieldStatusSnapshot, field.TypeBytes, value)
+		_node.StatusSnapshot = value
+	}
+	if value, ok := _c.mutation.StatusCheckedAt(); ok {
+		_spec.SetField(desktopdevice.FieldStatusCheckedAt, field.TypeInt64, value)
+		_node.StatusCheckedAt = value
 	}
 	if value, ok := _c.mutation.Enabled(); ok {
 		_spec.SetField(desktopdevice.FieldEnabled, field.TypeBool, value)
@@ -351,6 +421,78 @@ func (u *DesktopDeviceUpsert) AddLastSeenAt(v int64) *DesktopDeviceUpsert {
 	return u
 }
 
+// SetStatusSpec sets the "status_spec" field.
+func (u *DesktopDeviceUpsert) SetStatusSpec(v []byte) *DesktopDeviceUpsert {
+	u.Set(desktopdevice.FieldStatusSpec, v)
+	return u
+}
+
+// UpdateStatusSpec sets the "status_spec" field to the value that was provided on create.
+func (u *DesktopDeviceUpsert) UpdateStatusSpec() *DesktopDeviceUpsert {
+	u.SetExcluded(desktopdevice.FieldStatusSpec)
+	return u
+}
+
+// ClearStatusSpec clears the value of the "status_spec" field.
+func (u *DesktopDeviceUpsert) ClearStatusSpec() *DesktopDeviceUpsert {
+	u.SetNull(desktopdevice.FieldStatusSpec)
+	return u
+}
+
+// SetSpecSampledAt sets the "spec_sampled_at" field.
+func (u *DesktopDeviceUpsert) SetSpecSampledAt(v int64) *DesktopDeviceUpsert {
+	u.Set(desktopdevice.FieldSpecSampledAt, v)
+	return u
+}
+
+// UpdateSpecSampledAt sets the "spec_sampled_at" field to the value that was provided on create.
+func (u *DesktopDeviceUpsert) UpdateSpecSampledAt() *DesktopDeviceUpsert {
+	u.SetExcluded(desktopdevice.FieldSpecSampledAt)
+	return u
+}
+
+// AddSpecSampledAt adds v to the "spec_sampled_at" field.
+func (u *DesktopDeviceUpsert) AddSpecSampledAt(v int64) *DesktopDeviceUpsert {
+	u.Add(desktopdevice.FieldSpecSampledAt, v)
+	return u
+}
+
+// SetStatusSnapshot sets the "status_snapshot" field.
+func (u *DesktopDeviceUpsert) SetStatusSnapshot(v []byte) *DesktopDeviceUpsert {
+	u.Set(desktopdevice.FieldStatusSnapshot, v)
+	return u
+}
+
+// UpdateStatusSnapshot sets the "status_snapshot" field to the value that was provided on create.
+func (u *DesktopDeviceUpsert) UpdateStatusSnapshot() *DesktopDeviceUpsert {
+	u.SetExcluded(desktopdevice.FieldStatusSnapshot)
+	return u
+}
+
+// ClearStatusSnapshot clears the value of the "status_snapshot" field.
+func (u *DesktopDeviceUpsert) ClearStatusSnapshot() *DesktopDeviceUpsert {
+	u.SetNull(desktopdevice.FieldStatusSnapshot)
+	return u
+}
+
+// SetStatusCheckedAt sets the "status_checked_at" field.
+func (u *DesktopDeviceUpsert) SetStatusCheckedAt(v int64) *DesktopDeviceUpsert {
+	u.Set(desktopdevice.FieldStatusCheckedAt, v)
+	return u
+}
+
+// UpdateStatusCheckedAt sets the "status_checked_at" field to the value that was provided on create.
+func (u *DesktopDeviceUpsert) UpdateStatusCheckedAt() *DesktopDeviceUpsert {
+	u.SetExcluded(desktopdevice.FieldStatusCheckedAt)
+	return u
+}
+
+// AddStatusCheckedAt adds v to the "status_checked_at" field.
+func (u *DesktopDeviceUpsert) AddStatusCheckedAt(v int64) *DesktopDeviceUpsert {
+	u.Add(desktopdevice.FieldStatusCheckedAt, v)
+	return u
+}
+
 // SetEnabled sets the "enabled" field.
 func (u *DesktopDeviceUpsert) SetEnabled(v bool) *DesktopDeviceUpsert {
 	u.Set(desktopdevice.FieldEnabled, v)
@@ -485,6 +627,90 @@ func (u *DesktopDeviceUpsertOne) AddLastSeenAt(v int64) *DesktopDeviceUpsertOne 
 func (u *DesktopDeviceUpsertOne) UpdateLastSeenAt() *DesktopDeviceUpsertOne {
 	return u.Update(func(s *DesktopDeviceUpsert) {
 		s.UpdateLastSeenAt()
+	})
+}
+
+// SetStatusSpec sets the "status_spec" field.
+func (u *DesktopDeviceUpsertOne) SetStatusSpec(v []byte) *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetStatusSpec(v)
+	})
+}
+
+// UpdateStatusSpec sets the "status_spec" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertOne) UpdateStatusSpec() *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateStatusSpec()
+	})
+}
+
+// ClearStatusSpec clears the value of the "status_spec" field.
+func (u *DesktopDeviceUpsertOne) ClearStatusSpec() *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.ClearStatusSpec()
+	})
+}
+
+// SetSpecSampledAt sets the "spec_sampled_at" field.
+func (u *DesktopDeviceUpsertOne) SetSpecSampledAt(v int64) *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetSpecSampledAt(v)
+	})
+}
+
+// AddSpecSampledAt adds v to the "spec_sampled_at" field.
+func (u *DesktopDeviceUpsertOne) AddSpecSampledAt(v int64) *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.AddSpecSampledAt(v)
+	})
+}
+
+// UpdateSpecSampledAt sets the "spec_sampled_at" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertOne) UpdateSpecSampledAt() *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateSpecSampledAt()
+	})
+}
+
+// SetStatusSnapshot sets the "status_snapshot" field.
+func (u *DesktopDeviceUpsertOne) SetStatusSnapshot(v []byte) *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetStatusSnapshot(v)
+	})
+}
+
+// UpdateStatusSnapshot sets the "status_snapshot" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertOne) UpdateStatusSnapshot() *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateStatusSnapshot()
+	})
+}
+
+// ClearStatusSnapshot clears the value of the "status_snapshot" field.
+func (u *DesktopDeviceUpsertOne) ClearStatusSnapshot() *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.ClearStatusSnapshot()
+	})
+}
+
+// SetStatusCheckedAt sets the "status_checked_at" field.
+func (u *DesktopDeviceUpsertOne) SetStatusCheckedAt(v int64) *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetStatusCheckedAt(v)
+	})
+}
+
+// AddStatusCheckedAt adds v to the "status_checked_at" field.
+func (u *DesktopDeviceUpsertOne) AddStatusCheckedAt(v int64) *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.AddStatusCheckedAt(v)
+	})
+}
+
+// UpdateStatusCheckedAt sets the "status_checked_at" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertOne) UpdateStatusCheckedAt() *DesktopDeviceUpsertOne {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateStatusCheckedAt()
 	})
 }
 
@@ -790,6 +1016,90 @@ func (u *DesktopDeviceUpsertBulk) AddLastSeenAt(v int64) *DesktopDeviceUpsertBul
 func (u *DesktopDeviceUpsertBulk) UpdateLastSeenAt() *DesktopDeviceUpsertBulk {
 	return u.Update(func(s *DesktopDeviceUpsert) {
 		s.UpdateLastSeenAt()
+	})
+}
+
+// SetStatusSpec sets the "status_spec" field.
+func (u *DesktopDeviceUpsertBulk) SetStatusSpec(v []byte) *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetStatusSpec(v)
+	})
+}
+
+// UpdateStatusSpec sets the "status_spec" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertBulk) UpdateStatusSpec() *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateStatusSpec()
+	})
+}
+
+// ClearStatusSpec clears the value of the "status_spec" field.
+func (u *DesktopDeviceUpsertBulk) ClearStatusSpec() *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.ClearStatusSpec()
+	})
+}
+
+// SetSpecSampledAt sets the "spec_sampled_at" field.
+func (u *DesktopDeviceUpsertBulk) SetSpecSampledAt(v int64) *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetSpecSampledAt(v)
+	})
+}
+
+// AddSpecSampledAt adds v to the "spec_sampled_at" field.
+func (u *DesktopDeviceUpsertBulk) AddSpecSampledAt(v int64) *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.AddSpecSampledAt(v)
+	})
+}
+
+// UpdateSpecSampledAt sets the "spec_sampled_at" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertBulk) UpdateSpecSampledAt() *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateSpecSampledAt()
+	})
+}
+
+// SetStatusSnapshot sets the "status_snapshot" field.
+func (u *DesktopDeviceUpsertBulk) SetStatusSnapshot(v []byte) *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetStatusSnapshot(v)
+	})
+}
+
+// UpdateStatusSnapshot sets the "status_snapshot" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertBulk) UpdateStatusSnapshot() *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateStatusSnapshot()
+	})
+}
+
+// ClearStatusSnapshot clears the value of the "status_snapshot" field.
+func (u *DesktopDeviceUpsertBulk) ClearStatusSnapshot() *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.ClearStatusSnapshot()
+	})
+}
+
+// SetStatusCheckedAt sets the "status_checked_at" field.
+func (u *DesktopDeviceUpsertBulk) SetStatusCheckedAt(v int64) *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.SetStatusCheckedAt(v)
+	})
+}
+
+// AddStatusCheckedAt adds v to the "status_checked_at" field.
+func (u *DesktopDeviceUpsertBulk) AddStatusCheckedAt(v int64) *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.AddStatusCheckedAt(v)
+	})
+}
+
+// UpdateStatusCheckedAt sets the "status_checked_at" field to the value that was provided on create.
+func (u *DesktopDeviceUpsertBulk) UpdateStatusCheckedAt() *DesktopDeviceUpsertBulk {
+	return u.Update(func(s *DesktopDeviceUpsert) {
+		s.UpdateStatusCheckedAt()
 	})
 }
 

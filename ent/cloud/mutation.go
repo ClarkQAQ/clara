@@ -43921,21 +43921,27 @@ func (m *DelegationReportMutation) ResetEdge(name string) error {
 // DesktopDeviceMutation represents an operation that mutates the DesktopDevice nodes in the graph.
 type DesktopDeviceMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *int64
-	device_id       *string
-	name            *string
-	custom_name     *string
-	last_seen_at    *int64
-	addlast_seen_at *int64
-	enabled         *bool
-	clearedFields   map[string]struct{}
-	account         *string
-	clearedaccount  bool
-	done            bool
-	oldValue        func(context.Context) (*DesktopDevice, error)
-	predicates      []predicate.DesktopDevice
+	op                   Op
+	typ                  string
+	id                   *int64
+	device_id            *string
+	name                 *string
+	custom_name          *string
+	last_seen_at         *int64
+	addlast_seen_at      *int64
+	status_spec          *[]byte
+	spec_sampled_at      *int64
+	addspec_sampled_at   *int64
+	status_snapshot      *[]byte
+	status_checked_at    *int64
+	addstatus_checked_at *int64
+	enabled              *bool
+	clearedFields        map[string]struct{}
+	account              *string
+	clearedaccount       bool
+	done                 bool
+	oldValue             func(context.Context) (*DesktopDevice, error)
+	predicates           []predicate.DesktopDevice
 }
 
 var _ ent.Mutation = (*DesktopDeviceMutation)(nil)
@@ -44242,6 +44248,216 @@ func (m *DesktopDeviceMutation) ResetLastSeenAt() {
 	m.addlast_seen_at = nil
 }
 
+// SetStatusSpec sets the "status_spec" field.
+func (m *DesktopDeviceMutation) SetStatusSpec(b []byte) {
+	m.status_spec = &b
+}
+
+// StatusSpec returns the value of the "status_spec" field in the mutation.
+func (m *DesktopDeviceMutation) StatusSpec() (r []byte, exists bool) {
+	v := m.status_spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatusSpec returns the old "status_spec" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldStatusSpec(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatusSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatusSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatusSpec: %w", err)
+	}
+	return oldValue.StatusSpec, nil
+}
+
+// ClearStatusSpec clears the value of the "status_spec" field.
+func (m *DesktopDeviceMutation) ClearStatusSpec() {
+	m.status_spec = nil
+	m.clearedFields[desktopdevice.FieldStatusSpec] = struct{}{}
+}
+
+// StatusSpecCleared returns if the "status_spec" field was cleared in this mutation.
+func (m *DesktopDeviceMutation) StatusSpecCleared() bool {
+	_, ok := m.clearedFields[desktopdevice.FieldStatusSpec]
+	return ok
+}
+
+// ResetStatusSpec resets all changes to the "status_spec" field.
+func (m *DesktopDeviceMutation) ResetStatusSpec() {
+	m.status_spec = nil
+	delete(m.clearedFields, desktopdevice.FieldStatusSpec)
+}
+
+// SetSpecSampledAt sets the "spec_sampled_at" field.
+func (m *DesktopDeviceMutation) SetSpecSampledAt(i int64) {
+	m.spec_sampled_at = &i
+	m.addspec_sampled_at = nil
+}
+
+// SpecSampledAt returns the value of the "spec_sampled_at" field in the mutation.
+func (m *DesktopDeviceMutation) SpecSampledAt() (r int64, exists bool) {
+	v := m.spec_sampled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpecSampledAt returns the old "spec_sampled_at" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldSpecSampledAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpecSampledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpecSampledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpecSampledAt: %w", err)
+	}
+	return oldValue.SpecSampledAt, nil
+}
+
+// AddSpecSampledAt adds i to the "spec_sampled_at" field.
+func (m *DesktopDeviceMutation) AddSpecSampledAt(i int64) {
+	if m.addspec_sampled_at != nil {
+		*m.addspec_sampled_at += i
+	} else {
+		m.addspec_sampled_at = &i
+	}
+}
+
+// AddedSpecSampledAt returns the value that was added to the "spec_sampled_at" field in this mutation.
+func (m *DesktopDeviceMutation) AddedSpecSampledAt() (r int64, exists bool) {
+	v := m.addspec_sampled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSpecSampledAt resets all changes to the "spec_sampled_at" field.
+func (m *DesktopDeviceMutation) ResetSpecSampledAt() {
+	m.spec_sampled_at = nil
+	m.addspec_sampled_at = nil
+}
+
+// SetStatusSnapshot sets the "status_snapshot" field.
+func (m *DesktopDeviceMutation) SetStatusSnapshot(b []byte) {
+	m.status_snapshot = &b
+}
+
+// StatusSnapshot returns the value of the "status_snapshot" field in the mutation.
+func (m *DesktopDeviceMutation) StatusSnapshot() (r []byte, exists bool) {
+	v := m.status_snapshot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatusSnapshot returns the old "status_snapshot" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldStatusSnapshot(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatusSnapshot is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatusSnapshot requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatusSnapshot: %w", err)
+	}
+	return oldValue.StatusSnapshot, nil
+}
+
+// ClearStatusSnapshot clears the value of the "status_snapshot" field.
+func (m *DesktopDeviceMutation) ClearStatusSnapshot() {
+	m.status_snapshot = nil
+	m.clearedFields[desktopdevice.FieldStatusSnapshot] = struct{}{}
+}
+
+// StatusSnapshotCleared returns if the "status_snapshot" field was cleared in this mutation.
+func (m *DesktopDeviceMutation) StatusSnapshotCleared() bool {
+	_, ok := m.clearedFields[desktopdevice.FieldStatusSnapshot]
+	return ok
+}
+
+// ResetStatusSnapshot resets all changes to the "status_snapshot" field.
+func (m *DesktopDeviceMutation) ResetStatusSnapshot() {
+	m.status_snapshot = nil
+	delete(m.clearedFields, desktopdevice.FieldStatusSnapshot)
+}
+
+// SetStatusCheckedAt sets the "status_checked_at" field.
+func (m *DesktopDeviceMutation) SetStatusCheckedAt(i int64) {
+	m.status_checked_at = &i
+	m.addstatus_checked_at = nil
+}
+
+// StatusCheckedAt returns the value of the "status_checked_at" field in the mutation.
+func (m *DesktopDeviceMutation) StatusCheckedAt() (r int64, exists bool) {
+	v := m.status_checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatusCheckedAt returns the old "status_checked_at" field's value of the DesktopDevice entity.
+// If the DesktopDevice object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceMutation) OldStatusCheckedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatusCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatusCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatusCheckedAt: %w", err)
+	}
+	return oldValue.StatusCheckedAt, nil
+}
+
+// AddStatusCheckedAt adds i to the "status_checked_at" field.
+func (m *DesktopDeviceMutation) AddStatusCheckedAt(i int64) {
+	if m.addstatus_checked_at != nil {
+		*m.addstatus_checked_at += i
+	} else {
+		m.addstatus_checked_at = &i
+	}
+}
+
+// AddedStatusCheckedAt returns the value that was added to the "status_checked_at" field in this mutation.
+func (m *DesktopDeviceMutation) AddedStatusCheckedAt() (r int64, exists bool) {
+	v := m.addstatus_checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatusCheckedAt resets all changes to the "status_checked_at" field.
+func (m *DesktopDeviceMutation) ResetStatusCheckedAt() {
+	m.status_checked_at = nil
+	m.addstatus_checked_at = nil
+}
+
 // SetEnabled sets the "enabled" field.
 func (m *DesktopDeviceMutation) SetEnabled(b bool) {
 	m.enabled = &b
@@ -44339,7 +44555,7 @@ func (m *DesktopDeviceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DesktopDeviceMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 10)
 	if m.account != nil {
 		fields = append(fields, desktopdevice.FieldAccountID)
 	}
@@ -44354,6 +44570,18 @@ func (m *DesktopDeviceMutation) Fields() []string {
 	}
 	if m.last_seen_at != nil {
 		fields = append(fields, desktopdevice.FieldLastSeenAt)
+	}
+	if m.status_spec != nil {
+		fields = append(fields, desktopdevice.FieldStatusSpec)
+	}
+	if m.spec_sampled_at != nil {
+		fields = append(fields, desktopdevice.FieldSpecSampledAt)
+	}
+	if m.status_snapshot != nil {
+		fields = append(fields, desktopdevice.FieldStatusSnapshot)
+	}
+	if m.status_checked_at != nil {
+		fields = append(fields, desktopdevice.FieldStatusCheckedAt)
 	}
 	if m.enabled != nil {
 		fields = append(fields, desktopdevice.FieldEnabled)
@@ -44376,6 +44604,14 @@ func (m *DesktopDeviceMutation) Field(name string) (ent.Value, bool) {
 		return m.CustomName()
 	case desktopdevice.FieldLastSeenAt:
 		return m.LastSeenAt()
+	case desktopdevice.FieldStatusSpec:
+		return m.StatusSpec()
+	case desktopdevice.FieldSpecSampledAt:
+		return m.SpecSampledAt()
+	case desktopdevice.FieldStatusSnapshot:
+		return m.StatusSnapshot()
+	case desktopdevice.FieldStatusCheckedAt:
+		return m.StatusCheckedAt()
 	case desktopdevice.FieldEnabled:
 		return m.Enabled()
 	}
@@ -44397,6 +44633,14 @@ func (m *DesktopDeviceMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldCustomName(ctx)
 	case desktopdevice.FieldLastSeenAt:
 		return m.OldLastSeenAt(ctx)
+	case desktopdevice.FieldStatusSpec:
+		return m.OldStatusSpec(ctx)
+	case desktopdevice.FieldSpecSampledAt:
+		return m.OldSpecSampledAt(ctx)
+	case desktopdevice.FieldStatusSnapshot:
+		return m.OldStatusSnapshot(ctx)
+	case desktopdevice.FieldStatusCheckedAt:
+		return m.OldStatusCheckedAt(ctx)
 	case desktopdevice.FieldEnabled:
 		return m.OldEnabled(ctx)
 	}
@@ -44443,6 +44687,34 @@ func (m *DesktopDeviceMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetLastSeenAt(v)
 		return nil
+	case desktopdevice.FieldStatusSpec:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatusSpec(v)
+		return nil
+	case desktopdevice.FieldSpecSampledAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpecSampledAt(v)
+		return nil
+	case desktopdevice.FieldStatusSnapshot:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatusSnapshot(v)
+		return nil
+	case desktopdevice.FieldStatusCheckedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatusCheckedAt(v)
+		return nil
 	case desktopdevice.FieldEnabled:
 		v, ok := value.(bool)
 		if !ok {
@@ -44461,6 +44733,12 @@ func (m *DesktopDeviceMutation) AddedFields() []string {
 	if m.addlast_seen_at != nil {
 		fields = append(fields, desktopdevice.FieldLastSeenAt)
 	}
+	if m.addspec_sampled_at != nil {
+		fields = append(fields, desktopdevice.FieldSpecSampledAt)
+	}
+	if m.addstatus_checked_at != nil {
+		fields = append(fields, desktopdevice.FieldStatusCheckedAt)
+	}
 	return fields
 }
 
@@ -44471,6 +44749,10 @@ func (m *DesktopDeviceMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case desktopdevice.FieldLastSeenAt:
 		return m.AddedLastSeenAt()
+	case desktopdevice.FieldSpecSampledAt:
+		return m.AddedSpecSampledAt()
+	case desktopdevice.FieldStatusCheckedAt:
+		return m.AddedStatusCheckedAt()
 	}
 	return nil, false
 }
@@ -44487,6 +44769,20 @@ func (m *DesktopDeviceMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddLastSeenAt(v)
 		return nil
+	case desktopdevice.FieldSpecSampledAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSpecSampledAt(v)
+		return nil
+	case desktopdevice.FieldStatusCheckedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatusCheckedAt(v)
+		return nil
 	}
 	return fmt.Errorf("unknown DesktopDevice numeric field %s", name)
 }
@@ -44494,7 +44790,14 @@ func (m *DesktopDeviceMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *DesktopDeviceMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(desktopdevice.FieldStatusSpec) {
+		fields = append(fields, desktopdevice.FieldStatusSpec)
+	}
+	if m.FieldCleared(desktopdevice.FieldStatusSnapshot) {
+		fields = append(fields, desktopdevice.FieldStatusSnapshot)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -44507,6 +44810,14 @@ func (m *DesktopDeviceMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *DesktopDeviceMutation) ClearField(name string) error {
+	switch name {
+	case desktopdevice.FieldStatusSpec:
+		m.ClearStatusSpec()
+		return nil
+	case desktopdevice.FieldStatusSnapshot:
+		m.ClearStatusSnapshot()
+		return nil
+	}
 	return fmt.Errorf("unknown DesktopDevice nullable field %s", name)
 }
 
@@ -44528,6 +44839,18 @@ func (m *DesktopDeviceMutation) ResetField(name string) error {
 		return nil
 	case desktopdevice.FieldLastSeenAt:
 		m.ResetLastSeenAt()
+		return nil
+	case desktopdevice.FieldStatusSpec:
+		m.ResetStatusSpec()
+		return nil
+	case desktopdevice.FieldSpecSampledAt:
+		m.ResetSpecSampledAt()
+		return nil
+	case desktopdevice.FieldStatusSnapshot:
+		m.ResetStatusSnapshot()
+		return nil
+	case desktopdevice.FieldStatusCheckedAt:
+		m.ResetStatusCheckedAt()
 		return nil
 	case desktopdevice.FieldEnabled:
 		m.ResetEnabled()
@@ -45210,29 +45533,37 @@ func (m *DesktopLoginCodeMutation) ResetEdge(name string) error {
 // DeviceMutation represents an operation that mutates the Device nodes in the graph.
 type DeviceMutation struct {
 	config
-	op                  Op
-	typ                 string
-	id                  *int64
-	alias               *string
-	address             *string
-	username            *string
-	fingerprint         *string
-	key_id              *string
-	jump_alias          *string
-	enabled             *bool
-	checked_at          *int64
-	addchecked_at       *int64
-	connected           *bool
-	probe_failure       *string
-	probe_failure_alias *string
-	revision            *int64
-	addrevision         *int64
-	clearedFields       map[string]struct{}
-	account             *string
-	clearedaccount      bool
-	done                bool
-	oldValue            func(context.Context) (*Device, error)
-	predicates          []predicate.Device
+	op                   Op
+	typ                  string
+	id                   *int64
+	alias                *string
+	address              *string
+	username             *string
+	fingerprint          *string
+	key_id               *string
+	jump_alias           *string
+	enabled              *bool
+	checked_at           *int64
+	addchecked_at        *int64
+	last_seen_at         *int64
+	addlast_seen_at      *int64
+	status_spec          *[]byte
+	spec_sampled_at      *int64
+	addspec_sampled_at   *int64
+	status_snapshot      *[]byte
+	status_checked_at    *int64
+	addstatus_checked_at *int64
+	connected            *bool
+	probe_failure        *string
+	probe_failure_alias  *string
+	revision             *int64
+	addrevision          *int64
+	clearedFields        map[string]struct{}
+	account              *string
+	clearedaccount       bool
+	done                 bool
+	oldValue             func(context.Context) (*Device, error)
+	predicates           []predicate.Device
 }
 
 var _ ent.Mutation = (*DeviceMutation)(nil)
@@ -45683,6 +46014,272 @@ func (m *DeviceMutation) ResetCheckedAt() {
 	m.addchecked_at = nil
 }
 
+// SetLastSeenAt sets the "last_seen_at" field.
+func (m *DeviceMutation) SetLastSeenAt(i int64) {
+	m.last_seen_at = &i
+	m.addlast_seen_at = nil
+}
+
+// LastSeenAt returns the value of the "last_seen_at" field in the mutation.
+func (m *DeviceMutation) LastSeenAt() (r int64, exists bool) {
+	v := m.last_seen_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSeenAt returns the old "last_seen_at" field's value of the Device entity.
+// If the Device object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceMutation) OldLastSeenAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSeenAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSeenAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSeenAt: %w", err)
+	}
+	return oldValue.LastSeenAt, nil
+}
+
+// AddLastSeenAt adds i to the "last_seen_at" field.
+func (m *DeviceMutation) AddLastSeenAt(i int64) {
+	if m.addlast_seen_at != nil {
+		*m.addlast_seen_at += i
+	} else {
+		m.addlast_seen_at = &i
+	}
+}
+
+// AddedLastSeenAt returns the value that was added to the "last_seen_at" field in this mutation.
+func (m *DeviceMutation) AddedLastSeenAt() (r int64, exists bool) {
+	v := m.addlast_seen_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastSeenAt resets all changes to the "last_seen_at" field.
+func (m *DeviceMutation) ResetLastSeenAt() {
+	m.last_seen_at = nil
+	m.addlast_seen_at = nil
+}
+
+// SetStatusSpec sets the "status_spec" field.
+func (m *DeviceMutation) SetStatusSpec(b []byte) {
+	m.status_spec = &b
+}
+
+// StatusSpec returns the value of the "status_spec" field in the mutation.
+func (m *DeviceMutation) StatusSpec() (r []byte, exists bool) {
+	v := m.status_spec
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatusSpec returns the old "status_spec" field's value of the Device entity.
+// If the Device object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceMutation) OldStatusSpec(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatusSpec is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatusSpec requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatusSpec: %w", err)
+	}
+	return oldValue.StatusSpec, nil
+}
+
+// ClearStatusSpec clears the value of the "status_spec" field.
+func (m *DeviceMutation) ClearStatusSpec() {
+	m.status_spec = nil
+	m.clearedFields[device.FieldStatusSpec] = struct{}{}
+}
+
+// StatusSpecCleared returns if the "status_spec" field was cleared in this mutation.
+func (m *DeviceMutation) StatusSpecCleared() bool {
+	_, ok := m.clearedFields[device.FieldStatusSpec]
+	return ok
+}
+
+// ResetStatusSpec resets all changes to the "status_spec" field.
+func (m *DeviceMutation) ResetStatusSpec() {
+	m.status_spec = nil
+	delete(m.clearedFields, device.FieldStatusSpec)
+}
+
+// SetSpecSampledAt sets the "spec_sampled_at" field.
+func (m *DeviceMutation) SetSpecSampledAt(i int64) {
+	m.spec_sampled_at = &i
+	m.addspec_sampled_at = nil
+}
+
+// SpecSampledAt returns the value of the "spec_sampled_at" field in the mutation.
+func (m *DeviceMutation) SpecSampledAt() (r int64, exists bool) {
+	v := m.spec_sampled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSpecSampledAt returns the old "spec_sampled_at" field's value of the Device entity.
+// If the Device object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceMutation) OldSpecSampledAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSpecSampledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSpecSampledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSpecSampledAt: %w", err)
+	}
+	return oldValue.SpecSampledAt, nil
+}
+
+// AddSpecSampledAt adds i to the "spec_sampled_at" field.
+func (m *DeviceMutation) AddSpecSampledAt(i int64) {
+	if m.addspec_sampled_at != nil {
+		*m.addspec_sampled_at += i
+	} else {
+		m.addspec_sampled_at = &i
+	}
+}
+
+// AddedSpecSampledAt returns the value that was added to the "spec_sampled_at" field in this mutation.
+func (m *DeviceMutation) AddedSpecSampledAt() (r int64, exists bool) {
+	v := m.addspec_sampled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSpecSampledAt resets all changes to the "spec_sampled_at" field.
+func (m *DeviceMutation) ResetSpecSampledAt() {
+	m.spec_sampled_at = nil
+	m.addspec_sampled_at = nil
+}
+
+// SetStatusSnapshot sets the "status_snapshot" field.
+func (m *DeviceMutation) SetStatusSnapshot(b []byte) {
+	m.status_snapshot = &b
+}
+
+// StatusSnapshot returns the value of the "status_snapshot" field in the mutation.
+func (m *DeviceMutation) StatusSnapshot() (r []byte, exists bool) {
+	v := m.status_snapshot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatusSnapshot returns the old "status_snapshot" field's value of the Device entity.
+// If the Device object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceMutation) OldStatusSnapshot(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatusSnapshot is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatusSnapshot requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatusSnapshot: %w", err)
+	}
+	return oldValue.StatusSnapshot, nil
+}
+
+// ClearStatusSnapshot clears the value of the "status_snapshot" field.
+func (m *DeviceMutation) ClearStatusSnapshot() {
+	m.status_snapshot = nil
+	m.clearedFields[device.FieldStatusSnapshot] = struct{}{}
+}
+
+// StatusSnapshotCleared returns if the "status_snapshot" field was cleared in this mutation.
+func (m *DeviceMutation) StatusSnapshotCleared() bool {
+	_, ok := m.clearedFields[device.FieldStatusSnapshot]
+	return ok
+}
+
+// ResetStatusSnapshot resets all changes to the "status_snapshot" field.
+func (m *DeviceMutation) ResetStatusSnapshot() {
+	m.status_snapshot = nil
+	delete(m.clearedFields, device.FieldStatusSnapshot)
+}
+
+// SetStatusCheckedAt sets the "status_checked_at" field.
+func (m *DeviceMutation) SetStatusCheckedAt(i int64) {
+	m.status_checked_at = &i
+	m.addstatus_checked_at = nil
+}
+
+// StatusCheckedAt returns the value of the "status_checked_at" field in the mutation.
+func (m *DeviceMutation) StatusCheckedAt() (r int64, exists bool) {
+	v := m.status_checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatusCheckedAt returns the old "status_checked_at" field's value of the Device entity.
+// If the Device object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceMutation) OldStatusCheckedAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatusCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatusCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatusCheckedAt: %w", err)
+	}
+	return oldValue.StatusCheckedAt, nil
+}
+
+// AddStatusCheckedAt adds i to the "status_checked_at" field.
+func (m *DeviceMutation) AddStatusCheckedAt(i int64) {
+	if m.addstatus_checked_at != nil {
+		*m.addstatus_checked_at += i
+	} else {
+		m.addstatus_checked_at = &i
+	}
+}
+
+// AddedStatusCheckedAt returns the value that was added to the "status_checked_at" field in this mutation.
+func (m *DeviceMutation) AddedStatusCheckedAt() (r int64, exists bool) {
+	v := m.addstatus_checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatusCheckedAt resets all changes to the "status_checked_at" field.
+func (m *DeviceMutation) ResetStatusCheckedAt() {
+	m.status_checked_at = nil
+	m.addstatus_checked_at = nil
+}
+
 // SetConnected sets the "connected" field.
 func (m *DeviceMutation) SetConnected(b bool) {
 	m.connected = &b
@@ -45908,7 +46505,7 @@ func (m *DeviceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DeviceMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 18)
 	if m.account != nil {
 		fields = append(fields, device.FieldAccountID)
 	}
@@ -45935,6 +46532,21 @@ func (m *DeviceMutation) Fields() []string {
 	}
 	if m.checked_at != nil {
 		fields = append(fields, device.FieldCheckedAt)
+	}
+	if m.last_seen_at != nil {
+		fields = append(fields, device.FieldLastSeenAt)
+	}
+	if m.status_spec != nil {
+		fields = append(fields, device.FieldStatusSpec)
+	}
+	if m.spec_sampled_at != nil {
+		fields = append(fields, device.FieldSpecSampledAt)
+	}
+	if m.status_snapshot != nil {
+		fields = append(fields, device.FieldStatusSnapshot)
+	}
+	if m.status_checked_at != nil {
+		fields = append(fields, device.FieldStatusCheckedAt)
 	}
 	if m.connected != nil {
 		fields = append(fields, device.FieldConnected)
@@ -45974,6 +46586,16 @@ func (m *DeviceMutation) Field(name string) (ent.Value, bool) {
 		return m.Enabled()
 	case device.FieldCheckedAt:
 		return m.CheckedAt()
+	case device.FieldLastSeenAt:
+		return m.LastSeenAt()
+	case device.FieldStatusSpec:
+		return m.StatusSpec()
+	case device.FieldSpecSampledAt:
+		return m.SpecSampledAt()
+	case device.FieldStatusSnapshot:
+		return m.StatusSnapshot()
+	case device.FieldStatusCheckedAt:
+		return m.StatusCheckedAt()
 	case device.FieldConnected:
 		return m.Connected()
 	case device.FieldProbeFailure:
@@ -46009,6 +46631,16 @@ func (m *DeviceMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldEnabled(ctx)
 	case device.FieldCheckedAt:
 		return m.OldCheckedAt(ctx)
+	case device.FieldLastSeenAt:
+		return m.OldLastSeenAt(ctx)
+	case device.FieldStatusSpec:
+		return m.OldStatusSpec(ctx)
+	case device.FieldSpecSampledAt:
+		return m.OldSpecSampledAt(ctx)
+	case device.FieldStatusSnapshot:
+		return m.OldStatusSnapshot(ctx)
+	case device.FieldStatusCheckedAt:
+		return m.OldStatusCheckedAt(ctx)
 	case device.FieldConnected:
 		return m.OldConnected(ctx)
 	case device.FieldProbeFailure:
@@ -46089,6 +46721,41 @@ func (m *DeviceMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCheckedAt(v)
 		return nil
+	case device.FieldLastSeenAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSeenAt(v)
+		return nil
+	case device.FieldStatusSpec:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatusSpec(v)
+		return nil
+	case device.FieldSpecSampledAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSpecSampledAt(v)
+		return nil
+	case device.FieldStatusSnapshot:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatusSnapshot(v)
+		return nil
+	case device.FieldStatusCheckedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatusCheckedAt(v)
+		return nil
 	case device.FieldConnected:
 		v, ok := value.(bool)
 		if !ok {
@@ -46128,6 +46795,15 @@ func (m *DeviceMutation) AddedFields() []string {
 	if m.addchecked_at != nil {
 		fields = append(fields, device.FieldCheckedAt)
 	}
+	if m.addlast_seen_at != nil {
+		fields = append(fields, device.FieldLastSeenAt)
+	}
+	if m.addspec_sampled_at != nil {
+		fields = append(fields, device.FieldSpecSampledAt)
+	}
+	if m.addstatus_checked_at != nil {
+		fields = append(fields, device.FieldStatusCheckedAt)
+	}
 	if m.addrevision != nil {
 		fields = append(fields, device.FieldRevision)
 	}
@@ -46141,6 +46817,12 @@ func (m *DeviceMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case device.FieldCheckedAt:
 		return m.AddedCheckedAt()
+	case device.FieldLastSeenAt:
+		return m.AddedLastSeenAt()
+	case device.FieldSpecSampledAt:
+		return m.AddedSpecSampledAt()
+	case device.FieldStatusCheckedAt:
+		return m.AddedStatusCheckedAt()
 	case device.FieldRevision:
 		return m.AddedRevision()
 	}
@@ -46159,6 +46841,27 @@ func (m *DeviceMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddCheckedAt(v)
 		return nil
+	case device.FieldLastSeenAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastSeenAt(v)
+		return nil
+	case device.FieldSpecSampledAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSpecSampledAt(v)
+		return nil
+	case device.FieldStatusCheckedAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatusCheckedAt(v)
+		return nil
 	case device.FieldRevision:
 		v, ok := value.(int64)
 		if !ok {
@@ -46173,7 +46876,14 @@ func (m *DeviceMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *DeviceMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(device.FieldStatusSpec) {
+		fields = append(fields, device.FieldStatusSpec)
+	}
+	if m.FieldCleared(device.FieldStatusSnapshot) {
+		fields = append(fields, device.FieldStatusSnapshot)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -46186,6 +46896,14 @@ func (m *DeviceMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *DeviceMutation) ClearField(name string) error {
+	switch name {
+	case device.FieldStatusSpec:
+		m.ClearStatusSpec()
+		return nil
+	case device.FieldStatusSnapshot:
+		m.ClearStatusSnapshot()
+		return nil
+	}
 	return fmt.Errorf("unknown Device nullable field %s", name)
 }
 
@@ -46219,6 +46937,21 @@ func (m *DeviceMutation) ResetField(name string) error {
 		return nil
 	case device.FieldCheckedAt:
 		m.ResetCheckedAt()
+		return nil
+	case device.FieldLastSeenAt:
+		m.ResetLastSeenAt()
+		return nil
+	case device.FieldStatusSpec:
+		m.ResetStatusSpec()
+		return nil
+	case device.FieldSpecSampledAt:
+		m.ResetSpecSampledAt()
+		return nil
+	case device.FieldStatusSnapshot:
+		m.ResetStatusSnapshot()
+		return nil
+	case device.FieldStatusCheckedAt:
+		m.ResetStatusCheckedAt()
 		return nil
 	case device.FieldConnected:
 		m.ResetConnected()
@@ -50524,6 +51257,8 @@ type HostedTerminalMutation struct {
 	id                  *string
 	scheme              *string
 	alias               *string
+	ssh_fingerprint     *string
+	ssh_username        *string
 	number              *int
 	addnumber           *int
 	name                *string
@@ -50799,6 +51534,78 @@ func (m *HostedTerminalMutation) ResetAlias() {
 	m.alias = nil
 }
 
+// SetSSHFingerprint sets the "ssh_fingerprint" field.
+func (m *HostedTerminalMutation) SetSSHFingerprint(s string) {
+	m.ssh_fingerprint = &s
+}
+
+// SSHFingerprint returns the value of the "ssh_fingerprint" field in the mutation.
+func (m *HostedTerminalMutation) SSHFingerprint() (r string, exists bool) {
+	v := m.ssh_fingerprint
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSSHFingerprint returns the old "ssh_fingerprint" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldSSHFingerprint(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSSHFingerprint is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSSHFingerprint requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSSHFingerprint: %w", err)
+	}
+	return oldValue.SSHFingerprint, nil
+}
+
+// ResetSSHFingerprint resets all changes to the "ssh_fingerprint" field.
+func (m *HostedTerminalMutation) ResetSSHFingerprint() {
+	m.ssh_fingerprint = nil
+}
+
+// SetSSHUsername sets the "ssh_username" field.
+func (m *HostedTerminalMutation) SetSSHUsername(s string) {
+	m.ssh_username = &s
+}
+
+// SSHUsername returns the value of the "ssh_username" field in the mutation.
+func (m *HostedTerminalMutation) SSHUsername() (r string, exists bool) {
+	v := m.ssh_username
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSSHUsername returns the old "ssh_username" field's value of the HostedTerminal entity.
+// If the HostedTerminal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedTerminalMutation) OldSSHUsername(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSSHUsername is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSSHUsername requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSSHUsername: %w", err)
+	}
+	return oldValue.SSHUsername, nil
+}
+
+// ResetSSHUsername resets all changes to the "ssh_username" field.
+func (m *HostedTerminalMutation) ResetSSHUsername() {
+	m.ssh_username = nil
+}
+
 // SetNumber sets the "number" field.
 func (m *HostedTerminalMutation) SetNumber(i int) {
 	m.number = &i
@@ -51015,7 +51822,7 @@ func (m *HostedTerminalMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *HostedTerminalMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 9)
 	if m.account != nil {
 		fields = append(fields, hostedterminal.FieldAccountID)
 	}
@@ -51027,6 +51834,12 @@ func (m *HostedTerminalMutation) Fields() []string {
 	}
 	if m.alias != nil {
 		fields = append(fields, hostedterminal.FieldAlias)
+	}
+	if m.ssh_fingerprint != nil {
+		fields = append(fields, hostedterminal.FieldSSHFingerprint)
+	}
+	if m.ssh_username != nil {
+		fields = append(fields, hostedterminal.FieldSSHUsername)
 	}
 	if m.number != nil {
 		fields = append(fields, hostedterminal.FieldNumber)
@@ -51053,6 +51866,10 @@ func (m *HostedTerminalMutation) Field(name string) (ent.Value, bool) {
 		return m.Scheme()
 	case hostedterminal.FieldAlias:
 		return m.Alias()
+	case hostedterminal.FieldSSHFingerprint:
+		return m.SSHFingerprint()
+	case hostedterminal.FieldSSHUsername:
+		return m.SSHUsername()
 	case hostedterminal.FieldNumber:
 		return m.Number()
 	case hostedterminal.FieldName:
@@ -51076,6 +51893,10 @@ func (m *HostedTerminalMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldScheme(ctx)
 	case hostedterminal.FieldAlias:
 		return m.OldAlias(ctx)
+	case hostedterminal.FieldSSHFingerprint:
+		return m.OldSSHFingerprint(ctx)
+	case hostedterminal.FieldSSHUsername:
+		return m.OldSSHUsername(ctx)
 	case hostedterminal.FieldNumber:
 		return m.OldNumber(ctx)
 	case hostedterminal.FieldName:
@@ -51118,6 +51939,20 @@ func (m *HostedTerminalMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAlias(v)
+		return nil
+	case hostedterminal.FieldSSHFingerprint:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSSHFingerprint(v)
+		return nil
+	case hostedterminal.FieldSSHUsername:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSSHUsername(v)
 		return nil
 	case hostedterminal.FieldNumber:
 		v, ok := value.(int)
@@ -51224,6 +52059,12 @@ func (m *HostedTerminalMutation) ResetField(name string) error {
 		return nil
 	case hostedterminal.FieldAlias:
 		m.ResetAlias()
+		return nil
+	case hostedterminal.FieldSSHFingerprint:
+		m.ResetSSHFingerprint()
+		return nil
+	case hostedterminal.FieldSSHUsername:
+		m.ResetSSHUsername()
 		return nil
 	case hostedterminal.FieldNumber:
 		m.ResetNumber()

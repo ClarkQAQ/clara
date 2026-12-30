@@ -20,6 +20,10 @@ const (
 	FieldScheme = "scheme"
 	// FieldAlias holds the string denoting the alias field in the database.
 	FieldAlias = "alias"
+	// FieldSSHFingerprint holds the string denoting the ssh_fingerprint field in the database.
+	FieldSSHFingerprint = "ssh_fingerprint"
+	// FieldSSHUsername holds the string denoting the ssh_username field in the database.
+	FieldSSHUsername = "ssh_username"
 	// FieldNumber holds the string denoting the number field in the database.
 	FieldNumber = "number"
 	// FieldName holds the string denoting the name field in the database.
@@ -55,6 +59,8 @@ var Columns = []string{
 	FieldConversationID,
 	FieldScheme,
 	FieldAlias,
+	FieldSSHFingerprint,
+	FieldSSHUsername,
 	FieldNumber,
 	FieldName,
 	FieldStatus,
@@ -69,6 +75,13 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+var (
+	// DefaultSSHFingerprint holds the default value on creation for the "ssh_fingerprint" field.
+	DefaultSSHFingerprint string
+	// DefaultSSHUsername holds the default value on creation for the "ssh_username" field.
+	DefaultSSHUsername string
+)
 
 // OrderOption defines the ordering options for the HostedTerminal queries.
 type OrderOption func(*sql.Selector)
@@ -96,6 +109,16 @@ func ByScheme(opts ...sql.OrderTermOption) OrderOption {
 // ByAlias orders the results by the alias field.
 func ByAlias(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAlias, opts...).ToFunc()
+}
+
+// BySSHFingerprint orders the results by the ssh_fingerprint field.
+func BySSHFingerprint(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSSHFingerprint, opts...).ToFunc()
+}
+
+// BySSHUsername orders the results by the ssh_username field.
+func BySSHUsername(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSSHUsername, opts...).ToFunc()
 }
 
 // ByNumber orders the results by the number field.

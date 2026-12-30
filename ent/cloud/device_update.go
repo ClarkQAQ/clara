@@ -162,6 +162,93 @@ func (_u *DeviceUpdate) AddCheckedAt(v int64) *DeviceUpdate {
 	return _u
 }
 
+// SetLastSeenAt sets the "last_seen_at" field.
+func (_u *DeviceUpdate) SetLastSeenAt(v int64) *DeviceUpdate {
+	_u.mutation.ResetLastSeenAt()
+	_u.mutation.SetLastSeenAt(v)
+	return _u
+}
+
+// SetNillableLastSeenAt sets the "last_seen_at" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableLastSeenAt(v *int64) *DeviceUpdate {
+	if v != nil {
+		_u.SetLastSeenAt(*v)
+	}
+	return _u
+}
+
+// AddLastSeenAt adds value to the "last_seen_at" field.
+func (_u *DeviceUpdate) AddLastSeenAt(v int64) *DeviceUpdate {
+	_u.mutation.AddLastSeenAt(v)
+	return _u
+}
+
+// SetStatusSpec sets the "status_spec" field.
+func (_u *DeviceUpdate) SetStatusSpec(v []byte) *DeviceUpdate {
+	_u.mutation.SetStatusSpec(v)
+	return _u
+}
+
+// ClearStatusSpec clears the value of the "status_spec" field.
+func (_u *DeviceUpdate) ClearStatusSpec() *DeviceUpdate {
+	_u.mutation.ClearStatusSpec()
+	return _u
+}
+
+// SetSpecSampledAt sets the "spec_sampled_at" field.
+func (_u *DeviceUpdate) SetSpecSampledAt(v int64) *DeviceUpdate {
+	_u.mutation.ResetSpecSampledAt()
+	_u.mutation.SetSpecSampledAt(v)
+	return _u
+}
+
+// SetNillableSpecSampledAt sets the "spec_sampled_at" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableSpecSampledAt(v *int64) *DeviceUpdate {
+	if v != nil {
+		_u.SetSpecSampledAt(*v)
+	}
+	return _u
+}
+
+// AddSpecSampledAt adds value to the "spec_sampled_at" field.
+func (_u *DeviceUpdate) AddSpecSampledAt(v int64) *DeviceUpdate {
+	_u.mutation.AddSpecSampledAt(v)
+	return _u
+}
+
+// SetStatusSnapshot sets the "status_snapshot" field.
+func (_u *DeviceUpdate) SetStatusSnapshot(v []byte) *DeviceUpdate {
+	_u.mutation.SetStatusSnapshot(v)
+	return _u
+}
+
+// ClearStatusSnapshot clears the value of the "status_snapshot" field.
+func (_u *DeviceUpdate) ClearStatusSnapshot() *DeviceUpdate {
+	_u.mutation.ClearStatusSnapshot()
+	return _u
+}
+
+// SetStatusCheckedAt sets the "status_checked_at" field.
+func (_u *DeviceUpdate) SetStatusCheckedAt(v int64) *DeviceUpdate {
+	_u.mutation.ResetStatusCheckedAt()
+	_u.mutation.SetStatusCheckedAt(v)
+	return _u
+}
+
+// SetNillableStatusCheckedAt sets the "status_checked_at" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableStatusCheckedAt(v *int64) *DeviceUpdate {
+	if v != nil {
+		_u.SetStatusCheckedAt(*v)
+	}
+	return _u
+}
+
+// AddStatusCheckedAt adds value to the "status_checked_at" field.
+func (_u *DeviceUpdate) AddStatusCheckedAt(v int64) *DeviceUpdate {
+	_u.mutation.AddStatusCheckedAt(v)
+	return _u
+}
+
 // SetConnected sets the "connected" field.
 func (_u *DeviceUpdate) SetConnected(v bool) *DeviceUpdate {
 	_u.mutation.SetConnected(v)
@@ -320,6 +407,36 @@ func (_u *DeviceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedCheckedAt(); ok {
 		_spec.AddField(device.FieldCheckedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LastSeenAt(); ok {
+		_spec.SetField(device.FieldLastSeenAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLastSeenAt(); ok {
+		_spec.AddField(device.FieldLastSeenAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.StatusSpec(); ok {
+		_spec.SetField(device.FieldStatusSpec, field.TypeBytes, value)
+	}
+	if _u.mutation.StatusSpecCleared() {
+		_spec.ClearField(device.FieldStatusSpec, field.TypeBytes)
+	}
+	if value, ok := _u.mutation.SpecSampledAt(); ok {
+		_spec.SetField(device.FieldSpecSampledAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSpecSampledAt(); ok {
+		_spec.AddField(device.FieldSpecSampledAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.StatusSnapshot(); ok {
+		_spec.SetField(device.FieldStatusSnapshot, field.TypeBytes, value)
+	}
+	if _u.mutation.StatusSnapshotCleared() {
+		_spec.ClearField(device.FieldStatusSnapshot, field.TypeBytes)
+	}
+	if value, ok := _u.mutation.StatusCheckedAt(); ok {
+		_spec.SetField(device.FieldStatusCheckedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStatusCheckedAt(); ok {
+		_spec.AddField(device.FieldStatusCheckedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Connected(); ok {
 		_spec.SetField(device.FieldConnected, field.TypeBool, value)
@@ -520,6 +637,93 @@ func (_u *DeviceUpdateOne) AddCheckedAt(v int64) *DeviceUpdateOne {
 	return _u
 }
 
+// SetLastSeenAt sets the "last_seen_at" field.
+func (_u *DeviceUpdateOne) SetLastSeenAt(v int64) *DeviceUpdateOne {
+	_u.mutation.ResetLastSeenAt()
+	_u.mutation.SetLastSeenAt(v)
+	return _u
+}
+
+// SetNillableLastSeenAt sets the "last_seen_at" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableLastSeenAt(v *int64) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetLastSeenAt(*v)
+	}
+	return _u
+}
+
+// AddLastSeenAt adds value to the "last_seen_at" field.
+func (_u *DeviceUpdateOne) AddLastSeenAt(v int64) *DeviceUpdateOne {
+	_u.mutation.AddLastSeenAt(v)
+	return _u
+}
+
+// SetStatusSpec sets the "status_spec" field.
+func (_u *DeviceUpdateOne) SetStatusSpec(v []byte) *DeviceUpdateOne {
+	_u.mutation.SetStatusSpec(v)
+	return _u
+}
+
+// ClearStatusSpec clears the value of the "status_spec" field.
+func (_u *DeviceUpdateOne) ClearStatusSpec() *DeviceUpdateOne {
+	_u.mutation.ClearStatusSpec()
+	return _u
+}
+
+// SetSpecSampledAt sets the "spec_sampled_at" field.
+func (_u *DeviceUpdateOne) SetSpecSampledAt(v int64) *DeviceUpdateOne {
+	_u.mutation.ResetSpecSampledAt()
+	_u.mutation.SetSpecSampledAt(v)
+	return _u
+}
+
+// SetNillableSpecSampledAt sets the "spec_sampled_at" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableSpecSampledAt(v *int64) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetSpecSampledAt(*v)
+	}
+	return _u
+}
+
+// AddSpecSampledAt adds value to the "spec_sampled_at" field.
+func (_u *DeviceUpdateOne) AddSpecSampledAt(v int64) *DeviceUpdateOne {
+	_u.mutation.AddSpecSampledAt(v)
+	return _u
+}
+
+// SetStatusSnapshot sets the "status_snapshot" field.
+func (_u *DeviceUpdateOne) SetStatusSnapshot(v []byte) *DeviceUpdateOne {
+	_u.mutation.SetStatusSnapshot(v)
+	return _u
+}
+
+// ClearStatusSnapshot clears the value of the "status_snapshot" field.
+func (_u *DeviceUpdateOne) ClearStatusSnapshot() *DeviceUpdateOne {
+	_u.mutation.ClearStatusSnapshot()
+	return _u
+}
+
+// SetStatusCheckedAt sets the "status_checked_at" field.
+func (_u *DeviceUpdateOne) SetStatusCheckedAt(v int64) *DeviceUpdateOne {
+	_u.mutation.ResetStatusCheckedAt()
+	_u.mutation.SetStatusCheckedAt(v)
+	return _u
+}
+
+// SetNillableStatusCheckedAt sets the "status_checked_at" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableStatusCheckedAt(v *int64) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetStatusCheckedAt(*v)
+	}
+	return _u
+}
+
+// AddStatusCheckedAt adds value to the "status_checked_at" field.
+func (_u *DeviceUpdateOne) AddStatusCheckedAt(v int64) *DeviceUpdateOne {
+	_u.mutation.AddStatusCheckedAt(v)
+	return _u
+}
+
 // SetConnected sets the "connected" field.
 func (_u *DeviceUpdateOne) SetConnected(v bool) *DeviceUpdateOne {
 	_u.mutation.SetConnected(v)
@@ -708,6 +912,36 @@ func (_u *DeviceUpdateOne) sqlSave(ctx context.Context) (_node *Device, err erro
 	}
 	if value, ok := _u.mutation.AddedCheckedAt(); ok {
 		_spec.AddField(device.FieldCheckedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.LastSeenAt(); ok {
+		_spec.SetField(device.FieldLastSeenAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedLastSeenAt(); ok {
+		_spec.AddField(device.FieldLastSeenAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.StatusSpec(); ok {
+		_spec.SetField(device.FieldStatusSpec, field.TypeBytes, value)
+	}
+	if _u.mutation.StatusSpecCleared() {
+		_spec.ClearField(device.FieldStatusSpec, field.TypeBytes)
+	}
+	if value, ok := _u.mutation.SpecSampledAt(); ok {
+		_spec.SetField(device.FieldSpecSampledAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedSpecSampledAt(); ok {
+		_spec.AddField(device.FieldSpecSampledAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.StatusSnapshot(); ok {
+		_spec.SetField(device.FieldStatusSnapshot, field.TypeBytes, value)
+	}
+	if _u.mutation.StatusSnapshotCleared() {
+		_spec.ClearField(device.FieldStatusSnapshot, field.TypeBytes)
+	}
+	if value, ok := _u.mutation.StatusCheckedAt(); ok {
+		_spec.SetField(device.FieldStatusCheckedAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedStatusCheckedAt(); ok {
+		_spec.AddField(device.FieldStatusCheckedAt, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Connected(); ok {
 		_spec.SetField(device.FieldConnected, field.TypeBool, value)

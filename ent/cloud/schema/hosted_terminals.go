@@ -18,6 +18,8 @@ func (HostedTerminal) Fields() []ent.Field {
 		field.String("conversation_id").Optional(),
 		field.String("scheme"),
 		field.String("alias"),
+		field.String("ssh_fingerprint").Default(""),
+		field.String("ssh_username").Default(""),
 		field.Int("number"),
 		field.String("name"),
 		field.String("status"),

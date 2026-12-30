@@ -77,6 +77,34 @@ func (_u *HostedTerminalUpdate) SetNillableAlias(v *string) *HostedTerminalUpdat
 	return _u
 }
 
+// SetSSHFingerprint sets the "ssh_fingerprint" field.
+func (_u *HostedTerminalUpdate) SetSSHFingerprint(v string) *HostedTerminalUpdate {
+	_u.mutation.SetSSHFingerprint(v)
+	return _u
+}
+
+// SetNillableSSHFingerprint sets the "ssh_fingerprint" field if the given value is not nil.
+func (_u *HostedTerminalUpdate) SetNillableSSHFingerprint(v *string) *HostedTerminalUpdate {
+	if v != nil {
+		_u.SetSSHFingerprint(*v)
+	}
+	return _u
+}
+
+// SetSSHUsername sets the "ssh_username" field.
+func (_u *HostedTerminalUpdate) SetSSHUsername(v string) *HostedTerminalUpdate {
+	_u.mutation.SetSSHUsername(v)
+	return _u
+}
+
+// SetNillableSSHUsername sets the "ssh_username" field if the given value is not nil.
+func (_u *HostedTerminalUpdate) SetNillableSSHUsername(v *string) *HostedTerminalUpdate {
+	if v != nil {
+		_u.SetSSHUsername(*v)
+	}
+	return _u
+}
+
 // SetNumber sets the "number" field.
 func (_u *HostedTerminalUpdate) SetNumber(v int) *HostedTerminalUpdate {
 	_u.mutation.ResetNumber()
@@ -201,6 +229,12 @@ func (_u *HostedTerminalUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.Alias(); ok {
 		_spec.SetField(hostedterminal.FieldAlias, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.SSHFingerprint(); ok {
+		_spec.SetField(hostedterminal.FieldSSHFingerprint, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SSHUsername(); ok {
+		_spec.SetField(hostedterminal.FieldSSHUsername, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.Number(); ok {
 		_spec.SetField(hostedterminal.FieldNumber, field.TypeInt, value)
 	}
@@ -308,6 +342,34 @@ func (_u *HostedTerminalUpdateOne) SetAlias(v string) *HostedTerminalUpdateOne {
 func (_u *HostedTerminalUpdateOne) SetNillableAlias(v *string) *HostedTerminalUpdateOne {
 	if v != nil {
 		_u.SetAlias(*v)
+	}
+	return _u
+}
+
+// SetSSHFingerprint sets the "ssh_fingerprint" field.
+func (_u *HostedTerminalUpdateOne) SetSSHFingerprint(v string) *HostedTerminalUpdateOne {
+	_u.mutation.SetSSHFingerprint(v)
+	return _u
+}
+
+// SetNillableSSHFingerprint sets the "ssh_fingerprint" field if the given value is not nil.
+func (_u *HostedTerminalUpdateOne) SetNillableSSHFingerprint(v *string) *HostedTerminalUpdateOne {
+	if v != nil {
+		_u.SetSSHFingerprint(*v)
+	}
+	return _u
+}
+
+// SetSSHUsername sets the "ssh_username" field.
+func (_u *HostedTerminalUpdateOne) SetSSHUsername(v string) *HostedTerminalUpdateOne {
+	_u.mutation.SetSSHUsername(v)
+	return _u
+}
+
+// SetNillableSSHUsername sets the "ssh_username" field if the given value is not nil.
+func (_u *HostedTerminalUpdateOne) SetNillableSSHUsername(v *string) *HostedTerminalUpdateOne {
+	if v != nil {
+		_u.SetSSHUsername(*v)
 	}
 	return _u
 }
@@ -465,6 +527,12 @@ func (_u *HostedTerminalUpdateOne) sqlSave(ctx context.Context) (_node *HostedTe
 	}
 	if value, ok := _u.mutation.Alias(); ok {
 		_spec.SetField(hostedterminal.FieldAlias, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SSHFingerprint(); ok {
+		_spec.SetField(hostedterminal.FieldSSHFingerprint, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SSHUsername(); ok {
+		_spec.SetField(hostedterminal.FieldSSHUsername, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Number(); ok {
 		_spec.SetField(hostedterminal.FieldNumber, field.TypeInt, value)

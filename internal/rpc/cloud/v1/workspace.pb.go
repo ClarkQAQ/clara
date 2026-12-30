@@ -137,8 +137,10 @@ type Device struct {
 	ProbeFailure string `protobuf:"bytes,11,opt,name=probe_failure,json=probeFailure,proto3" json:"probe_failure,omitempty"`
 	// Alias of the connection where the last probe failed.
 	ProbeFailureAlias string `protobuf:"bytes,12,opt,name=probe_failure_alias,json=probeFailureAlias,proto3" json:"probe_failure_alias,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Latest automatic SSH status, independent of the manual SFTP test.
+	Status        *DeviceConnection `protobuf:"bytes,13,opt,name=status,proto3" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Device) Reset() {
@@ -246,6 +248,13 @@ func (x *Device) GetProbeFailureAlias() string {
 		return x.ProbeFailureAlias
 	}
 	return ""
+}
+
+func (x *Device) GetStatus() *DeviceConnection {
+	if x != nil {
+		return x.Status
+	}
+	return nil
 }
 
 // SSHKey describes an account key used for public-key authentication.
@@ -1431,6 +1440,602 @@ func (x *ListDevicesResponse) GetTerminals() []*HostedTerminal {
 	return nil
 }
 
+type GetDeviceStatusRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// desktop or ssh, as in ComposerDevice.
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Desktop installation ID or SSH alias.
+	Id            string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDeviceStatusRequest) Reset() {
+	*x = GetDeviceStatusRequest{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDeviceStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDeviceStatusRequest) ProtoMessage() {}
+
+func (x *GetDeviceStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDeviceStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetDeviceStatusRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetDeviceStatusRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *GetDeviceStatusRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type AdminGetDeviceStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id            string                 `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminGetDeviceStatusRequest) Reset() {
+	*x = AdminGetDeviceStatusRequest{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminGetDeviceStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminGetDeviceStatusRequest) ProtoMessage() {}
+
+func (x *AdminGetDeviceStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminGetDeviceStatusRequest.ProtoReflect.Descriptor instead.
+func (*AdminGetDeviceStatusRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *AdminGetDeviceStatusRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *AdminGetDeviceStatusRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *AdminGetDeviceStatusRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type DeviceConnection struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Enabled bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// online, offline or unknown. Independent of the access switch.
+	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// Last desktop connection change or successful SSH check in Unix milliseconds.
+	LastSeenAt int64 `protobuf:"varint,4,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	// Completion of the latest automatic check in Unix milliseconds. Zero before the first check.
+	CheckedAt     int64 `protobuf:"varint,5,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceConnection) Reset() {
+	*x = DeviceConnection{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceConnection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceConnection) ProtoMessage() {}
+
+func (x *DeviceConnection) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceConnection.ProtoReflect.Descriptor instead.
+func (*DeviceConnection) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *DeviceConnection) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeviceConnection) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *DeviceConnection) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *DeviceConnection) GetLastSeenAt() int64 {
+	if x != nil {
+		return x.LastSeenAt
+	}
+	return 0
+}
+
+func (x *DeviceConnection) GetCheckedAt() int64 {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return 0
+}
+
+type DeviceSpec struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Os       string                 `protobuf:"bytes,1,opt,name=os,proto3" json:"os,omitempty"`
+	Arch     string                 `protobuf:"bytes,2,opt,name=arch,proto3" json:"arch,omitempty"`
+	Hostname string                 `protobuf:"bytes,3,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	// Volume containing the login user's home directory.
+	Volume        string `protobuf:"bytes,4,opt,name=volume,proto3" json:"volume,omitempty"`
+	Cpus          uint32 `protobuf:"varint,5,opt,name=cpus,proto3" json:"cpus,omitempty"`
+	MemoryBytes   uint64 `protobuf:"varint,6,opt,name=memory_bytes,json=memoryBytes,proto3" json:"memory_bytes,omitempty"`
+	DiskBytes     uint64 `protobuf:"varint,7,opt,name=disk_bytes,json=diskBytes,proto3" json:"disk_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceSpec) Reset() {
+	*x = DeviceSpec{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceSpec) ProtoMessage() {}
+
+func (x *DeviceSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceSpec.ProtoReflect.Descriptor instead.
+func (*DeviceSpec) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *DeviceSpec) GetOs() string {
+	if x != nil {
+		return x.Os
+	}
+	return ""
+}
+
+func (x *DeviceSpec) GetArch() string {
+	if x != nil {
+		return x.Arch
+	}
+	return ""
+}
+
+func (x *DeviceSpec) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *DeviceSpec) GetVolume() string {
+	if x != nil {
+		return x.Volume
+	}
+	return ""
+}
+
+func (x *DeviceSpec) GetCpus() uint32 {
+	if x != nil {
+		return x.Cpus
+	}
+	return 0
+}
+
+func (x *DeviceSpec) GetMemoryBytes() uint64 {
+	if x != nil {
+		return x.MemoryBytes
+	}
+	return 0
+}
+
+func (x *DeviceSpec) GetDiskBytes() uint64 {
+	if x != nil {
+		return x.DiskBytes
+	}
+	return 0
+}
+
+type DeviceUsage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CpuPercent    *float64               `protobuf:"fixed64,1,opt,name=cpu_percent,json=cpuPercent,proto3,oneof" json:"cpu_percent,omitempty"`
+	MemoryPercent *float64               `protobuf:"fixed64,2,opt,name=memory_percent,json=memoryPercent,proto3,oneof" json:"memory_percent,omitempty"`
+	DiskPercent   *float64               `protobuf:"fixed64,3,opt,name=disk_percent,json=diskPercent,proto3,oneof" json:"disk_percent,omitempty"`
+	// One-minute load average, not a percentage.
+	Load_1        *float64 `protobuf:"fixed64,4,opt,name=load_1,json=load1,proto3,oneof" json:"load_1,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceUsage) Reset() {
+	*x = DeviceUsage{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceUsage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceUsage) ProtoMessage() {}
+
+func (x *DeviceUsage) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceUsage.ProtoReflect.Descriptor instead.
+func (*DeviceUsage) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *DeviceUsage) GetCpuPercent() float64 {
+	if x != nil && x.CpuPercent != nil {
+		return *x.CpuPercent
+	}
+	return 0
+}
+
+func (x *DeviceUsage) GetMemoryPercent() float64 {
+	if x != nil && x.MemoryPercent != nil {
+		return *x.MemoryPercent
+	}
+	return 0
+}
+
+func (x *DeviceUsage) GetDiskPercent() float64 {
+	if x != nil && x.DiskPercent != nil {
+		return *x.DiskPercent
+	}
+	return 0
+}
+
+func (x *DeviceUsage) GetLoad_1() float64 {
+	if x != nil && x.Load_1 != nil {
+		return *x.Load_1
+	}
+	return 0
+}
+
+type DeviceConversation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Directories   []string               `protobuf:"bytes,3,rep,name=directories,proto3" json:"directories,omitempty"`
+	Temporary     bool                   `protobuf:"varint,4,opt,name=temporary,proto3" json:"temporary,omitempty"`
+	Locked        bool                   `protobuf:"varint,5,opt,name=locked,proto3" json:"locked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceConversation) Reset() {
+	*x = DeviceConversation{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceConversation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceConversation) ProtoMessage() {}
+
+func (x *DeviceConversation) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceConversation.ProtoReflect.Descriptor instead.
+func (*DeviceConversation) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *DeviceConversation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DeviceConversation) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *DeviceConversation) GetDirectories() []string {
+	if x != nil {
+		return x.Directories
+	}
+	return nil
+}
+
+func (x *DeviceConversation) GetTemporary() bool {
+	if x != nil {
+		return x.Temporary
+	}
+	return false
+}
+
+func (x *DeviceConversation) GetLocked() bool {
+	if x != nil {
+		return x.Locked
+	}
+	return false
+}
+
+type DeviceActivity struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunningCount  uint64                 `protobuf:"varint,1,opt,name=running_count,json=runningCount,proto3" json:"running_count,omitempty"`
+	TerminalCount uint64                 `protobuf:"varint,2,opt,name=terminal_count,json=terminalCount,proto3" json:"terminal_count,omitempty"`
+	// Only provided to the owner.
+	Conversations []*DeviceConversation `protobuf:"bytes,3,rep,name=conversations,proto3" json:"conversations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceActivity) Reset() {
+	*x = DeviceActivity{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceActivity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceActivity) ProtoMessage() {}
+
+func (x *DeviceActivity) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceActivity.ProtoReflect.Descriptor instead.
+func (*DeviceActivity) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *DeviceActivity) GetRunningCount() uint64 {
+	if x != nil {
+		return x.RunningCount
+	}
+	return 0
+}
+
+func (x *DeviceActivity) GetTerminalCount() uint64 {
+	if x != nil {
+		return x.TerminalCount
+	}
+	return 0
+}
+
+func (x *DeviceActivity) GetConversations() []*DeviceConversation {
+	if x != nil {
+		return x.Conversations
+	}
+	return nil
+}
+
+type GetDeviceStatusResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Connection *DeviceConnection      `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
+	Spec       *DeviceSpec            `protobuf:"bytes,2,opt,name=spec,proto3" json:"spec,omitempty"`
+	// Last successful specification sample, in Unix milliseconds.
+	SpecSampledAt int64 `protobuf:"varint,3,opt,name=spec_sampled_at,json=specSampledAt,proto3" json:"spec_sampled_at,omitempty"`
+	// Latest background readings, omitted when unavailable, offline, paused or stale.
+	Usage *DeviceUsage `protobuf:"bytes,4,opt,name=usage,proto3" json:"usage,omitempty"`
+	// Sample timestamp in Unix milliseconds. Zero when there are no current readings.
+	SampledAt int64           `protobuf:"varint,5,opt,name=sampled_at,json=sampledAt,proto3" json:"sampled_at,omitempty"`
+	Activity  *DeviceActivity `protobuf:"bytes,6,opt,name=activity,proto3" json:"activity,omitempty"`
+	Reason    string          `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Missing field name to localized reason identifier.
+	Missing       map[string]string `protobuf:"bytes,8,rep,name=missing,proto3" json:"missing,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDeviceStatusResponse) Reset() {
+	*x = GetDeviceStatusResponse{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDeviceStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDeviceStatusResponse) ProtoMessage() {}
+
+func (x *GetDeviceStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDeviceStatusResponse.ProtoReflect.Descriptor instead.
+func (*GetDeviceStatusResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *GetDeviceStatusResponse) GetConnection() *DeviceConnection {
+	if x != nil {
+		return x.Connection
+	}
+	return nil
+}
+
+func (x *GetDeviceStatusResponse) GetSpec() *DeviceSpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+func (x *GetDeviceStatusResponse) GetSpecSampledAt() int64 {
+	if x != nil {
+		return x.SpecSampledAt
+	}
+	return 0
+}
+
+func (x *GetDeviceStatusResponse) GetUsage() *DeviceUsage {
+	if x != nil {
+		return x.Usage
+	}
+	return nil
+}
+
+func (x *GetDeviceStatusResponse) GetSampledAt() int64 {
+	if x != nil {
+		return x.SampledAt
+	}
+	return 0
+}
+
+func (x *GetDeviceStatusResponse) GetActivity() *DeviceActivity {
+	if x != nil {
+		return x.Activity
+	}
+	return nil
+}
+
+func (x *GetDeviceStatusResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *GetDeviceStatusResponse) GetMissing() map[string]string {
+	if x != nil {
+		return x.Missing
+	}
+	return nil
+}
+
 // HostedTerminal identifies a window by its persistent ID on its original host.
 type HostedTerminal struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1441,7 +2046,7 @@ type HostedTerminal struct {
 	Alias  string `protobuf:"bytes,3,opt,name=alias,proto3" json:"alias,omitempty"`
 	Number int32  `protobuf:"varint,4,opt,name=number,proto3" json:"number,omitempty"`
 	Name   string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
-	// Last reported shell state, or closing if the chat was removed.
+	// Last reported shell state, or closing while awaiting remote shutdown.
 	Status string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
 	// Visible to the chat owner only.
 	ConversationTitle string `protobuf:"bytes,7,opt,name=conversation_title,json=conversationTitle,proto3" json:"conversation_title,omitempty"`
@@ -1452,7 +2057,7 @@ type HostedTerminal struct {
 
 func (x *HostedTerminal) Reset() {
 	*x = HostedTerminal{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[21]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1464,7 +2069,7 @@ func (x *HostedTerminal) String() string {
 func (*HostedTerminal) ProtoMessage() {}
 
 func (x *HostedTerminal) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[21]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1477,7 +2082,7 @@ func (x *HostedTerminal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostedTerminal.ProtoReflect.Descriptor instead.
 func (*HostedTerminal) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{21}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *HostedTerminal) GetId() string {
@@ -1545,7 +2150,7 @@ type CloseHostedTerminalRequest struct {
 
 func (x *CloseHostedTerminalRequest) Reset() {
 	*x = CloseHostedTerminalRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[22]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1557,7 +2162,7 @@ func (x *CloseHostedTerminalRequest) String() string {
 func (*CloseHostedTerminalRequest) ProtoMessage() {}
 
 func (x *CloseHostedTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[22]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1570,7 +2175,7 @@ func (x *CloseHostedTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseHostedTerminalRequest.ProtoReflect.Descriptor instead.
 func (*CloseHostedTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{22}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CloseHostedTerminalRequest) GetId() string {
@@ -1590,7 +2195,7 @@ type AdminCloseHostedTerminalRequest struct {
 
 func (x *AdminCloseHostedTerminalRequest) Reset() {
 	*x = AdminCloseHostedTerminalRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[23]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1602,7 +2207,7 @@ func (x *AdminCloseHostedTerminalRequest) String() string {
 func (*AdminCloseHostedTerminalRequest) ProtoMessage() {}
 
 func (x *AdminCloseHostedTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[23]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1615,7 +2220,7 @@ func (x *AdminCloseHostedTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminCloseHostedTerminalRequest.ProtoReflect.Descriptor instead.
 func (*AdminCloseHostedTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{23}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AdminCloseHostedTerminalRequest) GetAccountId() string {
@@ -1634,13 +2239,14 @@ func (x *AdminCloseHostedTerminalRequest) GetId() string {
 
 type CloseHostedTerminalResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	PendingClose  bool                   `protobuf:"varint,1,opt,name=pending_close,json=pendingClose,proto3" json:"pending_close,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CloseHostedTerminalResponse) Reset() {
 	*x = CloseHostedTerminalResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[24]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1652,7 +2258,7 @@ func (x *CloseHostedTerminalResponse) String() string {
 func (*CloseHostedTerminalResponse) ProtoMessage() {}
 
 func (x *CloseHostedTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[24]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1665,7 +2271,146 @@ func (x *CloseHostedTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseHostedTerminalResponse.ProtoReflect.Descriptor instead.
 func (*CloseHostedTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{24}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *CloseHostedTerminalResponse) GetPendingClose() bool {
+	if x != nil {
+		return x.PendingClose
+	}
+	return false
+}
+
+type RemovePendingTerminalCloseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemovePendingTerminalCloseRequest) Reset() {
+	*x = RemovePendingTerminalCloseRequest{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemovePendingTerminalCloseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemovePendingTerminalCloseRequest) ProtoMessage() {}
+
+func (x *RemovePendingTerminalCloseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemovePendingTerminalCloseRequest.ProtoReflect.Descriptor instead.
+func (*RemovePendingTerminalCloseRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *RemovePendingTerminalCloseRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type AdminRemovePendingTerminalCloseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminRemovePendingTerminalCloseRequest) Reset() {
+	*x = AdminRemovePendingTerminalCloseRequest{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminRemovePendingTerminalCloseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminRemovePendingTerminalCloseRequest) ProtoMessage() {}
+
+func (x *AdminRemovePendingTerminalCloseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminRemovePendingTerminalCloseRequest.ProtoReflect.Descriptor instead.
+func (*AdminRemovePendingTerminalCloseRequest) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *AdminRemovePendingTerminalCloseRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *AdminRemovePendingTerminalCloseRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RemovePendingTerminalCloseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemovePendingTerminalCloseResponse) Reset() {
+	*x = RemovePendingTerminalCloseResponse{}
+	mi := &file_cloud_v1_workspace_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemovePendingTerminalCloseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemovePendingTerminalCloseResponse) ProtoMessage() {}
+
+func (x *RemovePendingTerminalCloseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cloud_v1_workspace_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemovePendingTerminalCloseResponse.ProtoReflect.Descriptor instead.
+func (*RemovePendingTerminalCloseResponse) Descriptor() ([]byte, []int) {
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{35}
 }
 
 // PutDeviceRequest creates, updates, or disables a device by alias.
@@ -1681,7 +2426,7 @@ type PutDeviceRequest struct {
 
 func (x *PutDeviceRequest) Reset() {
 	*x = PutDeviceRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[25]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1693,7 +2438,7 @@ func (x *PutDeviceRequest) String() string {
 func (*PutDeviceRequest) ProtoMessage() {}
 
 func (x *PutDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[25]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1706,7 +2451,7 @@ func (x *PutDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutDeviceRequest.ProtoReflect.Descriptor instead.
 func (*PutDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{25}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PutDeviceRequest) GetDevice() *Device {
@@ -1732,7 +2477,7 @@ type PutDeviceResponse struct {
 
 func (x *PutDeviceResponse) Reset() {
 	*x = PutDeviceResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[26]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1744,7 +2489,7 @@ func (x *PutDeviceResponse) String() string {
 func (*PutDeviceResponse) ProtoMessage() {}
 
 func (x *PutDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[26]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1757,7 +2502,7 @@ func (x *PutDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutDeviceResponse.ProtoReflect.Descriptor instead.
 func (*PutDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{26}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{37}
 }
 
 type SetDeviceEnabledRequest struct {
@@ -1770,7 +2515,7 @@ type SetDeviceEnabledRequest struct {
 
 func (x *SetDeviceEnabledRequest) Reset() {
 	*x = SetDeviceEnabledRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[27]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1782,7 +2527,7 @@ func (x *SetDeviceEnabledRequest) String() string {
 func (*SetDeviceEnabledRequest) ProtoMessage() {}
 
 func (x *SetDeviceEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[27]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1795,7 +2540,7 @@ func (x *SetDeviceEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDeviceEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetDeviceEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{27}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SetDeviceEnabledRequest) GetAlias() string {
@@ -1820,7 +2565,7 @@ type SetDeviceEnabledResponse struct {
 
 func (x *SetDeviceEnabledResponse) Reset() {
 	*x = SetDeviceEnabledResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[28]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1832,7 +2577,7 @@ func (x *SetDeviceEnabledResponse) String() string {
 func (*SetDeviceEnabledResponse) ProtoMessage() {}
 
 func (x *SetDeviceEnabledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[28]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1845,7 +2590,7 @@ func (x *SetDeviceEnabledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDeviceEnabledResponse.ProtoReflect.Descriptor instead.
 func (*SetDeviceEnabledResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{28}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{39}
 }
 
 type DeleteDeviceRequest struct {
@@ -1857,7 +2602,7 @@ type DeleteDeviceRequest struct {
 
 func (x *DeleteDeviceRequest) Reset() {
 	*x = DeleteDeviceRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[29]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1869,7 +2614,7 @@ func (x *DeleteDeviceRequest) String() string {
 func (*DeleteDeviceRequest) ProtoMessage() {}
 
 func (x *DeleteDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[29]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1882,7 +2627,7 @@ func (x *DeleteDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteDeviceRequest.ProtoReflect.Descriptor instead.
 func (*DeleteDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{29}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *DeleteDeviceRequest) GetAlias() string {
@@ -1900,7 +2645,7 @@ type DeleteDeviceResponse struct {
 
 func (x *DeleteDeviceResponse) Reset() {
 	*x = DeleteDeviceResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[30]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1912,7 +2657,7 @@ func (x *DeleteDeviceResponse) String() string {
 func (*DeleteDeviceResponse) ProtoMessage() {}
 
 func (x *DeleteDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[30]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1925,7 +2670,7 @@ func (x *DeleteDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteDeviceResponse.ProtoReflect.Descriptor instead.
 func (*DeleteDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{30}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{41}
 }
 
 type CreateSSHKeyRequest struct {
@@ -1937,7 +2682,7 @@ type CreateSSHKeyRequest struct {
 
 func (x *CreateSSHKeyRequest) Reset() {
 	*x = CreateSSHKeyRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[31]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1949,7 +2694,7 @@ func (x *CreateSSHKeyRequest) String() string {
 func (*CreateSSHKeyRequest) ProtoMessage() {}
 
 func (x *CreateSSHKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[31]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1962,7 +2707,7 @@ func (x *CreateSSHKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSSHKeyRequest.ProtoReflect.Descriptor instead.
 func (*CreateSSHKeyRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{31}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CreateSSHKeyRequest) GetName() string {
@@ -1981,7 +2726,7 @@ type CreateSSHKeyResponse struct {
 
 func (x *CreateSSHKeyResponse) Reset() {
 	*x = CreateSSHKeyResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[32]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +2738,7 @@ func (x *CreateSSHKeyResponse) String() string {
 func (*CreateSSHKeyResponse) ProtoMessage() {}
 
 func (x *CreateSSHKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[32]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +2751,7 @@ func (x *CreateSSHKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSSHKeyResponse.ProtoReflect.Descriptor instead.
 func (*CreateSSHKeyResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{32}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CreateSSHKeyResponse) GetKey() *SSHKey {
@@ -2025,7 +2770,7 @@ type DeleteSSHKeyRequest struct {
 
 func (x *DeleteSSHKeyRequest) Reset() {
 	*x = DeleteSSHKeyRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[33]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2037,7 +2782,7 @@ func (x *DeleteSSHKeyRequest) String() string {
 func (*DeleteSSHKeyRequest) ProtoMessage() {}
 
 func (x *DeleteSSHKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[33]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2050,7 +2795,7 @@ func (x *DeleteSSHKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSSHKeyRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSSHKeyRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{33}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *DeleteSSHKeyRequest) GetId() string {
@@ -2068,7 +2813,7 @@ type DeleteSSHKeyResponse struct {
 
 func (x *DeleteSSHKeyResponse) Reset() {
 	*x = DeleteSSHKeyResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[34]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2080,7 +2825,7 @@ func (x *DeleteSSHKeyResponse) String() string {
 func (*DeleteSSHKeyResponse) ProtoMessage() {}
 
 func (x *DeleteSSHKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[34]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2093,7 +2838,7 @@ func (x *DeleteSSHKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSSHKeyResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSSHKeyResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{34}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{45}
 }
 
 type AdminListDevicesRequest struct {
@@ -2105,7 +2850,7 @@ type AdminListDevicesRequest struct {
 
 func (x *AdminListDevicesRequest) Reset() {
 	*x = AdminListDevicesRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[35]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2117,7 +2862,7 @@ func (x *AdminListDevicesRequest) String() string {
 func (*AdminListDevicesRequest) ProtoMessage() {}
 
 func (x *AdminListDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[35]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2130,7 +2875,7 @@ func (x *AdminListDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminListDevicesRequest.ProtoReflect.Descriptor instead.
 func (*AdminListDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{35}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *AdminListDevicesRequest) GetAccountId() string {
@@ -2151,7 +2896,7 @@ type AdminPutDeviceRequest struct {
 
 func (x *AdminPutDeviceRequest) Reset() {
 	*x = AdminPutDeviceRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[36]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2163,7 +2908,7 @@ func (x *AdminPutDeviceRequest) String() string {
 func (*AdminPutDeviceRequest) ProtoMessage() {}
 
 func (x *AdminPutDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[36]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2176,7 +2921,7 @@ func (x *AdminPutDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminPutDeviceRequest.ProtoReflect.Descriptor instead.
 func (*AdminPutDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{36}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *AdminPutDeviceRequest) GetAccountId() string {
@@ -2211,7 +2956,7 @@ type AdminSetDeviceEnabledRequest struct {
 
 func (x *AdminSetDeviceEnabledRequest) Reset() {
 	*x = AdminSetDeviceEnabledRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[37]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2223,7 +2968,7 @@ func (x *AdminSetDeviceEnabledRequest) String() string {
 func (*AdminSetDeviceEnabledRequest) ProtoMessage() {}
 
 func (x *AdminSetDeviceEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[37]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2236,7 +2981,7 @@ func (x *AdminSetDeviceEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminSetDeviceEnabledRequest.ProtoReflect.Descriptor instead.
 func (*AdminSetDeviceEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{37}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *AdminSetDeviceEnabledRequest) GetAccountId() string {
@@ -2270,7 +3015,7 @@ type AdminDeleteDeviceRequest struct {
 
 func (x *AdminDeleteDeviceRequest) Reset() {
 	*x = AdminDeleteDeviceRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[38]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2282,7 +3027,7 @@ func (x *AdminDeleteDeviceRequest) String() string {
 func (*AdminDeleteDeviceRequest) ProtoMessage() {}
 
 func (x *AdminDeleteDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[38]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2295,7 +3040,7 @@ func (x *AdminDeleteDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeleteDeviceRequest.ProtoReflect.Descriptor instead.
 func (*AdminDeleteDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{38}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *AdminDeleteDeviceRequest) GetAccountId() string {
@@ -2322,7 +3067,7 @@ type AdminProbeDeviceRequest struct {
 
 func (x *AdminProbeDeviceRequest) Reset() {
 	*x = AdminProbeDeviceRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[39]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2334,7 +3079,7 @@ func (x *AdminProbeDeviceRequest) String() string {
 func (*AdminProbeDeviceRequest) ProtoMessage() {}
 
 func (x *AdminProbeDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[39]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2347,7 +3092,7 @@ func (x *AdminProbeDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminProbeDeviceRequest.ProtoReflect.Descriptor instead.
 func (*AdminProbeDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{39}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AdminProbeDeviceRequest) GetAccountId() string {
@@ -2374,7 +3119,7 @@ type AdminCreateSSHKeyRequest struct {
 
 func (x *AdminCreateSSHKeyRequest) Reset() {
 	*x = AdminCreateSSHKeyRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[40]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2386,7 +3131,7 @@ func (x *AdminCreateSSHKeyRequest) String() string {
 func (*AdminCreateSSHKeyRequest) ProtoMessage() {}
 
 func (x *AdminCreateSSHKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[40]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2399,7 +3144,7 @@ func (x *AdminCreateSSHKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminCreateSSHKeyRequest.ProtoReflect.Descriptor instead.
 func (*AdminCreateSSHKeyRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{40}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AdminCreateSSHKeyRequest) GetAccountId() string {
@@ -2426,7 +3171,7 @@ type AdminDeleteSSHKeyRequest struct {
 
 func (x *AdminDeleteSSHKeyRequest) Reset() {
 	*x = AdminDeleteSSHKeyRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[41]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2438,7 +3183,7 @@ func (x *AdminDeleteSSHKeyRequest) String() string {
 func (*AdminDeleteSSHKeyRequest) ProtoMessage() {}
 
 func (x *AdminDeleteSSHKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[41]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2451,7 +3196,7 @@ func (x *AdminDeleteSSHKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminDeleteSSHKeyRequest.ProtoReflect.Descriptor instead.
 func (*AdminDeleteSSHKeyRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{41}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *AdminDeleteSSHKeyRequest) GetAccountId() string {
@@ -2479,7 +3224,7 @@ type AdminRenameDesktopDeviceRequest struct {
 
 func (x *AdminRenameDesktopDeviceRequest) Reset() {
 	*x = AdminRenameDesktopDeviceRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[42]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2491,7 +3236,7 @@ func (x *AdminRenameDesktopDeviceRequest) String() string {
 func (*AdminRenameDesktopDeviceRequest) ProtoMessage() {}
 
 func (x *AdminRenameDesktopDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[42]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2504,7 +3249,7 @@ func (x *AdminRenameDesktopDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRenameDesktopDeviceRequest.ProtoReflect.Descriptor instead.
 func (*AdminRenameDesktopDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{42}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *AdminRenameDesktopDeviceRequest) GetAccountId() string {
@@ -2539,7 +3284,7 @@ type AdminSetDesktopDeviceEnabledRequest struct {
 
 func (x *AdminSetDesktopDeviceEnabledRequest) Reset() {
 	*x = AdminSetDesktopDeviceEnabledRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[43]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2551,7 +3296,7 @@ func (x *AdminSetDesktopDeviceEnabledRequest) String() string {
 func (*AdminSetDesktopDeviceEnabledRequest) ProtoMessage() {}
 
 func (x *AdminSetDesktopDeviceEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[43]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2564,7 +3309,7 @@ func (x *AdminSetDesktopDeviceEnabledRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use AdminSetDesktopDeviceEnabledRequest.ProtoReflect.Descriptor instead.
 func (*AdminSetDesktopDeviceEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{43}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *AdminSetDesktopDeviceEnabledRequest) GetAccountId() string {
@@ -2598,7 +3343,7 @@ type AdminRevokeDesktopDeviceRequest struct {
 
 func (x *AdminRevokeDesktopDeviceRequest) Reset() {
 	*x = AdminRevokeDesktopDeviceRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[44]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2610,7 +3355,7 @@ func (x *AdminRevokeDesktopDeviceRequest) String() string {
 func (*AdminRevokeDesktopDeviceRequest) ProtoMessage() {}
 
 func (x *AdminRevokeDesktopDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[44]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2623,7 +3368,7 @@ func (x *AdminRevokeDesktopDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminRevokeDesktopDeviceRequest.ProtoReflect.Descriptor instead.
 func (*AdminRevokeDesktopDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{44}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *AdminRevokeDesktopDeviceRequest) GetAccountId() string {
@@ -2649,7 +3394,7 @@ type GetSpeechRequest struct {
 
 func (x *GetSpeechRequest) Reset() {
 	*x = GetSpeechRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[45]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2661,7 +3406,7 @@ func (x *GetSpeechRequest) String() string {
 func (*GetSpeechRequest) ProtoMessage() {}
 
 func (x *GetSpeechRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[45]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2674,7 +3419,7 @@ func (x *GetSpeechRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpeechRequest.ProtoReflect.Descriptor instead.
 func (*GetSpeechRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{45}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{56}
 }
 
 // GetSpeechResponse returns available voices and the current selection.
@@ -2692,7 +3437,7 @@ type GetSpeechResponse struct {
 
 func (x *GetSpeechResponse) Reset() {
 	*x = GetSpeechResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[46]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2704,7 +3449,7 @@ func (x *GetSpeechResponse) String() string {
 func (*GetSpeechResponse) ProtoMessage() {}
 
 func (x *GetSpeechResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[46]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2717,7 +3462,7 @@ func (x *GetSpeechResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpeechResponse.ProtoReflect.Descriptor instead.
 func (*GetSpeechResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{46}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *GetSpeechResponse) GetVoices() []string {
@@ -2752,7 +3497,7 @@ type SetSpeechRequest struct {
 
 func (x *SetSpeechRequest) Reset() {
 	*x = SetSpeechRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[47]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2764,7 +3509,7 @@ func (x *SetSpeechRequest) String() string {
 func (*SetSpeechRequest) ProtoMessage() {}
 
 func (x *SetSpeechRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[47]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2777,7 +3522,7 @@ func (x *SetSpeechRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpeechRequest.ProtoReflect.Descriptor instead.
 func (*SetSpeechRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{47}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SetSpeechRequest) GetVoice() string {
@@ -2796,7 +3541,7 @@ type SetSpeechResponse struct {
 
 func (x *SetSpeechResponse) Reset() {
 	*x = SetSpeechResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[48]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2808,7 +3553,7 @@ func (x *SetSpeechResponse) String() string {
 func (*SetSpeechResponse) ProtoMessage() {}
 
 func (x *SetSpeechResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[48]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2821,7 +3566,7 @@ func (x *SetSpeechResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpeechResponse.ProtoReflect.Descriptor instead.
 func (*SetSpeechResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{48}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{59}
 }
 
 // StreamMessageSpeechRequest identifies the assistant message to read aloud.
@@ -2837,7 +3582,7 @@ type StreamMessageSpeechRequest struct {
 
 func (x *StreamMessageSpeechRequest) Reset() {
 	*x = StreamMessageSpeechRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[49]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2849,7 +3594,7 @@ func (x *StreamMessageSpeechRequest) String() string {
 func (*StreamMessageSpeechRequest) ProtoMessage() {}
 
 func (x *StreamMessageSpeechRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[49]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2862,7 +3607,7 @@ func (x *StreamMessageSpeechRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamMessageSpeechRequest.ProtoReflect.Descriptor instead.
 func (*StreamMessageSpeechRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{49}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *StreamMessageSpeechRequest) GetConversationId() string {
@@ -2896,7 +3641,7 @@ type StreamMessageSpeechResponse struct {
 
 func (x *StreamMessageSpeechResponse) Reset() {
 	*x = StreamMessageSpeechResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[50]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2908,7 +3653,7 @@ func (x *StreamMessageSpeechResponse) String() string {
 func (*StreamMessageSpeechResponse) ProtoMessage() {}
 
 func (x *StreamMessageSpeechResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[50]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2921,7 +3666,7 @@ func (x *StreamMessageSpeechResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamMessageSpeechResponse.ProtoReflect.Descriptor instead.
 func (*StreamMessageSpeechResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{50}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *StreamMessageSpeechResponse) GetPcm() []byte {
@@ -2962,7 +3707,7 @@ type RecognizeSpeechRequest struct {
 
 func (x *RecognizeSpeechRequest) Reset() {
 	*x = RecognizeSpeechRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[51]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2974,7 +3719,7 @@ func (x *RecognizeSpeechRequest) String() string {
 func (*RecognizeSpeechRequest) ProtoMessage() {}
 
 func (x *RecognizeSpeechRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[51]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2987,7 +3732,7 @@ func (x *RecognizeSpeechRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecognizeSpeechRequest.ProtoReflect.Descriptor instead.
 func (*RecognizeSpeechRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{51}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *RecognizeSpeechRequest) GetAudio() []byte {
@@ -3008,7 +3753,7 @@ type RecognizeSpeechResponse struct {
 
 func (x *RecognizeSpeechResponse) Reset() {
 	*x = RecognizeSpeechResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[52]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3020,7 +3765,7 @@ func (x *RecognizeSpeechResponse) String() string {
 func (*RecognizeSpeechResponse) ProtoMessage() {}
 
 func (x *RecognizeSpeechResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[52]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3033,7 +3778,7 @@ func (x *RecognizeSpeechResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecognizeSpeechResponse.ProtoReflect.Descriptor instead.
 func (*RecognizeSpeechResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{52}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *RecognizeSpeechResponse) GetText() string {
@@ -3063,7 +3808,7 @@ type SynthesizeSpeechRequest struct {
 
 func (x *SynthesizeSpeechRequest) Reset() {
 	*x = SynthesizeSpeechRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[53]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3075,7 +3820,7 @@ func (x *SynthesizeSpeechRequest) String() string {
 func (*SynthesizeSpeechRequest) ProtoMessage() {}
 
 func (x *SynthesizeSpeechRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[53]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3088,7 +3833,7 @@ func (x *SynthesizeSpeechRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynthesizeSpeechRequest.ProtoReflect.Descriptor instead.
 func (*SynthesizeSpeechRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{53}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *SynthesizeSpeechRequest) GetText() string {
@@ -3116,7 +3861,7 @@ type SynthesizeSpeechResponse struct {
 
 func (x *SynthesizeSpeechResponse) Reset() {
 	*x = SynthesizeSpeechResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[54]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3128,7 +3873,7 @@ func (x *SynthesizeSpeechResponse) String() string {
 func (*SynthesizeSpeechResponse) ProtoMessage() {}
 
 func (x *SynthesizeSpeechResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[54]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3141,7 +3886,7 @@ func (x *SynthesizeSpeechResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynthesizeSpeechResponse.ProtoReflect.Descriptor instead.
 func (*SynthesizeSpeechResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{54}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *SynthesizeSpeechResponse) GetPath() string {
@@ -3162,7 +3907,7 @@ type CreateDownloadRequest struct {
 
 func (x *CreateDownloadRequest) Reset() {
 	*x = CreateDownloadRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[55]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3174,7 +3919,7 @@ func (x *CreateDownloadRequest) String() string {
 func (*CreateDownloadRequest) ProtoMessage() {}
 
 func (x *CreateDownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[55]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3187,7 +3932,7 @@ func (x *CreateDownloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDownloadRequest.ProtoReflect.Descriptor instead.
 func (*CreateDownloadRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{55}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *CreateDownloadRequest) GetPath() string {
@@ -3210,7 +3955,7 @@ type CreateDownloadResponse struct {
 
 func (x *CreateDownloadResponse) Reset() {
 	*x = CreateDownloadResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[56]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3222,7 +3967,7 @@ func (x *CreateDownloadResponse) String() string {
 func (*CreateDownloadResponse) ProtoMessage() {}
 
 func (x *CreateDownloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[56]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3235,7 +3980,7 @@ func (x *CreateDownloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateDownloadResponse.ProtoReflect.Descriptor instead.
 func (*CreateDownloadResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{56}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *CreateDownloadResponse) GetUrl() string {
@@ -3263,7 +4008,7 @@ type MakeDirectoryRequest struct {
 
 func (x *MakeDirectoryRequest) Reset() {
 	*x = MakeDirectoryRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[57]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3275,7 +4020,7 @@ func (x *MakeDirectoryRequest) String() string {
 func (*MakeDirectoryRequest) ProtoMessage() {}
 
 func (x *MakeDirectoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[57]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3288,7 +4033,7 @@ func (x *MakeDirectoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirectoryRequest.ProtoReflect.Descriptor instead.
 func (*MakeDirectoryRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{57}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *MakeDirectoryRequest) GetPath() string {
@@ -3307,7 +4052,7 @@ type MakeDirectoryResponse struct {
 
 func (x *MakeDirectoryResponse) Reset() {
 	*x = MakeDirectoryResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[58]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3319,7 +4064,7 @@ func (x *MakeDirectoryResponse) String() string {
 func (*MakeDirectoryResponse) ProtoMessage() {}
 
 func (x *MakeDirectoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[58]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3332,7 +4077,7 @@ func (x *MakeDirectoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeDirectoryResponse.ProtoReflect.Descriptor instead.
 func (*MakeDirectoryResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{58}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{69}
 }
 
 // MoveFileRequest identifies a workspace entry to move or rename.
@@ -3348,7 +4093,7 @@ type MoveFileRequest struct {
 
 func (x *MoveFileRequest) Reset() {
 	*x = MoveFileRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[59]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3360,7 +4105,7 @@ func (x *MoveFileRequest) String() string {
 func (*MoveFileRequest) ProtoMessage() {}
 
 func (x *MoveFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[59]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3373,7 +4118,7 @@ func (x *MoveFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveFileRequest.ProtoReflect.Descriptor instead.
 func (*MoveFileRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{59}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *MoveFileRequest) GetFrom() string {
@@ -3399,7 +4144,7 @@ type MoveFileResponse struct {
 
 func (x *MoveFileResponse) Reset() {
 	*x = MoveFileResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[60]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3411,7 +4156,7 @@ func (x *MoveFileResponse) String() string {
 func (*MoveFileResponse) ProtoMessage() {}
 
 func (x *MoveFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[60]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3424,7 +4169,7 @@ func (x *MoveFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveFileResponse.ProtoReflect.Descriptor instead.
 func (*MoveFileResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{60}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{71}
 }
 
 // CopyFileRequest identifies the workspace entry to copy.
@@ -3440,7 +4185,7 @@ type CopyFileRequest struct {
 
 func (x *CopyFileRequest) Reset() {
 	*x = CopyFileRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[61]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3452,7 +4197,7 @@ func (x *CopyFileRequest) String() string {
 func (*CopyFileRequest) ProtoMessage() {}
 
 func (x *CopyFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[61]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3465,7 +4210,7 @@ func (x *CopyFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyFileRequest.ProtoReflect.Descriptor instead.
 func (*CopyFileRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{61}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *CopyFileRequest) GetFrom() string {
@@ -3491,7 +4236,7 @@ type CopyFileResponse struct {
 
 func (x *CopyFileResponse) Reset() {
 	*x = CopyFileResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[62]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3503,7 +4248,7 @@ func (x *CopyFileResponse) String() string {
 func (*CopyFileResponse) ProtoMessage() {}
 
 func (x *CopyFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[62]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3516,7 +4261,7 @@ func (x *CopyFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyFileResponse.ProtoReflect.Descriptor instead.
 func (*CopyFileResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{62}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{73}
 }
 
 // DeleteFileRequest identifies the workspace entry to move to the trash.
@@ -3532,7 +4277,7 @@ type DeleteFileRequest struct {
 
 func (x *DeleteFileRequest) Reset() {
 	*x = DeleteFileRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[63]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3544,7 +4289,7 @@ func (x *DeleteFileRequest) String() string {
 func (*DeleteFileRequest) ProtoMessage() {}
 
 func (x *DeleteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[63]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3557,7 +4302,7 @@ func (x *DeleteFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteFileRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{63}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *DeleteFileRequest) GetPath() string {
@@ -3583,7 +4328,7 @@ type DeleteFileResponse struct {
 
 func (x *DeleteFileResponse) Reset() {
 	*x = DeleteFileResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[64]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3595,7 +4340,7 @@ func (x *DeleteFileResponse) String() string {
 func (*DeleteFileResponse) ProtoMessage() {}
 
 func (x *DeleteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[64]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3608,7 +4353,7 @@ func (x *DeleteFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteFileResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{64}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{75}
 }
 
 // DeleteFileTarget identifies a file or directory by ID. An optional workspace path must still match.
@@ -3624,7 +4369,7 @@ type DeleteFileTarget struct {
 
 func (x *DeleteFileTarget) Reset() {
 	*x = DeleteFileTarget{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[65]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3636,7 +4381,7 @@ func (x *DeleteFileTarget) String() string {
 func (*DeleteFileTarget) ProtoMessage() {}
 
 func (x *DeleteFileTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[65]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3649,7 +4394,7 @@ func (x *DeleteFileTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFileTarget.ProtoReflect.Descriptor instead.
 func (*DeleteFileTarget) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{65}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *DeleteFileTarget) GetId() string {
@@ -3690,7 +4435,7 @@ type DeleteFilesRequest struct {
 
 func (x *DeleteFilesRequest) Reset() {
 	*x = DeleteFilesRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[66]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3702,7 +4447,7 @@ func (x *DeleteFilesRequest) String() string {
 func (*DeleteFilesRequest) ProtoMessage() {}
 
 func (x *DeleteFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[66]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3715,7 +4460,7 @@ func (x *DeleteFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFilesRequest.ProtoReflect.Descriptor instead.
 func (*DeleteFilesRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{66}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *DeleteFilesRequest) GetFiles() []*DeleteFileTarget {
@@ -3733,7 +4478,7 @@ type DeleteFilesResponse struct {
 
 func (x *DeleteFilesResponse) Reset() {
 	*x = DeleteFilesResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[67]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3745,7 +4490,7 @@ func (x *DeleteFilesResponse) String() string {
 func (*DeleteFilesResponse) ProtoMessage() {}
 
 func (x *DeleteFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[67]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3758,7 +4503,7 @@ func (x *DeleteFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteFilesResponse.ProtoReflect.Descriptor instead.
 func (*DeleteFilesResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{67}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{78}
 }
 
 // TrashItem describes a restorable entry in the current account's trash.
@@ -3784,7 +4529,7 @@ type TrashItem struct {
 
 func (x *TrashItem) Reset() {
 	*x = TrashItem{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[68]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3796,7 +4541,7 @@ func (x *TrashItem) String() string {
 func (*TrashItem) ProtoMessage() {}
 
 func (x *TrashItem) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[68]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3809,7 +4554,7 @@ func (x *TrashItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashItem.ProtoReflect.Descriptor instead.
 func (*TrashItem) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{68}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *TrashItem) GetId() string {
@@ -3874,7 +4619,7 @@ type ListTrashRequest struct {
 
 func (x *ListTrashRequest) Reset() {
 	*x = ListTrashRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[69]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3886,7 +4631,7 @@ func (x *ListTrashRequest) String() string {
 func (*ListTrashRequest) ProtoMessage() {}
 
 func (x *ListTrashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[69]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3899,7 +4644,7 @@ func (x *ListTrashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrashRequest.ProtoReflect.Descriptor instead.
 func (*ListTrashRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{69}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *ListTrashRequest) GetPageToken() string {
@@ -3931,7 +4676,7 @@ type ListTrashResponse struct {
 
 func (x *ListTrashResponse) Reset() {
 	*x = ListTrashResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[70]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3943,7 +4688,7 @@ func (x *ListTrashResponse) String() string {
 func (*ListTrashResponse) ProtoMessage() {}
 
 func (x *ListTrashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[70]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3956,7 +4701,7 @@ func (x *ListTrashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTrashResponse.ProtoReflect.Descriptor instead.
 func (*ListTrashResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{70}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *ListTrashResponse) GetItems() []*TrashItem {
@@ -3991,7 +4736,7 @@ type RestoreTrashRequest struct {
 
 func (x *RestoreTrashRequest) Reset() {
 	*x = RestoreTrashRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[71]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4003,7 +4748,7 @@ func (x *RestoreTrashRequest) String() string {
 func (*RestoreTrashRequest) ProtoMessage() {}
 
 func (x *RestoreTrashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[71]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4016,7 +4761,7 @@ func (x *RestoreTrashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreTrashRequest.ProtoReflect.Descriptor instead.
 func (*RestoreTrashRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{71}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *RestoreTrashRequest) GetId() string {
@@ -4035,7 +4780,7 @@ type RestoreTrashResponse struct {
 
 func (x *RestoreTrashResponse) Reset() {
 	*x = RestoreTrashResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[72]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4047,7 +4792,7 @@ func (x *RestoreTrashResponse) String() string {
 func (*RestoreTrashResponse) ProtoMessage() {}
 
 func (x *RestoreTrashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[72]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4060,7 +4805,7 @@ func (x *RestoreTrashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreTrashResponse.ProtoReflect.Descriptor instead.
 func (*RestoreTrashResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{72}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{83}
 }
 
 // PurgeTrashRequest identifies the trash entries to delete permanently.
@@ -4074,7 +4819,7 @@ type PurgeTrashRequest struct {
 
 func (x *PurgeTrashRequest) Reset() {
 	*x = PurgeTrashRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[73]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4086,7 +4831,7 @@ func (x *PurgeTrashRequest) String() string {
 func (*PurgeTrashRequest) ProtoMessage() {}
 
 func (x *PurgeTrashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[73]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4099,7 +4844,7 @@ func (x *PurgeTrashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeTrashRequest.ProtoReflect.Descriptor instead.
 func (*PurgeTrashRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{73}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *PurgeTrashRequest) GetId() string {
@@ -4118,7 +4863,7 @@ type PurgeTrashResponse struct {
 
 func (x *PurgeTrashResponse) Reset() {
 	*x = PurgeTrashResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[74]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4130,7 +4875,7 @@ func (x *PurgeTrashResponse) String() string {
 func (*PurgeTrashResponse) ProtoMessage() {}
 
 func (x *PurgeTrashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[74]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4143,7 +4888,7 @@ func (x *PurgeTrashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeTrashResponse.ProtoReflect.Descriptor instead.
 func (*PurgeTrashResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{74}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{85}
 }
 
 // ClearTrashRequest permanently deletes all workspace entries in the current account's trash.
@@ -4155,7 +4900,7 @@ type ClearTrashRequest struct {
 
 func (x *ClearTrashRequest) Reset() {
 	*x = ClearTrashRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[75]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4167,7 +4912,7 @@ func (x *ClearTrashRequest) String() string {
 func (*ClearTrashRequest) ProtoMessage() {}
 
 func (x *ClearTrashRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[75]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4180,7 +4925,7 @@ func (x *ClearTrashRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearTrashRequest.ProtoReflect.Descriptor instead.
 func (*ClearTrashRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{75}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{86}
 }
 
 // ClearTrashResponse confirms that the trash was emptied.
@@ -4192,7 +4937,7 @@ type ClearTrashResponse struct {
 
 func (x *ClearTrashResponse) Reset() {
 	*x = ClearTrashResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[76]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4204,7 +4949,7 @@ func (x *ClearTrashResponse) String() string {
 func (*ClearTrashResponse) ProtoMessage() {}
 
 func (x *ClearTrashResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[76]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4217,7 +4962,7 @@ func (x *ClearTrashResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearTrashResponse.ProtoReflect.Descriptor instead.
 func (*ClearTrashResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{76}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{87}
 }
 
 // ProbeDeviceRequest identifies the SSH connection to test.
@@ -4231,7 +4976,7 @@ type ProbeDeviceRequest struct {
 
 func (x *ProbeDeviceRequest) Reset() {
 	*x = ProbeDeviceRequest{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[77]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4243,7 +4988,7 @@ func (x *ProbeDeviceRequest) String() string {
 func (*ProbeDeviceRequest) ProtoMessage() {}
 
 func (x *ProbeDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[77]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4256,7 +5001,7 @@ func (x *ProbeDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProbeDeviceRequest.ProtoReflect.Descriptor instead.
 func (*ProbeDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{77}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ProbeDeviceRequest) GetAlias() string {
@@ -4281,7 +5026,7 @@ type ProbeDeviceResponse struct {
 
 func (x *ProbeDeviceResponse) Reset() {
 	*x = ProbeDeviceResponse{}
-	mi := &file_cloud_v1_workspace_proto_msgTypes[78]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4293,7 +5038,7 @@ func (x *ProbeDeviceResponse) String() string {
 func (*ProbeDeviceResponse) ProtoMessage() {}
 
 func (x *ProbeDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cloud_v1_workspace_proto_msgTypes[78]
+	mi := &file_cloud_v1_workspace_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4306,7 +5051,7 @@ func (x *ProbeDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProbeDeviceResponse.ProtoReflect.Descriptor instead.
 func (*ProbeDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{78}
+	return file_cloud_v1_workspace_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ProbeDeviceResponse) GetConnected() bool {
@@ -4342,7 +5087,7 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"\vmodified_at\x18\x04 \x01(\x03R\n" +
 	"modifiedAt\x12\x19\n" +
 	"\bentry_id\x18\x05 \x01(\tR\aentryId\x12\x0e\n" +
-	"\x02id\x18\x06 \x01(\tR\x02id\"\xfd\x02\n" +
+	"\x02id\x18\x06 \x01(\tR\x02id\"\xb1\x03\n" +
 	"\x06Device\x12\x14\n" +
 	"\x05alias\x18\x01 \x01(\tR\x05alias\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1a\n" +
@@ -4356,7 +5101,8 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"\n" +
 	"jump_alias\x18\t \x01(\tH\x00R\tjumpAlias\x88\x01\x01\x12#\n" +
 	"\rprobe_failure\x18\v \x01(\tR\fprobeFailure\x12.\n" +
-	"\x13probe_failure_alias\x18\f \x01(\tR\x11probeFailureAliasB\r\n" +
+	"\x13probe_failure_alias\x18\f \x01(\tR\x11probeFailureAlias\x122\n" +
+	"\x06status\x18\r \x01(\v2\x1a.cloud.v1.DeviceConnectionR\x06statusB\r\n" +
 	"\v_jump_aliasJ\x04\b\n" +
 	"\x10\vR\tjump_only\"\x8c\x01\n" +
 	"\x06SSHKey\x12\x0e\n" +
@@ -4445,7 +5191,68 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"\x0fdesktop_devices\x18\x04 \x03(\v2\x17.cloud.v1.DesktopDeviceR\x0edesktopDevices\x12\x1f\n" +
 	"\vssh_enabled\x18\x05 \x01(\bR\n" +
 	"sshEnabled\x126\n" +
-	"\tterminals\x18\x06 \x03(\v2\x18.cloud.v1.HostedTerminalR\tterminals\"\xd9\x01\n" +
+	"\tterminals\x18\x06 \x03(\v2\x18.cloud.v1.HostedTerminalR\tterminals\"<\n" +
+	"\x16GetDeviceStatusRequest\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"`\n" +
+	"\x1bAdminGetDeviceStatusRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x03 \x01(\tR\x02id\"\x97\x01\n" +
+	"\x10DeviceConnection\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12 \n" +
+	"\flast_seen_at\x18\x04 \x01(\x03R\n" +
+	"lastSeenAt\x12\x1d\n" +
+	"\n" +
+	"checked_at\x18\x05 \x01(\x03R\tcheckedAt\"\xba\x01\n" +
+	"\n" +
+	"DeviceSpec\x12\x0e\n" +
+	"\x02os\x18\x01 \x01(\tR\x02os\x12\x12\n" +
+	"\x04arch\x18\x02 \x01(\tR\x04arch\x12\x1a\n" +
+	"\bhostname\x18\x03 \x01(\tR\bhostname\x12\x16\n" +
+	"\x06volume\x18\x04 \x01(\tR\x06volume\x12\x12\n" +
+	"\x04cpus\x18\x05 \x01(\rR\x04cpus\x12!\n" +
+	"\fmemory_bytes\x18\x06 \x01(\x04R\vmemoryBytes\x12\x1d\n" +
+	"\n" +
+	"disk_bytes\x18\a \x01(\x04R\tdiskBytes\"\xe2\x01\n" +
+	"\vDeviceUsage\x12$\n" +
+	"\vcpu_percent\x18\x01 \x01(\x01H\x00R\n" +
+	"cpuPercent\x88\x01\x01\x12*\n" +
+	"\x0ememory_percent\x18\x02 \x01(\x01H\x01R\rmemoryPercent\x88\x01\x01\x12&\n" +
+	"\fdisk_percent\x18\x03 \x01(\x01H\x02R\vdiskPercent\x88\x01\x01\x12\x1a\n" +
+	"\x06load_1\x18\x04 \x01(\x01H\x03R\x05load1\x88\x01\x01B\x0e\n" +
+	"\f_cpu_percentB\x11\n" +
+	"\x0f_memory_percentB\x0f\n" +
+	"\r_disk_percentB\t\n" +
+	"\a_load_1\"\x92\x01\n" +
+	"\x12DeviceConversation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
+	"\vdirectories\x18\x03 \x03(\tR\vdirectories\x12\x1c\n" +
+	"\ttemporary\x18\x04 \x01(\bR\ttemporary\x12\x16\n" +
+	"\x06locked\x18\x05 \x01(\bR\x06locked\"\xa0\x01\n" +
+	"\x0eDeviceActivity\x12#\n" +
+	"\rrunning_count\x18\x01 \x01(\x04R\frunningCount\x12%\n" +
+	"\x0eterminal_count\x18\x02 \x01(\x04R\rterminalCount\x12B\n" +
+	"\rconversations\x18\x03 \x03(\v2\x1c.cloud.v1.DeviceConversationR\rconversations\"\xc7\x03\n" +
+	"\x17GetDeviceStatusResponse\x12:\n" +
+	"\n" +
+	"connection\x18\x01 \x01(\v2\x1a.cloud.v1.DeviceConnectionR\n" +
+	"connection\x12(\n" +
+	"\x04spec\x18\x02 \x01(\v2\x14.cloud.v1.DeviceSpecR\x04spec\x12&\n" +
+	"\x0fspec_sampled_at\x18\x03 \x01(\x03R\rspecSampledAt\x12+\n" +
+	"\x05usage\x18\x04 \x01(\v2\x15.cloud.v1.DeviceUsageR\x05usage\x12\x1d\n" +
+	"\n" +
+	"sampled_at\x18\x05 \x01(\x03R\tsampledAt\x124\n" +
+	"\bactivity\x18\x06 \x01(\v2\x18.cloud.v1.DeviceActivityR\bactivity\x12\x16\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\x12H\n" +
+	"\amissing\x18\b \x03(\v2..cloud.v1.GetDeviceStatusResponse.MissingEntryR\amissing\x1a:\n" +
+	"\fMissingEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd9\x01\n" +
 	"\x0eHostedTerminal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06scheme\x18\x02 \x01(\tR\x06scheme\x12\x14\n" +
@@ -4460,8 +5267,16 @@ const file_cloud_v1_workspace_proto_rawDesc = "" +
 	"\x1fAdminCloseHostedTerminalRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\"\x1d\n" +
-	"\x1bCloseHostedTerminalResponse\"]\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"B\n" +
+	"\x1bCloseHostedTerminalResponse\x12#\n" +
+	"\rpending_close\x18\x01 \x01(\bR\fpendingClose\"3\n" +
+	"!RemovePendingTerminalCloseRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"W\n" +
+	"&AdminRemovePendingTerminalCloseRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"$\n" +
+	"\"RemovePendingTerminalCloseResponse\"]\n" +
 	"\x10PutDeviceRequest\x12(\n" +
 	"\x06device\x18\x01 \x01(\v2\x10.cloud.v1.DeviceR\x06device\x12\x1f\n" +
 	"\vcreate_only\x18\x02 \x01(\bR\n" +
@@ -4629,107 +5444,126 @@ func file_cloud_v1_workspace_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_workspace_proto_rawDescData
 }
 
-var file_cloud_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
+var file_cloud_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 91)
 var file_cloud_v1_workspace_proto_goTypes = []any{
-	(*File)(nil),                                // 0: cloud.v1.File
-	(*Device)(nil),                              // 1: cloud.v1.Device
-	(*SSHKey)(nil),                              // 2: cloud.v1.SSHKey
-	(*ListFilesRequest)(nil),                    // 3: cloud.v1.ListFilesRequest
-	(*ListFilesResponse)(nil),                   // 4: cloud.v1.ListFilesResponse
-	(*ConversationFile)(nil),                    // 5: cloud.v1.ConversationFile
-	(*ListConversationFilesRequest)(nil),        // 6: cloud.v1.ListConversationFilesRequest
-	(*ListConversationFilesResponse)(nil),       // 7: cloud.v1.ListConversationFilesResponse
-	(*Skill)(nil),                               // 8: cloud.v1.Skill
-	(*ListSkillsRequest)(nil),                   // 9: cloud.v1.ListSkillsRequest
-	(*ListSkillsResponse)(nil),                  // 10: cloud.v1.ListSkillsResponse
-	(*ComposerDevice)(nil),                      // 11: cloud.v1.ComposerDevice
-	(*SearchDevicesRequest)(nil),                // 12: cloud.v1.SearchDevicesRequest
-	(*SearchDevicesResponse)(nil),               // 13: cloud.v1.SearchDevicesResponse
-	(*DesktopDevice)(nil),                       // 14: cloud.v1.DesktopDevice
-	(*RenameDesktopDeviceRequest)(nil),          // 15: cloud.v1.RenameDesktopDeviceRequest
-	(*RenameDesktopDeviceResponse)(nil),         // 16: cloud.v1.RenameDesktopDeviceResponse
-	(*SetDesktopDeviceEnabledRequest)(nil),      // 17: cloud.v1.SetDesktopDeviceEnabledRequest
-	(*SetDesktopDeviceEnabledResponse)(nil),     // 18: cloud.v1.SetDesktopDeviceEnabledResponse
-	(*ListDevicesRequest)(nil),                  // 19: cloud.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),                 // 20: cloud.v1.ListDevicesResponse
-	(*HostedTerminal)(nil),                      // 21: cloud.v1.HostedTerminal
-	(*CloseHostedTerminalRequest)(nil),          // 22: cloud.v1.CloseHostedTerminalRequest
-	(*AdminCloseHostedTerminalRequest)(nil),     // 23: cloud.v1.AdminCloseHostedTerminalRequest
-	(*CloseHostedTerminalResponse)(nil),         // 24: cloud.v1.CloseHostedTerminalResponse
-	(*PutDeviceRequest)(nil),                    // 25: cloud.v1.PutDeviceRequest
-	(*PutDeviceResponse)(nil),                   // 26: cloud.v1.PutDeviceResponse
-	(*SetDeviceEnabledRequest)(nil),             // 27: cloud.v1.SetDeviceEnabledRequest
-	(*SetDeviceEnabledResponse)(nil),            // 28: cloud.v1.SetDeviceEnabledResponse
-	(*DeleteDeviceRequest)(nil),                 // 29: cloud.v1.DeleteDeviceRequest
-	(*DeleteDeviceResponse)(nil),                // 30: cloud.v1.DeleteDeviceResponse
-	(*CreateSSHKeyRequest)(nil),                 // 31: cloud.v1.CreateSSHKeyRequest
-	(*CreateSSHKeyResponse)(nil),                // 32: cloud.v1.CreateSSHKeyResponse
-	(*DeleteSSHKeyRequest)(nil),                 // 33: cloud.v1.DeleteSSHKeyRequest
-	(*DeleteSSHKeyResponse)(nil),                // 34: cloud.v1.DeleteSSHKeyResponse
-	(*AdminListDevicesRequest)(nil),             // 35: cloud.v1.AdminListDevicesRequest
-	(*AdminPutDeviceRequest)(nil),               // 36: cloud.v1.AdminPutDeviceRequest
-	(*AdminSetDeviceEnabledRequest)(nil),        // 37: cloud.v1.AdminSetDeviceEnabledRequest
-	(*AdminDeleteDeviceRequest)(nil),            // 38: cloud.v1.AdminDeleteDeviceRequest
-	(*AdminProbeDeviceRequest)(nil),             // 39: cloud.v1.AdminProbeDeviceRequest
-	(*AdminCreateSSHKeyRequest)(nil),            // 40: cloud.v1.AdminCreateSSHKeyRequest
-	(*AdminDeleteSSHKeyRequest)(nil),            // 41: cloud.v1.AdminDeleteSSHKeyRequest
-	(*AdminRenameDesktopDeviceRequest)(nil),     // 42: cloud.v1.AdminRenameDesktopDeviceRequest
-	(*AdminSetDesktopDeviceEnabledRequest)(nil), // 43: cloud.v1.AdminSetDesktopDeviceEnabledRequest
-	(*AdminRevokeDesktopDeviceRequest)(nil),     // 44: cloud.v1.AdminRevokeDesktopDeviceRequest
-	(*GetSpeechRequest)(nil),                    // 45: cloud.v1.GetSpeechRequest
-	(*GetSpeechResponse)(nil),                   // 46: cloud.v1.GetSpeechResponse
-	(*SetSpeechRequest)(nil),                    // 47: cloud.v1.SetSpeechRequest
-	(*SetSpeechResponse)(nil),                   // 48: cloud.v1.SetSpeechResponse
-	(*StreamMessageSpeechRequest)(nil),          // 49: cloud.v1.StreamMessageSpeechRequest
-	(*StreamMessageSpeechResponse)(nil),         // 50: cloud.v1.StreamMessageSpeechResponse
-	(*RecognizeSpeechRequest)(nil),              // 51: cloud.v1.RecognizeSpeechRequest
-	(*RecognizeSpeechResponse)(nil),             // 52: cloud.v1.RecognizeSpeechResponse
-	(*SynthesizeSpeechRequest)(nil),             // 53: cloud.v1.SynthesizeSpeechRequest
-	(*SynthesizeSpeechResponse)(nil),            // 54: cloud.v1.SynthesizeSpeechResponse
-	(*CreateDownloadRequest)(nil),               // 55: cloud.v1.CreateDownloadRequest
-	(*CreateDownloadResponse)(nil),              // 56: cloud.v1.CreateDownloadResponse
-	(*MakeDirectoryRequest)(nil),                // 57: cloud.v1.MakeDirectoryRequest
-	(*MakeDirectoryResponse)(nil),               // 58: cloud.v1.MakeDirectoryResponse
-	(*MoveFileRequest)(nil),                     // 59: cloud.v1.MoveFileRequest
-	(*MoveFileResponse)(nil),                    // 60: cloud.v1.MoveFileResponse
-	(*CopyFileRequest)(nil),                     // 61: cloud.v1.CopyFileRequest
-	(*CopyFileResponse)(nil),                    // 62: cloud.v1.CopyFileResponse
-	(*DeleteFileRequest)(nil),                   // 63: cloud.v1.DeleteFileRequest
-	(*DeleteFileResponse)(nil),                  // 64: cloud.v1.DeleteFileResponse
-	(*DeleteFileTarget)(nil),                    // 65: cloud.v1.DeleteFileTarget
-	(*DeleteFilesRequest)(nil),                  // 66: cloud.v1.DeleteFilesRequest
-	(*DeleteFilesResponse)(nil),                 // 67: cloud.v1.DeleteFilesResponse
-	(*TrashItem)(nil),                           // 68: cloud.v1.TrashItem
-	(*ListTrashRequest)(nil),                    // 69: cloud.v1.ListTrashRequest
-	(*ListTrashResponse)(nil),                   // 70: cloud.v1.ListTrashResponse
-	(*RestoreTrashRequest)(nil),                 // 71: cloud.v1.RestoreTrashRequest
-	(*RestoreTrashResponse)(nil),                // 72: cloud.v1.RestoreTrashResponse
-	(*PurgeTrashRequest)(nil),                   // 73: cloud.v1.PurgeTrashRequest
-	(*PurgeTrashResponse)(nil),                  // 74: cloud.v1.PurgeTrashResponse
-	(*ClearTrashRequest)(nil),                   // 75: cloud.v1.ClearTrashRequest
-	(*ClearTrashResponse)(nil),                  // 76: cloud.v1.ClearTrashResponse
-	(*ProbeDeviceRequest)(nil),                  // 77: cloud.v1.ProbeDeviceRequest
-	(*ProbeDeviceResponse)(nil),                 // 78: cloud.v1.ProbeDeviceResponse
+	(*File)(nil),                                   // 0: cloud.v1.File
+	(*Device)(nil),                                 // 1: cloud.v1.Device
+	(*SSHKey)(nil),                                 // 2: cloud.v1.SSHKey
+	(*ListFilesRequest)(nil),                       // 3: cloud.v1.ListFilesRequest
+	(*ListFilesResponse)(nil),                      // 4: cloud.v1.ListFilesResponse
+	(*ConversationFile)(nil),                       // 5: cloud.v1.ConversationFile
+	(*ListConversationFilesRequest)(nil),           // 6: cloud.v1.ListConversationFilesRequest
+	(*ListConversationFilesResponse)(nil),          // 7: cloud.v1.ListConversationFilesResponse
+	(*Skill)(nil),                                  // 8: cloud.v1.Skill
+	(*ListSkillsRequest)(nil),                      // 9: cloud.v1.ListSkillsRequest
+	(*ListSkillsResponse)(nil),                     // 10: cloud.v1.ListSkillsResponse
+	(*ComposerDevice)(nil),                         // 11: cloud.v1.ComposerDevice
+	(*SearchDevicesRequest)(nil),                   // 12: cloud.v1.SearchDevicesRequest
+	(*SearchDevicesResponse)(nil),                  // 13: cloud.v1.SearchDevicesResponse
+	(*DesktopDevice)(nil),                          // 14: cloud.v1.DesktopDevice
+	(*RenameDesktopDeviceRequest)(nil),             // 15: cloud.v1.RenameDesktopDeviceRequest
+	(*RenameDesktopDeviceResponse)(nil),            // 16: cloud.v1.RenameDesktopDeviceResponse
+	(*SetDesktopDeviceEnabledRequest)(nil),         // 17: cloud.v1.SetDesktopDeviceEnabledRequest
+	(*SetDesktopDeviceEnabledResponse)(nil),        // 18: cloud.v1.SetDesktopDeviceEnabledResponse
+	(*ListDevicesRequest)(nil),                     // 19: cloud.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),                    // 20: cloud.v1.ListDevicesResponse
+	(*GetDeviceStatusRequest)(nil),                 // 21: cloud.v1.GetDeviceStatusRequest
+	(*AdminGetDeviceStatusRequest)(nil),            // 22: cloud.v1.AdminGetDeviceStatusRequest
+	(*DeviceConnection)(nil),                       // 23: cloud.v1.DeviceConnection
+	(*DeviceSpec)(nil),                             // 24: cloud.v1.DeviceSpec
+	(*DeviceUsage)(nil),                            // 25: cloud.v1.DeviceUsage
+	(*DeviceConversation)(nil),                     // 26: cloud.v1.DeviceConversation
+	(*DeviceActivity)(nil),                         // 27: cloud.v1.DeviceActivity
+	(*GetDeviceStatusResponse)(nil),                // 28: cloud.v1.GetDeviceStatusResponse
+	(*HostedTerminal)(nil),                         // 29: cloud.v1.HostedTerminal
+	(*CloseHostedTerminalRequest)(nil),             // 30: cloud.v1.CloseHostedTerminalRequest
+	(*AdminCloseHostedTerminalRequest)(nil),        // 31: cloud.v1.AdminCloseHostedTerminalRequest
+	(*CloseHostedTerminalResponse)(nil),            // 32: cloud.v1.CloseHostedTerminalResponse
+	(*RemovePendingTerminalCloseRequest)(nil),      // 33: cloud.v1.RemovePendingTerminalCloseRequest
+	(*AdminRemovePendingTerminalCloseRequest)(nil), // 34: cloud.v1.AdminRemovePendingTerminalCloseRequest
+	(*RemovePendingTerminalCloseResponse)(nil),     // 35: cloud.v1.RemovePendingTerminalCloseResponse
+	(*PutDeviceRequest)(nil),                       // 36: cloud.v1.PutDeviceRequest
+	(*PutDeviceResponse)(nil),                      // 37: cloud.v1.PutDeviceResponse
+	(*SetDeviceEnabledRequest)(nil),                // 38: cloud.v1.SetDeviceEnabledRequest
+	(*SetDeviceEnabledResponse)(nil),               // 39: cloud.v1.SetDeviceEnabledResponse
+	(*DeleteDeviceRequest)(nil),                    // 40: cloud.v1.DeleteDeviceRequest
+	(*DeleteDeviceResponse)(nil),                   // 41: cloud.v1.DeleteDeviceResponse
+	(*CreateSSHKeyRequest)(nil),                    // 42: cloud.v1.CreateSSHKeyRequest
+	(*CreateSSHKeyResponse)(nil),                   // 43: cloud.v1.CreateSSHKeyResponse
+	(*DeleteSSHKeyRequest)(nil),                    // 44: cloud.v1.DeleteSSHKeyRequest
+	(*DeleteSSHKeyResponse)(nil),                   // 45: cloud.v1.DeleteSSHKeyResponse
+	(*AdminListDevicesRequest)(nil),                // 46: cloud.v1.AdminListDevicesRequest
+	(*AdminPutDeviceRequest)(nil),                  // 47: cloud.v1.AdminPutDeviceRequest
+	(*AdminSetDeviceEnabledRequest)(nil),           // 48: cloud.v1.AdminSetDeviceEnabledRequest
+	(*AdminDeleteDeviceRequest)(nil),               // 49: cloud.v1.AdminDeleteDeviceRequest
+	(*AdminProbeDeviceRequest)(nil),                // 50: cloud.v1.AdminProbeDeviceRequest
+	(*AdminCreateSSHKeyRequest)(nil),               // 51: cloud.v1.AdminCreateSSHKeyRequest
+	(*AdminDeleteSSHKeyRequest)(nil),               // 52: cloud.v1.AdminDeleteSSHKeyRequest
+	(*AdminRenameDesktopDeviceRequest)(nil),        // 53: cloud.v1.AdminRenameDesktopDeviceRequest
+	(*AdminSetDesktopDeviceEnabledRequest)(nil),    // 54: cloud.v1.AdminSetDesktopDeviceEnabledRequest
+	(*AdminRevokeDesktopDeviceRequest)(nil),        // 55: cloud.v1.AdminRevokeDesktopDeviceRequest
+	(*GetSpeechRequest)(nil),                       // 56: cloud.v1.GetSpeechRequest
+	(*GetSpeechResponse)(nil),                      // 57: cloud.v1.GetSpeechResponse
+	(*SetSpeechRequest)(nil),                       // 58: cloud.v1.SetSpeechRequest
+	(*SetSpeechResponse)(nil),                      // 59: cloud.v1.SetSpeechResponse
+	(*StreamMessageSpeechRequest)(nil),             // 60: cloud.v1.StreamMessageSpeechRequest
+	(*StreamMessageSpeechResponse)(nil),            // 61: cloud.v1.StreamMessageSpeechResponse
+	(*RecognizeSpeechRequest)(nil),                 // 62: cloud.v1.RecognizeSpeechRequest
+	(*RecognizeSpeechResponse)(nil),                // 63: cloud.v1.RecognizeSpeechResponse
+	(*SynthesizeSpeechRequest)(nil),                // 64: cloud.v1.SynthesizeSpeechRequest
+	(*SynthesizeSpeechResponse)(nil),               // 65: cloud.v1.SynthesizeSpeechResponse
+	(*CreateDownloadRequest)(nil),                  // 66: cloud.v1.CreateDownloadRequest
+	(*CreateDownloadResponse)(nil),                 // 67: cloud.v1.CreateDownloadResponse
+	(*MakeDirectoryRequest)(nil),                   // 68: cloud.v1.MakeDirectoryRequest
+	(*MakeDirectoryResponse)(nil),                  // 69: cloud.v1.MakeDirectoryResponse
+	(*MoveFileRequest)(nil),                        // 70: cloud.v1.MoveFileRequest
+	(*MoveFileResponse)(nil),                       // 71: cloud.v1.MoveFileResponse
+	(*CopyFileRequest)(nil),                        // 72: cloud.v1.CopyFileRequest
+	(*CopyFileResponse)(nil),                       // 73: cloud.v1.CopyFileResponse
+	(*DeleteFileRequest)(nil),                      // 74: cloud.v1.DeleteFileRequest
+	(*DeleteFileResponse)(nil),                     // 75: cloud.v1.DeleteFileResponse
+	(*DeleteFileTarget)(nil),                       // 76: cloud.v1.DeleteFileTarget
+	(*DeleteFilesRequest)(nil),                     // 77: cloud.v1.DeleteFilesRequest
+	(*DeleteFilesResponse)(nil),                    // 78: cloud.v1.DeleteFilesResponse
+	(*TrashItem)(nil),                              // 79: cloud.v1.TrashItem
+	(*ListTrashRequest)(nil),                       // 80: cloud.v1.ListTrashRequest
+	(*ListTrashResponse)(nil),                      // 81: cloud.v1.ListTrashResponse
+	(*RestoreTrashRequest)(nil),                    // 82: cloud.v1.RestoreTrashRequest
+	(*RestoreTrashResponse)(nil),                   // 83: cloud.v1.RestoreTrashResponse
+	(*PurgeTrashRequest)(nil),                      // 84: cloud.v1.PurgeTrashRequest
+	(*PurgeTrashResponse)(nil),                     // 85: cloud.v1.PurgeTrashResponse
+	(*ClearTrashRequest)(nil),                      // 86: cloud.v1.ClearTrashRequest
+	(*ClearTrashResponse)(nil),                     // 87: cloud.v1.ClearTrashResponse
+	(*ProbeDeviceRequest)(nil),                     // 88: cloud.v1.ProbeDeviceRequest
+	(*ProbeDeviceResponse)(nil),                    // 89: cloud.v1.ProbeDeviceResponse
+	nil,                                            // 90: cloud.v1.GetDeviceStatusResponse.MissingEntry
 }
 var file_cloud_v1_workspace_proto_depIdxs = []int32{
-	0,  // 0: cloud.v1.ListFilesResponse.files:type_name -> cloud.v1.File
-	5,  // 1: cloud.v1.ListConversationFilesResponse.files:type_name -> cloud.v1.ConversationFile
-	8,  // 2: cloud.v1.ListSkillsResponse.skills:type_name -> cloud.v1.Skill
-	11, // 3: cloud.v1.SearchDevicesResponse.devices:type_name -> cloud.v1.ComposerDevice
-	1,  // 4: cloud.v1.ListDevicesResponse.devices:type_name -> cloud.v1.Device
-	2,  // 5: cloud.v1.ListDevicesResponse.ssh_keys:type_name -> cloud.v1.SSHKey
-	14, // 6: cloud.v1.ListDevicesResponse.desktop_devices:type_name -> cloud.v1.DesktopDevice
-	21, // 7: cloud.v1.ListDevicesResponse.terminals:type_name -> cloud.v1.HostedTerminal
-	1,  // 8: cloud.v1.PutDeviceRequest.device:type_name -> cloud.v1.Device
-	2,  // 9: cloud.v1.CreateSSHKeyResponse.key:type_name -> cloud.v1.SSHKey
-	1,  // 10: cloud.v1.AdminPutDeviceRequest.device:type_name -> cloud.v1.Device
-	65, // 11: cloud.v1.DeleteFilesRequest.files:type_name -> cloud.v1.DeleteFileTarget
-	68, // 12: cloud.v1.ListTrashResponse.items:type_name -> cloud.v1.TrashItem
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	23, // 0: cloud.v1.Device.status:type_name -> cloud.v1.DeviceConnection
+	0,  // 1: cloud.v1.ListFilesResponse.files:type_name -> cloud.v1.File
+	5,  // 2: cloud.v1.ListConversationFilesResponse.files:type_name -> cloud.v1.ConversationFile
+	8,  // 3: cloud.v1.ListSkillsResponse.skills:type_name -> cloud.v1.Skill
+	11, // 4: cloud.v1.SearchDevicesResponse.devices:type_name -> cloud.v1.ComposerDevice
+	1,  // 5: cloud.v1.ListDevicesResponse.devices:type_name -> cloud.v1.Device
+	2,  // 6: cloud.v1.ListDevicesResponse.ssh_keys:type_name -> cloud.v1.SSHKey
+	14, // 7: cloud.v1.ListDevicesResponse.desktop_devices:type_name -> cloud.v1.DesktopDevice
+	29, // 8: cloud.v1.ListDevicesResponse.terminals:type_name -> cloud.v1.HostedTerminal
+	26, // 9: cloud.v1.DeviceActivity.conversations:type_name -> cloud.v1.DeviceConversation
+	23, // 10: cloud.v1.GetDeviceStatusResponse.connection:type_name -> cloud.v1.DeviceConnection
+	24, // 11: cloud.v1.GetDeviceStatusResponse.spec:type_name -> cloud.v1.DeviceSpec
+	25, // 12: cloud.v1.GetDeviceStatusResponse.usage:type_name -> cloud.v1.DeviceUsage
+	27, // 13: cloud.v1.GetDeviceStatusResponse.activity:type_name -> cloud.v1.DeviceActivity
+	90, // 14: cloud.v1.GetDeviceStatusResponse.missing:type_name -> cloud.v1.GetDeviceStatusResponse.MissingEntry
+	1,  // 15: cloud.v1.PutDeviceRequest.device:type_name -> cloud.v1.Device
+	2,  // 16: cloud.v1.CreateSSHKeyResponse.key:type_name -> cloud.v1.SSHKey
+	1,  // 17: cloud.v1.AdminPutDeviceRequest.device:type_name -> cloud.v1.Device
+	76, // 18: cloud.v1.DeleteFilesRequest.files:type_name -> cloud.v1.DeleteFileTarget
+	79, // 19: cloud.v1.ListTrashResponse.items:type_name -> cloud.v1.TrashItem
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_workspace_proto_init() }
@@ -4738,13 +5572,14 @@ func file_cloud_v1_workspace_proto_init() {
 		return
 	}
 	file_cloud_v1_workspace_proto_msgTypes[1].OneofWrappers = []any{}
+	file_cloud_v1_workspace_proto_msgTypes[25].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_workspace_proto_rawDesc), len(file_cloud_v1_workspace_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   79,
+			NumMessages:   91,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

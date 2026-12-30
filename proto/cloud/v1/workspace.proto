@@ -47,6 +47,8 @@ message Device {
   string probe_failure = 11;
   // Alias of the connection where the last probe failed.
   string probe_failure_alias = 12;
+  // Latest automatic SSH status, independent of the manual SFTP test.
+  DeviceConnection status = 13;
 }
 
 // SSHKey describes an account key used for public-key authentication.
@@ -203,6 +205,79 @@ message ListDevicesResponse {
   repeated HostedTerminal terminals = 6;
 }
 
+message GetDeviceStatusRequest {
+  // desktop or ssh, as in ComposerDevice.
+  string kind = 1;
+  // Desktop installation ID or SSH alias.
+  string id = 2;
+}
+
+message AdminGetDeviceStatusRequest {
+  string account_id = 1;
+  string kind = 2;
+  string id = 3;
+}
+
+message DeviceConnection {
+  string name = 1;
+  bool enabled = 2;
+  // online, offline or unknown. Independent of the access switch.
+  string state = 3;
+  // Last desktop connection change or successful SSH check in Unix milliseconds.
+  int64 last_seen_at = 4;
+  // Completion of the latest automatic check in Unix milliseconds. Zero before the first check.
+  int64 checked_at = 5;
+}
+
+message DeviceSpec {
+  string os = 1;
+  string arch = 2;
+  string hostname = 3;
+  // Volume containing the login user's home directory.
+  string volume = 4;
+  uint32 cpus = 5;
+  uint64 memory_bytes = 6;
+  uint64 disk_bytes = 7;
+}
+
+message DeviceUsage {
+  optional double cpu_percent = 1;
+  optional double memory_percent = 2;
+  optional double disk_percent = 3;
+  // One-minute load average, not a percentage.
+  optional double load_1 = 4;
+}
+
+message DeviceConversation {
+  string id = 1;
+  string title = 2;
+  repeated string directories = 3;
+  bool temporary = 4;
+  bool locked = 5;
+}
+
+message DeviceActivity {
+  uint64 running_count = 1;
+  uint64 terminal_count = 2;
+  // Only provided to the owner.
+  repeated DeviceConversation conversations = 3;
+}
+
+message GetDeviceStatusResponse {
+  DeviceConnection connection = 1;
+  DeviceSpec spec = 2;
+  // Last successful specification sample, in Unix milliseconds.
+  int64 spec_sampled_at = 3;
+  // Latest background readings, omitted when unavailable, offline, paused or stale.
+  DeviceUsage usage = 4;
+  // Sample timestamp in Unix milliseconds. Zero when there are no current readings.
+  int64 sampled_at = 5;
+  DeviceActivity activity = 6;
+  string reason = 7;
+  // Missing field name to localized reason identifier.
+  map<string, string> missing = 8;
+}
+
 // HostedTerminal identifies a window by its persistent ID on its original host.
 message HostedTerminal {
   string id = 1;
@@ -212,7 +287,7 @@ message HostedTerminal {
   string alias = 3;
   int32 number = 4;
   string name = 5;
-  // Last reported shell state, or closing if the chat was removed.
+  // Last reported shell state, or closing while awaiting remote shutdown.
   string status = 6;
   // Visible to the chat owner only.
   string conversation_title = 7;
@@ -228,7 +303,20 @@ message AdminCloseHostedTerminalRequest {
   string id = 2;
 }
 
-message CloseHostedTerminalResponse {}
+message CloseHostedTerminalResponse {
+  bool pending_close = 1;
+}
+
+message RemovePendingTerminalCloseRequest {
+  string id = 1;
+}
+
+message AdminRemovePendingTerminalCloseRequest {
+  string account_id = 1;
+  string id = 2;
+}
+
+message RemovePendingTerminalCloseResponse {}
 
 // PutDeviceRequest creates, updates, or disables a device by alias.
 message PutDeviceRequest {

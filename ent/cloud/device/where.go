@@ -99,6 +99,31 @@ func CheckedAt(v int64) predicate.Device {
 	return predicate.Device(sql.FieldEQ(FieldCheckedAt, v))
 }
 
+// LastSeenAt applies equality check predicate on the "last_seen_at" field. It's identical to LastSeenAtEQ.
+func LastSeenAt(v int64) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldLastSeenAt, v))
+}
+
+// StatusSpec applies equality check predicate on the "status_spec" field. It's identical to StatusSpecEQ.
+func StatusSpec(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldStatusSpec, v))
+}
+
+// SpecSampledAt applies equality check predicate on the "spec_sampled_at" field. It's identical to SpecSampledAtEQ.
+func SpecSampledAt(v int64) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldSpecSampledAt, v))
+}
+
+// StatusSnapshot applies equality check predicate on the "status_snapshot" field. It's identical to StatusSnapshotEQ.
+func StatusSnapshot(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldStatusSnapshot, v))
+}
+
+// StatusCheckedAt applies equality check predicate on the "status_checked_at" field. It's identical to StatusCheckedAtEQ.
+func StatusCheckedAt(v int64) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldStatusCheckedAt, v))
+}
+
 // Connected applies equality check predicate on the "connected" field. It's identical to ConnectedEQ.
 func Connected(v bool) predicate.Device {
 	return predicate.Device(sql.FieldEQ(FieldConnected, v))
@@ -622,6 +647,226 @@ func CheckedAtLT(v int64) predicate.Device {
 // CheckedAtLTE applies the LTE predicate on the "checked_at" field.
 func CheckedAtLTE(v int64) predicate.Device {
 	return predicate.Device(sql.FieldLTE(FieldCheckedAt, v))
+}
+
+// LastSeenAtEQ applies the EQ predicate on the "last_seen_at" field.
+func LastSeenAtEQ(v int64) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldLastSeenAt, v))
+}
+
+// LastSeenAtNEQ applies the NEQ predicate on the "last_seen_at" field.
+func LastSeenAtNEQ(v int64) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldLastSeenAt, v))
+}
+
+// LastSeenAtIn applies the In predicate on the "last_seen_at" field.
+func LastSeenAtIn(vs ...int64) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldLastSeenAt, vs...))
+}
+
+// LastSeenAtNotIn applies the NotIn predicate on the "last_seen_at" field.
+func LastSeenAtNotIn(vs ...int64) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldLastSeenAt, vs...))
+}
+
+// LastSeenAtGT applies the GT predicate on the "last_seen_at" field.
+func LastSeenAtGT(v int64) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldLastSeenAt, v))
+}
+
+// LastSeenAtGTE applies the GTE predicate on the "last_seen_at" field.
+func LastSeenAtGTE(v int64) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldLastSeenAt, v))
+}
+
+// LastSeenAtLT applies the LT predicate on the "last_seen_at" field.
+func LastSeenAtLT(v int64) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldLastSeenAt, v))
+}
+
+// LastSeenAtLTE applies the LTE predicate on the "last_seen_at" field.
+func LastSeenAtLTE(v int64) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldLastSeenAt, v))
+}
+
+// StatusSpecEQ applies the EQ predicate on the "status_spec" field.
+func StatusSpecEQ(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldStatusSpec, v))
+}
+
+// StatusSpecNEQ applies the NEQ predicate on the "status_spec" field.
+func StatusSpecNEQ(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldStatusSpec, v))
+}
+
+// StatusSpecIn applies the In predicate on the "status_spec" field.
+func StatusSpecIn(vs ...[]byte) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldStatusSpec, vs...))
+}
+
+// StatusSpecNotIn applies the NotIn predicate on the "status_spec" field.
+func StatusSpecNotIn(vs ...[]byte) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldStatusSpec, vs...))
+}
+
+// StatusSpecGT applies the GT predicate on the "status_spec" field.
+func StatusSpecGT(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldStatusSpec, v))
+}
+
+// StatusSpecGTE applies the GTE predicate on the "status_spec" field.
+func StatusSpecGTE(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldStatusSpec, v))
+}
+
+// StatusSpecLT applies the LT predicate on the "status_spec" field.
+func StatusSpecLT(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldStatusSpec, v))
+}
+
+// StatusSpecLTE applies the LTE predicate on the "status_spec" field.
+func StatusSpecLTE(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldStatusSpec, v))
+}
+
+// StatusSpecIsNil applies the IsNil predicate on the "status_spec" field.
+func StatusSpecIsNil() predicate.Device {
+	return predicate.Device(sql.FieldIsNull(FieldStatusSpec))
+}
+
+// StatusSpecNotNil applies the NotNil predicate on the "status_spec" field.
+func StatusSpecNotNil() predicate.Device {
+	return predicate.Device(sql.FieldNotNull(FieldStatusSpec))
+}
+
+// SpecSampledAtEQ applies the EQ predicate on the "spec_sampled_at" field.
+func SpecSampledAtEQ(v int64) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldSpecSampledAt, v))
+}
+
+// SpecSampledAtNEQ applies the NEQ predicate on the "spec_sampled_at" field.
+func SpecSampledAtNEQ(v int64) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldSpecSampledAt, v))
+}
+
+// SpecSampledAtIn applies the In predicate on the "spec_sampled_at" field.
+func SpecSampledAtIn(vs ...int64) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldSpecSampledAt, vs...))
+}
+
+// SpecSampledAtNotIn applies the NotIn predicate on the "spec_sampled_at" field.
+func SpecSampledAtNotIn(vs ...int64) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldSpecSampledAt, vs...))
+}
+
+// SpecSampledAtGT applies the GT predicate on the "spec_sampled_at" field.
+func SpecSampledAtGT(v int64) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldSpecSampledAt, v))
+}
+
+// SpecSampledAtGTE applies the GTE predicate on the "spec_sampled_at" field.
+func SpecSampledAtGTE(v int64) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldSpecSampledAt, v))
+}
+
+// SpecSampledAtLT applies the LT predicate on the "spec_sampled_at" field.
+func SpecSampledAtLT(v int64) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldSpecSampledAt, v))
+}
+
+// SpecSampledAtLTE applies the LTE predicate on the "spec_sampled_at" field.
+func SpecSampledAtLTE(v int64) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldSpecSampledAt, v))
+}
+
+// StatusSnapshotEQ applies the EQ predicate on the "status_snapshot" field.
+func StatusSnapshotEQ(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldStatusSnapshot, v))
+}
+
+// StatusSnapshotNEQ applies the NEQ predicate on the "status_snapshot" field.
+func StatusSnapshotNEQ(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldStatusSnapshot, v))
+}
+
+// StatusSnapshotIn applies the In predicate on the "status_snapshot" field.
+func StatusSnapshotIn(vs ...[]byte) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldStatusSnapshot, vs...))
+}
+
+// StatusSnapshotNotIn applies the NotIn predicate on the "status_snapshot" field.
+func StatusSnapshotNotIn(vs ...[]byte) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldStatusSnapshot, vs...))
+}
+
+// StatusSnapshotGT applies the GT predicate on the "status_snapshot" field.
+func StatusSnapshotGT(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldStatusSnapshot, v))
+}
+
+// StatusSnapshotGTE applies the GTE predicate on the "status_snapshot" field.
+func StatusSnapshotGTE(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldStatusSnapshot, v))
+}
+
+// StatusSnapshotLT applies the LT predicate on the "status_snapshot" field.
+func StatusSnapshotLT(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldStatusSnapshot, v))
+}
+
+// StatusSnapshotLTE applies the LTE predicate on the "status_snapshot" field.
+func StatusSnapshotLTE(v []byte) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldStatusSnapshot, v))
+}
+
+// StatusSnapshotIsNil applies the IsNil predicate on the "status_snapshot" field.
+func StatusSnapshotIsNil() predicate.Device {
+	return predicate.Device(sql.FieldIsNull(FieldStatusSnapshot))
+}
+
+// StatusSnapshotNotNil applies the NotNil predicate on the "status_snapshot" field.
+func StatusSnapshotNotNil() predicate.Device {
+	return predicate.Device(sql.FieldNotNull(FieldStatusSnapshot))
+}
+
+// StatusCheckedAtEQ applies the EQ predicate on the "status_checked_at" field.
+func StatusCheckedAtEQ(v int64) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldStatusCheckedAt, v))
+}
+
+// StatusCheckedAtNEQ applies the NEQ predicate on the "status_checked_at" field.
+func StatusCheckedAtNEQ(v int64) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldStatusCheckedAt, v))
+}
+
+// StatusCheckedAtIn applies the In predicate on the "status_checked_at" field.
+func StatusCheckedAtIn(vs ...int64) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldStatusCheckedAt, vs...))
+}
+
+// StatusCheckedAtNotIn applies the NotIn predicate on the "status_checked_at" field.
+func StatusCheckedAtNotIn(vs ...int64) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldStatusCheckedAt, vs...))
+}
+
+// StatusCheckedAtGT applies the GT predicate on the "status_checked_at" field.
+func StatusCheckedAtGT(v int64) predicate.Device {
+	return predicate.Device(sql.FieldGT(FieldStatusCheckedAt, v))
+}
+
+// StatusCheckedAtGTE applies the GTE predicate on the "status_checked_at" field.
+func StatusCheckedAtGTE(v int64) predicate.Device {
+	return predicate.Device(sql.FieldGTE(FieldStatusCheckedAt, v))
+}
+
+// StatusCheckedAtLT applies the LT predicate on the "status_checked_at" field.
+func StatusCheckedAtLT(v int64) predicate.Device {
+	return predicate.Device(sql.FieldLT(FieldStatusCheckedAt, v))
+}
+
+// StatusCheckedAtLTE applies the LTE predicate on the "status_checked_at" field.
+func StatusCheckedAtLTE(v int64) predicate.Device {
+	return predicate.Device(sql.FieldLTE(FieldStatusCheckedAt, v))
 }
 
 // ConnectedEQ applies the EQ predicate on the "connected" field.

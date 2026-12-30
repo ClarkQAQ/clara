@@ -22,6 +22,14 @@ const (
 	FieldCustomName = "custom_name"
 	// FieldLastSeenAt holds the string denoting the last_seen_at field in the database.
 	FieldLastSeenAt = "last_seen_at"
+	// FieldStatusSpec holds the string denoting the status_spec field in the database.
+	FieldStatusSpec = "status_spec"
+	// FieldSpecSampledAt holds the string denoting the spec_sampled_at field in the database.
+	FieldSpecSampledAt = "spec_sampled_at"
+	// FieldStatusSnapshot holds the string denoting the status_snapshot field in the database.
+	FieldStatusSnapshot = "status_snapshot"
+	// FieldStatusCheckedAt holds the string denoting the status_checked_at field in the database.
+	FieldStatusCheckedAt = "status_checked_at"
 	// FieldEnabled holds the string denoting the enabled field in the database.
 	FieldEnabled = "enabled"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -45,6 +53,10 @@ var Columns = []string{
 	FieldName,
 	FieldCustomName,
 	FieldLastSeenAt,
+	FieldStatusSpec,
+	FieldSpecSampledAt,
+	FieldStatusSnapshot,
+	FieldStatusCheckedAt,
 	FieldEnabled,
 }
 
@@ -65,6 +77,10 @@ var (
 	NameValidator func(string) error
 	// DefaultCustomName holds the default value on creation for the "custom_name" field.
 	DefaultCustomName string
+	// DefaultSpecSampledAt holds the default value on creation for the "spec_sampled_at" field.
+	DefaultSpecSampledAt int64
+	// DefaultStatusCheckedAt holds the default value on creation for the "status_checked_at" field.
+	DefaultStatusCheckedAt int64
 	// DefaultEnabled holds the default value on creation for the "enabled" field.
 	DefaultEnabled bool
 )
@@ -100,6 +116,16 @@ func ByCustomName(opts ...sql.OrderTermOption) OrderOption {
 // ByLastSeenAt orders the results by the last_seen_at field.
 func ByLastSeenAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastSeenAt, opts...).ToFunc()
+}
+
+// BySpecSampledAt orders the results by the spec_sampled_at field.
+func BySpecSampledAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSpecSampledAt, opts...).ToFunc()
+}
+
+// ByStatusCheckedAt orders the results by the status_checked_at field.
+func ByStatusCheckedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStatusCheckedAt, opts...).ToFunc()
 }
 
 // ByEnabled orders the results by the enabled field.

@@ -27,6 +27,14 @@ type DesktopDevice struct {
 	CustomName string `json:"custom_name,omitempty"`
 	// LastSeenAt holds the value of the "last_seen_at" field.
 	LastSeenAt int64 `json:"last_seen_at,omitempty"`
+	// StatusSpec holds the value of the "status_spec" field.
+	StatusSpec []byte `json:"status_spec,omitempty"`
+	// SpecSampledAt holds the value of the "spec_sampled_at" field.
+	SpecSampledAt int64 `json:"spec_sampled_at,omitempty"`
+	// StatusSnapshot holds the value of the "status_snapshot" field.
+	StatusSnapshot []byte `json:"status_snapshot,omitempty"`
+	// StatusCheckedAt holds the value of the "status_checked_at" field.
+	StatusCheckedAt int64 `json:"status_checked_at,omitempty"`
 	// Enabled holds the value of the "enabled" field.
 	Enabled bool `json:"enabled,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -60,9 +68,11 @@ func (*DesktopDevice) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case desktopdevice.FieldStatusSpec, desktopdevice.FieldStatusSnapshot:
+			values[i] = new([]byte)
 		case desktopdevice.FieldEnabled:
 			values[i] = new(sql.NullBool)
-		case desktopdevice.FieldID, desktopdevice.FieldLastSeenAt:
+		case desktopdevice.FieldID, desktopdevice.FieldLastSeenAt, desktopdevice.FieldSpecSampledAt, desktopdevice.FieldStatusCheckedAt:
 			values[i] = new(sql.NullInt64)
 		case desktopdevice.FieldAccountID, desktopdevice.FieldDeviceID, desktopdevice.FieldName, desktopdevice.FieldCustomName:
 			values[i] = new(sql.NullString)
@@ -116,6 +126,30 @@ func (_m *DesktopDevice) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field last_seen_at", values[i])
 			} else if value.Valid {
 				_m.LastSeenAt = value.Int64
+			}
+		case desktopdevice.FieldStatusSpec:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field status_spec", values[i])
+			} else if value != nil {
+				_m.StatusSpec = *value
+			}
+		case desktopdevice.FieldSpecSampledAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field spec_sampled_at", values[i])
+			} else if value.Valid {
+				_m.SpecSampledAt = value.Int64
+			}
+		case desktopdevice.FieldStatusSnapshot:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field status_snapshot", values[i])
+			} else if value != nil {
+				_m.StatusSnapshot = *value
+			}
+		case desktopdevice.FieldStatusCheckedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field status_checked_at", values[i])
+			} else if value.Valid {
+				_m.StatusCheckedAt = value.Int64
 			}
 		case desktopdevice.FieldEnabled:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -178,6 +212,18 @@ func (_m *DesktopDevice) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("last_seen_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.LastSeenAt))
+	builder.WriteString(", ")
+	builder.WriteString("status_spec=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StatusSpec))
+	builder.WriteString(", ")
+	builder.WriteString("spec_sampled_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SpecSampledAt))
+	builder.WriteString(", ")
+	builder.WriteString("status_snapshot=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StatusSnapshot))
+	builder.WriteString(", ")
+	builder.WriteString("status_checked_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.StatusCheckedAt))
 	builder.WriteString(", ")
 	builder.WriteString("enabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Enabled))

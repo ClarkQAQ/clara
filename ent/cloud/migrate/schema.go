@@ -1656,6 +1656,10 @@ var (
 		{Name: "name", Type: field.TypeString},
 		{Name: "custom_name", Type: field.TypeString, Default: ""},
 		{Name: "last_seen_at", Type: field.TypeInt64},
+		{Name: "status_spec", Type: field.TypeBytes, Nullable: true},
+		{Name: "spec_sampled_at", Type: field.TypeInt64, Default: 0},
+		{Name: "status_snapshot", Type: field.TypeBytes, Nullable: true},
+		{Name: "status_checked_at", Type: field.TypeInt64, Default: 0},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
 		{Name: "account_id", Type: field.TypeString},
 	}
@@ -1667,7 +1671,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "desktop_devices_accounts_desktop_devices",
-				Columns:    []*schema.Column{DesktopDevicesColumns[6]},
+				Columns:    []*schema.Column{DesktopDevicesColumns[10]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1676,7 +1680,7 @@ var (
 			{
 				Name:    "desktopdevice_account_id_device_id",
 				Unique:  true,
-				Columns: []*schema.Column{DesktopDevicesColumns[6], DesktopDevicesColumns[1]},
+				Columns: []*schema.Column{DesktopDevicesColumns[10], DesktopDevicesColumns[1]},
 			},
 		},
 	}
@@ -1720,6 +1724,11 @@ var (
 		{Name: "jump_alias", Type: field.TypeString, Default: ""},
 		{Name: "enabled", Type: field.TypeBool, Default: true},
 		{Name: "checked_at", Type: field.TypeInt64, Default: 0},
+		{Name: "last_seen_at", Type: field.TypeInt64, Default: 0},
+		{Name: "status_spec", Type: field.TypeBytes, Nullable: true},
+		{Name: "spec_sampled_at", Type: field.TypeInt64, Default: 0},
+		{Name: "status_snapshot", Type: field.TypeBytes, Nullable: true},
+		{Name: "status_checked_at", Type: field.TypeInt64, Default: 0},
 		{Name: "connected", Type: field.TypeBool, Default: false},
 		{Name: "probe_failure", Type: field.TypeString, Default: ""},
 		{Name: "probe_failure_alias", Type: field.TypeString, Default: ""},
@@ -1734,7 +1743,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "devices_accounts_devices",
-				Columns:    []*schema.Column{DevicesColumns[13]},
+				Columns:    []*schema.Column{DevicesColumns[18]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1743,7 +1752,7 @@ var (
 			{
 				Name:    "device_account_id_alias",
 				Unique:  true,
-				Columns: []*schema.Column{DevicesColumns[13], DevicesColumns[1]},
+				Columns: []*schema.Column{DevicesColumns[18], DevicesColumns[1]},
 			},
 		},
 	}
@@ -1973,6 +1982,8 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "scheme", Type: field.TypeString},
 		{Name: "alias", Type: field.TypeString},
+		{Name: "ssh_fingerprint", Type: field.TypeString, Default: ""},
+		{Name: "ssh_username", Type: field.TypeString, Default: ""},
 		{Name: "number", Type: field.TypeInt},
 		{Name: "name", Type: field.TypeString},
 		{Name: "status", Type: field.TypeString},
@@ -1987,13 +1998,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "hosted_terminals_accounts_hosted_terminals",
-				Columns:    []*schema.Column{HostedTerminalsColumns[6]},
+				Columns:    []*schema.Column{HostedTerminalsColumns[8]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "hosted_terminals_conversations_hosted_terminals",
-				Columns:    []*schema.Column{HostedTerminalsColumns[7]},
+				Columns:    []*schema.Column{HostedTerminalsColumns[9]},
 				RefColumns: []*schema.Column{ConversationsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -2002,12 +2013,12 @@ var (
 			{
 				Name:    "hostedterminal_account_id",
 				Unique:  false,
-				Columns: []*schema.Column{HostedTerminalsColumns[6]},
+				Columns: []*schema.Column{HostedTerminalsColumns[8]},
 			},
 			{
 				Name:    "hostedterminal_conversation_id",
 				Unique:  false,
-				Columns: []*schema.Column{HostedTerminalsColumns[7]},
+				Columns: []*schema.Column{HostedTerminalsColumns[9]},
 			},
 		},
 	}

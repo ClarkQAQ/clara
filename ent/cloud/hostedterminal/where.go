@@ -84,6 +84,16 @@ func Alias(v string) predicate.HostedTerminal {
 	return predicate.HostedTerminal(sql.FieldEQ(FieldAlias, v))
 }
 
+// SSHFingerprint applies equality check predicate on the "ssh_fingerprint" field. It's identical to SSHFingerprintEQ.
+func SSHFingerprint(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldEQ(FieldSSHFingerprint, v))
+}
+
+// SSHUsername applies equality check predicate on the "ssh_username" field. It's identical to SSHUsernameEQ.
+func SSHUsername(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldEQ(FieldSSHUsername, v))
+}
+
 // Number applies equality check predicate on the "number" field. It's identical to NumberEQ.
 func Number(v int) predicate.HostedTerminal {
 	return predicate.HostedTerminal(sql.FieldEQ(FieldNumber, v))
@@ -367,6 +377,136 @@ func AliasEqualFold(v string) predicate.HostedTerminal {
 // AliasContainsFold applies the ContainsFold predicate on the "alias" field.
 func AliasContainsFold(v string) predicate.HostedTerminal {
 	return predicate.HostedTerminal(sql.FieldContainsFold(FieldAlias, v))
+}
+
+// SSHFingerprintEQ applies the EQ predicate on the "ssh_fingerprint" field.
+func SSHFingerprintEQ(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldEQ(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintNEQ applies the NEQ predicate on the "ssh_fingerprint" field.
+func SSHFingerprintNEQ(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldNEQ(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintIn applies the In predicate on the "ssh_fingerprint" field.
+func SSHFingerprintIn(vs ...string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldIn(FieldSSHFingerprint, vs...))
+}
+
+// SSHFingerprintNotIn applies the NotIn predicate on the "ssh_fingerprint" field.
+func SSHFingerprintNotIn(vs ...string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldNotIn(FieldSSHFingerprint, vs...))
+}
+
+// SSHFingerprintGT applies the GT predicate on the "ssh_fingerprint" field.
+func SSHFingerprintGT(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldGT(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintGTE applies the GTE predicate on the "ssh_fingerprint" field.
+func SSHFingerprintGTE(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldGTE(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintLT applies the LT predicate on the "ssh_fingerprint" field.
+func SSHFingerprintLT(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldLT(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintLTE applies the LTE predicate on the "ssh_fingerprint" field.
+func SSHFingerprintLTE(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldLTE(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintContains applies the Contains predicate on the "ssh_fingerprint" field.
+func SSHFingerprintContains(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldContains(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintHasPrefix applies the HasPrefix predicate on the "ssh_fingerprint" field.
+func SSHFingerprintHasPrefix(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldHasPrefix(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintHasSuffix applies the HasSuffix predicate on the "ssh_fingerprint" field.
+func SSHFingerprintHasSuffix(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldHasSuffix(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintEqualFold applies the EqualFold predicate on the "ssh_fingerprint" field.
+func SSHFingerprintEqualFold(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldEqualFold(FieldSSHFingerprint, v))
+}
+
+// SSHFingerprintContainsFold applies the ContainsFold predicate on the "ssh_fingerprint" field.
+func SSHFingerprintContainsFold(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldContainsFold(FieldSSHFingerprint, v))
+}
+
+// SSHUsernameEQ applies the EQ predicate on the "ssh_username" field.
+func SSHUsernameEQ(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldEQ(FieldSSHUsername, v))
+}
+
+// SSHUsernameNEQ applies the NEQ predicate on the "ssh_username" field.
+func SSHUsernameNEQ(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldNEQ(FieldSSHUsername, v))
+}
+
+// SSHUsernameIn applies the In predicate on the "ssh_username" field.
+func SSHUsernameIn(vs ...string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldIn(FieldSSHUsername, vs...))
+}
+
+// SSHUsernameNotIn applies the NotIn predicate on the "ssh_username" field.
+func SSHUsernameNotIn(vs ...string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldNotIn(FieldSSHUsername, vs...))
+}
+
+// SSHUsernameGT applies the GT predicate on the "ssh_username" field.
+func SSHUsernameGT(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldGT(FieldSSHUsername, v))
+}
+
+// SSHUsernameGTE applies the GTE predicate on the "ssh_username" field.
+func SSHUsernameGTE(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldGTE(FieldSSHUsername, v))
+}
+
+// SSHUsernameLT applies the LT predicate on the "ssh_username" field.
+func SSHUsernameLT(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldLT(FieldSSHUsername, v))
+}
+
+// SSHUsernameLTE applies the LTE predicate on the "ssh_username" field.
+func SSHUsernameLTE(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldLTE(FieldSSHUsername, v))
+}
+
+// SSHUsernameContains applies the Contains predicate on the "ssh_username" field.
+func SSHUsernameContains(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldContains(FieldSSHUsername, v))
+}
+
+// SSHUsernameHasPrefix applies the HasPrefix predicate on the "ssh_username" field.
+func SSHUsernameHasPrefix(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldHasPrefix(FieldSSHUsername, v))
+}
+
+// SSHUsernameHasSuffix applies the HasSuffix predicate on the "ssh_username" field.
+func SSHUsernameHasSuffix(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldHasSuffix(FieldSSHUsername, v))
+}
+
+// SSHUsernameEqualFold applies the EqualFold predicate on the "ssh_username" field.
+func SSHUsernameEqualFold(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldEqualFold(FieldSSHUsername, v))
+}
+
+// SSHUsernameContainsFold applies the ContainsFold predicate on the "ssh_username" field.
+func SSHUsernameContainsFold(v string) predicate.HostedTerminal {
+	return predicate.HostedTerminal(sql.FieldContainsFold(FieldSSHUsername, v))
 }
 
 // NumberEQ applies the EQ predicate on the "number" field.

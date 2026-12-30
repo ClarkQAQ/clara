@@ -2788,11 +2788,41 @@ Authorization: Bearer {{token}}
 
 {}
 
+### GetDeviceStatus
+# GetDeviceStatus reads the latest background check and current conversation activity.
+# kind (string) — desktop or ssh, as in ComposerDevice.
+# id (string) — Desktop installation ID or SSH alias.
+# @name GetDeviceStatus
+POST {{host}}/cloud.v1.CloudService/GetDeviceStatus
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "kind": "<kind>",
+  "id": "<id>"
+}
+
 ### CloseHostedTerminal
 # CloseHostedTerminal stops a managed window on the current account.
 # id (string)
 # @name CloseHostedTerminal
 POST {{host}}/cloud.v1.CloudService/CloseHostedTerminal
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### RemovePendingTerminalClose
+# RemovePendingTerminalClose stops retrying a previously requested shutdown.
+# id (string)
+# @name RemovePendingTerminalClose
+POST {{host}}/cloud.v1.CloudService/RemovePendingTerminalClose
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -2824,7 +2854,14 @@ Authorization: Bearer {{token}}
     "connected": false,
     "keyId": "<keyId>",
     "probeFailure": "<probeFailure>",
-    "probeFailureAlias": "<probeFailureAlias>"
+    "probeFailureAlias": "<probeFailureAlias>",
+    "status": {
+      "name": "<name>",
+      "enabled": false,
+      "state": "<state>",
+      "lastSeenAt": "0",
+      "checkedAt": "0"
+    }
   },
   "createOnly": false
 }
@@ -3483,6 +3520,25 @@ Authorization: Bearer {{token}}
   "accountId": "<accountId>"
 }
 
+### AdminGetDeviceStatus
+# AdminGetDeviceStatus reads the latest device check and omits chat details for other accounts.
+# Requires administrator privileges.
+# accountId (string)
+# kind (string)
+# id (string)
+# @name AdminGetDeviceStatus
+POST {{host}}/cloud.v1.CloudService/AdminGetDeviceStatus
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "kind": "<kind>",
+  "id": "<id>"
+}
+
 ### AdminCloseHostedTerminal
 # AdminCloseHostedTerminal stops a managed window on the specified account.
 # Requires administrator privileges.
@@ -3490,6 +3546,23 @@ Authorization: Bearer {{token}}
 # id (string)
 # @name AdminCloseHostedTerminal
 POST {{host}}/cloud.v1.CloudService/AdminCloseHostedTerminal
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "id": "<id>"
+}
+
+### AdminRemovePendingTerminalClose
+# AdminRemovePendingTerminalClose stops retrying an account's pending shutdown.
+# Requires administrator privileges.
+# accountId (string)
+# id (string)
+# @name AdminRemovePendingTerminalClose
+POST {{host}}/cloud.v1.CloudService/AdminRemovePendingTerminalClose
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3525,7 +3598,14 @@ Authorization: Bearer {{token}}
     "connected": false,
     "keyId": "<keyId>",
     "probeFailure": "<probeFailure>",
-    "probeFailureAlias": "<probeFailureAlias>"
+    "probeFailureAlias": "<probeFailureAlias>",
+    "status": {
+      "name": "<name>",
+      "enabled": false,
+      "state": "<state>",
+      "lastSeenAt": "0",
+      "checkedAt": "0"
+    }
   },
   "createOnly": false
 }

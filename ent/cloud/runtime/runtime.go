@@ -47,6 +47,7 @@ import (
 	"clara/ent/cloud/emailchange"
 	"clara/ent/cloud/emailchangenotice"
 	"clara/ent/cloud/file"
+	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/installation"
 	"clara/ent/cloud/librarybookmark"
 	"clara/ent/cloud/logingrant"
@@ -979,8 +980,16 @@ func init() {
 	desktopdeviceDescCustomName := desktopdeviceFields[4].Descriptor()
 	// desktopdevice.DefaultCustomName holds the default value on creation for the custom_name field.
 	desktopdevice.DefaultCustomName = desktopdeviceDescCustomName.Default.(string)
+	// desktopdeviceDescSpecSampledAt is the schema descriptor for spec_sampled_at field.
+	desktopdeviceDescSpecSampledAt := desktopdeviceFields[7].Descriptor()
+	// desktopdevice.DefaultSpecSampledAt holds the default value on creation for the spec_sampled_at field.
+	desktopdevice.DefaultSpecSampledAt = desktopdeviceDescSpecSampledAt.Default.(int64)
+	// desktopdeviceDescStatusCheckedAt is the schema descriptor for status_checked_at field.
+	desktopdeviceDescStatusCheckedAt := desktopdeviceFields[9].Descriptor()
+	// desktopdevice.DefaultStatusCheckedAt holds the default value on creation for the status_checked_at field.
+	desktopdevice.DefaultStatusCheckedAt = desktopdeviceDescStatusCheckedAt.Default.(int64)
 	// desktopdeviceDescEnabled is the schema descriptor for enabled field.
-	desktopdeviceDescEnabled := desktopdeviceFields[6].Descriptor()
+	desktopdeviceDescEnabled := desktopdeviceFields[10].Descriptor()
 	// desktopdevice.DefaultEnabled holds the default value on creation for the enabled field.
 	desktopdevice.DefaultEnabled = desktopdeviceDescEnabled.Default.(bool)
 	desktoplogincodeFields := schema.DesktopLoginCode{}.Fields()
@@ -1007,20 +1016,32 @@ func init() {
 	deviceDescCheckedAt := deviceFields[9].Descriptor()
 	// device.DefaultCheckedAt holds the default value on creation for the checked_at field.
 	device.DefaultCheckedAt = deviceDescCheckedAt.Default.(int64)
+	// deviceDescLastSeenAt is the schema descriptor for last_seen_at field.
+	deviceDescLastSeenAt := deviceFields[10].Descriptor()
+	// device.DefaultLastSeenAt holds the default value on creation for the last_seen_at field.
+	device.DefaultLastSeenAt = deviceDescLastSeenAt.Default.(int64)
+	// deviceDescSpecSampledAt is the schema descriptor for spec_sampled_at field.
+	deviceDescSpecSampledAt := deviceFields[12].Descriptor()
+	// device.DefaultSpecSampledAt holds the default value on creation for the spec_sampled_at field.
+	device.DefaultSpecSampledAt = deviceDescSpecSampledAt.Default.(int64)
+	// deviceDescStatusCheckedAt is the schema descriptor for status_checked_at field.
+	deviceDescStatusCheckedAt := deviceFields[14].Descriptor()
+	// device.DefaultStatusCheckedAt holds the default value on creation for the status_checked_at field.
+	device.DefaultStatusCheckedAt = deviceDescStatusCheckedAt.Default.(int64)
 	// deviceDescConnected is the schema descriptor for connected field.
-	deviceDescConnected := deviceFields[10].Descriptor()
+	deviceDescConnected := deviceFields[15].Descriptor()
 	// device.DefaultConnected holds the default value on creation for the connected field.
 	device.DefaultConnected = deviceDescConnected.Default.(bool)
 	// deviceDescProbeFailure is the schema descriptor for probe_failure field.
-	deviceDescProbeFailure := deviceFields[11].Descriptor()
+	deviceDescProbeFailure := deviceFields[16].Descriptor()
 	// device.DefaultProbeFailure holds the default value on creation for the probe_failure field.
 	device.DefaultProbeFailure = deviceDescProbeFailure.Default.(string)
 	// deviceDescProbeFailureAlias is the schema descriptor for probe_failure_alias field.
-	deviceDescProbeFailureAlias := deviceFields[12].Descriptor()
+	deviceDescProbeFailureAlias := deviceFields[17].Descriptor()
 	// device.DefaultProbeFailureAlias holds the default value on creation for the probe_failure_alias field.
 	device.DefaultProbeFailureAlias = deviceDescProbeFailureAlias.Default.(string)
 	// deviceDescRevision is the schema descriptor for revision field.
-	deviceDescRevision := deviceFields[13].Descriptor()
+	deviceDescRevision := deviceFields[18].Descriptor()
 	// device.DefaultRevision holds the default value on creation for the revision field.
 	device.DefaultRevision = deviceDescRevision.Default.(int64)
 	emailchangeFields := schema.EmailChange{}.Fields()
@@ -1135,6 +1156,16 @@ func init() {
 	fileDescOriginConversationTitle := fileFields[22].Descriptor()
 	// file.DefaultOriginConversationTitle holds the default value on creation for the origin_conversation_title field.
 	file.DefaultOriginConversationTitle = fileDescOriginConversationTitle.Default.(string)
+	hostedterminalFields := schema.HostedTerminal{}.Fields()
+	_ = hostedterminalFields
+	// hostedterminalDescSSHFingerprint is the schema descriptor for ssh_fingerprint field.
+	hostedterminalDescSSHFingerprint := hostedterminalFields[5].Descriptor()
+	// hostedterminal.DefaultSSHFingerprint holds the default value on creation for the ssh_fingerprint field.
+	hostedterminal.DefaultSSHFingerprint = hostedterminalDescSSHFingerprint.Default.(string)
+	// hostedterminalDescSSHUsername is the schema descriptor for ssh_username field.
+	hostedterminalDescSSHUsername := hostedterminalFields[6].Descriptor()
+	// hostedterminal.DefaultSSHUsername holds the default value on creation for the ssh_username field.
+	hostedterminal.DefaultSSHUsername = hostedterminalDescSSHUsername.Default.(string)
 	installationFields := schema.Installation{}.Fields()
 	_ = installationFields
 	// installationDescBillingCurrency is the schema descriptor for billing_currency field.

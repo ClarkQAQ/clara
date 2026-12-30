@@ -654,6 +654,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/AdminGetDeviceStatus": {
+      "post": {
+        "summary": "AdminGetDeviceStatus reads the latest device check and omits chat details for other accounts.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminGetDeviceStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetDeviceStatusResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminGetDeviceStatusRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/AdminListBlobReferences": {
       "post": {
         "summary": "AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.",
@@ -811,6 +839,34 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1AdminPutDeviceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/AdminRemovePendingTerminalClose": {
+      "post": {
+        "summary": "AdminRemovePendingTerminalClose stops retrying an account's pending shutdown.",
+        "description": "Requires administrator privileges.",
+        "operationId": "CloudService_AdminRemovePendingTerminalClose",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RemovePendingTerminalCloseResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1AdminRemovePendingTerminalCloseRequest"
             }
           }
         ],
@@ -3122,6 +3178,33 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/GetDeviceStatus": {
+      "post": {
+        "summary": "GetDeviceStatus reads the latest background check and current conversation activity.",
+        "operationId": "CloudService_GetDeviceStatus",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1GetDeviceStatusResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1GetDeviceStatusRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/GetDiagnostics": {
       "post": {
         "summary": "GetDiagnostics reads account, execution turn, and blob storage statistics for the deployment.",
@@ -5082,6 +5165,33 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1RemovePasskeyRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/RemovePendingTerminalClose": {
+      "post": {
+        "summary": "RemovePendingTerminalClose stops retrying a previously requested shutdown.",
+        "operationId": "CloudService_RemovePendingTerminalClose",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1RemovePendingTerminalCloseResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1RemovePendingTerminalCloseRequest"
             }
           }
         ],
@@ -7496,6 +7606,20 @@
         }
       }
     },
+    "v1AdminGetDeviceStatusRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
     "v1AdminListBlobReferencesRequest": {
       "type": "object",
       "properties": {
@@ -7712,6 +7836,17 @@
           "type": "string"
         },
         "nextPeriod": {
+          "type": "string"
+        }
+      }
+    },
+    "v1AdminRemovePendingTerminalCloseRequest": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "id": {
           "type": "string"
         }
       }
@@ -9395,7 +9530,12 @@
       }
     },
     "v1CloseHostedTerminalResponse": {
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "pendingClose": {
+          "type": "boolean"
+        }
+      }
     },
     "v1CodexLogin": {
       "type": "object",
@@ -11223,9 +11363,138 @@
         "probeFailureAlias": {
           "type": "string",
           "description": "Alias of the connection where the last probe failed."
+        },
+        "status": {
+          "description": "Latest automatic SSH status, independent of the manual SFTP test.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1DeviceConnection"
+            }
+          ]
         }
       },
       "description": "Device describes an account SSH connection and its latest probe result."
+    },
+    "v1DeviceActivity": {
+      "type": "object",
+      "properties": {
+        "runningCount": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "terminalCount": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "conversations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1DeviceConversation"
+          },
+          "description": "Only provided to the owner."
+        }
+      }
+    },
+    "v1DeviceConnection": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "state": {
+          "type": "string",
+          "description": "online, offline or unknown. Independent of the access switch."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Last desktop connection change or successful SSH check in Unix milliseconds."
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Completion of the latest automatic check in Unix milliseconds. Zero before the first check."
+        }
+      }
+    },
+    "v1DeviceConversation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "directories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "temporary": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        }
+      }
+    },
+    "v1DeviceSpec": {
+      "type": "object",
+      "properties": {
+        "os": {
+          "type": "string"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "hostname": {
+          "type": "string"
+        },
+        "volume": {
+          "type": "string",
+          "description": "Volume containing the login user's home directory."
+        },
+        "cpus": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "memoryBytes": {
+          "type": "string",
+          "format": "uint64"
+        },
+        "diskBytes": {
+          "type": "string",
+          "format": "uint64"
+        }
+      }
+    },
+    "v1DeviceUsage": {
+      "type": "object",
+      "properties": {
+        "cpuPercent": {
+          "type": "number",
+          "format": "double"
+        },
+        "memoryPercent": {
+          "type": "number",
+          "format": "double"
+        },
+        "diskPercent": {
+          "type": "number",
+          "format": "double"
+        },
+        "load1": {
+          "type": "number",
+          "format": "double",
+          "description": "One-minute load average, not a percentage."
+        }
+      }
     },
     "v1DisableAuthenticatorRequest": {
       "type": "object",
@@ -12364,6 +12633,61 @@
       },
       "description": "A current working context snapshot or a page of older messages from the same snapshot."
     },
+    "v1GetDeviceStatusRequest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "desktop or ssh, as in ComposerDevice."
+        },
+        "id": {
+          "type": "string",
+          "description": "Desktop installation ID or SSH alias."
+        }
+      }
+    },
+    "v1GetDeviceStatusResponse": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/v1DeviceConnection"
+        },
+        "spec": {
+          "$ref": "#/definitions/v1DeviceSpec"
+        },
+        "specSampledAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Last successful specification sample, in Unix milliseconds."
+        },
+        "usage": {
+          "description": "Latest background readings, omitted when unavailable, offline, paused or stale.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1DeviceUsage"
+            }
+          ]
+        },
+        "sampledAt": {
+          "type": "string",
+          "format": "int64",
+          "description": "Sample timestamp in Unix milliseconds. Zero when there are no current readings."
+        },
+        "activity": {
+          "$ref": "#/definitions/v1DeviceActivity"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "missing": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Missing field name to localized reason identifier."
+        }
+      }
+    },
     "v1GetDiagnosticsRequest": {
       "type": "object",
       "description": "GetDiagnosticsRequest reads deployment-wide execution and storage counts as an administrator."
@@ -12899,7 +13223,7 @@
         },
         "status": {
           "type": "string",
-          "description": "Last reported shell state, or closing if the chat was removed."
+          "description": "Last reported shell state, or closing while awaiting remote shutdown."
         },
         "conversationTitle": {
           "type": "string",
@@ -14511,6 +14835,14 @@
             "format": "int64"
           },
           "description": "Request, title, image and compaction overrides. Zero is explicit for token\ncounts. Omit a key to inherit or send -1 for a token count to reset it."
+        },
+        "allRequestsPrompt": {
+          "type": "string",
+          "description": "Developer instructions prepended to every model request, including public API calls."
+        },
+        "agentPrompt": {
+          "type": "string",
+          "description": "Developer instructions added after the Clara base prompt for Agent requests."
         }
       },
       "description": "ManagedModel describes an administrator-configured model, routing candidates, and pricing."
@@ -15917,6 +16249,17 @@
       }
     },
     "v1RemovePasskeyResponse": {
+      "type": "object"
+    },
+    "v1RemovePendingTerminalCloseRequest": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "v1RemovePendingTerminalCloseResponse": {
       "type": "object"
     },
     "v1RemoveTrustedDeviceRequest": {

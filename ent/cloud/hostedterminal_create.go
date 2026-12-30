@@ -56,6 +56,34 @@ func (_c *HostedTerminalCreate) SetAlias(v string) *HostedTerminalCreate {
 	return _c
 }
 
+// SetSSHFingerprint sets the "ssh_fingerprint" field.
+func (_c *HostedTerminalCreate) SetSSHFingerprint(v string) *HostedTerminalCreate {
+	_c.mutation.SetSSHFingerprint(v)
+	return _c
+}
+
+// SetNillableSSHFingerprint sets the "ssh_fingerprint" field if the given value is not nil.
+func (_c *HostedTerminalCreate) SetNillableSSHFingerprint(v *string) *HostedTerminalCreate {
+	if v != nil {
+		_c.SetSSHFingerprint(*v)
+	}
+	return _c
+}
+
+// SetSSHUsername sets the "ssh_username" field.
+func (_c *HostedTerminalCreate) SetSSHUsername(v string) *HostedTerminalCreate {
+	_c.mutation.SetSSHUsername(v)
+	return _c
+}
+
+// SetNillableSSHUsername sets the "ssh_username" field if the given value is not nil.
+func (_c *HostedTerminalCreate) SetNillableSSHUsername(v *string) *HostedTerminalCreate {
+	if v != nil {
+		_c.SetSSHUsername(*v)
+	}
+	return _c
+}
+
 // SetNumber sets the "number" field.
 func (_c *HostedTerminalCreate) SetNumber(v int) *HostedTerminalCreate {
 	_c.mutation.SetNumber(v)
@@ -97,6 +125,7 @@ func (_c *HostedTerminalCreate) Mutation() *HostedTerminalMutation {
 
 // Save creates the HostedTerminal in the database.
 func (_c *HostedTerminalCreate) Save(ctx context.Context) (*HostedTerminal, error) {
+	_c.defaults()
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -122,6 +151,18 @@ func (_c *HostedTerminalCreate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_c *HostedTerminalCreate) defaults() {
+	if _, ok := _c.mutation.SSHFingerprint(); !ok {
+		v := hostedterminal.DefaultSSHFingerprint
+		_c.mutation.SetSSHFingerprint(v)
+	}
+	if _, ok := _c.mutation.SSHUsername(); !ok {
+		v := hostedterminal.DefaultSSHUsername
+		_c.mutation.SetSSHUsername(v)
+	}
+}
+
 // check runs all checks and user-defined validators on the builder.
 func (_c *HostedTerminalCreate) check() error {
 	if _, ok := _c.mutation.AccountID(); !ok {
@@ -132,6 +173,12 @@ func (_c *HostedTerminalCreate) check() error {
 	}
 	if _, ok := _c.mutation.Alias(); !ok {
 		return &ValidationError{Name: "alias", err: errors.New(`cloud: missing required field "HostedTerminal.alias"`)}
+	}
+	if _, ok := _c.mutation.SSHFingerprint(); !ok {
+		return &ValidationError{Name: "ssh_fingerprint", err: errors.New(`cloud: missing required field "HostedTerminal.ssh_fingerprint"`)}
+	}
+	if _, ok := _c.mutation.SSHUsername(); !ok {
+		return &ValidationError{Name: "ssh_username", err: errors.New(`cloud: missing required field "HostedTerminal.ssh_username"`)}
 	}
 	if _, ok := _c.mutation.Number(); !ok {
 		return &ValidationError{Name: "number", err: errors.New(`cloud: missing required field "HostedTerminal.number"`)}
@@ -188,6 +235,14 @@ func (_c *HostedTerminalCreate) createSpec() (*HostedTerminal, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Alias(); ok {
 		_spec.SetField(hostedterminal.FieldAlias, field.TypeString, value)
 		_node.Alias = value
+	}
+	if value, ok := _c.mutation.SSHFingerprint(); ok {
+		_spec.SetField(hostedterminal.FieldSSHFingerprint, field.TypeString, value)
+		_node.SSHFingerprint = value
+	}
+	if value, ok := _c.mutation.SSHUsername(); ok {
+		_spec.SetField(hostedterminal.FieldSSHUsername, field.TypeString, value)
+		_node.SSHUsername = value
 	}
 	if value, ok := _c.mutation.Number(); ok {
 		_spec.SetField(hostedterminal.FieldNumber, field.TypeInt, value)
@@ -326,6 +381,30 @@ func (u *HostedTerminalUpsert) SetAlias(v string) *HostedTerminalUpsert {
 // UpdateAlias sets the "alias" field to the value that was provided on create.
 func (u *HostedTerminalUpsert) UpdateAlias() *HostedTerminalUpsert {
 	u.SetExcluded(hostedterminal.FieldAlias)
+	return u
+}
+
+// SetSSHFingerprint sets the "ssh_fingerprint" field.
+func (u *HostedTerminalUpsert) SetSSHFingerprint(v string) *HostedTerminalUpsert {
+	u.Set(hostedterminal.FieldSSHFingerprint, v)
+	return u
+}
+
+// UpdateSSHFingerprint sets the "ssh_fingerprint" field to the value that was provided on create.
+func (u *HostedTerminalUpsert) UpdateSSHFingerprint() *HostedTerminalUpsert {
+	u.SetExcluded(hostedterminal.FieldSSHFingerprint)
+	return u
+}
+
+// SetSSHUsername sets the "ssh_username" field.
+func (u *HostedTerminalUpsert) SetSSHUsername(v string) *HostedTerminalUpsert {
+	u.Set(hostedterminal.FieldSSHUsername, v)
+	return u
+}
+
+// UpdateSSHUsername sets the "ssh_username" field to the value that was provided on create.
+func (u *HostedTerminalUpsert) UpdateSSHUsername() *HostedTerminalUpsert {
+	u.SetExcluded(hostedterminal.FieldSSHUsername)
 	return u
 }
 
@@ -471,6 +550,34 @@ func (u *HostedTerminalUpsertOne) UpdateAlias() *HostedTerminalUpsertOne {
 	})
 }
 
+// SetSSHFingerprint sets the "ssh_fingerprint" field.
+func (u *HostedTerminalUpsertOne) SetSSHFingerprint(v string) *HostedTerminalUpsertOne {
+	return u.Update(func(s *HostedTerminalUpsert) {
+		s.SetSSHFingerprint(v)
+	})
+}
+
+// UpdateSSHFingerprint sets the "ssh_fingerprint" field to the value that was provided on create.
+func (u *HostedTerminalUpsertOne) UpdateSSHFingerprint() *HostedTerminalUpsertOne {
+	return u.Update(func(s *HostedTerminalUpsert) {
+		s.UpdateSSHFingerprint()
+	})
+}
+
+// SetSSHUsername sets the "ssh_username" field.
+func (u *HostedTerminalUpsertOne) SetSSHUsername(v string) *HostedTerminalUpsertOne {
+	return u.Update(func(s *HostedTerminalUpsert) {
+		s.SetSSHUsername(v)
+	})
+}
+
+// UpdateSSHUsername sets the "ssh_username" field to the value that was provided on create.
+func (u *HostedTerminalUpsertOne) UpdateSSHUsername() *HostedTerminalUpsertOne {
+	return u.Update(func(s *HostedTerminalUpsert) {
+		s.UpdateSSHUsername()
+	})
+}
+
 // SetNumber sets the "number" field.
 func (u *HostedTerminalUpsertOne) SetNumber(v int) *HostedTerminalUpsertOne {
 	return u.Update(func(s *HostedTerminalUpsert) {
@@ -577,6 +684,7 @@ func (_c *HostedTerminalCreateBulk) Save(ctx context.Context) ([]*HostedTerminal
 	for i := range _c.builders {
 		func(i int, root context.Context) {
 			builder := _c.builders[i]
+			builder.defaults()
 			var mut Mutator = MutateFunc(func(ctx context.Context, m Mutation) (Value, error) {
 				mutation, ok := m.(*HostedTerminalMutation)
 				if !ok {
@@ -783,6 +891,34 @@ func (u *HostedTerminalUpsertBulk) SetAlias(v string) *HostedTerminalUpsertBulk 
 func (u *HostedTerminalUpsertBulk) UpdateAlias() *HostedTerminalUpsertBulk {
 	return u.Update(func(s *HostedTerminalUpsert) {
 		s.UpdateAlias()
+	})
+}
+
+// SetSSHFingerprint sets the "ssh_fingerprint" field.
+func (u *HostedTerminalUpsertBulk) SetSSHFingerprint(v string) *HostedTerminalUpsertBulk {
+	return u.Update(func(s *HostedTerminalUpsert) {
+		s.SetSSHFingerprint(v)
+	})
+}
+
+// UpdateSSHFingerprint sets the "ssh_fingerprint" field to the value that was provided on create.
+func (u *HostedTerminalUpsertBulk) UpdateSSHFingerprint() *HostedTerminalUpsertBulk {
+	return u.Update(func(s *HostedTerminalUpsert) {
+		s.UpdateSSHFingerprint()
+	})
+}
+
+// SetSSHUsername sets the "ssh_username" field.
+func (u *HostedTerminalUpsertBulk) SetSSHUsername(v string) *HostedTerminalUpsertBulk {
+	return u.Update(func(s *HostedTerminalUpsert) {
+		s.SetSSHUsername(v)
+	})
+}
+
+// UpdateSSHUsername sets the "ssh_username" field to the value that was provided on create.
+func (u *HostedTerminalUpsertBulk) UpdateSSHUsername() *HostedTerminalUpsertBulk {
+	return u.Update(func(s *HostedTerminalUpsert) {
+		s.UpdateSSHUsername()
 	})
 }
 

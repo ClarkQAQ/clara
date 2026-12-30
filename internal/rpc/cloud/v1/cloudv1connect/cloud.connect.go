@@ -427,9 +427,15 @@ const (
 	// CloudServiceListDevicesProcedure is the fully-qualified name of the CloudService's ListDevices
 	// RPC.
 	CloudServiceListDevicesProcedure = "/cloud.v1.CloudService/ListDevices"
+	// CloudServiceGetDeviceStatusProcedure is the fully-qualified name of the CloudService's
+	// GetDeviceStatus RPC.
+	CloudServiceGetDeviceStatusProcedure = "/cloud.v1.CloudService/GetDeviceStatus"
 	// CloudServiceCloseHostedTerminalProcedure is the fully-qualified name of the CloudService's
 	// CloseHostedTerminal RPC.
 	CloudServiceCloseHostedTerminalProcedure = "/cloud.v1.CloudService/CloseHostedTerminal"
+	// CloudServiceRemovePendingTerminalCloseProcedure is the fully-qualified name of the CloudService's
+	// RemovePendingTerminalClose RPC.
+	CloudServiceRemovePendingTerminalCloseProcedure = "/cloud.v1.CloudService/RemovePendingTerminalClose"
 	// CloudServicePutDeviceProcedure is the fully-qualified name of the CloudService's PutDevice RPC.
 	CloudServicePutDeviceProcedure = "/cloud.v1.CloudService/PutDevice"
 	// CloudServiceSetDeviceEnabledProcedure is the fully-qualified name of the CloudService's
@@ -558,9 +564,15 @@ const (
 	// CloudServiceAdminListDevicesProcedure is the fully-qualified name of the CloudService's
 	// AdminListDevices RPC.
 	CloudServiceAdminListDevicesProcedure = "/cloud.v1.CloudService/AdminListDevices"
+	// CloudServiceAdminGetDeviceStatusProcedure is the fully-qualified name of the CloudService's
+	// AdminGetDeviceStatus RPC.
+	CloudServiceAdminGetDeviceStatusProcedure = "/cloud.v1.CloudService/AdminGetDeviceStatus"
 	// CloudServiceAdminCloseHostedTerminalProcedure is the fully-qualified name of the CloudService's
 	// AdminCloseHostedTerminal RPC.
 	CloudServiceAdminCloseHostedTerminalProcedure = "/cloud.v1.CloudService/AdminCloseHostedTerminal"
+	// CloudServiceAdminRemovePendingTerminalCloseProcedure is the fully-qualified name of the
+	// CloudService's AdminRemovePendingTerminalClose RPC.
+	CloudServiceAdminRemovePendingTerminalCloseProcedure = "/cloud.v1.CloudService/AdminRemovePendingTerminalClose"
 	// CloudServiceAdminPutDeviceProcedure is the fully-qualified name of the CloudService's
 	// AdminPutDevice RPC.
 	CloudServiceAdminPutDeviceProcedure = "/cloud.v1.CloudService/AdminPutDevice"
@@ -997,8 +1009,12 @@ type CloudServiceClient interface {
 	SearchDevices(context.Context, *connect.Request[v1.SearchDevicesRequest]) (*connect.Response[v1.SearchDevicesResponse], error)
 	// ListDevices lists the current account's SSH connections, public keys and desktop devices.
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
+	// GetDeviceStatus reads the latest background check and current conversation activity.
+	GetDeviceStatus(context.Context, *connect.Request[v1.GetDeviceStatusRequest]) (*connect.Response[v1.GetDeviceStatusResponse], error)
 	// CloseHostedTerminal stops a managed window on the current account.
 	CloseHostedTerminal(context.Context, *connect.Request[v1.CloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error)
+	// RemovePendingTerminalClose stops retrying a previously requested shutdown.
+	RemovePendingTerminalClose(context.Context, *connect.Request[v1.RemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error)
 	// PutDevice saves an SSH device configuration on the current account.
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
 	// SetDeviceEnabled enables or disables an SSH connection on the current account.
@@ -1101,10 +1117,18 @@ type CloudServiceClient interface {
 	//
 	// Requires administrator privileges.
 	AdminListDevices(context.Context, *connect.Request[v1.AdminListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
+	// AdminGetDeviceStatus reads the latest device check and omits chat details for other accounts.
+	//
+	// Requires administrator privileges.
+	AdminGetDeviceStatus(context.Context, *connect.Request[v1.AdminGetDeviceStatusRequest]) (*connect.Response[v1.GetDeviceStatusResponse], error)
 	// AdminCloseHostedTerminal stops a managed window on the specified account.
 	//
 	// Requires administrator privileges.
 	AdminCloseHostedTerminal(context.Context, *connect.Request[v1.AdminCloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error)
+	// AdminRemovePendingTerminalClose stops retrying an account's pending shutdown.
+	//
+	// Requires administrator privileges.
+	AdminRemovePendingTerminalClose(context.Context, *connect.Request[v1.AdminRemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error)
 	// AdminPutDevice saves an SSH configuration for the specified account.
 	//
 	// Requires administrator privileges.
@@ -2101,10 +2125,22 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("ListDevices")),
 			connect.WithClientOptions(opts...),
 		),
+		getDeviceStatus: connect.NewClient[v1.GetDeviceStatusRequest, v1.GetDeviceStatusResponse](
+			httpClient,
+			baseURL+CloudServiceGetDeviceStatusProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("GetDeviceStatus")),
+			connect.WithClientOptions(opts...),
+		),
 		closeHostedTerminal: connect.NewClient[v1.CloseHostedTerminalRequest, v1.CloseHostedTerminalResponse](
 			httpClient,
 			baseURL+CloudServiceCloseHostedTerminalProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("CloseHostedTerminal")),
+			connect.WithClientOptions(opts...),
+		),
+		removePendingTerminalClose: connect.NewClient[v1.RemovePendingTerminalCloseRequest, v1.RemovePendingTerminalCloseResponse](
+			httpClient,
+			baseURL+CloudServiceRemovePendingTerminalCloseProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("RemovePendingTerminalClose")),
 			connect.WithClientOptions(opts...),
 		),
 		putDevice: connect.NewClient[v1.PutDeviceRequest, v1.PutDeviceResponse](
@@ -2371,10 +2407,22 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(cloudServiceMethods.ByName("AdminListDevices")),
 			connect.WithClientOptions(opts...),
 		),
+		adminGetDeviceStatus: connect.NewClient[v1.AdminGetDeviceStatusRequest, v1.GetDeviceStatusResponse](
+			httpClient,
+			baseURL+CloudServiceAdminGetDeviceStatusProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminGetDeviceStatus")),
+			connect.WithClientOptions(opts...),
+		),
 		adminCloseHostedTerminal: connect.NewClient[v1.AdminCloseHostedTerminalRequest, v1.CloseHostedTerminalResponse](
 			httpClient,
 			baseURL+CloudServiceAdminCloseHostedTerminalProcedure,
 			connect.WithSchema(cloudServiceMethods.ByName("AdminCloseHostedTerminal")),
+			connect.WithClientOptions(opts...),
+		),
+		adminRemovePendingTerminalClose: connect.NewClient[v1.AdminRemovePendingTerminalCloseRequest, v1.RemovePendingTerminalCloseResponse](
+			httpClient,
+			baseURL+CloudServiceAdminRemovePendingTerminalCloseProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("AdminRemovePendingTerminalClose")),
 			connect.WithClientOptions(opts...),
 		),
 		adminPutDevice: connect.NewClient[v1.AdminPutDeviceRequest, v1.PutDeviceResponse](
@@ -2766,7 +2814,9 @@ type cloudServiceClient struct {
 	resolveComposerReferences            *connect.Client[v1.ResolveComposerReferencesRequest, v1.ResolveComposerReferencesResponse]
 	searchDevices                        *connect.Client[v1.SearchDevicesRequest, v1.SearchDevicesResponse]
 	listDevices                          *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
+	getDeviceStatus                      *connect.Client[v1.GetDeviceStatusRequest, v1.GetDeviceStatusResponse]
 	closeHostedTerminal                  *connect.Client[v1.CloseHostedTerminalRequest, v1.CloseHostedTerminalResponse]
+	removePendingTerminalClose           *connect.Client[v1.RemovePendingTerminalCloseRequest, v1.RemovePendingTerminalCloseResponse]
 	putDevice                            *connect.Client[v1.PutDeviceRequest, v1.PutDeviceResponse]
 	setDeviceEnabled                     *connect.Client[v1.SetDeviceEnabledRequest, v1.SetDeviceEnabledResponse]
 	renameDesktopDevice                  *connect.Client[v1.RenameDesktopDeviceRequest, v1.RenameDesktopDeviceResponse]
@@ -2811,7 +2861,9 @@ type cloudServiceClient struct {
 	updateRuntimeSettings                *connect.Client[v1.UpdateRuntimeSettingsRequest, v1.UpdateRuntimeSettingsResponse]
 	getAdminAccount                      *connect.Client[v1.GetAdminAccountRequest, v1.GetAdminAccountResponse]
 	adminListDevices                     *connect.Client[v1.AdminListDevicesRequest, v1.ListDevicesResponse]
+	adminGetDeviceStatus                 *connect.Client[v1.AdminGetDeviceStatusRequest, v1.GetDeviceStatusResponse]
 	adminCloseHostedTerminal             *connect.Client[v1.AdminCloseHostedTerminalRequest, v1.CloseHostedTerminalResponse]
+	adminRemovePendingTerminalClose      *connect.Client[v1.AdminRemovePendingTerminalCloseRequest, v1.RemovePendingTerminalCloseResponse]
 	adminPutDevice                       *connect.Client[v1.AdminPutDeviceRequest, v1.PutDeviceResponse]
 	adminSetDeviceEnabled                *connect.Client[v1.AdminSetDeviceEnabledRequest, v1.SetDeviceEnabledResponse]
 	adminDeleteDevice                    *connect.Client[v1.AdminDeleteDeviceRequest, v1.DeleteDeviceResponse]
@@ -3546,9 +3598,19 @@ func (c *cloudServiceClient) ListDevices(ctx context.Context, req *connect.Reque
 	return c.listDevices.CallUnary(ctx, req)
 }
 
+// GetDeviceStatus calls cloud.v1.CloudService.GetDeviceStatus.
+func (c *cloudServiceClient) GetDeviceStatus(ctx context.Context, req *connect.Request[v1.GetDeviceStatusRequest]) (*connect.Response[v1.GetDeviceStatusResponse], error) {
+	return c.getDeviceStatus.CallUnary(ctx, req)
+}
+
 // CloseHostedTerminal calls cloud.v1.CloudService.CloseHostedTerminal.
 func (c *cloudServiceClient) CloseHostedTerminal(ctx context.Context, req *connect.Request[v1.CloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error) {
 	return c.closeHostedTerminal.CallUnary(ctx, req)
+}
+
+// RemovePendingTerminalClose calls cloud.v1.CloudService.RemovePendingTerminalClose.
+func (c *cloudServiceClient) RemovePendingTerminalClose(ctx context.Context, req *connect.Request[v1.RemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error) {
+	return c.removePendingTerminalClose.CallUnary(ctx, req)
 }
 
 // PutDevice calls cloud.v1.CloudService.PutDevice.
@@ -3771,9 +3833,19 @@ func (c *cloudServiceClient) AdminListDevices(ctx context.Context, req *connect.
 	return c.adminListDevices.CallUnary(ctx, req)
 }
 
+// AdminGetDeviceStatus calls cloud.v1.CloudService.AdminGetDeviceStatus.
+func (c *cloudServiceClient) AdminGetDeviceStatus(ctx context.Context, req *connect.Request[v1.AdminGetDeviceStatusRequest]) (*connect.Response[v1.GetDeviceStatusResponse], error) {
+	return c.adminGetDeviceStatus.CallUnary(ctx, req)
+}
+
 // AdminCloseHostedTerminal calls cloud.v1.CloudService.AdminCloseHostedTerminal.
 func (c *cloudServiceClient) AdminCloseHostedTerminal(ctx context.Context, req *connect.Request[v1.AdminCloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error) {
 	return c.adminCloseHostedTerminal.CallUnary(ctx, req)
+}
+
+// AdminRemovePendingTerminalClose calls cloud.v1.CloudService.AdminRemovePendingTerminalClose.
+func (c *cloudServiceClient) AdminRemovePendingTerminalClose(ctx context.Context, req *connect.Request[v1.AdminRemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error) {
+	return c.adminRemovePendingTerminalClose.CallUnary(ctx, req)
 }
 
 // AdminPutDevice calls cloud.v1.CloudService.AdminPutDevice.
@@ -4292,8 +4364,12 @@ type CloudServiceHandler interface {
 	SearchDevices(context.Context, *connect.Request[v1.SearchDevicesRequest]) (*connect.Response[v1.SearchDevicesResponse], error)
 	// ListDevices lists the current account's SSH connections, public keys and desktop devices.
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
+	// GetDeviceStatus reads the latest background check and current conversation activity.
+	GetDeviceStatus(context.Context, *connect.Request[v1.GetDeviceStatusRequest]) (*connect.Response[v1.GetDeviceStatusResponse], error)
 	// CloseHostedTerminal stops a managed window on the current account.
 	CloseHostedTerminal(context.Context, *connect.Request[v1.CloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error)
+	// RemovePendingTerminalClose stops retrying a previously requested shutdown.
+	RemovePendingTerminalClose(context.Context, *connect.Request[v1.RemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error)
 	// PutDevice saves an SSH device configuration on the current account.
 	PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error)
 	// SetDeviceEnabled enables or disables an SSH connection on the current account.
@@ -4396,10 +4472,18 @@ type CloudServiceHandler interface {
 	//
 	// Requires administrator privileges.
 	AdminListDevices(context.Context, *connect.Request[v1.AdminListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
+	// AdminGetDeviceStatus reads the latest device check and omits chat details for other accounts.
+	//
+	// Requires administrator privileges.
+	AdminGetDeviceStatus(context.Context, *connect.Request[v1.AdminGetDeviceStatusRequest]) (*connect.Response[v1.GetDeviceStatusResponse], error)
 	// AdminCloseHostedTerminal stops a managed window on the specified account.
 	//
 	// Requires administrator privileges.
 	AdminCloseHostedTerminal(context.Context, *connect.Request[v1.AdminCloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error)
+	// AdminRemovePendingTerminalClose stops retrying an account's pending shutdown.
+	//
+	// Requires administrator privileges.
+	AdminRemovePendingTerminalClose(context.Context, *connect.Request[v1.AdminRemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error)
 	// AdminPutDevice saves an SSH configuration for the specified account.
 	//
 	// Requires administrator privileges.
@@ -5392,10 +5476,22 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("ListDevices")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceGetDeviceStatusHandler := connect.NewUnaryHandler(
+		CloudServiceGetDeviceStatusProcedure,
+		svc.GetDeviceStatus,
+		connect.WithSchema(cloudServiceMethods.ByName("GetDeviceStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceCloseHostedTerminalHandler := connect.NewUnaryHandler(
 		CloudServiceCloseHostedTerminalProcedure,
 		svc.CloseHostedTerminal,
 		connect.WithSchema(cloudServiceMethods.ByName("CloseHostedTerminal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceRemovePendingTerminalCloseHandler := connect.NewUnaryHandler(
+		CloudServiceRemovePendingTerminalCloseProcedure,
+		svc.RemovePendingTerminalClose,
+		connect.WithSchema(cloudServiceMethods.ByName("RemovePendingTerminalClose")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServicePutDeviceHandler := connect.NewUnaryHandler(
@@ -5662,10 +5758,22 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(cloudServiceMethods.ByName("AdminListDevices")),
 		connect.WithHandlerOptions(opts...),
 	)
+	cloudServiceAdminGetDeviceStatusHandler := connect.NewUnaryHandler(
+		CloudServiceAdminGetDeviceStatusProcedure,
+		svc.AdminGetDeviceStatus,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminGetDeviceStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceAdminCloseHostedTerminalHandler := connect.NewUnaryHandler(
 		CloudServiceAdminCloseHostedTerminalProcedure,
 		svc.AdminCloseHostedTerminal,
 		connect.WithSchema(cloudServiceMethods.ByName("AdminCloseHostedTerminal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceAdminRemovePendingTerminalCloseHandler := connect.NewUnaryHandler(
+		CloudServiceAdminRemovePendingTerminalCloseProcedure,
+		svc.AdminRemovePendingTerminalClose,
+		connect.WithSchema(cloudServiceMethods.ByName("AdminRemovePendingTerminalClose")),
 		connect.WithHandlerOptions(opts...),
 	)
 	cloudServiceAdminPutDeviceHandler := connect.NewUnaryHandler(
@@ -6192,8 +6300,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceSearchDevicesHandler.ServeHTTP(w, r)
 		case CloudServiceListDevicesProcedure:
 			cloudServiceListDevicesHandler.ServeHTTP(w, r)
+		case CloudServiceGetDeviceStatusProcedure:
+			cloudServiceGetDeviceStatusHandler.ServeHTTP(w, r)
 		case CloudServiceCloseHostedTerminalProcedure:
 			cloudServiceCloseHostedTerminalHandler.ServeHTTP(w, r)
+		case CloudServiceRemovePendingTerminalCloseProcedure:
+			cloudServiceRemovePendingTerminalCloseHandler.ServeHTTP(w, r)
 		case CloudServicePutDeviceProcedure:
 			cloudServicePutDeviceHandler.ServeHTTP(w, r)
 		case CloudServiceSetDeviceEnabledProcedure:
@@ -6282,8 +6394,12 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 			cloudServiceGetAdminAccountHandler.ServeHTTP(w, r)
 		case CloudServiceAdminListDevicesProcedure:
 			cloudServiceAdminListDevicesHandler.ServeHTTP(w, r)
+		case CloudServiceAdminGetDeviceStatusProcedure:
+			cloudServiceAdminGetDeviceStatusHandler.ServeHTTP(w, r)
 		case CloudServiceAdminCloseHostedTerminalProcedure:
 			cloudServiceAdminCloseHostedTerminalHandler.ServeHTTP(w, r)
+		case CloudServiceAdminRemovePendingTerminalCloseProcedure:
+			cloudServiceAdminRemovePendingTerminalCloseHandler.ServeHTTP(w, r)
 		case CloudServiceAdminPutDeviceProcedure:
 			cloudServiceAdminPutDeviceHandler.ServeHTTP(w, r)
 		case CloudServiceAdminSetDeviceEnabledProcedure:
@@ -6927,8 +7043,16 @@ func (UnimplementedCloudServiceHandler) ListDevices(context.Context, *connect.Re
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ListDevices is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) GetDeviceStatus(context.Context, *connect.Request[v1.GetDeviceStatusRequest]) (*connect.Response[v1.GetDeviceStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.GetDeviceStatus is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) CloseHostedTerminal(context.Context, *connect.Request[v1.CloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.CloseHostedTerminal is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) RemovePendingTerminalClose(context.Context, *connect.Request[v1.RemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.RemovePendingTerminalClose is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) PutDevice(context.Context, *connect.Request[v1.PutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {
@@ -7107,8 +7231,16 @@ func (UnimplementedCloudServiceHandler) AdminListDevices(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminListDevices is not implemented"))
 }
 
+func (UnimplementedCloudServiceHandler) AdminGetDeviceStatus(context.Context, *connect.Request[v1.AdminGetDeviceStatusRequest]) (*connect.Response[v1.GetDeviceStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminGetDeviceStatus is not implemented"))
+}
+
 func (UnimplementedCloudServiceHandler) AdminCloseHostedTerminal(context.Context, *connect.Request[v1.AdminCloseHostedTerminalRequest]) (*connect.Response[v1.CloseHostedTerminalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminCloseHostedTerminal is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) AdminRemovePendingTerminalClose(context.Context, *connect.Request[v1.AdminRemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.AdminRemovePendingTerminalClose is not implemented"))
 }
 
 func (UnimplementedCloudServiceHandler) AdminPutDevice(context.Context, *connect.Request[v1.AdminPutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {

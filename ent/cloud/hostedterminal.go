@@ -26,6 +26,10 @@ type HostedTerminal struct {
 	Scheme string `json:"scheme,omitempty"`
 	// Alias holds the value of the "alias" field.
 	Alias string `json:"alias,omitempty"`
+	// SSHFingerprint holds the value of the "ssh_fingerprint" field.
+	SSHFingerprint string `json:"ssh_fingerprint,omitempty"`
+	// SSHUsername holds the value of the "ssh_username" field.
+	SSHUsername string `json:"ssh_username,omitempty"`
 	// Number holds the value of the "number" field.
 	Number int `json:"number,omitempty"`
 	// Name holds the value of the "name" field.
@@ -78,7 +82,7 @@ func (*HostedTerminal) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case hostedterminal.FieldNumber:
 			values[i] = new(sql.NullInt64)
-		case hostedterminal.FieldID, hostedterminal.FieldAccountID, hostedterminal.FieldConversationID, hostedterminal.FieldScheme, hostedterminal.FieldAlias, hostedterminal.FieldName, hostedterminal.FieldStatus:
+		case hostedterminal.FieldID, hostedterminal.FieldAccountID, hostedterminal.FieldConversationID, hostedterminal.FieldScheme, hostedterminal.FieldAlias, hostedterminal.FieldSSHFingerprint, hostedterminal.FieldSSHUsername, hostedterminal.FieldName, hostedterminal.FieldStatus:
 			values[i] = new(sql.NullString)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -124,6 +128,18 @@ func (_m *HostedTerminal) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field alias", values[i])
 			} else if value.Valid {
 				_m.Alias = value.String
+			}
+		case hostedterminal.FieldSSHFingerprint:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ssh_fingerprint", values[i])
+			} else if value.Valid {
+				_m.SSHFingerprint = value.String
+			}
+		case hostedterminal.FieldSSHUsername:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ssh_username", values[i])
+			} else if value.Valid {
+				_m.SSHUsername = value.String
 			}
 		case hostedterminal.FieldNumber:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -200,6 +216,12 @@ func (_m *HostedTerminal) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("alias=")
 	builder.WriteString(_m.Alias)
+	builder.WriteString(", ")
+	builder.WriteString("ssh_fingerprint=")
+	builder.WriteString(_m.SSHFingerprint)
+	builder.WriteString(", ")
+	builder.WriteString("ssh_username=")
+	builder.WriteString(_m.SSHUsername)
 	builder.WriteString(", ")
 	builder.WriteString("number=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Number))
