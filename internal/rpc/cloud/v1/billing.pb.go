@@ -343,10 +343,12 @@ type SubscriptionTier struct {
 	// Selector label within the plan.
 	Label string `protobuf:"bytes,14,opt,name=label,proto3" json:"label,omitempty"`
 	// An empty price means that the tier cannot be purchased.
-	Price         string                 `protobuf:"bytes,15,opt,name=price,proto3" json:"price,omitempty"`
-	Benefits      []*SubscriptionBenefit `protobuf:"bytes,16,rep,name=benefits,proto3" json:"benefits,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Price    string                 `protobuf:"bytes,15,opt,name=price,proto3" json:"price,omitempty"`
+	Benefits []*SubscriptionBenefit `protobuf:"bytes,16,rep,name=benefits,proto3" json:"benefits,omitempty"`
+	// Container entitlement and, for administrators, the distribution policy.
+	ContainersJson string `protobuf:"bytes,17,opt,name=containers_json,json=containersJson,proto3" json:"containers_json,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SubscriptionTier) Reset() {
@@ -482,6 +484,13 @@ func (x *SubscriptionTier) GetBenefits() []*SubscriptionBenefit {
 		return x.Benefits
 	}
 	return nil
+}
+
+func (x *SubscriptionTier) GetContainersJson() string {
+	if x != nil {
+		return x.ContainersJson
+	}
+	return ""
 }
 
 // BillingQuotaWindow reports the remaining allowance and next reset time.
@@ -666,9 +675,11 @@ type BillingOverview struct {
 	Subscription *BillingSubscription `protobuf:"bytes,3,opt,name=subscription,proto3" json:"subscription,omitempty"`
 	Rights       *BillingRights       `protobuf:"bytes,4,opt,name=rights,proto3" json:"rights,omitempty"`
 	// Effective fallback when there is no active subscription. It has no term.
-	DefaultPlan   *BillingSubscription `protobuf:"bytes,5,opt,name=default_plan,json=defaultPlan,proto3" json:"default_plan,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	DefaultPlan *BillingSubscription `protobuf:"bytes,5,opt,name=default_plan,json=defaultPlan,proto3" json:"default_plan,omitempty"`
+	// Effective container count and per-container resources.
+	ContainersJson string `protobuf:"bytes,6,opt,name=containers_json,json=containersJson,proto3" json:"containers_json,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *BillingOverview) Reset() {
@@ -734,6 +745,13 @@ func (x *BillingOverview) GetDefaultPlan() *BillingSubscription {
 		return x.DefaultPlan
 	}
 	return nil
+}
+
+func (x *BillingOverview) GetContainersJson() string {
+	if x != nil {
+		return x.ContainersJson
+	}
+	return ""
 }
 
 type AdminQuotaWindowState struct {
@@ -1648,7 +1666,8 @@ type BillingRights struct {
 	AllMcpServices bool     `protobuf:"varint,9,opt,name=all_mcp_services,json=allMcpServices,proto3" json:"all_mcp_services,omitempty"`
 	McpChannelIds  []string `protobuf:"bytes,10,rep,name=mcp_channel_ids,json=mcpChannelIds,proto3" json:"mcp_channel_ids,omitempty"`
 	// Effective service names in user-facing responses.
-	McpServiceNames []string `protobuf:"bytes,11,rep,name=mcp_service_names,json=mcpServiceNames,proto3" json:"mcp_service_names,omitempty"`
+	McpServiceNames []string   `protobuf:"bytes,11,rep,name=mcp_service_names,json=mcpServiceNames,proto3" json:"mcp_service_names,omitempty"`
+	Image           *ToolRight `protobuf:"bytes,12,opt,name=image,proto3" json:"image,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1756,6 +1775,13 @@ func (x *BillingRights) GetMcpChannelIds() []string {
 func (x *BillingRights) GetMcpServiceNames() []string {
 	if x != nil {
 		return x.McpServiceNames
+	}
+	return nil
+}
+
+func (x *BillingRights) GetImage() *ToolRight {
+	if x != nil {
+		return x.Image
 	}
 	return nil
 }
@@ -2923,8 +2949,10 @@ type BillingOrder struct {
 	CancelRequested        bool   `protobuf:"varint,31,opt,name=cancel_requested,json=cancelRequested,proto3" json:"cancel_requested,omitempty"`
 	// Current account label, only included in administrator lists.
 	AccountReference *AccountReference `protobuf:"bytes,32,opt,name=account_reference,json=accountReference,proto3" json:"account_reference,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Container count and per-container resources at checkout.
+	ContainersJson string `protobuf:"bytes,33,opt,name=containers_json,json=containersJson,proto3" json:"containers_json,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *BillingOrder) Reset() {
@@ -3179,6 +3207,13 @@ func (x *BillingOrder) GetAccountReference() *AccountReference {
 		return x.AccountReference
 	}
 	return nil
+}
+
+func (x *BillingOrder) GetContainersJson() string {
+	if x != nil {
+		return x.ContainersJson
+	}
+	return ""
 }
 
 type BillingRefund struct {
@@ -4533,7 +4568,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x03url\x18\x03 \x01(\tR\x03url\"=\n" +
 	"\x13SubscriptionBenefit\x12\x12\n" +
 	"\x04icon\x18\x01 \x01(\tR\x04icon\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"\xb6\x04\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xdf\x04\n" +
 	"\x10SubscriptionTier\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -4550,7 +4585,8 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x06rights\x18\f \x01(\v2\x17.cloud.v1.BillingRightsR\x06rights\x12\x14\n" +
 	"\x05label\x18\x0e \x01(\tR\x05label\x12\x14\n" +
 	"\x05price\x18\x0f \x01(\tR\x05price\x129\n" +
-	"\bbenefits\x18\x10 \x03(\v2\x1d.cloud.v1.SubscriptionBenefitR\bbenefitsJ\x04\b\r\x10\x0eR\x0finherit_storage\"r\n" +
+	"\bbenefits\x18\x10 \x03(\v2\x1d.cloud.v1.SubscriptionBenefitR\bbenefits\x12'\n" +
+	"\x0fcontainers_json\x18\x11 \x01(\tR\x0econtainersJsonJ\x04\b\r\x10\x0eR\x0finherit_storage\"r\n" +
 	"\x12BillingQuotaWindow\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x11remaining_percent\x18\x02 \x01(\x01R\x10remainingPercent\x12\x1b\n" +
@@ -4564,13 +4600,14 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x06active\x18\x06 \x01(\bR\x06active\x12\x17\n" +
 	"\atier_id\x18\a \x01(\tR\x06tierId\x12!\n" +
 	"\fbalance_only\x18\b \x01(\bR\vbalanceOnly\x12\x18\n" +
-	"\amonthly\x18\t \x01(\bR\amonthly\"\xfd\x01\n" +
+	"\amonthly\x18\t \x01(\bR\amonthly\"\xa6\x02\n" +
 	"\x0fBillingOverview\x12\x1a\n" +
 	"\bcurrency\x18\x01 \x01(\tR\bcurrency\x12\x18\n" +
 	"\abalance\x18\x02 \x01(\tR\abalance\x12A\n" +
 	"\fsubscription\x18\x03 \x01(\v2\x1d.cloud.v1.BillingSubscriptionR\fsubscription\x12/\n" +
 	"\x06rights\x18\x04 \x01(\v2\x17.cloud.v1.BillingRightsR\x06rights\x12@\n" +
-	"\fdefault_plan\x18\x05 \x01(\v2\x1d.cloud.v1.BillingSubscriptionR\vdefaultPlan\"\xbe\x01\n" +
+	"\fdefault_plan\x18\x05 \x01(\v2\x1d.cloud.v1.BillingSubscriptionR\vdefaultPlan\x12'\n" +
+	"\x0fcontainers_json\x18\x06 \x01(\tR\x0econtainersJson\"\xbe\x01\n" +
 	"\x15AdminQuotaWindowState\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -4648,7 +4685,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\tToolRight\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabledJ\x04\b\x02\x10\x03R\ainherit\"\xd3\x03\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabledJ\x04\b\x02\x10\x03R\ainherit\"\xfe\x03\n" +
 	"\rBillingRights\x12%\n" +
 	"\x0epersonal_agent\x18\x01 \x01(\bR\rpersonalAgent\x12#\n" +
 	"\rstorage_bytes\x18\x02 \x01(\x03R\fstorageBytes\x12\x1b\n" +
@@ -4661,7 +4698,8 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x10all_mcp_services\x18\t \x01(\bR\x0eallMcpServices\x12&\n" +
 	"\x0fmcp_channel_ids\x18\n" +
 	" \x03(\tR\rmcpChannelIds\x12*\n" +
-	"\x11mcp_service_names\x18\v \x03(\tR\x0fmcpServiceNames\"d\n" +
+	"\x11mcp_service_names\x18\v \x03(\tR\x0fmcpServiceNames\x12)\n" +
+	"\x05image\x18\f \x01(\v2\x13.cloud.v1.ToolRightR\x05image\"d\n" +
 	"\fBillingOffer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -4749,7 +4787,7 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\boffer_id\x18\x02 \x01(\tR\aofferId\x12\x19\n" +
 	"\btopup_id\x18\x03 \x01(\tR\atopupId\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\tR\x06amount\x12\x12\n" +
-	"\x04code\x18\x05 \x01(\tR\x04code\"\xef\a\n" +
+	"\x04code\x18\x05 \x01(\tR\x04code\"\x98\b\n" +
 	"\fBillingOrder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -4786,7 +4824,8 @@ const file_cloud_v1_billing_proto_rawDesc = "" +
 	"\x18payment_application_name\x18\x1d \x01(\tR\x16paymentApplicationName\x12%\n" +
 	"\x0etransaction_id\x18\x1e \x01(\tR\rtransactionId\x12)\n" +
 	"\x10cancel_requested\x18\x1f \x01(\bR\x0fcancelRequested\x12G\n" +
-	"\x11account_reference\x18  \x01(\v2\x1a.cloud.v1.AccountReferenceR\x10accountReference\"\xac\x01\n" +
+	"\x11account_reference\x18  \x01(\v2\x1a.cloud.v1.AccountReferenceR\x10accountReference\x12'\n" +
+	"\x0fcontainers_json\x18! \x01(\tR\x0econtainersJson\"\xac\x01\n" +
 	"\rBillingRefund\x12\x1d\n" +
 	"\n" +
 	"payment_id\x18\x01 \x01(\tR\tpaymentId\x12\x16\n" +
@@ -4992,38 +5031,39 @@ var file_cloud_v1_billing_proto_depIdxs = []int32{
 	20, // 20: cloud.v1.BillingRights.speech:type_name -> cloud.v1.ToolRight
 	20, // 21: cloud.v1.BillingRights.document:type_name -> cloud.v1.ToolRight
 	20, // 22: cloud.v1.BillingRights.asr:type_name -> cloud.v1.ToolRight
-	23, // 23: cloud.v1.BillingCatalog.topups:type_name -> cloud.v1.BillingTopup
-	1,  // 24: cloud.v1.BillingCatalog.plans:type_name -> cloud.v1.SubscriptionPlan
-	24, // 25: cloud.v1.GetBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
-	24, // 26: cloud.v1.UpdateBillingCatalogRequest.catalog:type_name -> cloud.v1.BillingCatalog
-	24, // 27: cloud.v1.UpdateBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
-	64, // 28: cloud.v1.BalanceEntry.account_reference:type_name -> cloud.v1.AccountReference
-	29, // 29: cloud.v1.ListBalanceEntriesResponse.entries:type_name -> cloud.v1.BalanceEntry
-	32, // 30: cloud.v1.CreateRedemptionCodeRequest.code:type_name -> cloud.v1.RedemptionCode
-	32, // 31: cloud.v1.CreateRedemptionCodeResponse.code:type_name -> cloud.v1.RedemptionCode
-	32, // 32: cloud.v1.SetRedemptionCodeStatusResponse.code:type_name -> cloud.v1.RedemptionCode
-	32, // 33: cloud.v1.ListRedemptionCodesResponse.codes:type_name -> cloud.v1.RedemptionCode
-	41, // 34: cloud.v1.BillingOrder.refunds:type_name -> cloud.v1.BillingRefund
-	64, // 35: cloud.v1.BillingOrder.account_reference:type_name -> cloud.v1.AccountReference
-	40, // 36: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
-	39, // 37: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	40, // 38: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
-	46, // 39: cloud.v1.PreviewBillingOrderResponse.methods:type_name -> cloud.v1.BillingPaymentMethod
-	39, // 40: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
-	40, // 41: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
-	40, // 42: cloud.v1.ManageBillingPaymentResponse.order:type_name -> cloud.v1.BillingOrder
-	51, // 43: cloud.v1.ListPaymentApplicationsResponse.applications:type_name -> cloud.v1.PaymentApplication
-	51, // 44: cloud.v1.PutPaymentApplicationRequest.application:type_name -> cloud.v1.PaymentApplication
-	51, // 45: cloud.v1.PutPaymentApplicationResponse.application:type_name -> cloud.v1.PaymentApplication
-	40, // 46: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
-	58, // 47: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	58, // 48: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
-	58, // 49: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
-	50, // [50:50] is the sub-list for method output_type
-	50, // [50:50] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	20, // 23: cloud.v1.BillingRights.image:type_name -> cloud.v1.ToolRight
+	23, // 24: cloud.v1.BillingCatalog.topups:type_name -> cloud.v1.BillingTopup
+	1,  // 25: cloud.v1.BillingCatalog.plans:type_name -> cloud.v1.SubscriptionPlan
+	24, // 26: cloud.v1.GetBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
+	24, // 27: cloud.v1.UpdateBillingCatalogRequest.catalog:type_name -> cloud.v1.BillingCatalog
+	24, // 28: cloud.v1.UpdateBillingCatalogResponse.catalog:type_name -> cloud.v1.BillingCatalog
+	64, // 29: cloud.v1.BalanceEntry.account_reference:type_name -> cloud.v1.AccountReference
+	29, // 30: cloud.v1.ListBalanceEntriesResponse.entries:type_name -> cloud.v1.BalanceEntry
+	32, // 31: cloud.v1.CreateRedemptionCodeRequest.code:type_name -> cloud.v1.RedemptionCode
+	32, // 32: cloud.v1.CreateRedemptionCodeResponse.code:type_name -> cloud.v1.RedemptionCode
+	32, // 33: cloud.v1.SetRedemptionCodeStatusResponse.code:type_name -> cloud.v1.RedemptionCode
+	32, // 34: cloud.v1.ListRedemptionCodesResponse.codes:type_name -> cloud.v1.RedemptionCode
+	41, // 35: cloud.v1.BillingOrder.refunds:type_name -> cloud.v1.BillingRefund
+	64, // 36: cloud.v1.BillingOrder.account_reference:type_name -> cloud.v1.AccountReference
+	40, // 37: cloud.v1.ListBillingOrdersResponse.orders:type_name -> cloud.v1.BillingOrder
+	39, // 38: cloud.v1.PreviewBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 39: cloud.v1.PreviewBillingOrderResponse.quote:type_name -> cloud.v1.BillingOrder
+	46, // 40: cloud.v1.PreviewBillingOrderResponse.methods:type_name -> cloud.v1.BillingPaymentMethod
+	39, // 41: cloud.v1.CreateBillingOrderRequest.purchase:type_name -> cloud.v1.BillingPurchase
+	40, // 42: cloud.v1.CreateBillingOrderResponse.order:type_name -> cloud.v1.BillingOrder
+	40, // 43: cloud.v1.ManageBillingPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	51, // 44: cloud.v1.ListPaymentApplicationsResponse.applications:type_name -> cloud.v1.PaymentApplication
+	51, // 45: cloud.v1.PutPaymentApplicationRequest.application:type_name -> cloud.v1.PaymentApplication
+	51, // 46: cloud.v1.PutPaymentApplicationResponse.application:type_name -> cloud.v1.PaymentApplication
+	40, // 47: cloud.v1.ResolveDebugPaymentResponse.order:type_name -> cloud.v1.BillingOrder
+	58, // 48: cloud.v1.GetBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	58, // 49: cloud.v1.UpdateBillingPreferencesRequest.preferences:type_name -> cloud.v1.BillingPreferences
+	58, // 50: cloud.v1.UpdateBillingPreferencesResponse.preferences:type_name -> cloud.v1.BillingPreferences
+	51, // [51:51] is the sub-list for method output_type
+	51, // [51:51] is the sub-list for method input_type
+	51, // [51:51] is the sub-list for extension type_name
+	51, // [51:51] is the sub-list for extension extendee
+	0,  // [0:51] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_billing_proto_init() }

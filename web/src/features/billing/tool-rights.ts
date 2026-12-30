@@ -5,6 +5,7 @@ export const toolKinds = [
   {id: 'search', get label() { return t('billing.tool.search') }},
   {id: 'speech', get label() { return t('billing.tool.speech') }},
   {id: 'asr', get label() { return t('billing.tool.asr') }},
+  {id: 'image', get label() { return t('billing.tool.image') }},
   {id: 'document', get label() { return t('billing.tool.ocr') }},
 ] as const
 
@@ -18,7 +19,7 @@ export function toolLabels(rights?: BillingRights) {
   return labels.join(t('shared.listSeparator'))
 }
 
-const providers = {deepseek: 'DeepSeek', openserp: 'OpenSERP', breeze: 'Breeze', audiocpp: 'audio.cpp'}
+const providers = {deepseek: 'DeepSeek', openserp: 'OpenSERP', breeze: 'Breeze', audiocpp: 'audio.cpp', sdcpp: 'sd.cpp'}
 
 export function toolProviderLabel(provider: string) {
   return providers[provider as keyof typeof providers] ?? provider

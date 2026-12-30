@@ -184,6 +184,8 @@ Manage channels with administrator calls to `ListToolChannels`, `PutToolChannel`
 
 Send the full `UpdateBillingCatalog` with channel IDs or disabled rights in `plans[].tiers`. The public catalog and account overview report effective availability. Usage records separate `kind` and `quantity`. See [billing units](configuration.md#tool-channels).
 
+For image generation, set `kind` to `image`, `provider` to `sdcpp`, and `endpoint` to an sd.cpp HTTP base URL. `model` and `secret` are optional. Assign `rights.image.channelId` to eligible tiers.
+
 ### Speech recognition and playback
 
 For audio.cpp, set `provider` to `audiocpp`, `kind` to `asr` or `speech`, and `model` to one registered ID. The admin RPC `DiscoverAudioModels` accepts `endpoint` and `kind`. Pass `model` for speech to also fetch `builtinVoices` and `voices`. A `warning` identifies a failed source when the other is available. In `voice.voices[]` set `alias`, `id` and `builtin`. A preset with an empty ID uses the server default. Set `voice.sampleRate` and `voice.channels` together or omit both. See [channel configuration](configuration.md#audiocpp).

@@ -71,7 +71,7 @@ func asBillingRights(value billing.Rights) *v1.BillingRights {
 	if value.ASR != nil {
 		asr = tool(*value.ASR)
 	}
-	return &v1.BillingRights{Search: tool(value.Search), Speech: tool(value.Speech), Document: tool(value.Document), Asr: asr,
+	return &v1.BillingRights{Search: tool(value.Search), Speech: tool(value.Speech), Document: tool(value.Document), Image: tool(value.Image), Asr: asr,
 		PersonalAgent: value.PersonalAgent, StorageBytes: value.StorageBytes, StorageDisabled: value.StorageDisabled, ModelIds: value.ModelIDs, AllMcpServices: value.AllMCPServices, McpChannelIds: value.MCPChannelIDs}
 }
 
@@ -86,7 +86,7 @@ func billingRights(value *v1.BillingRights) billing.Rights {
 	if value.GetAsr() != nil {
 		asr = new(tool(value.GetAsr()))
 	}
-	return billing.Rights{Search: tool(value.GetSearch()), Speech: tool(value.GetSpeech()), Document: tool(value.GetDocument()), ASR: asr,
+	return billing.Rights{Search: tool(value.GetSearch()), Speech: tool(value.GetSpeech()), Document: tool(value.GetDocument()), Image: tool(value.GetImage()), ASR: asr,
 		PersonalAgent: value.GetPersonalAgent(), StorageBytes: value.GetStorageBytes(), StorageDisabled: value.GetStorageDisabled(), ModelIDs: value.GetModelIds(), AllMCPServices: value.GetAllMcpServices(), MCPChannelIDs: value.GetMcpChannelIds()}
 }
 

@@ -23,6 +23,7 @@ type Rights struct {
 	MCPChannelIDs   []string   `json:"mcp_channel_ids,omitempty"`
 	Search          ToolRight  `json:"search,omitzero"`
 	Speech          ToolRight  `json:"speech,omitzero"`
+	Image           ToolRight  `json:"image,omitzero"`
 	Document        ToolRight  `json:"document,omitzero"`
 	ASR             *ToolRight `json:"asr,omitzero"`
 	PersonalAgent   bool       `json:"personal_agent"`

@@ -66,6 +66,8 @@ message SubscriptionTier {
   // An empty price means that the tier cannot be purchased.
   string price = 15;
   repeated SubscriptionBenefit benefits = 16;
+  // Container entitlement and, for administrators, the distribution policy.
+  string containers_json = 17;
 }
 
 // BillingQuotaWindow reports the remaining allowance and next reset time.
@@ -100,6 +102,8 @@ message BillingOverview {
   BillingRights rights = 4;
   // Effective fallback when there is no active subscription. It has no term.
   BillingSubscription default_plan = 5;
+  // Effective container count and per-container resources.
+  string containers_json = 6;
 }
 
 message AdminQuotaWindowState {
@@ -222,6 +226,7 @@ message BillingRights {
   repeated string mcp_channel_ids = 10;
   // Effective service names in user-facing responses.
   repeated string mcp_service_names = 11;
+  ToolRight image = 12;
 }
 
 message BillingOffer {
@@ -381,6 +386,8 @@ message BillingOrder {
   bool cancel_requested = 31;
   // Current account label, only included in administrator lists.
   AccountReference account_reference = 32;
+  // Container count and per-container resources at checkout.
+  string containers_json = 33;
 }
 
 message BillingRefund {

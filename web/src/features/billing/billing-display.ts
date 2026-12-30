@@ -12,15 +12,16 @@ export const toolKindLabels: Record<string, string> = {
   get web_search() { return t('billing.tool.search') },
   get web_fetch() { return t('billing.tool.fetch') },
   get speech() { return t('billing.tool.speech') },
+  get image() { return t('billing.tool.image') },
   get asr() { return t('billing.tool.asr') },
   get document_ocr() { return t('billing.tool.ocr') },
   mcp: 'MCP',
 }
 export const requestKindLabels = () => ({model: t('billing.model'), ...toolKindLabels})
 
-const toolUnits: Record<string, 'billing.unit.calls' | 'billing.unit.characters' | 'billing.unit.seconds' | 'billing.unit.pages'> = {
+const toolUnits: Record<string, 'billing.unit.calls' | 'billing.unit.characters' | 'billing.unit.seconds' | 'billing.unit.pages' | 'billing.unit.images'> = {
   web_search: 'billing.unit.calls', web_fetch: 'billing.unit.calls', speech: 'billing.unit.characters',
-  asr: 'billing.unit.seconds', document_ocr: 'billing.unit.pages', mcp: 'billing.unit.calls',
+  image: 'billing.unit.images', asr: 'billing.unit.seconds', document_ocr: 'billing.unit.pages', mcp: 'billing.unit.calls',
 }
 
 export function requestToolLabel(item: {kind: string; alias: string}) {

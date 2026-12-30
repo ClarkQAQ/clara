@@ -38,6 +38,9 @@ func (s Settings) ToolReferences() (map[string]string, error) {
 				return err
 			}
 		}
+		if err := add("image", r.Image); err != nil {
+			return err
+		}
 		return add("document", r.Document)
 	}
 	for _, tier := range s.Tiers {

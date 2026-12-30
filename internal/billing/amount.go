@@ -27,6 +27,8 @@ func ToolUnit(kind string) (string, int64) {
 		return "character", 10000
 	case "asr":
 		return "second", 3600
+	case "image":
+		return "image", 1
 	case "document_ocr":
 		return "page", 1000
 	default:

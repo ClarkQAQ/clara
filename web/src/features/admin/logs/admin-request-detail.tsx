@@ -18,7 +18,7 @@ export const requestStates = requestStateLabels
 const percent = (value: number) => value.toLocaleString(locale(),{style:'percent',maximumFractionDigits:1})
 const rate = (value: number) => value.toLocaleString(locale(),{maximumFractionDigits:1})
 const protocols:Record<string,string>={streamable_http:'Streamable HTTP',sse:'SSE',responses:'Responses',completions:'Chat Completions',chat:'Chat Completions','chat.completions':'Chat Completions',chat_completions:'Chat Completions',
-  deepseek:'DeepSeek',openserp:'OpenSERP',breeze:'Breeze'}
+  deepseek:'DeepSeek',openserp:'OpenSERP',sdcpp:'sd.cpp',breeze:'Breeze'}
 const protocol=(value:string)=>protocols[value]??(value||'—')
 const hit=(value?:number)=>value===undefined?'—':percent(value)
 const duration=(ms?:number)=>ms===undefined?'—':ms.toLocaleString(locale())+' ms'
