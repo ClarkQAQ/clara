@@ -93,6 +93,9 @@ func (s Service) RestoreCatalog(ctx context.Context, tx *ent.Tx, before, input S
 	if _, err := next.ValidateToolChannels(ctx, tx, nil); err != nil {
 		return Settings{}, err
 	}
+	if err := s.validateContainerTargets(ctx, tx, next); err != nil {
+		return Settings{}, err
+	}
 	if reflect.DeepEqual(before, next) {
 		return next, nil
 	}
@@ -124,6 +127,7 @@ func (s Settings) paymentTerms() Settings {
 		tier := &terms.Tiers[i]
 		tier.PlanID, tier.Name, tier.Label, tier.Description = "", "", "", ""
 		tier.Featured, tier.Benefits = false, nil
+		tier.Containers = tier.Containers.Entitlement()
 		for j := range tier.Offers {
 			tier.Offers[j].Name = ""
 		}

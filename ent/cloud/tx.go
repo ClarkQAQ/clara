@@ -82,6 +82,8 @@ type Tx struct {
 	ClaraMessageReaction *ClaraMessageReactionClient
 	// ClaraMessageReactionCall is the client for interacting with the ClaraMessageReactionCall builders.
 	ClaraMessageReactionCall *ClaraMessageReactionCallClient
+	// ContainerState is the client for interacting with the ContainerState builders.
+	ContainerState *ContainerStateClient
 	// ContextOperation is the client for interacting with the ContextOperation builders.
 	ContextOperation *ContextOperationClient
 	// Conversation is the client for interacting with the Conversation builders.
@@ -370,6 +372,7 @@ func (tx *Tx) init() {
 	tx.ChatFileUpload = NewChatFileUploadClient(tx.config)
 	tx.ClaraMessageReaction = NewClaraMessageReactionClient(tx.config)
 	tx.ClaraMessageReactionCall = NewClaraMessageReactionCallClient(tx.config)
+	tx.ContainerState = NewContainerStateClient(tx.config)
 	tx.ContextOperation = NewContextOperationClient(tx.config)
 	tx.Conversation = NewConversationClient(tx.config)
 	tx.ConversationCreateRequest = NewConversationCreateRequestClient(tx.config)

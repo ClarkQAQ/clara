@@ -166,7 +166,7 @@ func asMyRequestLog(entry requestlog.Entry) *v1.MyRequestLog {
 }
 
 func asBillingOverview(value billing.Overview) *v1.BillingOverview {
-	result := &v1.BillingOverview{Currency: value.Currency, Balance: value.Balance, Rights: asBillingRights(value.Rights)}
+	result := &v1.BillingOverview{ContainersJson: wireContainerPolicy(value.Containers, false), Currency: value.Currency, Balance: value.Balance, Rights: asBillingRights(value.Rights)}
 	asSubscription := func(current *billing.Subscription) *v1.BillingSubscription {
 		if current == nil {
 			return nil

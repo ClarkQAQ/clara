@@ -1236,6 +1236,18 @@ var (
 			},
 		},
 	}
+	// ContainerStateColumns holds the columns for the "container_state" table.
+	ContainerStateColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "revision", Type: field.TypeInt64, Default: 0},
+		{Name: "data", Type: field.TypeJSON},
+	}
+	// ContainerStateTable holds the schema information for the "container_state" table.
+	ContainerStateTable = &schema.Table{
+		Name:       "container_state",
+		Columns:    ContainerStateColumns,
+		PrimaryKey: []*schema.Column{ContainerStateColumns[0]},
+	}
 	// ContextOperationsColumns holds the columns for the "context_operations" table.
 	ContextOperationsColumns = []*schema.Column{
 		{Name: "sequence", Type: field.TypeInt64, Increment: true},
@@ -3526,6 +3538,7 @@ var (
 		ChatFileUploadsTable,
 		ClaraMessageReactionsTable,
 		ClaraMessageReactionCallsTable,
+		ContainerStateTable,
 		ContextOperationsTable,
 		ConversationsTable,
 		ConversationCreateRequestsTable,
@@ -3714,6 +3727,12 @@ func init() {
 	ClaraMessageReactionCallsTable.ForeignKeys[0].RefTable = RunsTable
 	ClaraMessageReactionCallsTable.Annotation = &entsql.Annotation{
 		Table: "clara_message_reaction_calls",
+	}
+	ContainerStateTable.Annotation = &entsql.Annotation{
+		Table: "container_state",
+	}
+	ContainerStateTable.Annotation.Checks = map[string]string{
+		"container_state_singleton": "id = 1",
 	}
 	ContextOperationsTable.ForeignKeys[0].RefTable = ConversationsTable
 	ContextOperationsTable.Annotation = &entsql.Annotation{

@@ -157,7 +157,8 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 		patch := &v1.UpdateBillingCatalogRequest{Catalog: &v1.BillingCatalog{
 			DefaultTierId: "standard",
 			Plans: []*v1.SubscriptionPlan{{Id: "standard", Name: "Standard", Term: "monthly", Published: true, Tiers: []*v1.SubscriptionTier{{
-				Id: "standard", Price: "10", Rights: &v1.BillingRights{StorageBytes: 256, ModelIds: []string{"private-model"}},
+				ContainersJson: `{"count":2,"cpus":1,"memoryMiB":512,"diskMiB":1024,"command":"custom","script":"private-command"}`,
+				Id:             "standard", Price: "10", Rights: &v1.BillingRights{StorageBytes: 256, ModelIds: []string{"private-model"}},
 				Windows: []*v1.SubscriptionQuotaWindow{{Id: "weekly", Name: "Weekly", Period: "168h", Amount: "12.345"}},
 			}}}},
 		}}
@@ -176,6 +177,9 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 			t.Fatalf("public catalog: %v %v", public, err)
 		}
 		item := public.Msg.Catalog.Plans[0].Tiers[0]
+		if !strings.Contains(result.Msg.Catalog.Plans[0].Tiers[0].ContainersJson, "private-command") || item.ContainersJson != `{"count":2,"cpus":1,"memoryMiB":512,"diskMiB":1024}` {
+			t.Fatalf("container policy projection: %s", item.ContainersJson)
+		}
 		if item.Windows[0].Amount != "" || item.Windows[0].Id != "" || item.Rights.StorageBytes != 256 || item.Rights.PersonalAgent {
 			t.Fatalf("public rights or quota projection: %v", item)
 		}
@@ -193,7 +197,7 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 			t.Fatalf("administrator billing after replay: %v, %v", resultAdmin, err)
 		}
 		resultMember, err := app.GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, memberToken))
-		if err != nil || resultMember.Msg.Overview.Balance != "7.5" || !resultMember.Msg.Overview.Subscription.Active ||
+		if err != nil || resultMember.Msg.Overview.Balance != "7.5" || resultMember.Msg.Overview.ContainersJson != item.ContainersJson || !resultMember.Msg.Overview.Subscription.Active ||
 			resultMember.Msg.Overview.Subscription.Windows[0].RemainingPercent != 100 {
 			t.Fatalf("member billing: %v, %v", resultMember, err)
 		}

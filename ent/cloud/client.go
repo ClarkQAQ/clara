@@ -46,6 +46,7 @@ import (
 	"clara/ent/cloud/chatfileupload"
 	"clara/ent/cloud/claramessagereaction"
 	"clara/ent/cloud/claramessagereactioncall"
+	"clara/ent/cloud/containerstate"
 	"clara/ent/cloud/contextoperation"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/conversationcreaterequest"
@@ -189,6 +190,8 @@ type Client struct {
 	ClaraMessageReaction *ClaraMessageReactionClient
 	// ClaraMessageReactionCall is the client for interacting with the ClaraMessageReactionCall builders.
 	ClaraMessageReactionCall *ClaraMessageReactionCallClient
+	// ContainerState is the client for interacting with the ContainerState builders.
+	ContainerState *ContainerStateClient
 	// ContextOperation is the client for interacting with the ContextOperation builders.
 	ContextOperation *ContextOperationClient
 	// Conversation is the client for interacting with the Conversation builders.
@@ -357,6 +360,7 @@ func (c *Client) init() {
 	c.ChatFileUpload = NewChatFileUploadClient(c.config)
 	c.ClaraMessageReaction = NewClaraMessageReactionClient(c.config)
 	c.ClaraMessageReactionCall = NewClaraMessageReactionCallClient(c.config)
+	c.ContainerState = NewContainerStateClient(c.config)
 	c.ContextOperation = NewContextOperationClient(c.config)
 	c.Conversation = NewConversationClient(c.config)
 	c.ConversationCreateRequest = NewConversationCreateRequestClient(c.config)
@@ -545,6 +549,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ChatFileUpload:              NewChatFileUploadClient(cfg),
 		ClaraMessageReaction:        NewClaraMessageReactionClient(cfg),
 		ClaraMessageReactionCall:    NewClaraMessageReactionCallClient(cfg),
+		ContainerState:              NewContainerStateClient(cfg),
 		ContextOperation:            NewContextOperationClient(cfg),
 		Conversation:                NewConversationClient(cfg),
 		ConversationCreateRequest:   NewConversationCreateRequestClient(cfg),
@@ -660,6 +665,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ChatFileUpload:              NewChatFileUploadClient(cfg),
 		ClaraMessageReaction:        NewClaraMessageReactionClient(cfg),
 		ClaraMessageReactionCall:    NewClaraMessageReactionCallClient(cfg),
+		ContainerState:              NewContainerStateClient(cfg),
 		ContextOperation:            NewContextOperationClient(cfg),
 		Conversation:                NewConversationClient(cfg),
 		ConversationCreateRequest:   NewConversationCreateRequestClient(cfg),
@@ -758,19 +764,20 @@ func (c *Client) Use(hooks ...Hook) {
 		c.BillingSubscription, c.BillingWindow, c.Blob, c.BlobTransfer,
 		c.CalendarEntry, c.CalendarOperation, c.ChannelBinding, c.ChannelBotState,
 		c.ChannelDelivery, c.ChannelInput, c.ChannelPairing, c.ChatFileUpload,
-		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
-		c.Conversation, c.ConversationCreateRequest, c.ConversationFileReference,
-		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DelegationReport,
-		c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
-		c.EmailChangeNotice, c.Event, c.File, c.HostedTerminal, c.Installation,
-		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
-		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
-		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey,
-		c.PaymentApplication, c.QuestionWait, c.QueueOperation, c.RedemptionCode,
-		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
-		c.ResidentAgent, c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
-		c.SidebarVersion, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContainerState,
+		c.ContextOperation, c.Conversation, c.ConversationCreateRequest,
+		c.ConversationFileReference, c.ConversationPlan, c.ConversationTitleJob,
+		c.Delegation, c.DelegationReport, c.DesktopDevice, c.DesktopLoginCode,
+		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File,
+		c.HostedTerminal, c.Installation, c.LibraryBookmark, c.LoginGrant,
+		c.MFAChallenge, c.ManagedModel, c.Message, c.MessageFeedback,
+		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.NostrAuthEvent,
+		c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.PaymentApplication,
+		c.QuestionWait, c.QueueOperation, c.RedemptionCode, c.RequestBody,
+		c.RequestChange, c.RequestLog, c.RequestSetting, c.ResidentAgent,
+		c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink,
+		c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion,
+		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
 		c.TerminalSession, c.ToolChannel, c.ToolOutput, c.TrashFile, c.TrashItem,
 		c.TrustedDevice, c.TurnInput, c.UsageMonth,
 	} {
@@ -790,19 +797,20 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.BillingSubscription, c.BillingWindow, c.Blob, c.BlobTransfer,
 		c.CalendarEntry, c.CalendarOperation, c.ChannelBinding, c.ChannelBotState,
 		c.ChannelDelivery, c.ChannelInput, c.ChannelPairing, c.ChatFileUpload,
-		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContextOperation,
-		c.Conversation, c.ConversationCreateRequest, c.ConversationFileReference,
-		c.ConversationPlan, c.ConversationTitleJob, c.Delegation, c.DelegationReport,
-		c.DesktopDevice, c.DesktopLoginCode, c.Device, c.EmailChange,
-		c.EmailChangeNotice, c.Event, c.File, c.HostedTerminal, c.Installation,
-		c.LibraryBookmark, c.LoginGrant, c.MFAChallenge, c.ManagedModel, c.Message,
-		c.MessageFeedback, c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice,
-		c.NostrAuthEvent, c.NostrChallenge, c.OIDCIdentity, c.Passkey,
-		c.PaymentApplication, c.QuestionWait, c.QueueOperation, c.RedemptionCode,
-		c.RequestBody, c.RequestChange, c.RequestLog, c.RequestSetting,
-		c.ResidentAgent, c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session,
-		c.ShareLink, c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup,
-		c.SidebarVersion, c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
+		c.ClaraMessageReaction, c.ClaraMessageReactionCall, c.ContainerState,
+		c.ContextOperation, c.Conversation, c.ConversationCreateRequest,
+		c.ConversationFileReference, c.ConversationPlan, c.ConversationTitleJob,
+		c.Delegation, c.DelegationReport, c.DesktopDevice, c.DesktopLoginCode,
+		c.Device, c.EmailChange, c.EmailChangeNotice, c.Event, c.File,
+		c.HostedTerminal, c.Installation, c.LibraryBookmark, c.LoginGrant,
+		c.MFAChallenge, c.ManagedModel, c.Message, c.MessageFeedback,
+		c.MessageFeedbackSnapshotItem, c.ModelChannel, c.ModelPrice, c.NostrAuthEvent,
+		c.NostrChallenge, c.OIDCIdentity, c.Passkey, c.PaymentApplication,
+		c.QuestionWait, c.QueueOperation, c.RedemptionCode, c.RequestBody,
+		c.RequestChange, c.RequestLog, c.RequestSetting, c.ResidentAgent,
+		c.ResidentEvent, c.Run, c.RuntimeSetting, c.SSHKey, c.Session, c.ShareLink,
+		c.ShareLinkClaim, c.ShareLinkRemoval, c.SidebarGroup, c.SidebarVersion,
+		c.StorageChange, c.StorageGrant, c.StorageTerm, c.Submission,
 		c.TerminalSession, c.ToolChannel, c.ToolOutput, c.TrashFile, c.TrashItem,
 		c.TrustedDevice, c.TurnInput, c.UsageMonth,
 	} {
@@ -883,6 +891,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ClaraMessageReaction.mutate(ctx, m)
 	case *ClaraMessageReactionCallMutation:
 		return c.ClaraMessageReactionCall.mutate(ctx, m)
+	case *ContainerStateMutation:
+		return c.ContainerState.mutate(ctx, m)
 	case *ContextOperationMutation:
 		return c.ContextOperation.mutate(ctx, m)
 	case *ConversationMutation:
@@ -6846,6 +6856,139 @@ func (c *ClaraMessageReactionCallClient) mutate(ctx context.Context, m *ClaraMes
 		return (&ClaraMessageReactionCallDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("cloud: unknown ClaraMessageReactionCall mutation op: %q", m.Op())
+	}
+}
+
+// ContainerStateClient is a client for the ContainerState schema.
+type ContainerStateClient struct {
+	config
+}
+
+// NewContainerStateClient returns a client for the ContainerState from the given config.
+func NewContainerStateClient(c config) *ContainerStateClient {
+	return &ContainerStateClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `containerstate.Hooks(f(g(h())))`.
+func (c *ContainerStateClient) Use(hooks ...Hook) {
+	c.hooks.ContainerState = append(c.hooks.ContainerState, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `containerstate.Intercept(f(g(h())))`.
+func (c *ContainerStateClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ContainerState = append(c.inters.ContainerState, interceptors...)
+}
+
+// Create returns a builder for creating a ContainerState entity.
+func (c *ContainerStateClient) Create() *ContainerStateCreate {
+	mutation := newContainerStateMutation(c.config, OpCreate)
+	return &ContainerStateCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ContainerState entities.
+func (c *ContainerStateClient) CreateBulk(builders ...*ContainerStateCreate) *ContainerStateCreateBulk {
+	return &ContainerStateCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ContainerStateClient) MapCreateBulk(slice any, setFunc func(*ContainerStateCreate, int)) *ContainerStateCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ContainerStateCreateBulk{err: fmt.Errorf("calling to ContainerStateClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ContainerStateCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ContainerStateCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ContainerState.
+func (c *ContainerStateClient) Update() *ContainerStateUpdate {
+	mutation := newContainerStateMutation(c.config, OpUpdate)
+	return &ContainerStateUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ContainerStateClient) UpdateOne(_m *ContainerState) *ContainerStateUpdateOne {
+	mutation := newContainerStateMutation(c.config, OpUpdateOne, withContainerState(_m))
+	return &ContainerStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ContainerStateClient) UpdateOneID(id int64) *ContainerStateUpdateOne {
+	mutation := newContainerStateMutation(c.config, OpUpdateOne, withContainerStateID(id))
+	return &ContainerStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ContainerState.
+func (c *ContainerStateClient) Delete() *ContainerStateDelete {
+	mutation := newContainerStateMutation(c.config, OpDelete)
+	return &ContainerStateDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ContainerStateClient) DeleteOne(_m *ContainerState) *ContainerStateDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ContainerStateClient) DeleteOneID(id int64) *ContainerStateDeleteOne {
+	builder := c.Delete().Where(containerstate.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ContainerStateDeleteOne{builder}
+}
+
+// Query returns a query builder for ContainerState.
+func (c *ContainerStateClient) Query() *ContainerStateQuery {
+	return &ContainerStateQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeContainerState},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ContainerState entity by its id.
+func (c *ContainerStateClient) Get(ctx context.Context, id int64) (*ContainerState, error) {
+	return c.Query().Where(containerstate.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ContainerStateClient) GetX(ctx context.Context, id int64) *ContainerState {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ContainerStateClient) Hooks() []Hook {
+	return c.hooks.ContainerState
+}
+
+// Interceptors returns the client interceptors.
+func (c *ContainerStateClient) Interceptors() []Interceptor {
+	return c.inters.ContainerState
+}
+
+func (c *ContainerStateClient) mutate(ctx context.Context, m *ContainerStateMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ContainerStateCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ContainerStateUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ContainerStateUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ContainerStateDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("cloud: unknown ContainerState mutation op: %q", m.Op())
 	}
 }
 
@@ -16478,19 +16621,20 @@ type (
 		BillingPreference, BillingReservation, BillingSubscription, BillingWindow,
 		Blob, BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
 		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
-		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
-		ConversationTitleJob, Delegation, DelegationReport, DesktopDevice,
-		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File,
-		HostedTerminal, Installation, LibraryBookmark, LoginGrant, MFAChallenge,
-		ManagedModel, Message, MessageFeedback, MessageFeedbackSnapshotItem,
-		ModelChannel, ModelPrice, NostrAuthEvent, NostrChallenge, OIDCIdentity,
-		Passkey, PaymentApplication, QuestionWait, QueueOperation, RedemptionCode,
-		RequestBody, RequestChange, RequestLog, RequestSetting, ResidentAgent,
-		ResidentEvent, Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
-		ShareLinkRemoval, SidebarGroup, SidebarVersion, StorageChange, StorageGrant,
-		StorageTerm, Submission, TerminalSession, ToolChannel, ToolOutput, TrashFile,
-		TrashItem, TrustedDevice, TurnInput, UsageMonth []ent.Hook
+		ClaraMessageReaction, ClaraMessageReactionCall, ContainerState,
+		ContextOperation, Conversation, ConversationCreateRequest,
+		ConversationFileReference, ConversationPlan, ConversationTitleJob, Delegation,
+		DelegationReport, DesktopDevice, DesktopLoginCode, Device, EmailChange,
+		EmailChangeNotice, Event, File, HostedTerminal, Installation, LibraryBookmark,
+		LoginGrant, MFAChallenge, ManagedModel, Message, MessageFeedback,
+		MessageFeedbackSnapshotItem, ModelChannel, ModelPrice, NostrAuthEvent,
+		NostrChallenge, OIDCIdentity, Passkey, PaymentApplication, QuestionWait,
+		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
+		RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting, SSHKey,
+		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
+		SidebarVersion, StorageChange, StorageGrant, StorageTerm, Submission,
+		TerminalSession, ToolChannel, ToolOutput, TrashFile, TrashItem, TrustedDevice,
+		TurnInput, UsageMonth []ent.Hook
 	}
 	inters struct {
 		APIKey, Account, AccountMFA, AccountPreference, AgentContext,
@@ -16500,18 +16644,19 @@ type (
 		BillingPreference, BillingReservation, BillingSubscription, BillingWindow,
 		Blob, BlobTransfer, CalendarEntry, CalendarOperation, ChannelBinding,
 		ChannelBotState, ChannelDelivery, ChannelInput, ChannelPairing, ChatFileUpload,
-		ClaraMessageReaction, ClaraMessageReactionCall, ContextOperation, Conversation,
-		ConversationCreateRequest, ConversationFileReference, ConversationPlan,
-		ConversationTitleJob, Delegation, DelegationReport, DesktopDevice,
-		DesktopLoginCode, Device, EmailChange, EmailChangeNotice, Event, File,
-		HostedTerminal, Installation, LibraryBookmark, LoginGrant, MFAChallenge,
-		ManagedModel, Message, MessageFeedback, MessageFeedbackSnapshotItem,
-		ModelChannel, ModelPrice, NostrAuthEvent, NostrChallenge, OIDCIdentity,
-		Passkey, PaymentApplication, QuestionWait, QueueOperation, RedemptionCode,
-		RequestBody, RequestChange, RequestLog, RequestSetting, ResidentAgent,
-		ResidentEvent, Run, RuntimeSetting, SSHKey, Session, ShareLink, ShareLinkClaim,
-		ShareLinkRemoval, SidebarGroup, SidebarVersion, StorageChange, StorageGrant,
-		StorageTerm, Submission, TerminalSession, ToolChannel, ToolOutput, TrashFile,
-		TrashItem, TrustedDevice, TurnInput, UsageMonth []ent.Interceptor
+		ClaraMessageReaction, ClaraMessageReactionCall, ContainerState,
+		ContextOperation, Conversation, ConversationCreateRequest,
+		ConversationFileReference, ConversationPlan, ConversationTitleJob, Delegation,
+		DelegationReport, DesktopDevice, DesktopLoginCode, Device, EmailChange,
+		EmailChangeNotice, Event, File, HostedTerminal, Installation, LibraryBookmark,
+		LoginGrant, MFAChallenge, ManagedModel, Message, MessageFeedback,
+		MessageFeedbackSnapshotItem, ModelChannel, ModelPrice, NostrAuthEvent,
+		NostrChallenge, OIDCIdentity, Passkey, PaymentApplication, QuestionWait,
+		QueueOperation, RedemptionCode, RequestBody, RequestChange, RequestLog,
+		RequestSetting, ResidentAgent, ResidentEvent, Run, RuntimeSetting, SSHKey,
+		Session, ShareLink, ShareLinkClaim, ShareLinkRemoval, SidebarGroup,
+		SidebarVersion, StorageChange, StorageGrant, StorageTerm, Submission,
+		TerminalSession, ToolChannel, ToolOutput, TrashFile, TrashItem, TrustedDevice,
+		TurnInput, UsageMonth []ent.Interceptor
 	}
 )

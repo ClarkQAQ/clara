@@ -16,6 +16,7 @@ import (
 	"clara/ent/cloud/billingsubscription"
 	"clara/internal/apperror"
 	"clara/internal/audit"
+	"clara/internal/container/spec"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	store "clara/internal/store/cloud"
@@ -35,6 +36,7 @@ type Service struct {
 }
 
 type Overview struct {
+	Containers   spec.Policy      `json:"containers,omitzero"`
 	Rights       Rights           `json:"rights"`
 	Currency     string           `json:"currency"`
 	Balance      string           `json:"balance"`
@@ -157,6 +159,9 @@ func (s Service) overview(ctx context.Context, tx *ent.Tx, account *ent.Account,
 	if err != nil {
 		return Overview{}, err
 	}
+	if tier, ok := settings.tier(plan.TierID); ok {
+		value.Containers = tier.Containers.Entitlement()
+	}
 	plan.BalanceOnly = !plan.Unlimited && len(windows) == 0
 	for _, window := range windows {
 		start, period := windowTime(window, at)
@@ -235,6 +240,9 @@ func (s Service) UpdateAccount(ctx context.Context, actor audit.Actor, accountID
 			}
 		}
 		if err := updateSubscription(ctx, tx, accountID, settings, input, at); err != nil {
+			return err
+		}
+		if err := s.updateContainers(ctx, tx, settings, accountID, input.Operation, at); err != nil {
 			return err
 		}
 		if delta == nil {

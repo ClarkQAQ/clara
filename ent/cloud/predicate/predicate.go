@@ -111,6 +111,9 @@ type ClaraMessageReaction func(*sql.Selector)
 // ClaraMessageReactionCall is the predicate function for claramessagereactioncall builders.
 type ClaraMessageReactionCall func(*sql.Selector)
 
+// ContainerState is the predicate function for containerstate builders.
+type ContainerState func(*sql.Selector)
+
 // ContextOperation is the predicate function for contextoperation builders.
 type ContextOperation func(*sql.Selector)
 

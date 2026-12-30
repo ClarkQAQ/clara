@@ -32,6 +32,7 @@ import (
 	"clara/ent/cloud/channeldelivery"
 	"clara/ent/cloud/channelpairing"
 	"clara/ent/cloud/chatfileupload"
+	"clara/ent/cloud/containerstate"
 	"clara/ent/cloud/contextoperation"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/conversationcreaterequest"
@@ -738,6 +739,12 @@ func init() {
 	chatfileuploadDescNodeID := chatfileuploadFields[2].Descriptor()
 	// chatfileupload.NodeIDValidator is a validator for the "node_id" field. It is called by the builders before save.
 	chatfileupload.NodeIDValidator = chatfileuploadDescNodeID.Validators[0].(func(int64) error)
+	containerstateFields := schema.ContainerState{}.Fields()
+	_ = containerstateFields
+	// containerstateDescRevision is the schema descriptor for revision field.
+	containerstateDescRevision := containerstateFields[1].Descriptor()
+	// containerstate.DefaultRevision holds the default value on creation for the revision field.
+	containerstate.DefaultRevision = containerstateDescRevision.Default.(int64)
 	contextoperationFields := schema.ContextOperation{}.Fields()
 	_ = contextoperationFields
 	// contextoperationDescTurnID is the schema descriptor for turn_id field.

@@ -16,6 +16,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/auditsetting"
+	"clara/ent/cloud/containerstate"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/installation"
 	"clara/ent/cloud/requestsetting"
@@ -269,6 +270,9 @@ func (s *Store) seed(ctx context.Context) error {
 			return fmt.Errorf("migrate swarm reasoning selections: %w", err)
 		}
 		if err := tx.Installation.Create().SetID(installationID).OnConflictColumns(installation.FieldID).Ignore().Exec(ctx); err != nil {
+			return err
+		}
+		if err := tx.ContainerState.Create().SetID(1).SetData([]byte("{}")).OnConflictColumns(containerstate.FieldID).Ignore().Exec(ctx); err != nil {
 			return err
 		}
 		if err := tx.AuditSetting.Create().SetID(1).OnConflictColumns(auditsetting.FieldID).Ignore().Exec(ctx); err != nil {

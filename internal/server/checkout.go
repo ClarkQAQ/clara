@@ -86,6 +86,7 @@ func wireOrder(o billing.Order) *v1.BillingOrder {
 		StartsAt: o.StartsAt, EndsAt: o.EndsAt, Sandbox: o.Sandbox, PaidAt: o.PaidAt, CancelRequested: o.CancelRequested,
 	}
 	if o.Tier.ID != "" {
+		result.ContainersJson = wireContainerPolicy(o.Tier.Containers, false)
 		result.Duration = subscriptionTerm(o.Duration, o.Monthly)
 	}
 	for _, r := range o.Refunds {

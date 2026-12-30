@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 
 	"clara/internal/billing"
+	"clara/internal/container/spec"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
@@ -121,8 +123,19 @@ func asBillingCatalog(settings billing.Settings, currency string, admin bool) *v
 	return result
 }
 
+func wireContainerPolicy(p spec.Policy, admin bool) string {
+	if p.Count == 0 {
+		return ""
+	}
+	if !admin {
+		p = p.Entitlement()
+	}
+	data, _ := json.Marshal(p)
+	return string(data)
+}
+
 func asCatalogTier(t billing.Tier, admin bool) *v1.SubscriptionTier {
-	wire := &v1.SubscriptionTier{Id: t.ID, Name: t.Name, Label: t.Label, Price: t.Price, DefaultDuration: subscriptionTerm(t.DefaultDuration, t.Monthly),
+	wire := &v1.SubscriptionTier{ContainersJson: wireContainerPolicy(t.Containers, admin), Id: t.ID, Name: t.Name, Label: t.Label, Price: t.Price, DefaultDuration: subscriptionTerm(t.DefaultDuration, t.Monthly),
 		Description: t.Description, Featured: t.Featured, Published: t.Published, Archived: t.Archived,
 		Unlimited: t.Unlimited, BalanceOnly: t.BalanceOnly, Rights: asBillingRights(t.Rights)}
 	for _, benefit := range t.Benefits {
@@ -189,6 +202,9 @@ func parseBillingCatalog(input *v1.BillingCatalog) (billing.Settings, error) {
 
 func parseCatalogTier(t *v1.SubscriptionTier) (billing.Tier, error) {
 	tier := billing.Tier{ID: t.GetId(), Unlimited: t.GetUnlimited(), BalanceOnly: t.GetBalanceOnly(), Rights: billingRights(t.GetRights())}
+	if value := t.GetContainersJson(); value != "" && json.Unmarshal([]byte(value), &tier.Containers) != nil {
+		return billing.Tier{}, billing.ErrInvalid
+	}
 	for _, w := range t.GetWindows() {
 		period, err := parseRuntimeDuration(w.GetPeriod(), "quota_reset_period")
 		if err != nil {

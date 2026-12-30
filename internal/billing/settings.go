@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"clara/internal/apperror"
+	"clara/internal/container/spec"
 )
 
 type ToolRight struct {
@@ -80,6 +81,7 @@ type Settings struct {
 }
 
 type Tier struct {
+	Containers      spec.Policy   `json:"containers,omitzero"`
 	PlanID          string        `json:"plan_id,omitempty"`
 	Label           string        `json:"label,omitempty"`
 	Price           string        `json:"price,omitempty"`
@@ -147,6 +149,7 @@ func (s Settings) Clone() Settings {
 	s.Topups = slices.Clone(s.Topups)
 	s.Tiers = slices.Clone(s.Tiers)
 	for i := range s.Tiers {
+		s.Tiers[i].Containers = s.Tiers[i].Containers.Clone()
 		s.Tiers[i].Benefits = slices.Clone(s.Tiers[i].Benefits)
 		s.Tiers[i].Windows = slices.Clone(s.Tiers[i].Windows)
 		s.Tiers[i].Offers = slices.Clone(s.Tiers[i].Offers)
@@ -339,6 +342,14 @@ func (s *Settings) Normalize() error {
 		tier.Description = strings.TrimSpace(tier.Description)
 		if err := tier.Rights.normalize(); err != nil {
 			return err
+		}
+		if tier.Containers.Count == 0 {
+			tier.Containers = spec.Policy{}
+		} else {
+			tier.Containers.Normalize()
+			if tier.Containers.NodeID != "" || tier.Containers.Valid() != nil {
+				return apperror.Wrap(ErrInvalid, "container_invalid_policy", "Invalid subscription container policy", nil)
+			}
 		}
 		if tier.Archived {
 			tier.Published = false

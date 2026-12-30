@@ -38,6 +38,7 @@ import (
 	"clara/ent/cloud/chatfileupload"
 	"clara/ent/cloud/claramessagereaction"
 	"clara/ent/cloud/claramessagereactioncall"
+	"clara/ent/cloud/containerstate"
 	"clara/ent/cloud/contextoperation"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/conversationcreaterequest"
@@ -203,6 +204,7 @@ func checkColumn(t, c string) error {
 			chatfileupload.Table:              chatfileupload.ValidColumn,
 			claramessagereaction.Table:        claramessagereaction.ValidColumn,
 			claramessagereactioncall.Table:    claramessagereactioncall.ValidColumn,
+			containerstate.Table:              containerstate.ValidColumn,
 			contextoperation.Table:            contextoperation.ValidColumn,
 			conversation.Table:                conversation.ValidColumn,
 			conversationcreaterequest.Table:   conversationcreaterequest.ValidColumn,

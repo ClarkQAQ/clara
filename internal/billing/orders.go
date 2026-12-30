@@ -3,6 +3,7 @@ package billing
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	ent "clara/ent/cloud"
@@ -180,10 +181,12 @@ func (s Service) insertOrder(ctx context.Context, tx *ent.Tx, owner *ent.Account
 			}
 		}
 		var err error
-		subID, err = s.fulfill(ctx, tx, owner, settings, o, at)
+		subID, err = s.acceptOrder(ctx, tx, owner, settings, o, at)
 		if err != nil {
 			return err
 		}
+	} else if err := s.reserveContainers(ctx, tx, o, at); err != nil {
+		return err
 	}
 	data, err := json.Marshal(o)
 	if err != nil {
@@ -321,6 +324,9 @@ func (s Service) settlePayment(ctx context.Context, account, provider string, re
 			o.PaidAt = result.PaidAt
 			o.Refund, o.RefundState = o.Due, payment.Succeeded
 			o.Refunds = []Allocation{{PaymentID: o.Number, Amount: o.Due, State: payment.Succeeded, OriginalAmount: o.Due, BalanceAmount: "0"}}
+			if err := s.releaseContainers(ctx, tx, &o); err != nil {
+				return err
+			}
 			return saveOrder(ctx, tx, row, o, 0)
 		}
 		if at >= o.ExpiresAt || !o.Automatic && settings.PaymentRevision() != o.Revision {
@@ -354,8 +360,16 @@ func (s Service) settlePayment(ctx context.Context, account, provider string, re
 		}
 		var subID int64
 		if o.State == payment.Succeeded {
-			subID, err = s.fulfill(ctx, tx, owner, settings, &o, now)
-			if err != nil {
+			subID, err = s.acceptOrder(ctx, tx, owner, settings, &o, now)
+			if errors.Is(err, ErrCapacity) {
+				o.State = payment.Failed
+				paid = true
+			} else if err != nil {
+				return err
+			}
+		}
+		if !o.unpaid() && o.State != payment.Succeeded {
+			if err := s.releaseContainers(ctx, tx, &o); err != nil {
 				return err
 			}
 		}

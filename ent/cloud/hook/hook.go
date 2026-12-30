@@ -428,6 +428,18 @@ func (f ClaraMessageReactionCallFunc) Mutate(ctx context.Context, m cloud.Mutati
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.ClaraMessageReactionCallMutation", m)
 }
 
+// The ContainerStateFunc type is an adapter to allow the use of ordinary
+// function as ContainerState mutator.
+type ContainerStateFunc func(context.Context, *cloud.ContainerStateMutation) (cloud.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ContainerStateFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.Value, error) {
+	if mv, ok := m.(*cloud.ContainerStateMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.ContainerStateMutation", m)
+}
+
 // The ContextOperationFunc type is an adapter to allow the use of ordinary
 // function as ContextOperation mutator.
 type ContextOperationFunc func(context.Context, *cloud.ContextOperationMutation) (cloud.Value, error)
