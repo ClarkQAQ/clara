@@ -42,6 +42,8 @@ func Enable(t *testing.T, db *store.Store, ch toolchannel.Channel) *toolchannel.
 		rights.MCPChannelIDs = append(rights.MCPChannelIDs, saved.ID)
 	case toolchannel.Search:
 		rights.Search = right
+	case toolchannel.Image:
+		rights.Image = right
 	case toolchannel.Document:
 		rights.Document = right
 	case toolchannel.Speech:

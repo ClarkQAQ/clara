@@ -2,6 +2,7 @@
 package toolchannel
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/url"
@@ -13,9 +14,13 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/audit"
 	"clara/internal/billing"
+	"clara/internal/mediaconfig"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
+	"clara/pkg/tool/asr"
+	"clara/pkg/tool/audio"
+	"clara/pkg/tool/tts"
 	"clara/pkg/util/id"
 )
 
@@ -24,6 +29,7 @@ const (
 	Search   = "search"
 	Speech   = "speech"
 	Document = "document"
+	Image    = "image"
 	ASR      = "asr"
 )
 
@@ -35,6 +41,7 @@ var (
 )
 
 type Channel struct {
+	defaults       *runtimesettings.Limits
 	MCPTransport   string                     `json:"mcp_transport,omitempty"`
 	MCPTools       []MCPTool                  `json:"mcp_tools,omitempty"`
 	Model          string                     `json:"model,omitempty"`
@@ -56,9 +63,52 @@ type Channel struct {
 	FilterMarkdown bool                       `json:"filter_markdown,omitempty"`
 }
 
+// EffectiveLimits uses the system snapshot taken at channel selection.
+// Only explicit overrides are exposed to the editor and backups.
+func (c Channel) EffectiveLimits() runtimesettings.ToolLimits {
+	c.migrateSpeechTimeout()
+	if c.defaults == nil {
+		return c.Limits.Effective()
+	}
+	return c.Limits.Effective(*c.defaults)
+}
+
+// LegacySpeechTimeout ignores the ten-minute value automatically written by
+// older editors. An explicit limit_overrides entry, even ten minutes, wins.
+func LegacySpeechTimeout(value time.Duration) time.Duration {
+	if value == 10*time.Minute {
+		return 0
+	}
+	return value
+}
+
+func (c *Channel) migrateSpeechTimeout() {
+	if c.Kind == Speech {
+		c.Limits.SpeechTimeout = cmp.Or(c.Limits.SpeechTimeout, LegacySpeechTimeout(c.Voice.RequestTimeout))
+		c.Voice.RequestTimeout = 0
+	}
+}
+
+func (c Channel) ASRConfig() asr.Config {
+	return asr.Config{Provider: c.Provider, Model: c.Model, Endpoint: c.Endpoint, Secret: c.Secret, Timeout: c.EffectiveLimits().ASRTimeout}
+}
+
+func (c Channel) SpeechConfig() tts.Config {
+	limits := c.EffectiveLimits()
+	voice := audio.VoiceConfig(c.Voice)
+	voice.RequestTimeout = limits.SpeechTimeout
+	return tts.Config{
+		ID: c.ID, Revision: c.Revision, Provider: c.Provider, Model: c.Model, Endpoint: c.Endpoint,
+		Secret: c.Secret, WSURL: c.WSURL, FilterMarkdown: c.FilterMarkdown, Voice: voice,
+
+		Discovery: mediaconfig.SpeechAddresses(),
+	}
+}
+
 type Service struct {
-	Wallet  billing.Service
-	Secrets *secret.Box
+	Settings *runtimesettings.Store
+	Wallet   billing.Service
+	Secrets  *secret.Box
 }
 
 func validURL(address string, websocket bool) bool {
@@ -73,6 +123,7 @@ func validURL(address string, websocket bool) bool {
 }
 
 func (c *Channel) normalize() error {
+	c.migrateSpeechTimeout()
 	if c.Limits.ForKind(c.Kind) != c.Limits || c.Limits.Apply(c.Limits.Entries()) != nil {
 		return ErrInvalid
 	}
@@ -87,10 +138,10 @@ func (c *Channel) normalize() error {
 	if c.Price == "" {
 		c.Price = "0"
 	}
-	if c.Provider == "audiocpp" {
+	if c.Provider == "sdcpp" || c.Provider == "audiocpp" {
 		c.Model = strings.TrimSpace(c.Model)
 		c.Endpoint = strings.TrimSuffix(c.Endpoint, "/v1")
-		if c.Model == "" {
+		if c.Provider == "audiocpp" && c.Model == "" {
 			return apperror.Wrap(ErrInvalid, "audio_model_required", "Provide a registered audio model ID", nil)
 		}
 	} else {
@@ -132,14 +183,11 @@ func (c *Channel) normalize() error {
 		}
 	case Speech:
 		c.WSURL = strings.TrimSpace(c.WSURL)
-		if c.Voice.RequestTimeout == 0 {
-			c.Voice.RequestTimeout = 10 * time.Minute
-		}
 		switch c.Provider {
 		case "deepseek":
 			c.WSURL = ""
 			if len(c.Voice.Voices) == 0 {
-				c.Voice.Voices = []runtimesettings.Voice{{Alias: "海星", ID: "stella"}, {Alias: "暗潮", ID: "tide"}}
+				c.Voice.Voices = []audio.Voice{{Alias: "海星", ID: "stella"}, {Alias: "暗潮", ID: "tide"}}
 			}
 			for _, v := range c.Voice.Voices {
 				if v.ID != "stella" && v.ID != "tide" {
@@ -150,7 +198,7 @@ func (c *Channel) normalize() error {
 			c.WSURL = ""
 			c.FilterMarkdown = false
 			if len(c.Voice.Voices) == 0 {
-				c.Voice.Voices = []runtimesettings.Voice{{Alias: "default"}}
+				c.Voice.Voices = []audio.Voice{{Alias: "default"}}
 			}
 		case "breeze":
 			c.FilterMarkdown = false
@@ -170,6 +218,10 @@ func (c *Channel) normalize() error {
 		if c.Provider != "deepseek" && c.Provider != "audiocpp" {
 			return ErrInvalid
 		}
+	case Image:
+		if c.Provider != "sdcpp" {
+			return ErrInvalid
+		}
 	case Document:
 		if c.Provider != "deepseek" {
 			return ErrInvalid
@@ -186,6 +238,7 @@ func decode(r *ent.ToolChannel) (Channel, error) {
 		return Channel{}, err
 	}
 	c.ID, c.Kind, c.Revision, c.HasSecret = r.ID, r.Kind, r.Revision, len(r.Credentials) > 0
+	c.migrateSpeechTimeout()
 	return c, nil
 }
 
@@ -269,7 +322,7 @@ func (s *Service) Put(ctx context.Context, actor audit.Actor, c Channel, key *st
 		}
 		if key != nil {
 			credentials = nil
-			if v := strings.TrimSpace(*key); v != "" && (c.Provider == "deepseek" || c.Kind == MCP) {
+			if v := strings.TrimSpace(*key); v != "" && (c.Provider == "deepseek" || c.Kind == Image || c.Kind == MCP) {
 				if c.Kind == MCP {
 					if _, err := mcpHeaders(v); err != nil {
 						return err
@@ -363,6 +416,7 @@ func (s *Service) selected(ctx context.Context, rights billing.Rights, kind stri
 	add(Search, &rights.Search)
 	add(Speech, &rights.Speech)
 	add(Document, &rights.Document)
+	add(Image, &rights.Image)
 	add(ASR, rights.ASR)
 	if len(ids) == 0 {
 		return nil, nil
@@ -371,6 +425,7 @@ func (s *Service) selected(ctx context.Context, rights billing.Rights, kind stri
 	if err != nil {
 		return nil, err
 	}
+	defaults := s.Settings.Limits()
 	available := make(map[string]Channel, len(rows))
 	for _, r := range rows {
 		c, err := decode(r)
@@ -385,6 +440,7 @@ func (s *Service) selected(ctx context.Context, rights billing.Rights, kind stri
 				return nil, err
 			}
 		}
+		c.defaults = &defaults
 		available[c.Kind] = c
 	}
 	return available, nil
@@ -423,5 +479,5 @@ func (s *Service) Start(ctx context.Context, account string, c Channel, kind str
 		}
 		price = c.FetchPrice
 	}
-	return requestlog.New(s.Wallet.DB).StartTool(ctx, s.Wallet, account, kind, c.ID, c.Name, c.Provider, price, c.Revision)
+	return requestlog.New(s.Wallet.DB).WithSettings(s.Settings).StartTool(ctx, s.Wallet, account, kind, c.ID, c.Name, c.Provider, price, c.Revision)
 }

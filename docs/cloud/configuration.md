@@ -9,7 +9,7 @@ Start with [deployment and your first model](README.md). Use the account menu to
 | Connect a provider or change failover | [Model channels and managed models](#model-gateway-and-billing) |
 | Authorize a Codex subscription | [Codex OAuth channels](#codex-oauth-channels) |
 | Grant access to files, personal agents and automations | [Subscriptions and balances](#subscriptions-and-balances) |
-| Add web search, transcription, OCR or MCP | [Tool channels](#tool-channels) |
+| Add web search, image generation, transcription, OCR or MCP | [Tool channels](#tool-channels) |
 | Diagnose missing results or rejected uploads | [Processing limits](limits.md) · [Request logs](#request-and-audit-logs) |
 
 ## Startup settings
@@ -152,6 +152,7 @@ Choose success, failure, processing or cancellation. Reopen pending orders from 
 | Web search | DeepSeek, OpenSERP | Per 1,000 calls returning results. Web fetch has a separate switch and price per 1,000 calls returning page content. |
 | Speech synthesis | DeepSeek, Breeze, audio.cpp | Per 10,000 billable characters. Each Han character counts twice. Only completed segments count, including those completed before an interruption. |
 | Speech recognition | DeepSeek, audio.cpp | Per audio hour. Each successful request rounds the reported duration up to whole seconds, including recordings with no transcribed words. |
+| Image generation | sd.cpp | Per successfully generated or edited PNG. |
 | Document recognition | DeepSeek | Per 1,000 pages in successful OCR responses. Reading further pages of the same result is free. |
 | MCP | Streamable HTTP or legacy SSE | Per 1,000 successful tool calls. Individual tools can override the service price. |
 
@@ -159,15 +160,19 @@ For DeepSeek set the API base and key. For OpenSERP use the service URL. Configu
 
 When [upgrading](upgrades.md#move-selected-administration-settings), configure these channels in the UI. Cloud no longer reads `WEB_SEARCH_*`, `SPEECH_HTTP_URL`, `SPEECH_WS_URL` or deployment-wide Breeze settings.
 
+### Image generation
+
+Run the [sd.cpp HTTP server](https://github.com/leejet/stable-diffusion.cpp/blob/master/examples/server/api.md) with an image model. Choose **Manage tools → Image generation**, select **sd.cpp** and set a base URL reachable from Cloud. A trailing `/v1` is optional. Enter the model ID and Bearer key when required by your deployment. Generation uses `/v1/images/generations` and providing a reference image uses `/v1/images/edits`. The requester receives one PNG per successful operation.
+
 ### MCP services
 
 1. Open **Manage tools → MCP**. Give the service a name and select the transport. Use the complete remote endpoint, including path and query. Streamable HTTP and SSE can use different endpoints.
 2. Supply any required headers. All users of this service share them. Cloud encrypts their values with `SECRETS_CONFIG_KEY`. To clear them, enable replacement and submit an empty list.
 3. Run **Test connection**, then **Fetch tools**. Review the entire draft, enable tools and save. Refresh retains prices and switches by original name. A rename creates a new entry. Cancellation or a failed fetch preserves the published catalog.
 4. Set a default price per 1,000 calls. A blank tool price inherits it. An explicit zero is free. One call each at rates 5, 20 and 0 costs 0.025 in total.
-5. In **Subscriptions → Features and storage → Available MCP**, choose explicit services or **All services** to include future enabled services too. An empty selection disables MCP. Only enabled tools from saved catalogs are available.
+5. In **Subscriptions → Features and storage → Available MCP**, choose explicit services or **All services** to include future enabled services too. An empty selection disables MCP. The agent sees enabled native tools and the resource and prompt helpers for each assigned service.
 
-The saved input and output schemas appear in [Code Mode](../../pkg/codemode/README.md) under a namespace for each service. Cloud checks rights and prices immediately before each call. Successful executions count once, including empty results. Discovery, connection tests, local searches, errors, `isError` responses, timeouts and cancellations are free.
+The saved input and output schemas appear in [Code Mode](../../pkg/codemode/README.md) under a namespace for each service. Cloud checks rights and prices immediately before each call. Successful executions count once, including empty results. The four resource and prompt helpers use the service rate. Discovery, connection tests, errors, `isError` responses, timeouts and cancellations are free.
 
 ### audio.cpp
 

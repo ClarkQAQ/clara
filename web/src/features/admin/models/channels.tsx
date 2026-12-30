@@ -41,7 +41,7 @@ export function Channels({heading}: {heading: AdminHeading}) {
           ]} />,
         ]}
       })} />}
-    {edit && <ChannelEditor key={edit==='new'?'new':edit.id} value={edit==='new'?undefined:edit} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
+    {edit && panel.data && <ChannelEditor defaults={panel.data.defaultLimits} key={edit==='new'?'new':edit.id} value={edit==='new'?undefined:edit} close={()=>setEdit(undefined)} refresh={panel.refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
       title: t('admin.channel.deleteModel'), label: t('admin.channel.delete'), danger: true,
       description: <p>{t('admin.channel.confirmDelete', {name: remove.name})}</p>,

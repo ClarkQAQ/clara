@@ -5,12 +5,13 @@ import { usePwaUpdateGuard } from '../../../app/pwa/pwa-context'
 import { NostrAdmission } from '../../../rpc/cloud/v1/runtime_settings_pb'
 import { api } from '../../../shared/api/api'
 import { refreshLimits } from '../../../shared/api/limits'
+import { applyWebTimeouts } from '../../../shared/api/timeouts'
 import { errorMessage } from '../../../shared/errors/errors'
 import { ConfirmAction } from '../../../shared/ui/dialog'
 import { Switch } from '../../../shared/ui/form-controls'
 import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
 import { SettingRow, SettingsGroup } from '../../../shared/ui/forms/settings-components'
-import { ByteSizeInput, DurationInput, IntegerSetting } from './admin-settings-inputs'
+import { DurationInput } from './admin-settings-inputs'
 import { durationNanoseconds } from './admin-settings-values'
 import { RuntimeLimits } from './runtime-limits'
 import { completeSettings, readSettings, runtimePatch, type RuntimeFieldProps, type RuntimePatch, type RuntimeSection } from './runtime-settings'
@@ -52,6 +53,8 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
       const response = await api.updateRuntimeSettings({revision: settings.revision, group: {case: 'patch', value: patch}})
       const saved = completeSettings(response.settings)
       setSettings(saved)
+      const httpTimeout = saved.effectiveLimits.http_timeout
+      if (httpTimeout !== undefined) applyWebTimeouts({http_timeout: httpTimeout / 1_000_000n})
       void refreshLimits().catch(() => {})
       setReset(previous => previous + 1)
       setDirty(false)
@@ -85,7 +88,7 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
     if (busy || conflict) return
     setFeedback(undefined)
     try {
-      const patch = runtimePatch(section, new FormData(event.currentTarget))
+      const patch = runtimePatch(section, new FormData(event.currentTarget), settings)
       const previous = durationNanoseconds(settings.storage.trashRetention)
       const next = patch.storage && durationNanoseconds(patch.storage.trashRetention)
       if (previous !== undefined && next !== undefined && next < previous) {
@@ -153,8 +156,6 @@ function RuntimeFields({settings, disabled}: RuntimeFieldProps) {
     </SettingsGroup>
 
     <SettingsGroup title="Agent" variant="card">
-      <IntegerSetting name="maxConcurrentTurns" label={t('admin.settings.concurrentTotal')} value={agent.maxConcurrentTurns} positive />
-      <IntegerSetting name="quotaConcurrentTurns" label={t('admin.settings.concurrentAccount')} value={agent.quotaConcurrentTurns} unlimited />
       <SettingRow label={t('admin.settings.heartbeat')} controlId={tickEnabledId}>
         <Switch id={tickEnabledId} label={t('admin.settings.heartbeat')} visuallyHiddenLabel name="tickEnabled" defaultChecked={agent.tickEnabled} />
       </SettingRow>
@@ -164,9 +165,6 @@ function RuntimeFields({settings, disabled}: RuntimeFieldProps) {
     </SettingsGroup>
 
     <SettingsGroup title={t('admin.settings.storage')} variant="card">
-      <SettingRow label={t('admin.settings.fileLimit')} className="runtime-setting-field">
-        <ByteSizeInput name="maxFileBytes" label={t('admin.settings.fileLimit')} value={storage.maxFileBytes} minimum={1n} />
-      </SettingRow>
       <SettingRow label={t('admin.settings.trash')} className="runtime-setting-field">
         <DurationInput name="trashRetention" label={t('admin.settings.trash')} value={storage.trashRetention} />
       </SettingRow>

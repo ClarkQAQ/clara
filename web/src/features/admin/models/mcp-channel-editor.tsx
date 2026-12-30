@@ -9,6 +9,7 @@ import { EditDialog } from '../../../shared/ui/forms/edit-dialog'
 import { field } from '../../../shared/ui/forms/form-data'
 import { SettingRow, SettingsGroup, StatusLabel } from '../../../shared/ui/forms/settings-components'
 import { DownloadIcon, PlusIcon } from '../../../shared/ui/openai-icons'
+import { ProcessingLimits, scopeOverrides } from './processing-limits'
 import { pricePattern } from './admin-channel-values'
 
 export function mcpTransportLabel(transport: string) {
@@ -29,8 +30,8 @@ function headerValues(headers: DraftHeader[]) {
   return Object.fromEntries(values)
 }
 
-export function McpChannelEditor({value, currency, close, refresh}: {
-  value?: ToolChannel; currency: string; close: () => void; refresh: () => Promise<void>
+export function McpChannelEditor({value, defaults, currency, close, refresh}: {
+  value?: ToolChannel; defaults: Record<string, bigint>; currency: string; close: () => void; refresh: () => Promise<void>
 }) {
   const [replace, setReplace] = useState(!value?.hasSecret)
   const [headers, setHeaders] = useState<DraftHeader[]>([])
@@ -52,7 +53,7 @@ export function McpChannelEditor({value, currency, close, refresh}: {
 
   function connection(form: FormData) {
     return {
-      id: value?.id, revision: value?.revision, kind: 'mcp', provider: 'mcp',
+      id: value?.id, revision: value?.revision, kind: 'mcp', provider: 'mcp', limitOverrides: scopeOverrides(form, 'mcp'),
       endpoint: field(form, 'endpoint'), mcpTransport: field(form, 'transport'),
       mcpHeaders: replace ? {values: headerValues(headers)} : undefined,
     }
@@ -136,6 +137,7 @@ export function McpChannelEditor({value, currency, close, refresh}: {
       </div>
       {notice && <p className={notice.failed ? 'error' : 'subtle'} role="status">{notice.message}</p>}
     </SettingsGroup>
+    <ProcessingLimits scope="mcp" defaults={defaults} overrides={value?.limitOverrides} />
     <SettingsGroup className="config-section admin-form-group" title={t('admin.mcp.billing')} headingLevel="h3">
       <label>{t('admin.mcp.defaultPrice', {currency})}
         <input inputMode="decimal" required name="price" pattern={pricePattern} defaultValue={value?.price ?? '0'} />

@@ -118,8 +118,14 @@ func TestMCPChannelRights(t *testing.T) {
 				t.Fatalf("catalog %v %v", channels, err)
 			}
 			for i, c := range channels {
-				if c.Name != names[i] || c.Secret != "" || len(c.MCPTools) != 1 || c.MCPTools[0].Name != "route" {
+				if c.Name != names[i] || c.Secret != "" || len(c.MCPTools) != 5 || c.MCPTools[0].Name != "route" {
 					t.Fatalf("channel %+v", c)
+				}
+				for index, name := range []string{"list_resources", "read_resource", "list_prompts", "get_prompt"} {
+					helper := c.MCPTools[index+1]
+					if helper.Name != name || helper.Operation != name || !helper.ReadOnly {
+						t.Fatalf("wrong helper: %+v", helper)
+					}
 				}
 			}
 		}

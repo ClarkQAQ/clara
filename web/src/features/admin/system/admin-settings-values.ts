@@ -54,8 +54,8 @@ export function durationSetting(form: FormData, name: string, label: string, min
   return `${readQuantity(form, name, label, durationUnits, t('admin.unit.nanoseconds'), minimum, maxInt64)}ns`
 }
 
-export function billingDurationSetting(form: FormData, name: string, label: string) {
-  const nanoseconds = readQuantity(form, name, label, durationUnits, t('admin.unit.nanoseconds'), millisecond, maxInt64)
+export function millisecondSetting(form: FormData, name: string, label: string, maximum = maxInt64) {
+  const nanoseconds = readQuantity(form, name, label, durationUnits, t('admin.unit.nanoseconds'), millisecond, maximum)
   if (nanoseconds % millisecond !== 0n) throw new DisplayError(() => t('admin.validation.milliseconds', {label}))
   return `${nanoseconds}ns`
 }

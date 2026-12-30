@@ -17,6 +17,7 @@ import (
 )
 
 type MCPTool struct {
+	Operation    string          `json:"-"`
 	Name         string          `json:"name"`
 	Description  string          `json:"description,omitempty"`
 	InputSchema  json.RawMessage `json:"input_schema"`
@@ -36,6 +37,8 @@ func (c Channel) normalizeMCP() error {
 	if !c.validMCPConnection() {
 		return ErrInvalid
 	}
+	// Helpers are derived at discovery time and never persisted as native tools.
+	c.MCPTools = slices.DeleteFunc(slices.Clone(c.MCPTools), func(t MCPTool) bool { return t.Operation != "" })
 	seen := make(map[string]bool, len(c.MCPTools))
 	for _, item := range c.MCPTools {
 		var schema, output map[string]json.RawMessage
@@ -115,6 +118,34 @@ func (s *Service) DiscoverMCP(ctx context.Context, c Channel, key *string, testO
 	return items, nil
 }
 
+// Built-in resource and prompt operations share the channel's default rate.
+// Keep native tools and their names intact, including disabled entries.
+func (c Channel) publishedMCPTools() []MCPTool {
+	alias := func(name string) string {
+		return mcp.Names([]mcp.Name{{Server: c.Name, Name: name}})[0]
+	}
+	used := map[string]bool{}
+	var out []MCPTool
+	for _, item := range c.MCPTools {
+		used[alias(item.Name)] = true
+		if item.Enabled {
+			out = append(out, item)
+		}
+	}
+	helpers := mcp.Helpers(c.Name, nil, func(name string) string { return name })
+	for _, item := range helpers {
+		info := item.Info()
+		name := info.Name
+		for used[alias(name)] {
+			name = "clara_" + name
+		}
+		used[alias(name)] = true
+		input, _ := json.Marshal(info.InputSchema)
+		out = append(out, MCPTool{Name: name, Operation: info.Name, Description: info.Description, InputSchema: input, OutputSchema: info.OutputSchema, Enabled: true, ReadOnly: true})
+	}
+	return out
+}
+
 // MCPChannels projects enabled tools without opening credentials.
 func MCPChannels(ctx context.Context, db *ent.Client, all bool, ids []string) ([]Channel, error) {
 	if !all && len(ids) == 0 {
@@ -137,7 +168,7 @@ func MCPChannels(ctx context.Context, db *ent.Client, all bool, ids []string) ([
 		if !c.Enabled {
 			continue
 		}
-		c.MCPTools = slices.DeleteFunc(c.MCPTools, func(t MCPTool) bool { return !t.Enabled })
+		c.MCPTools = c.publishedMCPTools()
 		if len(c.MCPTools) > 0 {
 			out = append(out, c)
 		}
@@ -156,6 +187,10 @@ func (s *Service) AvailableForRun(ctx context.Context, account string) (map[stri
 		return nil, nil, err
 	}
 	catalog, err := MCPChannels(ctx, s.Wallet.DB.Client, rights.AllMCPServices, rights.MCPChannelIDs)
+	defaults := s.Settings.Limits()
+	for i := range catalog {
+		catalog[i].defaults = &defaults
+	}
 	return channels, catalog, err
 }
 
@@ -178,8 +213,10 @@ func (s *Service) ResolveMCP(ctx context.Context, account, id, name string) (Cha
 	if err != nil {
 		return Channel{}, MCPTool{}, err
 	}
-	for _, t := range c.MCPTools {
+	for _, t := range c.publishedMCPTools() {
 		if c.Enabled && t.Enabled && t.Name == name {
+			defaults := s.Settings.Limits()
+			c.defaults = &defaults
 			err = s.open(&c, r)
 			return c, t, err
 		}
@@ -192,5 +229,5 @@ func (s *Service) StartMCP(ctx context.Context, account string, c Channel, t MCP
 	if price == "" {
 		price = c.Price
 	}
-	return requestlog.New(s.Wallet.DB).StartNamedTool(ctx, s.Wallet, account, MCP, c.ID, c.Name, c.MCPTransport, price, c.Revision, c.Name+" · "+t.Name)
+	return requestlog.New(s.Wallet.DB).WithSettings(s.Settings).StartNamedTool(ctx, s.Wallet, account, MCP, c.ID, c.Name, c.MCPTransport, price, c.Revision, c.Name+" · "+t.Name)
 }

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -15,13 +16,14 @@ import (
 
 	logrow "clara/ent/cloud/requestlog"
 	"clara/internal/agent"
-	"clara/internal/asr"
+	"clara/internal/audit"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/toolfixture"
 	"clara/internal/toolchannel"
+	"clara/pkg/tool/asr"
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -216,4 +218,63 @@ func TestAudioCPPLiveDictation(t *testing.T) {
 	if count.Load() != 3 {
 		t.Fatal("unexpected retries")
 	}
+}
+
+func TestAudioDiscoveryEachRequestHasOwnBudget(t *testing.T) {
+	if os.Getenv("CLARA_TEST_SLOW_HTTP") != "1" {
+		t.Skip("set CLARA_TEST_SLOW_HTTP=1 for real delayed model and voice responses")
+	}
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		app, _ := setupBackupServer(t, db, 1)
+		user, token := registerBackupAccount(t, app, "audio-time@example.test")
+		setTimeout := func(wait time.Duration) {
+			_, err := app.Auth.Settings.Update(ctx, audit.Actor{Identity: user.ID}, app.Auth.Settings.Current().Revision, func(v *runtimesettings.Values) error {
+				v.Overrides.HTTPTimeout = wait
+				v.Overrides.ToolTimeout = time.Second
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		var models, voices atomic.Int32
+		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/v1/models":
+				if models.Add(1) == 1 {
+					select {
+					case <-r.Context().Done():
+						return
+					case <-time.After(20 * time.Second):
+					}
+				}
+				io.WriteString(w, `{"data":[{"id":"read","task":"tts","mode":"streaming","spec":{"ui":{"builtin_voices":["tea"]}}}]}`)
+			case "/v1/audio/voices":
+				voices.Add(1)
+				select {
+				case <-r.Context().Done():
+					return
+				case <-time.After(20 * time.Second):
+				}
+				io.WriteString(w, `{"voices":["rain"]}`)
+			default:
+				t.Errorf("unexpected discovery %s", r.URL)
+			}
+		}))
+		defer upstream.Close()
+		setTimeout(30 * time.Second)
+		req := &v1.DiscoverAudioModelsRequest{Endpoint: upstream.URL + "/v1/", Kind: "speech", Model: "read"}
+		start := time.Now()
+		result, err := app.DiscoverAudioModels(ctx, preferenceRequest(req, token))
+		if err != nil || !slices.Equal(result.Msg.Voices, []string{"rain"}) || len(result.Msg.Models) != 1 || models.Load() != 1 || voices.Load() != 1 || time.Since(start) < 40*time.Second {
+			t.Fatalf("two-step discovery in %v: %+v %v", time.Since(start), result, err)
+		}
+		setTimeout(time.Second)
+		start = time.Now()
+		result, err = app.DiscoverAudioModels(ctx, preferenceRequest(req, token))
+		if err != nil || result.Msg.Warning != "audio_presets_failed" || models.Load() != 2 || voices.Load() != 2 || time.Since(start) >= 20*time.Second {
+			t.Fatalf("single-step timeout in %v: %+v %v", time.Since(start), result, err)
+		}
+	})
 }

@@ -352,6 +352,10 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		expected.Revision++
 		expected.Overrides.ImageBytes = 0
 		assertStored(expected, 2)
+		bootstrap, err := app.GetClientLimits(ctx, connect.NewRequest(&v1.GetClientLimitsRequest{WebTimeoutsOnly: true}))
+		if err != nil || !reflect.DeepEqual(bootstrap.Msg.Limits, expected.Limits().WebTimeouts()) || bootstrap.Msg.LiveDictation {
+			t.Fatalf("public timeouts: %v, %v", bootstrap, err)
+		}
 		client, err := app.GetClientLimits(ctx, preferenceRequest(&v1.GetClientLimitsRequest{}, token))
 		if err != nil || client.Msg.Limits["image_bytes"] != 16 || client.Msg.Limits["pdf_bytes"] != 64 {
 			t.Fatalf("client limits = %v, %v", client, err)

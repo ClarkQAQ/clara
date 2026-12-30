@@ -232,7 +232,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
 	agents := agent.New(database, objects, devices, nil, settings.Agent().MaxConcurrentTurns, logger)
 	agents.Settings = settings
-	agents.ToolChannels = &toolchannel.Service{Wallet: accountBilling, Secrets: credentials}
+	agents.ToolChannels = &toolchannel.Service{Wallet: accountBilling, Secrets: credentials, Settings: settings}
 	personalCalendar := calendar.New(database)
 	agents.Calendar = personalCalendar
 	pages := knowledge.New(database, objects)

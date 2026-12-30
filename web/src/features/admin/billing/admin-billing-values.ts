@@ -1,6 +1,6 @@
 import { t } from '../../../shared/i18n'
 import { clone, create, equals } from '@bufbuild/protobuf'
-import { billingDurationSetting, byteSizeSetting, durationNanoseconds } from '../system/admin-settings-values'
+import { millisecondSetting, byteSizeSetting, durationNanoseconds } from '../system/admin-settings-values'
 import { effectivePlan } from '../../billing/billing-display'
 import { DisplayError } from '../../../shared/errors/errors'
 import { SubscriptionPlanSchema, SubscriptionTierSchema, type BillingCatalog, type BillingOverview, type SubscriptionPlan, type SubscriptionTier } from '../../../rpc/cloud/v1/billing_pb'
@@ -27,7 +27,7 @@ export function tierField(tierId: string, windowId?: string) {
 
 export function tierInput(tier: SubscriptionTier, form: FormData) {
   const windows = tier.balanceOnly || tier.unlimited ? [] : tier.windows.map(window => {
-    const period = billingDurationSetting(form, tierField(tier.id, window.id), t('admin.quota.period'))
+    const period = millisecondSetting(form, tierField(tier.id, window.id), t('admin.quota.period'))
     const unchanged = durationNanoseconds(window.period) === durationNanoseconds(period)
     return {...window, name: window.name.trim(), period: unchanged ? window.period : period}
   })

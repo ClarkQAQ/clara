@@ -10,11 +10,13 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
 	"clara/internal/toolchannel"
-
 	"connectrpc.com/connect"
 )
 
 func (s *Server) GetClientLimits(ctx context.Context, req *connect.Request[v1.GetClientLimitsRequest]) (*connect.Response[v1.GetClientLimitsResponse], error) {
+	if req.Msg.WebTimeoutsOnly {
+		return connect.NewResponse(&v1.GetClientLimitsResponse{Limits: s.Auth.Settings.Limits().WebTimeouts()}), nil
+	}
 	account, err := s.liveAccount(ctx, req.Header())
 	if err != nil {
 		return nil, err
@@ -28,7 +30,7 @@ func (s *Server) GetClientLimits(ctx context.Context, req *connect.Request[v1.Ge
 		}
 		if ch, ok := channels[toolchannel.ASR]; ok {
 			liveDictation = ch.Provider == "audiocpp"
-			asr := ch.Limits.Effective()
+			asr := ch.EffectiveLimits()
 			limits["asr_bytes"] = int64(asr.ASRBytes)
 			limits["asr_seconds"] = int64(asr.ASRSeconds)
 		}

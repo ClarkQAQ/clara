@@ -53,7 +53,7 @@ func PlanImport(ctx context.Context, tx *ent.Tx, input []Backup, overwrite bool)
 			if _, err := mcpHeaders(item.Key); err != nil {
 				return plan, err
 			}
-		} else if c.HasSecret && c.Provider != "deepseek" {
+		} else if c.HasSecret && c.Provider != "deepseek" && c.Kind != Image {
 			return plan, ErrInvalid
 		}
 		if err := c.normalize(); err != nil {

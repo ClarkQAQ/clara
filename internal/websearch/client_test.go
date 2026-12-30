@@ -1,9 +1,8 @@
 package websearch
 
 import (
+	"clara/pkg/tool/web"
 	"testing"
-
-	"clara/pkg/tool"
 )
 
 func TestNew(t *testing.T) {
@@ -22,7 +21,7 @@ func TestNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := client.(*tool.DeepSeek); !ok {
+	if _, ok := client.(*web.DeepSeek); !ok {
 		t.Fatalf("unexpected provider %T", client)
 	}
 }

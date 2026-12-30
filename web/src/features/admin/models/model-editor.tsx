@@ -7,6 +7,7 @@ import { DisplayError } from '../../../shared/errors/errors'
 import { AsyncSelect } from '../../../shared/ui/dropdown'
 import { ChipSelect, Switch } from '../../../shared/ui/form-controls'
 import { EditDialog } from '../../../shared/ui/forms/edit-dialog'
+import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
 import { field } from '../../../shared/ui/forms/form-data'
 import { SettingsGroup } from '../../../shared/ui/forms/settings-components'
 import { ArrowUpIcon, PlusIcon, TrashIcon } from '../../../shared/ui/openai-icons'
@@ -23,6 +24,9 @@ type Candidate = Pick<ModelCandidate,'channelId'|'upstreamModel'|'keyId'|'channe
 export function ModelEditor({value,defaults,currency,close,refresh}: {value?:ManagedModel;defaults:Record<string,bigint>;currency:string;close:()=>void;refresh:()=>Promise<void>}) {
   const [candidates,setCandidates]=useState(()=>value?.candidates.map(item=>({channelId:item.channelId,upstreamModel:item.upstreamModel,keyId:item.keyId,channelName:item.channelName,keyName:item.keyName,row:rowID()}))??[])
   const [originalActive]=useState(()=>candidates[value?.active??0])
+  const providers = usePanel(signal => api.listModelChannels({}, {signal}))
+  const active = Math.max(0, candidates.findIndex(item => item.row === originalActive?.row))
+  const channel = providers.data?.channels.find(item => item.id === candidates[active]?.channelId)
   const [pricing,setPricing]=useState(()=>createModelPriceDraft(value?.price))
   const [modalities,setModalities]=useState(value?.modalities??['text','image'])
   const [levels,setLevels]=useState(()=>{
@@ -49,7 +53,6 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
   return <EditDialog className="model-editor" title={value?t('admin.model.edit'):t('admin.model.new')} close={close} save={async data=>{
     if (!modalities.length) throw new DisplayError(() => t('admin.model.selectInput'))
     if(candidates.some(item=>!item.channelId || !item.upstreamModel)) throw new DisplayError(() => t('admin.model.selectUpstream'))
-    const active=Math.max(0,candidates.findIndex(item=>item.row===originalActive?.row))
     const target=candidates[active]
     const same=target?.channelId===originalActive?.channelId && target?.upstreamModel===originalActive?.upstreamModel && target?.keyId===originalActive?.keyId
     await api.putManagedModel({model:{
@@ -59,7 +62,7 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
       automatic:field(data,'mode')==='automatic',active,activeKeyId:same?value?.activeKeyId:target?.keyId,revision:value?.revision??0n,
       candidates:candidates.map(({channelId,upstreamModel,keyId})=>({channelId,upstreamModel,keyId})),
       price:modelPriceInput(pricing),
-      limitOverrides:scopeOverrides(data,'model'),
+      limitOverrides: providers.data ? scopeOverrides(data, 'model') : value?.limitOverrides,
     }})
     await refresh()
   }}>
@@ -77,7 +80,12 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
       </div>
       <ChipSelect label={t('admin.model.modalities')} options={modalityOptions()} value={modalities} change={setModalities} />
     </SettingsGroup>
-    <ProcessingLimits scope="model" defaults={defaults} overrides={value?.limitOverrides} />
+    {providers.data
+      ? <ProcessingLimits scope="model" defaults={{
+        ...defaults, ...channel?.limitOverrides,
+        upstream_idle_timeout: channel?.limitOverrides.upstream_idle_timeout || channel?.limitOverrides.upstream_header_timeout || defaults.upstream_idle_timeout,
+      }} overrides={value?.limitOverrides} />
+      : <PanelStatus busy={providers.busy} error={providers.error} refresh={() => void providers.refresh()} />}
     <SettingsGroup className="config-section admin-form-group" title={t('admin.model.effort')} headingLevel="h3"
       actions={<Switch label={t('admin.model.enableEffort')} checked={reasoning} onChange={event=>setReasoning(event.target.checked)} />}>
       {reasoning && <>

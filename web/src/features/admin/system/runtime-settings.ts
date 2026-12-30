@@ -30,8 +30,18 @@ export type RuntimePatch = ReturnType<typeof runtimePatch>
 export type RuntimeSection = 'settings' | 'limits'
 export type RuntimeFieldProps = {settings: ReturnType<typeof completeSettings>; disabled: boolean}
 
-export function runtimePatch(section: RuntimeSection, form: FormData) {
-  if (section === 'limits') return {limitOverrides: limitPatch(form)}
+export function runtimePatch(section: RuntimeSection, form: FormData, settings: ReturnType<typeof completeSettings>) {
+  if (section === 'limits') return {
+    limitOverrides: limitPatch(form),
+    agent: {
+      maxConcurrentTurns: settingInteger(field(form, 'maxConcurrentTurns'), t('admin.settings.concurrentTotal'), 1n),
+      quotaConcurrentTurns: settingInteger(field(form, 'quotaConcurrentTurns'), t('admin.settings.concurrentAccount'), 0n),
+    },
+    storage: {
+      maxFileBytes: byteSizeSetting(form, 'maxFileBytes', t('admin.settings.fileLimit'), 1n),
+      trashRetention: settings.storage.trashRetention,
+    },
+  }
   return {
     account: {
       registration: form.has('registration'),
@@ -39,13 +49,13 @@ export function runtimePatch(section: RuntimeSection, form: FormData) {
       nostrAdmission: form.has('nostrAdmission') ? Number(field(form, 'nostrAdmission')) as NostrAdmission : undefined,
     },
     agent: {
-      maxConcurrentTurns: settingInteger(field(form, 'maxConcurrentTurns'), t('admin.settings.concurrentTotal'), 1n),
-      quotaConcurrentTurns: settingInteger(field(form, 'quotaConcurrentTurns'), t('admin.settings.concurrentAccount'), 0n),
+      maxConcurrentTurns: settings.agent.maxConcurrentTurns,
+      quotaConcurrentTurns: settings.agent.quotaConcurrentTurns,
       tickEnabled: form.has('tickEnabled'),
       tickInterval: durationSetting(form, 'tickInterval', t('admin.settings.interval'), millisecond),
     },
     storage: {
-      maxFileBytes: byteSizeSetting(form, 'maxFileBytes', t('admin.settings.fileLimit'), 1n),
+      maxFileBytes: settings.storage.maxFileBytes,
       trashRetention: durationSetting(form, 'trashRetention', t('admin.settings.trash'), millisecond),
     },
   }

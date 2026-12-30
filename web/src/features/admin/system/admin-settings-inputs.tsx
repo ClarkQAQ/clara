@@ -31,26 +31,30 @@ export function ByteSizeInput({name, label, value, minimum, maximum}: SettingInp
     minimum={minimum} maximum={maximum} />
 }
 
-export function LimitMeasurement({name, label, duration, override, inherited}: SettingInputProps & {
-  duration: boolean; override?: bigint; inherited: bigint
+export function LimitMeasurement({name, label, duration, override, inherited, onMeasure}: SettingInputProps & {
+  duration: boolean; override?: bigint; inherited: bigint; onMeasure?: (form: FormData) => void
 }) {
   const value = override ?? inherited
   const initial = duration ? durationInputValue(`${value}ns`) : byteSizeInputValue(value)
   return <MeasurementInput name={name} label={label} units={duration ? durationUnits : byteSizeUnits}
-    initial={override === undefined ? {...initial, amount: ''} : initial} minimum={1n} inherited={inherited} />
+    initial={override === undefined ? {...initial, amount: ''} : initial} minimum={1n} inherited={inherited} onMeasure={onMeasure} />
 }
 
-function MeasurementInput({name, label, initial, units, minimum = 0n, maximum, inherited}: SettingInputProps & {
+function MeasurementInput({name, label, initial, units, minimum = 0n, maximum, inherited, onMeasure}: SettingInputProps & {
   initial: {amount: string; unit: string}
   units: readonly SettingUnit[]
   minimum?: bigint
   maximum?: bigint
   inherited?: bigint
+  onMeasure?: (form: FormData) => void
 }) {
   const [unit, setUnit] = useState(units.find(option => option.value === initial.unit) ?? units[units.length - 1])
   const factor = Number(unit.factor)
   const placeholder = inherited === undefined ? undefined : inherited === 0n ? t('admin.unlimited') : String(Number(inherited) / factor)
-  return <div className="setting-measurement">
+  return <div className="setting-measurement" onChange={onMeasure && (event => {
+    const form = event.currentTarget.closest('form')
+    if (form) onMeasure(new FormData(form))
+  })}>
     <input type="number" inputMode="decimal" name={name} aria-label={label} defaultValue={initial.amount}
       placeholder={placeholder} required={inherited === undefined} min={Number(minimum) / factor}
       max={maximum === undefined ? undefined : Number(maximum) / factor} step="any" />

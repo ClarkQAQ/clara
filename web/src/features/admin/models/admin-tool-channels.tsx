@@ -3,8 +3,8 @@ import { create } from '@bufbuild/protobuf'
 import { useId, useRef, useState } from 'react'
 import { api } from '../../../shared/api/api'
 import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from '../admin-components'
-import { ByteSizeInput, DurationInput, IntegerSetting } from '../system/admin-settings-inputs'
-import { byteSizeSetting, durationSetting, settingInteger } from '../system/admin-settings-values'
+import { ByteSizeInput, IntegerSetting } from '../system/admin-settings-inputs'
+import { byteSizeSetting, settingInteger } from '../system/admin-settings-values'
 import { ConfirmAction } from '../../../shared/ui/dialog'
 import { DisplayError } from '../../../shared/errors/errors'
 import { RoundedTextarea, Switch } from '../../../shared/ui/form-controls'
@@ -22,11 +22,12 @@ import { ProcessingLimits, scopeOverrides } from './processing-limits'
 import { LimitLabel } from '../system/limit-fields'
 import { toolKinds, toolProviderLabel, type ToolKind } from '../../billing/tool-rights'
 
-const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze', 'audiocpp'], asr: ['deepseek', 'audiocpp'], document: ['deepseek']} as const
+const choices = {search: ['deepseek', 'openserp'], speech: ['deepseek', 'breeze', 'audiocpp'], asr: ['deepseek', 'audiocpp'], image: ['sdcpp'], document: ['deepseek']} as const
 const units = {
   get search() { return t('admin.unit.thousandCalls') },
   get speech() { return t('admin.unit.characters') },
   get asr() { return t('admin.unit.hours') },
+  get image() { return t('admin.unit.image') },
   get document() { return t('admin.unit.pages') },
   get mcp() { return t('admin.unit.thousandCalls') },
 }
@@ -65,7 +66,7 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
         ]}))} />}
     </SettingsTabPanels>
     {edit && data && tab === 'mcp' && <McpChannelEditor value={edit === 'new' ? undefined : edit}
-      currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}
+      defaults={data.defaultLimits} currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}
     {edit && data && tab !== 'mcp' && <ChannelEditor kind={tab} value={edit === 'new' ? undefined : edit}
       defaults={data.defaultLimits} currency={data.billingCurrency} close={() => setEdit(undefined)} refresh={refresh} />}
     {remove && <ConfirmAction close={() => setRemove(undefined)} action={{
@@ -85,10 +86,11 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
   const [fetch, setFetch] = useState(value?.fetchEnabled ?? false)
   const [changeKey, setChangeKey] = useState(!value?.hasSecret)
   const catalog = useAudioCatalog(kind, value?.model)
+  const scope = provider === 'breeze' ? 'breeze' : kind
   const audioCPP = provider === 'audiocpp'
   const deepseek = provider === 'deepseek'
   const voice = value?.voice ?? create(RuntimeSpeechSettingsSchema, {
-    cfgScale: 1, seed: 42n, requestTimeout: '10m', maxAudioBytes: 256n << 20n,
+    cfgScale: 1, seed: 42n, maxAudioBytes: 256n << 20n,
     voices: deepseek ? [{alias: t('admin.speech.stella'), id: 'stella'}, {alias: t('admin.speech.tide'), id: 'tide'}] : audioCPP ? [{alias: t('admin.default')}] : [],
   })
   return <EditDialog className="model-editor" close={close} title={value ? t('admin.tool.edit') : t('admin.tool.new')}
@@ -97,7 +99,7 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
         id: value?.id, revision: value?.revision, kind, provider, name: field(form, 'name'), enabled: form.has('enabled'),
         endpoint: field(form, 'endpoint'), model: field(form, 'model'), secret: form.has('secret') ? field(form, 'secret') : undefined,
         price: field(form, 'price'), fetchEnabled: fetch, fetchPrice: fetch ? field(form, 'fetchPrice') : value?.fetchPrice,
-        limitOverrides: scopeOverrides(form, kind),
+        limitOverrides: scopeOverrides(form, scope),
         voice: kind === 'speech' ? speechValues(form) : undefined,
         wsUrl: field(form, 'wsUrl'), filterMarkdown: form.has('filterMarkdown'),
       }})
@@ -115,7 +117,7 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
         </select></label>
       </div>
       <label>{t('admin.channel.endpoint')}<input key={provider} name="endpoint" type="url" required onChange={() => catalog.invalidate()}
-        defaultValue={value?.endpoint ?? (deepseek ? 'https://api.deepseek.com' : '')} /></label>
+        defaultValue={value?.endpoint ?? (deepseek ? 'https://api.deepseek.com' : kind === 'image' ? 'http://127.0.0.1:8368' : '')} /></label>
       {audioCPP && <>
         <div className="audio-model-row">
           <AudioID name="model" label={t('admin.logs.modelId')} value={catalog.model} change={catalog.changeModel} options={catalog.models} />
@@ -123,7 +125,8 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
         </div>
         {catalog.status('models')}
       </>}
-      {deepseek && <>
+      {kind === 'image' && <label>{t('admin.logs.modelId')}<input name="model" defaultValue={value?.model} placeholder="sd-cpp-local" /></label>}
+      {(deepseek || kind === 'image') && <>
         {value?.hasSecret && <Switch label={t('admin.channel.replaceKey')} checked={changeKey} onChange={e => setChangeKey(e.target.checked)} />}
         {changeKey && <label>{t('admin.channel.key')}<input type="password" autoComplete="off" name="secret" /></label>}
       </>}
@@ -144,16 +147,11 @@ function ChannelEditor({kind, value, defaults, currency, close, refresh}: {
       actions={deepseek && <Switch label={t('admin.speech.filter')} name="filterMarkdown" defaultChecked={value?.filterMarkdown ?? true} />}>
       <SpeechFields key={provider} settings={voice} deepseek={deepseek} catalog={audioCPP ? catalog : undefined} />
     </SettingsGroup>}
-    <ProcessingLimits scope={kind} defaults={defaults} overrides={value?.limitOverrides}>
-      {kind === 'speech' && <>
-        <SettingRow label={<LimitLabel label={t('admin.speech.timeout')} description={t('admin.speech.timeoutHint')} />} className="runtime-setting-field">
-          <DurationInput name="requestTimeout" label={t('admin.speech.timeout')} value={voice.requestTimeout} />
-        </SettingRow>
-        <SettingRow label={<LimitLabel label={t('admin.speech.audioLimit')} description={t('admin.speech.audioLimitHint')} />}
+    <ProcessingLimits scope={scope} defaults={defaults} overrides={value?.limitOverrides}>
+      {kind === 'speech' && <SettingRow label={<LimitLabel label={t('admin.speech.audioLimit')} description={t('admin.speech.audioLimitHint')} />}
           description={t('admin.unlimitedHint')} className="runtime-setting-field">
           <ByteSizeInput name="maxAudioBytes" label={t('admin.speech.audioLimit')} value={voice.maxAudioBytes} />
-        </SettingRow>
-      </>}
+        </SettingRow>}
     </ProcessingLimits>
   </EditDialog>
 }
@@ -183,7 +181,7 @@ function speechValues(form: FormData) {
     sampleRate, channels, voices, defaultVoice: voices[Number(field(form, 'defaultVoice'))]?.alias ?? '',
     instruction: field(form, 'instruction'), cfgScale,
     seed: settingInteger(field(form, 'seed') || '0', t('admin.speech.seed'), -9223372036854775808n),
-    requestTimeout: durationSetting(form, 'requestTimeout', t('admin.speech.timeout')),
+    requestTimeout: '',
     maxAudioBytes: byteSizeSetting(form, 'maxAudioBytes', t('admin.speech.audioLimit')),
   }
 }

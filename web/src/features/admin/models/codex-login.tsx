@@ -27,7 +27,7 @@ export function useCodexLoginCleanup(discard: () => void) {
   }, [])
 }
 
-export function CodexLoginDialog({close, authorized}: {close: () => void; authorized: (login: CodexLogin) => void}) {
+export function CodexLoginDialog({close, authorized, limits}: {limits: () => Record<string, bigint>; close: () => void; authorized: (login: CodexLogin) => void}) {
   const [login, setLogin] = useState<CodexLogin>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useErrorMessage()
@@ -47,7 +47,7 @@ export function CodexLoginDialog({close, authorized}: {close: () => void; author
     setError(undefined)
     try {
       // Collect the draft ID even if the dialog closes while the provider is starting.
-      const result = await api.startCodexLogin({method})
+      const result = await api.startCodexLogin({method, limitOverrides: limits()})
       if (request.signal.aborted) return discardCodexLogin(result.draftId)
       draft.current = result.draftId
       setLogin(result)

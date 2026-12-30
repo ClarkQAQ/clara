@@ -14,6 +14,7 @@ import { SettingsDisclosure, SettingsGroup, StatusLabel } from '../../../shared/
 import { DownloadIcon, PlusIcon, TrashIcon } from '../../../shared/ui/openai-icons'
 import { TooltipButton } from '../../../shared/ui/tooltip'
 import { channelCredentials, channelModels, needsCodexLogin, type ChannelKeyDraft } from './admin-channel-values'
+import { ProcessingLimits, scopeOverrides } from './processing-limits'
 import { ChannelModelPicker } from './channel-model-picker'
 import { codexKind, CodexLoginDialog, discardCodexLogin, useCodexLoginCleanup } from './codex-login'
 import { channelModelLimit, pageSize, rowID } from './routing-options'
@@ -21,9 +22,11 @@ import { channelModelLimit, pageSize, rowID } from './routing-options'
 export const protocols=[['responses','Responses'],['completions','Chat Completions']] as const
 const protocolOptions=protocols.map(([value,label])=>({value,label}))
 
-export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; close: () => void; refresh: () => Promise<void>}) {
+export function ChannelEditor({value, defaults, close, refresh}: {value?: ModelChannel; defaults: Record<string, bigint>; close: () => void; refresh: () => Promise<void>}) {
   const [kind, setKind] = useState(value?.kind ?? '')
   const codex = kind === codexKind
+  const scope = codex ? 'codex' : 'channel'
+  const nameInput = useRef<HTMLInputElement>(null)
   const [keys, setKeys] = useState<ChannelKeyDraft[]>(() =>
     (value?.keys ?? []).map(({id, name, enabled, hasSecret, accountId, reauthRequired}) =>
       ({row: rowID(), id, name, enabled, stored: true, hasSecret, accountId, reauthRequired})))
@@ -93,23 +96,20 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
   function draft(data: FormData) {
     return {
       id: value?.id, kind, name: field(data, 'name'), endpoint: field(data, 'endpoint'), enabled: data.has('enabled'),
-      ...selection, ...channelCredentials(keys, headers),
+      ...selection, ...channelCredentials(keys, headers), limitOverrides: scopeOverrides(data, scope),
       parametersJson: parameters ? field(data, 'parameters') : undefined,
     }
   }
 
   async function discover(form: HTMLFormElement | null) {
     if (!form || loading) return
-    const channel = draft(new FormData(form))
-    if (!codex && !channel.endpoint) {
-      setCatalogError(new DisplayError(() => t('admin.channel.apiRequired')))
-      return
-    }
     const request = new AbortController()
     pending.current = request
     setLoading(true)
     setCatalogError(undefined)
     try {
+      const channel = draft(new FormData(form))
+      if (!codex && !channel.endpoint) throw new DisplayError(() => t('admin.channel.apiRequired'))
       const result = await api.discoverChannelModels({channel, limit: pageSize}, {signal: request.signal})
       if (request.signal.aborted) return
       if (result.total) setCatalog(result)
@@ -135,7 +135,7 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
       <SettingsGroup className="config-section admin-form-group" title={t('admin.connection')} headingLevel="h3"
         actions={<Switch label={t('admin.channel.enable')} name="enabled" defaultChecked={value?.enabled ?? true} />}>
         <div className="config-grid">
-          <label>{t('admin.channel.name')}<input name="name" required maxLength={120} defaultValue={value?.name} /></label>
+          <label>{t('admin.channel.name')}<input ref={nameInput} name="name" required maxLength={120} defaultValue={value?.name} /></label>
           <label>{t('admin.channel.kind')}<select value={kind} disabled={!!value} onChange={event => {
             keys.forEach(discardKey)
             setKeys([])
@@ -240,8 +240,9 @@ export function ChannelEditor({value, close, refresh}: {value?: ModelChannel; cl
           </li>)}
         </ul>}
       </SettingsGroup>
+      <ProcessingLimits key={scope} scope={scope} defaults={defaults} overrides={value?.limitOverrides} />
     </EditDialog>
-    {authorizing && <CodexLoginDialog close={() => setAuthorizing(undefined)} authorized={login => {
+    {authorizing && <CodexLoginDialog limits={() => scopeOverrides(new FormData(nameInput.current!.form!), scope)} close={() => setAuthorizing(undefined)} authorized={login => {
       drafts.current.add(login.draftId)
       const authorization = {oauthDraft: login.draftId, accountId: login.accountId, reauthRequired: false}
       if (authorizing === 'new') {

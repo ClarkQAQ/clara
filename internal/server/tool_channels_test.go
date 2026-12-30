@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"testing"
+	"time"
 
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
@@ -192,15 +193,21 @@ func TestProcessingLimitEditors(t *testing.T) {
 		if tools.Msg.DefaultLimits["speech_bytes"] != 16000 || models.Msg.DefaultLimits["input_images"] != 32 || runtime.Msg.Settings.DefaultLimits["image_pixels"] != 32000000 {
 			t.Fatal("missing editor defaults")
 		}
-		for key, value := range map[string]int64{"reserve_tokens": 16384, "background_tokens": 32768, "keep_recent_tokens": 20000} {
+		for key, value := range map[string]int64{
+			"reserve_tokens": 16384, "background_tokens": 32768, "keep_recent_tokens": 20000,
+		} {
 			if runtime.Msg.Settings.DefaultLimits[key] != value || models.Msg.DefaultLimits[key] != value {
-				t.Fatalf("missing compaction default %s", key)
+				t.Fatalf("missing model default %s", key)
 			}
+		}
+		overrides := map[string]int64{
+			"background_tokens": 0,
+			"http_timeout":      int64(90 * time.Second),
 		}
 		updated, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
 			Revision: runtime.Msg.Settings.Revision,
 			Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{
-				LimitOverrides: map[string]int64{"background_tokens": 0},
+				LimitOverrides: overrides,
 			}},
 		}, admin))
 		if err != nil {
@@ -210,15 +217,33 @@ func TestProcessingLimitEditors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, values := range []map[string]int64{updated.Msg.Settings.LimitOverrides, updated.Msg.Settings.EffectiveLimits, models.Msg.DefaultLimits} {
-			if n, ok := values["background_tokens"]; !ok || n != 0 {
-				t.Fatalf("missing explicit zero: %v", values)
+		for _, values := range []map[string]int64{updated.Msg.Settings.LimitOverrides, updated.Msg.Settings.EffectiveLimits} {
+			for key, want := range overrides {
+				if n, ok := values[key]; !ok || n != want {
+					t.Fatalf("missing %s = %d in %v", key, want, values)
+				}
 			}
 		}
-		for _, key := range []string{"input_images", "image_output_pixels", "image_edge", "web_results", "web_query_runes", "ocr_pages", "ocr_timeout", "speech_bytes", "asr_bytes", "asr_seconds", "question_count", "question_options"} {
+		if models.Msg.DefaultLimits["upstream_header_timeout"] != int64(10*time.Minute) || models.Msg.DefaultLimits["upstream_idle_timeout"] != int64(10*time.Minute) {
+			t.Fatal(models.Msg.DefaultLimits)
+		}
+		for _, key := range []string{"upstream_idle_timeout", "upstream_header_timeout", "ocr_timeout", "title_timeout", "input_images", "image_output_pixels", "image_edge", "web_results", "web_query_runes", "ocr_pages", "speech_bytes", "asr_bytes", "asr_seconds", "question_count", "question_options"} {
 			if _, ok := runtime.Msg.Settings.DefaultLimits[key]; ok {
 				t.Fatalf("still a deployment setting: %q", key)
 			}
+		}
+		_, err = app.UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
+			Revision: updated.Msg.Settings.Revision,
+			Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{
+				LimitOverrides: map[string]int64{"tool_timeout": int64(22 * time.Minute)},
+			}},
+		}, admin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tools, err = app.ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, admin))
+		if err != nil || tools.Msg.DefaultLimits["web_timeout"] != int64(22*time.Minute) || tools.Msg.DefaultLimits["ocr_timeout"] != int64(22*time.Minute) {
+			t.Fatalf("channel defaults did not follow the system settings: %v, %v", tools, err)
 		}
 		search := &v1.ToolChannel{Kind: "search", Name: "one", Provider: "deepseek"}
 		put := func(values map[string]int64) (*v1.ToolChannel, error) {
@@ -229,7 +254,7 @@ func TestProcessingLimitEditors(t *testing.T) {
 			}
 			return result.Msg.Channel, nil
 		}
-		for _, bad := range []map[string]int64{{"web_results": -1}, {"ocr_pages": 2}, {"input_images": 9}} {
+		for _, bad := range []map[string]int64{{"web_results": -1}, {"ocr_pages": 2}, {"input_images": 9}, {"web_timeout": -1}, {"mcp_timeout": 5}} {
 			if _, err := put(bad); connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("invalid search settings %v: %v", bad, err)
 			}
@@ -268,5 +293,50 @@ func TestProcessingLimitEditors(t *testing.T) {
 				t.Fatalf("model retention %d: %v", n, model.LimitOverrides)
 			}
 		}
+		for _, values := range []map[string]int64{
+			{"upstream_header_timeout": int64(5 * time.Minute), "upstream_idle_timeout": int64(30 * time.Second)},
+			{"upstream_header_timeout": 0, "upstream_idle_timeout": int64(30 * time.Second)},
+			{"upstream_header_timeout": 0, "upstream_idle_timeout": 0},
+		} {
+			model.LimitOverrides = values
+			if _, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin)); err != nil {
+				t.Fatal(err)
+			}
+			models, err := app.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
+			if err != nil || len(models.Msg.Models) != 1 {
+				t.Fatalf("read model timeouts: %v, %v", models, err)
+			}
+			model = models.Msg.Models[0]
+			for key, want := range values {
+				if value, ok := model.LimitOverrides[key]; ok != (want > 0) || value != want {
+					t.Fatalf("model timeout %s = %d: %v", key, want, model.LimitOverrides)
+				}
+			}
+		}
 	})
+}
+
+func TestToolChannelSpeechTimeoutRPC(t *testing.T) {
+	for _, tc := range []struct {
+		voice     string
+		overrides map[string]int64
+		want      time.Duration
+	}{
+		{"", nil, 0},
+		{"10m", nil, 0},
+		{"10m", map[string]int64{"speech_timeout": int64(10 * time.Minute)}, 10 * time.Minute},
+		{"90s", nil, 90 * time.Second},
+		{"90s", map[string]int64{"speech_timeout": int64(time.Hour)}, time.Hour},
+		{"90s", map[string]int64{"speech_timeout": 0}, 0},
+	} {
+		msg := &v1.ToolChannel{Kind: toolchannel.Speech, Voice: &v1.RuntimeSpeechSettings{RequestTimeout: tc.voice}, LimitOverrides: tc.overrides}
+		ch, err := parseToolChannel(msg)
+		if err != nil || ch.Limits.SpeechTimeout != tc.want || ch.Voice.RequestTimeout != 0 {
+			t.Fatalf("speech timeout %+v: %+v, %v", tc, ch.Limits, err)
+		}
+		out := asToolChannel(ch)
+		if out.LimitOverrides["speech_timeout"] != int64(tc.want) || tc.want == 0 && out.Voice.RequestTimeout != "" {
+			t.Fatalf("unexpected timeout projection: %v", out)
+		}
+	}
 }

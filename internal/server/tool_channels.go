@@ -10,7 +10,9 @@ import (
 	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
 	"clara/pkg/tool/audiocpp"
+	"clara/pkg/util/httputil"
 	"connectrpc.com/connect"
 )
 
@@ -22,7 +24,7 @@ func (s *Server) toolChannelService() (*toolchannel.Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &toolchannel.Service{Wallet: s.billingService(), Secrets: box}, nil
+	return &toolchannel.Service{Wallet: s.billingService(), Secrets: box, Settings: s.Auth.Settings}, nil
 }
 
 func (s *Server) toolChannelError(ctx context.Context, err error) error {
@@ -50,7 +52,7 @@ func (s *Server) ListToolChannels(ctx context.Context, req *connect.Request[v1.L
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	out := &v1.ListToolChannelsResponse{DefaultLimits: runtimesettings.ToolLimits{}.Effective().Entries(), BillingCurrency: svc.Wallet.Currency}
+	out := &v1.ListToolChannelsResponse{DefaultLimits: s.Auth.Settings.Limits().ToolDefaults().Entries(), BillingCurrency: svc.Wallet.Currency}
 	for _, ch := range channels {
 		out.Channels = append(out.Channels, asToolChannel(ch))
 	}
@@ -99,7 +101,10 @@ func asToolChannel(c toolchannel.Channel) *v1.ToolChannel {
 	out.McpTools = asMCPTools(c.MCPTools)
 	if c.Kind == toolchannel.Speech {
 		v := c.Voice
-		out.Voice = &v1.RuntimeSpeechSettings{SampleRate: v.SampleRate, Channels: v.Channels, DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CfgScale: v.CFGScale, Seed: int64(v.Seed), RequestTimeout: v.RequestTimeout.String(), MaxAudioBytes: v.MaxAudioBytes}
+		out.Voice = &v1.RuntimeSpeechSettings{SampleRate: v.SampleRate, Channels: v.Channels, DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CfgScale: v.CFGScale, Seed: int64(v.Seed), MaxAudioBytes: v.MaxAudioBytes}
+		if c.Limits.SpeechTimeout > 0 {
+			out.Voice.RequestTimeout = c.Limits.SpeechTimeout.String()
+		}
 		for _, voice := range v.Voices {
 			out.Voice.Voices = append(out.Voice.Voices, &v1.RuntimeSpeechVoice{Alias: voice.Alias, Id: voice.ID, Builtin: voice.Builtin})
 		}
@@ -125,20 +130,19 @@ func parseToolChannel(c *v1.ToolChannel) (toolchannel.Channel, error) {
 	if ch.Kind == toolchannel.Speech {
 		ch.Voice = runtimesettings.DefaultSpeech()
 		if v := c.Voice; v != nil {
-			timeout := ch.Voice.RequestTimeout
-			if v.RequestTimeout != "" {
-				var err error
-				timeout, err = parseRuntimeDuration(v.RequestTimeout, "speech_timeout")
+			if _, set := c.LimitOverrides["speech_timeout"]; !set && v.RequestTimeout != "" {
+				timeout, err := parseRuntimeDuration(v.RequestTimeout, "speech_timeout")
 				if err != nil {
 					return ch, err
 				}
+				ch.Limits.SpeechTimeout = toolchannel.LegacySpeechTimeout(timeout)
 			}
 			if int64(int(v.Seed)) != v.Seed {
 				return ch, toolchannel.ErrInvalid
 			}
-			ch.Voice = runtimesettings.Speech{SampleRate: v.SampleRate, Channels: v.Channels, DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CFGScale: v.CfgScale, Seed: int(v.Seed), RequestTimeout: timeout, MaxAudioBytes: v.MaxAudioBytes}
+			ch.Voice = runtimesettings.Speech{SampleRate: v.SampleRate, Channels: v.Channels, DefaultVoice: v.DefaultVoice, Instruction: v.Instruction, CFGScale: v.CfgScale, Seed: int(v.Seed), MaxAudioBytes: v.MaxAudioBytes}
 			for _, voice := range v.Voices {
-				ch.Voice.Voices = append(ch.Voice.Voices, runtimesettings.Voice{Alias: voice.GetAlias(), ID: voice.GetId(), Builtin: voice.GetBuiltin()})
+				ch.Voice.Voices = append(ch.Voice.Voices, audio.Voice{Alias: voice.GetAlias(), ID: voice.GetId(), Builtin: voice.GetBuiltin()})
 			}
 		}
 	}
@@ -154,7 +158,7 @@ func (s *Server) publicToolRights(ctx context.Context, rights ...*v1.BillingRigh
 	for _, r := range rights {
 		allMCP = allMCP || r.AllMcpServices
 		mcpIDs = append(mcpIDs, r.McpChannelIds...)
-		for _, tool := range []*v1.ToolRight{r.Search, r.Speech, r.Document, r.Asr} {
+		for _, tool := range []*v1.ToolRight{r.Search, r.Speech, r.Document, r.Asr, r.Image} {
 			if tool.GetChannelId() != "" {
 				ids = append(ids, tool.ChannelId)
 				selected = append(selected, tool)
@@ -197,7 +201,7 @@ func (s *Server) DiscoverAudioModels(ctx context.Context, req *connect.Request[v
 	default:
 		return nil, s.toolChannelError(ctx, toolchannel.ErrInvalid)
 	}
-	c := audiocpp.Client{Endpoint: req.Msg.Endpoint, Model: req.Msg.Model}
+	c := audiocpp.Client{HTTP: httputil.Client(s.Auth.Settings.Limits().HTTPTimeout), Endpoint: req.Msg.Endpoint, Model: req.Msg.Model}
 	withVoices := task == "tts" && c.Model != ""
 	models, modelErr := c.Models(ctx, withVoices)
 	if modelErr != nil && !withVoices {
@@ -255,14 +259,14 @@ func (s *Server) DiscoverMCPTools(ctx context.Context, req *connect.Request[v1.D
 		return nil, err
 	}
 	c, err := parseToolChannel(req.Msg.Channel)
-	if err != nil || c.Kind != toolchannel.MCP {
+	if err != nil || c.Kind != toolchannel.MCP || c.Limits != c.Limits.ForKind(c.Kind) {
 		return nil, s.toolChannelError(ctx, toolchannel.ErrInvalid)
 	}
 	svc, err := s.toolChannelService()
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	ctx, cancel := context.WithTimeout(ctx, s.Auth.Settings.Limits().ToolTimeout)
+	ctx, cancel := context.WithTimeout(ctx, s.Auth.Settings.Limits().HTTPTimeout)
 	defer cancel()
 	items, err := svc.DiscoverMCP(ctx, c, channelSecret(req.Msg.Channel), req.Msg.TestOnly)
 	if errors.Is(err, toolchannel.ErrChanged) || errors.Is(err, toolchannel.ErrInvalid) {
