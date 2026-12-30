@@ -43,7 +43,6 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/kaptinlin/jsonschema v0.9.9
 	github.com/klauspost/compress v1.20.2
-	github.com/klippa-app/go-pdfium v1.21.1
 	github.com/labstack/echo/v5 v5.4.1
 	github.com/ledongthuc/pdf v0.0.0-20261020125853-5e46805f718e
 	github.com/lmittmann/tint v1.1.3
@@ -59,7 +58,6 @@ require (
 	github.com/sergi/go-diff v1.4.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tcolgate/mp3 v0.0.0-20170426193717-e79c5a46d300
-	github.com/tetratelabs/wazero v1.12.0
 	github.com/thesyncim/gopus v0.1.2
 	gluglog v0.0.0-00010101000000-000000000000
 	go.jetify.com/typeid v1.3.0
