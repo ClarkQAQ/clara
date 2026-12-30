@@ -1,4 +1,4 @@
-package agent
+package workspace_test
 
 import (
 	"bytes"
@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
-	agenttools "clara/internal/agent/tools"
+	"clara/internal/agent/agenttest"
+	"clara/internal/agent/tools/shell"
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
 	"clara/pkg/core"
 	"clara/pkg/model"
@@ -18,14 +20,14 @@ import (
 
 func BenchmarkWorkspaceSSHCopy(b *testing.B) {
 	var connects atomic.Int32
-	s, root, _ := setupAgentSSHWorkspace(b, func() { connects.Add(1) })
+	s, root, _ := agenttest.SetupAgentSSHWorkspace(b, func() { connects.Add(1) })
 	for i := range 8 {
 		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("sample-%d", i)), []byte("data"), 0600); err != nil {
 			b.Fatal(err)
 		}
 	}
 	src := agentfs.Target{Scheme: "sftp", Alias: "fixture", Path: root}.String()
-	item := s.runWorkspaceFiles(job{account: "one", kind: "ordinary"}, func() string { return agentfs.DefaultCwd }).Tools().Copy()
+	item := s.Workspace.RunWorkspaceFiles(turnstate.Job{Identity: turnstate.Identity{Account: "one", Kind: "ordinary"}}, func() string { return agentfs.DefaultCwd }).Tools().Copy()
 	connects.Store(0)
 	for i := 0; b.Loop(); i++ {
 		reply, err := item.Run(b.Context(), model.ToolCall{Input: fmt.Sprintf(`{"from":%q,"to":"local:///mnt/out-%d"}`, src, i)})
@@ -37,9 +39,9 @@ func BenchmarkWorkspaceSSHCopy(b *testing.B) {
 }
 
 func BenchmarkRemoteShell(b *testing.B) {
-	s, root, _ := setupAgentSSHWorkspace(b, nil)
+	s, root, _ := agenttest.SetupAgentSSHWorkspace(b, nil)
 	const id = "ABCD-1234_abcd"
-	dir, path := desktopDirectory(b, s, id)
+	dir, path := agenttest.DesktopDirectory(b, s, id)
 	if err := os.WriteFile(filepath.Join(dir, "fixture-large.txt"), bytes.Repeat([]byte("x"), 1<<20), 0600); err != nil {
 		b.Fatal(err)
 	}
@@ -51,8 +53,8 @@ func BenchmarkRemoteShell(b *testing.B) {
 		{Scheme: "device", Alias: id, Path: path.String()},
 		{Scheme: "sftp", Alias: "fixture", Path: filepath.ToSlash(root)},
 	} {
-		files := s.runWorkspaceFiles(job{account: "one", kind: "ordinary"}, host.String)
-		item := agenttools.Shell(files)
+		files := s.Workspace.RunWorkspaceFiles(turnstate.Job{Identity: turnstate.Identity{Account: "one", Kind: "ordinary"}}, host.String)
+		item := shell.New(files)
 		for _, sample := range []struct{ name, command string }{{"Short", "echo fixture"}, {"Large", command}} {
 			b.Run(host.Scheme+"/"+sample.name, func(b *testing.B) {
 				call := model.ToolCall{Name: "shell", Input: fmt.Sprintf(`{"command":%q}`, sample.command)}

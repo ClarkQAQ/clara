@@ -1,10 +1,11 @@
-package agent
+package library
 
 import (
 	"context"
 	"io/fs"
 	"strings"
 
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
 	"clara/pkg/tool"
 )
@@ -18,22 +19,22 @@ type storageTrashItem struct {
 	DeletedAt int64  `json:"deleted_at"`
 }
 
-type storageTrashPage struct {
+type StorageTrashPage struct {
 	Items      []storageTrashItem `json:"items"`
 	NextCursor string             `json:"next_cursor,omitempty"`
 }
 
-func (s *Service) listStorageTrashTool(j job) tool.Tool {
+func (s *Service) listTrash(j turnstate.Job) tool.Tool {
 	type input struct {
 		Path   string `json:"path,omitempty" description:"Use local:///mnt for all library entries. Defaults to the account workspace."`
 		Cursor string `json:"cursor,omitempty" description:"The next_cursor for the same trash location."`
 	}
-	return tool.Func(tool.Definition{Name: "list_trash", OutputSchema: tool.ResultSchema[storageTrashPage](), Description: "List entries that can be restored from account storage trash.",
+	return tool.Func(tool.Definition{Name: "clara__library__list_trash", OutputSchema: tool.ResultSchema[StorageTrashPage](), Description: "List entries that can be restored from account storage trash.",
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true}, func(ctx context.Context, in input) (tool.Result, error) {
 		if in.Path == "" {
 			in.Path = agentfs.MountRoot
 		}
-		target, err := agentfs.ResolveWorkspace(in.Path, agentfs.DefaultCwd, workspaceRoot(j.project))
+		target, err := agentfs.ResolveWorkspace(in.Path, agentfs.DefaultCwd, turnstate.WorkspaceRoot(j.Project))
 		if err != nil || target.Scheme != "local" || target.Path != agentfs.MountRoot {
 			return tool.ErrorResult("Use local:///mnt as path for account trash."), nil
 		}
@@ -41,19 +42,19 @@ func (s *Service) listStorageTrashTool(j job) tool.Tool {
 		if err != nil {
 			return tool.ErrorResult(err.Error()), nil
 		}
-		return resultJSON(page)
+		return tool.JSONResult(page)
 	})
 }
 
-func (s *Service) storageTrash(ctx context.Context, j job, path, cursor string) (storageTrashPage, error) {
+func (s *Service) storageTrash(ctx context.Context, j turnstate.Job, path, cursor string) (StorageTrashPage, error) {
 	const limit = 12
-	page := storageTrashPage{Items: []storageTrashItem{}}
+	page := StorageTrashPage{Items: []storageTrashItem{}}
 	switch path {
 	case agentfs.MountRoot:
-		if workspaceRoot(j.project) != "" {
+		if turnstate.WorkspaceRoot(j.Project) != "" {
 			return page, fs.ErrPermission
 		}
-		rows, err := s.Blobs.ListTrash(ctx, j.account, cursor, limit+1)
+		rows, err := s.Blobs.ListTrash(ctx, j.Account, cursor, limit+1)
 		if err != nil {
 			return page, err
 		}
@@ -75,20 +76,20 @@ func (s *Service) storageTrash(ctx context.Context, j job, path, cursor string) 
 	return page, nil
 }
 
-func (s *Service) restoreStorageTrashTool(j job) tool.Tool {
+func (s *Service) restoreTrash(j turnstate.Job) tool.Tool {
 	type input struct {
-		ID string `json:"id" description:"The entry ID returned by list_trash."`
+		ID string `json:"id" description:"The entry ID returned by clara__library__list_trash."`
 	}
-	return tool.Func(tool.Definition{Name: "restore_trash", OutputSchema: tool.TextSchema(), Description: "Restore a listed entry to its original account storage location.",
+	return tool.Func(tool.Definition{Name: "clara__library__restore_trash", OutputSchema: tool.TextSchema(), Description: "Restore a listed entry to its original account storage location.",
 		Effects: []tool.Effect{tool.EffectWrite}}, func(ctx context.Context, in input) (tool.Result, error) {
 		prefix, key, _ := strings.Cut(in.ID, ":")
 		if prefix != fileTrashKind || key == "" {
-			return tool.ErrorResult("Use the full file:<id> returned by list_trash."), nil
+			return tool.ErrorResult("Use the full file:<id> returned by clara__library__list_trash."), nil
 		}
-		if workspaceRoot(j.project) != "" {
+		if turnstate.WorkspaceRoot(j.Project) != "" {
 			return tool.ErrorResult(fs.ErrPermission.Error()), nil
 		}
-		if err := s.Blobs.RestoreTrash(ctx, j.account, key); err != nil {
+		if err := s.Blobs.RestoreTrash(ctx, j.Account, key); err != nil {
 			return tool.ErrorResult(err.Error()), nil
 		}
 		return tool.TextResult("Restored."), nil

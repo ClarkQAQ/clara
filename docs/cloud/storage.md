@@ -32,7 +32,7 @@ Ordinary files use the empty namespace. Separate namespaces hold instructions fo
 
 1. **Choose a destination.** `account_preferences.chat_folder_id` tracks the preferred folder. The account lock serializes folder creation and filename allocation. On first use Cloud reuses or creates `/对话文件`, adding a number if a file occupies that path. Deleting the folder or an ancestor clears the binding atomically. Changing the destination leaves older files where they are.
 2. **Stage an upload.** The ordinary namespace hides unfinished and temporary files with `library_hidden`. Cloud resolves the destination again on send or when saving a temporary chat.
-3. **Publish agent output.** Each conversation stages files under `local:///outputs/`. `file_send` or `message_send` publishes the same node in the chat folder. Existing library files keep their IDs and locations. Unsent outputs are removed at turn end unless the turn is resumable.
+3. **Publish agent output.** Each conversation stages files under `local:///outputs/`. A Markdown file link in an ordinary chat or a `clara__message__send` attachment in a personal chat publishes the same node in the chat folder. Existing library files keep their IDs and locations. Unsent outputs are removed at turn end unless the turn is resumable.
 4. **Resolve references.** A reference records the conversation and submission. `/files/<public-id>/<name>` resolves against the live entry and current grants. Removing a visible attachment trashes the original. Item ID and path hash identify the snapshot subtree.
 
 ### Branch history
@@ -59,11 +59,11 @@ The agent sees the library at `/mnt`. Topical memories can live in any folder. V
 
 ## Search and image metadata
 
-Catalog search indexes names, paths, decoded metadata values and the header's type, title, name, description and tags. Editing only the body leaves those terms unchanged. `grep` searches file bytes including headers through the caller's authorized view. Each batch releases the database transaction before object reads. Follow the result cursor until exhausted.
+`clara__library__list` supports metadata search. The catalog indexes names, paths, decoded metadata values and the header's type, title, name, description and tags. Editing only the body leaves those terms unchanged. `clara__library__search` searches file bytes including headers through the caller's authorized view. Each batch releases the database transaction before object reads. Follow the result cursor until exhausted.
 
 On first ingestion, `blobs.image_meta` records dimensions, supported EXIF and an optional `blurhash`. Copies, shares, trash and repeat uploads reuse metadata by digest. Startup, listing, downloads and thumbnail requests do not backfill older digests. Search excludes image metadata.
 
-Within the source byte and pixel limits, the [encoder](../../internal/blob/blurhash.go) decodes one frame, samples a normalized 32 × 32 grid, composites transparency over neutral gray and applies EXIF orientation. Four horizontal and three vertical [BlurHash components](https://github.com/woltapp/blurhash/blob/master/Algorithm.md) give a 28-character placeholder. Invalid EXIF, unsupported content or decoding failure leaves available dimensions intact. Storage can succeed without a hash. The original stays available for downloads and sticker delivery.
+Within the source byte and pixel limits, the [encoder](../../pkg/tool/fs/image/blurhash.go) decodes one frame, samples a normalized 32 × 32 grid, composites transparency over neutral gray and applies EXIF orientation. Four horizontal and three vertical [BlurHash components](https://github.com/woltapp/blurhash/blob/master/Algorithm.md) give a 28-character placeholder. Invalid EXIF, unsupported content or decoding failure leaves available dimensions intact. Storage can succeed without a hash. The original stays available for downloads and sticker delivery.
 
 ## Library grid previews
 

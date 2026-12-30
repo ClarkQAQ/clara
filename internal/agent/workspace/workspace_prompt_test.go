@@ -1,4 +1,4 @@
-package agent
+package workspace_test
 
 import (
 	"context"
@@ -7,6 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"clara/internal/agent"
+	"clara/internal/agent/agenttest"
+	"clara/internal/agent/host"
+	references "clara/internal/agent/knowledge"
+	"clara/internal/agent/prompting"
+	"clara/internal/agent/roles"
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
 	"clara/internal/device"
 	"clara/internal/secret"
@@ -20,77 +27,79 @@ func requireStableWorkspaceCatalog(t *testing.T, before, after model.Call) {
 	if !reflect.DeepEqual(before.Tools, after.Tools) || !reflect.DeepEqual(before.ScriptTools, after.ScriptTools) {
 		t.Fatal("host availability changed the direct or script tool definitions")
 	}
-	if requireDeveloperPrefix(t, before) != requireDeveloperPrefix(t, after) {
+	if agenttest.RequireDeveloperPrefix(t, before) != agenttest.RequireDeveloperPrefix(t, after) {
 		t.Fatal("host availability changed the leading instructions or Code Mode catalog")
 	}
 }
 
 func TestCloudLocalShellGuidanceAndDispatch(t *testing.T) {
 	ctx := t.Context()
-	s := testService(t)
-	j := job{kind: "ordinary", account: "one", conversation: ordinaryTest(t, s).ID}
-	files, tools := s.workspaceTools(j, agentfs.DefaultCwd, false)
-	shell := knowledgeFixtureTool(t, tools, "shell")
+	s := agenttest.New(t)
+	j := turnstate.Job{
+		Identity: turnstate.Identity{Kind: "ordinary", Account: "one", Conversation: agenttest.OrdinaryTest(t, s).ID},
+	}
+	files, tools := s.Workspace.WorkspaceTools(j, agentfs.DefaultCwd)
+	shell := agenttest.KnowledgeFixtureTool(t, tools, "shell")
 	result, err := shell.Run(ctx, model.ToolCall{Input: `{"command":"echo local"}`})
 	if err == nil && !result.IsError {
 		t.Fatalf("local shell unexpectedly ran: %+v", result)
 	}
-	p, err := s.modelPrompt(ctx, j, codingRole, files.CwdSource(), tools, nil)
+	p, err := s.Prompting.Prompt(ctx, j, roles.CodingRole, files.CwdSource(), tools, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	history := []model.Message{model.NewUserMessage("Keep my local_commands note.")}
 	old := (prompt.Environment{Shell: "obsolete sandbox"}).Fragments()
-	old = append(old, developerPolicy("local_commands", "obsolete program list"))
+	old = append(old, prompting.DeveloperPolicy("local_commands", "obsolete program list"))
 	_, window, err := (prompt.Window{}).Prepare(history, old)
 	if err != nil {
 		t.Fatal(err)
 	}
-	messages, _, err := p.prepareWindow(history, window)
+	messages, _, err := p.PrepareWindow(history, window)
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := promptJSON(messages)
+	text := host.PromptJSON(messages)
 	if strings.Contains(text, "obsolete") {
 		t.Fatal("local command guidance replayed from the saved prompt")
 	}
-	requirePromptText(t, text, "Keep my local_commands note.", "file tools only", "tools.shell")
+	agenttest.RequirePromptText(t, text, "Keep my local_commands note.", "file tools only", "tools.shell")
 }
 
 func TestWorkspaceCatalogSurvivesDesktopChanges(t *testing.T) {
-	s := testService(t)
+	s := agenttest.New(t)
 	s.Devices = &device.Service{DB: s.DB}
-	chat := ordinaryTest(t, s)
+	chat := agenttest.OrdinaryTest(t, s)
 	request := func(t *testing.T, id, input string, online bool) []model.Call {
 		t.Helper()
-		language := &capturedPromptModel{reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+		language := &agenttest.CapturedPromptModel{Reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
 			if step == 1 {
-				return knowledgeFixtureCall(t, "subagent_task", map[string]any{
-					"task_name": "check", "role": "general", "message": "Check this workspace.",
+				return agenttest.KnowledgeFixtureCall(t, "clara__subagent__spawn", map[string]any{
+					"name": strings.ReplaceAll(input, " ", "_"), "role": "general", "task": "Check this workspace.", "wait": true,
 				}), nil
 			}
-			return residentTextStream("Done."), nil
+			return agenttest.ResidentTextStream("Done."), nil
 		}}
 		s.Model = language
-		submitTest(t, s, id, input, "steer")
-		if err := s.run(t.Context(), nextJob(t, s, id)); err != nil {
+		agenttest.SubmitTest(t, s, id, input, "steer")
+		if err := s.Execution.Run(t.Context(), agenttest.NextJob(t, s, id)); err != nil {
 			t.Fatal(err)
 		}
-		if len(language.calls) != 3 {
-			t.Fatalf("expected parent, worker, parent, got %d calls", len(language.calls))
+		if len(language.Calls) != 3 {
+			t.Fatalf("expected parent, worker, parent, got %d calls", len(language.Calls))
 		}
-		for i, call := range language.calls[:2] {
-			if !promptTool(call, "shell") || !promptTool(call, "clara__terminal__open") {
+		for i, call := range language.Calls[:2] {
+			if !agenttest.PromptTool(call, "shell") || !agenttest.PromptTool(call, "clara__terminal__open") {
 				t.Fatalf("call %d lacks shell or terminal tools", i)
 			}
-			user := promptLayerText(call, model.MessageRoleUser)
-			for _, marker := range []string{"<root>device://" + desktopFixtureID + "/</root>", "Device fixture"} {
+			user := agenttest.PromptLayerText(call, model.MessageRoleUser)
+			for _, marker := range []string{"<root>device://" + agenttest.DesktopFixtureID + "/</root>", "Device fixture"} {
 				if strings.Contains(user, marker) != online {
 					t.Fatalf("call %d has stale device context for %q, online=%t", i, marker, online)
 				}
 			}
 		}
-		return language.calls[:2]
+		return language.Calls[:2]
 	}
 	initial := request(t, chat.ID, "Before connecting", false)
 	check := func(t *testing.T, id, input string, online bool) {
@@ -101,9 +110,9 @@ func TestWorkspaceCatalogSurvivesDesktopChanges(t *testing.T) {
 	}
 	t.Run("connected", func(t *testing.T) {
 		desktopfixture.Home(t)
-		desktopfixture.Connect(t, s.Devices, "one", desktopFixtureID)
+		desktopfixture.Connect(t, s.Devices, "one", agenttest.DesktopFixtureID)
 		check(t, chat.ID, "After connecting", true)
-		check(t, ordinaryTest(t, s).ID, "Starting online", true)
+		check(t, agenttest.OrdinaryTest(t, s).ID, "Starting online", true)
 	})
 	check(t, chat.ID, "After disconnecting", false)
 }
@@ -111,35 +120,35 @@ func TestWorkspaceCatalogSurvivesDesktopChanges(t *testing.T) {
 func TestLibraryCreationPrompt(t *testing.T) {
 	for _, test := range []struct {
 		name      string
-		role      agentRole
+		role      roles.Role
 		mode      prompt.Mode
 		temporary bool
 		writable  bool
 	}{
-		{"ordinary", codingRole, prompt.Execute, false, true},
-		{"personal", residentRole, prompt.Execute, false, true},
-		{"general", generalRole, prompt.Execute, false, true},
-		{"temporary", codingRole, prompt.Execute, true, true},
-		{"plan", codingRole, prompt.Plan, false, false},
-		{"researcher", researcherRole, prompt.Execute, false, false},
+		{"ordinary", roles.CodingRole, prompt.Execute, false, true},
+		{"personal", roles.ResidentRole, prompt.Execute, false, true},
+		{"general", roles.GeneralRole, prompt.Execute, false, true},
+		{"temporary", roles.CodingRole, prompt.Execute, true, true},
+		{"plan", roles.CodingRole, prompt.Plan, false, false},
+		{"researcher", roles.ResearcherRole, prompt.Execute, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			j := job{temporary: test.temporary}
-			files := agentfs.Files{WorkspaceOptions: j.workspaceOptions()}
+			j := turnstate.Job{Temporary: test.temporary}
+			files := agentfs.Files{WorkspaceOptions: j.WorkspaceOptions()}
 			items := files.Tools().All()
-			p, err := assemblePrompt(j, test.role, test.mode, newPromptToolSet(items), items, nil, false, false)
+			p, err := prompting.AssemblePrompt(j, test.role, test.mode, prompting.NewPromptToolSet(items), items, nil, false, false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			access := knowledgeAccess{enabled: true, writable: test.writable}
-			if err := new(Service).appendKnowledgePrompt(t.Context(), j, &p, access); err != nil {
+			access := references.KnowledgeAccess{Enabled: true, Writable: test.writable}
+			if err := new(agent.Service).Prompting.AppendKnowledgePrompt(t.Context(), j, &p, access); err != nil {
 				t.Fatal(err)
 			}
-			messages, _, err := p.prepareWindow([]model.Message{model.NewUserMessage("Create a library entry")}, prompt.Window{})
+			messages, _, err := p.PrepareWindow([]model.Message{model.NewUserMessage("Create a library entry")}, prompt.Window{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			policy := requireDeveloperPrefix(t, model.Call{Prompt: messages})
+			policy := agenttest.RequireDeveloperPrefix(t, model.Call{Prompt: messages})
 			for _, kind := range []string{"page", "skill", "memory"} {
 				want := test.writable && (!test.temporary || kind != "memory")
 				if strings.Contains(policy, "type: "+kind) != want {
@@ -147,7 +156,7 @@ func TestLibraryCreationPrompt(t *testing.T) {
 				}
 			}
 			if test.writable {
-				requirePromptText(t, policy, "<title>.md", "<skill>/SKILL.md", "/shared")
+				agenttest.RequirePromptText(t, policy, "<title>.md", "<skill>/SKILL.md", "/shared")
 				if strings.Contains(policy, "entry_kind") || strings.Contains(policy, `kind="`) {
 					t.Error("legacy resource kinds in policy")
 				}
@@ -158,7 +167,7 @@ func TestLibraryCreationPrompt(t *testing.T) {
 
 func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 	ctx := t.Context()
-	s := testService(t)
+	s := agenttest.New(t)
 	box, err := secret.New(base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	if err != nil {
 		t.Fatal(err)
@@ -192,64 +201,64 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			if err := s.Devices.SetEnabled(ctx, "one", "enabled-fixture", true); err != nil {
 				t.Fatal(err)
 			}
-			conversation, err := s.Create(ctx, "one", "Environment test", test.resident)
+			conversation, err := s.Conversations.Create(ctx, "one", "Environment test", test.resident)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if test.plan {
-				if err := s.SetPlanMode(ctx, "one", conversation.ID, true); err != nil {
+				if err := s.Conversations.SetPlanMode(ctx, "one", conversation.ID, true); err != nil {
 					t.Fatal(err)
 				}
 			}
 			request := func(input string) model.Call {
 				t.Helper()
-				submitTest(t, s, conversation.ID, input, "steer")
-				language := &capturedPromptModel{}
+				agenttest.SubmitTest(t, s, conversation.ID, input, "steer")
+				language := &agenttest.CapturedPromptModel{}
 				s.Model = language
-				j := nextJob(t, s, conversation.ID)
+				j := agenttest.NextJob(t, s, conversation.ID)
 				var err error
 				if test.resident {
-					err = s.execute(ctx, j, s.Clara.stream, s.Clara.checkReply)
+					err = s.Execution.Execute(ctx, j, s.Execution.StreamResident, s.Execution.CheckReply)
 				} else {
-					err = s.run(ctx, j)
+					err = s.Execution.Run(ctx, j)
 				}
-				if err != nil || len(language.calls) == 0 {
+				if err != nil || len(language.Calls) == 0 {
 					t.Fatalf("missing model request: %v", err)
 				}
-				return language.calls[0]
+				return language.Calls[0]
 			}
 			call := request("Which workspace is active?")
-			policy := requireDeveloperPrefix(t, call)
-			workspace := promptLayerText(call, model.MessageRoleUser)
+			policy := agenttest.RequireDeveloperPrefix(t, call)
+			workspace := agenttest.PromptLayerText(call, model.MessageRoleUser)
 			all := policy + workspace
 			for _, hidden := range []string{address, username, fingerprint, "disabled-fixture", "foreign-fixture", "command -v"} {
 				if strings.Contains(all, hidden) {
 					t.Errorf("unexpected prompt content %q", hidden)
 				}
 			}
-			requirePromptText(t, workspace, "<root>sftp://enabled-fixture/</root>")
-			requirePromptText(t, workspace, "<root>sftp://unpinned-fixture/</root>")
-			requirePromptText(t, policy, "tools.pwd(", "sftp://DEVICE/path")
+			agenttest.RequirePromptText(t, workspace, "<root>sftp://enabled-fixture/</root>")
+			agenttest.RequirePromptText(t, workspace, "<root>sftp://unpinned-fixture/</root>")
+			agenttest.RequirePromptText(t, policy, "clara__source__list", "shell cwd", "sftp://DEVICE/path")
 			for _, item := range call.Tools {
 				if item.GetName() == "shell" {
 					command := item.(model.FunctionTool).Description
-					requirePromptText(t, command, "native shell", "Exit N", "file tools only", "sftp://DEVICE/path")
+					agenttest.RequirePromptText(t, command, "native shell", "Exit N", "file tools only", "sftp://DEVICE/path")
 					if strings.Contains(policy, command) {
 						t.Error("developer policy duplicated the entire shell definition")
 					}
 				}
 			}
 			if test.plan {
-				if strings.Contains(policy, "saved host fingerprint") || strings.Contains(policy, "copy({") {
+				if strings.Contains(policy, "saved host fingerprint") || strings.Contains(policy, "Copy remote deliverables") {
 					t.Fatal("planning advertised a stale connection requirement or file transfer instructions")
 				}
 			} else {
-				requirePromptText(t, policy, "copy({")
-				attachment := "file_send"
+				agenttest.RequirePromptText(t, policy, "clara__transfer__copy", "local:///outputs/")
 				if test.resident {
-					attachment = "message_send attachments"
+					agenttest.RequirePromptText(t, policy, "clara__message__send with file attachments")
+				} else {
+					agenttest.RequirePromptText(t, policy, "[Download](local:///outputs/result.txt)")
 				}
-				requirePromptText(t, policy, "local:///outputs/result.txt in "+attachment)
 			}
 			if err := s.Devices.SetEnabled(ctx, "one", "enabled-fixture", false); err != nil {
 				t.Fatal(err)
@@ -260,8 +269,8 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			}
 			next := request("Which devices are still available?")
 			requireStableWorkspaceCatalog(t, call, next)
-			requirePromptText(t, promptLayerText(next, model.MessageRoleUser), "<cwd>"+remote+"</cwd>")
-			if strings.Contains(promptLayerText(next, model.MessageRoleUser), "sftp://enabled-fixture/") {
+			agenttest.RequirePromptText(t, agenttest.PromptLayerText(next, model.MessageRoleUser), "<cwd>"+remote+"</cwd>")
+			if strings.Contains(agenttest.PromptLayerText(next, model.MessageRoleUser), "sftp://enabled-fixture/") {
 				t.Fatal("a prior prompt window replayed the revoked device alias")
 			}
 			if err := s.Devices.SetEnabled(ctx, "one", "unpinned-fixture", false); err != nil {
@@ -269,7 +278,7 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			}
 			empty := request("Are any hosts listed now?")
 			requireStableWorkspaceCatalog(t, call, empty)
-			if strings.Contains(promptLayerText(empty, model.MessageRoleUser), "<root>sftp://") {
+			if strings.Contains(agenttest.PromptLayerText(empty, model.MessageRoleUser), "<root>sftp://") {
 				t.Fatal("revoked host remained in workspace roots")
 			}
 			if err := s.Devices.SetEnabled(ctx, "one", "unpinned-fixture", true); err != nil {
@@ -279,10 +288,10 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 			closed := request("What are my workspace options?")
 			requireNoSSHWorkspace(t, closed)
 			if test.plan {
-				requirePromptText(t, promptLayerText(closed, model.MessageRoleDeveloper)+promptLayerText(closed, model.MessageRoleUser), "# Plan Mode")
+				agenttest.RequirePromptText(t, agenttest.PromptLayerText(closed, model.MessageRoleDeveloper)+agenttest.PromptLayerText(closed, model.MessageRoleUser), "# Plan Mode")
 			}
-			requirePromptText(t, promptLayerText(closed, model.MessageRoleUser), agentfs.ErrWorkspaceUnavailable.Error())
-			if saved, err := s.Get(ctx, "one", conversation.ID); err != nil || saved.Cwd != remote {
+			agenttest.RequirePromptText(t, agenttest.PromptLayerText(closed, model.MessageRoleUser), agentfs.ErrWorkspaceUnavailable.Error())
+			if saved, err := s.Conversations.Get(ctx, "one", conversation.ID); err != nil || saved.Cwd != remote {
 				t.Fatalf("closing access changed the saved directory: %+v, %v", saved, err)
 			}
 		})
@@ -291,49 +300,52 @@ func TestWorkspacePromptOnlyIncludesAuthorizedDeviceAliases(t *testing.T) {
 
 func requireNoSSHWorkspace(t *testing.T, call model.Call) {
 	t.Helper()
-	text := promptLayerText(call, model.MessageRoleDeveloper) + promptLayerText(call, model.MessageRoleSystem) +
-		promptLayerText(call, model.MessageRoleUser) + promptJSON(call.Tools)
+	text := agenttest.PromptLayerText(call, model.MessageRoleDeveloper) + agenttest.PromptLayerText(call, model.MessageRoleSystem) +
+		agenttest.PromptLayerText(call, model.MessageRoleUser) + host.PromptJSON(call.Tools)
 	for _, hidden := range []string{"ssh://", "sftp", "SSH", "SFTP", "enabled-fixture", "unpinned-fixture"} {
 		if strings.Contains(text, hidden) {
 			t.Errorf("disabled workspace exposed %q", hidden)
 		}
 	}
-	if promptTool(call, "shell") {
-		requirePromptText(t, text, "device://ID/path")
+	if agenttest.PromptTool(call, "shell") {
+		agenttest.RequirePromptText(t, text, "device://ID/path")
 	}
 }
 
 func TestWorkspaceAccessChangesDuringRun(t *testing.T) {
 	ctx := t.Context()
-	s, _, _ := setupAgentSSHWorkspace(t, nil)
-	for _, role := range []agentRole{generalRole, verifierRole, residentRole} {
+	s, _, _ := agenttest.SetupAgentSSHWorkspace(t, nil)
+	for _, role := range []roles.Role{roles.GeneralRole, roles.VerifierRole, roles.ResidentRole} {
 		t.Run(string(role), func(t *testing.T) {
-			chat, err := s.Create(ctx, "one", "Workspace", role == residentRole)
+			chat, err := s.Conversations.Create(ctx, "one", "Workspace", role == roles.ResidentRole)
 			if err != nil {
 				t.Fatal(err)
 			}
-			j := job{account: "one", conversation: chat.ID, kind: string(chat.Kind), cwd: "ssh://old-host/path"}
-			if role == residentRole {
-				j.tick = new(tickResidentResult)
+			j := turnstate.Job{
+				Identity: turnstate.Identity{Account: "one", Conversation: chat.ID, Kind: string(chat.Kind)},
+				Cwd:      "ssh://old-host/path",
+			}
+			if role == roles.ResidentRole {
+				j.Tick = new(turnstate.TickResidentResult)
 			}
 			s.Devices.SetSSHEnabled(true)
-			files, tools := s.workspaceTools(j, j.cwd, false)
+			files, tools := s.Workspace.WorkspaceTools(j, j.Cwd)
 			for _, enabled := range []bool{true, false, true} {
 				s.Devices.SetSSHEnabled(enabled)
-				p, err := s.modelPrompt(ctx, j, role, files.CwdSource(), tools, nil)
+				p, err := s.Prompting.Prompt(ctx, j, role, files.CwdSource(), tools, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
-				text := p.base + promptJSON(p.fragments) + promptJSON(p.scope.PromptDefinitions(p.tools))
+				text := p.Base + host.PromptJSON(p.Fragments) + host.PromptJSON(p.Scope.PromptDefinitions(p.Tools))
 				for _, marker := range []string{"ssh://old-host/path", "sftp://DEVICE/path"} {
 					if strings.Contains(text, marker) != enabled {
 						t.Errorf("enabled=%v: unexpected visibility of %s", enabled, marker)
 					}
 				}
 				if !enabled {
-					requirePromptText(t, text, agentfs.ErrWorkspaceUnavailable.Error())
+					agenttest.RequirePromptText(t, text, agentfs.ErrWorkspaceUnavailable.Error())
 				}
-				if !p.has["shell"] {
+				if !p.Has["shell"] {
 					t.Error("SSH configuration changed shell registration")
 				}
 			}

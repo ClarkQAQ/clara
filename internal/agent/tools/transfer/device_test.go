@@ -1,4 +1,4 @@
-package agent
+package transfer_test
 
 import (
 	"bytes"
@@ -13,9 +13,11 @@ import (
 	"testing"
 	"testing/iotest"
 
+	"clara/internal/agent"
+	"clara/internal/agent/agenttest"
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
 	"clara/internal/device"
-	"clara/internal/testutil/desktopfixture"
 	"clara/pkg/appwire"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -23,19 +25,12 @@ import (
 	"clara/pkg/util/errs"
 )
 
-func desktopDirectory(t testing.TB, s *Service, id string) (string, corefs.Path) {
-	t.Helper()
-	dir, path := desktopfixture.Home(t)
-	desktopfixture.Connect(t, s.Devices, "one", id)
-	return dir, corefs.Path(path)
-}
-
 func TestDesktopStreamBoundaries(t *testing.T) {
-	s := testService(t)
+	s := agenttest.New(t)
 	s.Devices = &device.Service{DB: s.DB}
 	ctx := t.Context()
 	const id = "ABCD-1234_abcd"
-	dir, root := desktopDirectory(t, s, id)
+	dir, root := agenttest.DesktopDirectory(t, s, id)
 	files, closeFiles, err := s.Devices.DesktopFiles(ctx, "one", id)
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +79,7 @@ func TestDesktopStreamBoundaries(t *testing.T) {
 	}
 }
 
-func checkTransferCleanup(t *testing.T, s *Service, roots ...string) {
+func checkTransferCleanup(t *testing.T, s *agent.Service, roots ...string) {
 	t.Helper()
 	for _, root := range roots {
 		if err := filepath.WalkDir(root, func(name string, entry fs.DirEntry, err error) error {
@@ -118,16 +113,16 @@ func checkMoveStatus(t *testing.T, from, to, got string) {
 }
 
 func TestMoveBetweenDesktopSSHAndCloud(t *testing.T) {
-	s, sshRoot, _ := setupAgentSSHWorkspace(t, nil)
+	s, sshRoot, _ := agenttest.SetupAgentSSHWorkspace(t, nil)
 	ctx := t.Context()
 	const first = "ABCD-1234_abcd"
 	const second = "EFGH-5678_efgh"
-	one, path1 := desktopDirectory(t, s, first)
-	two, path2 := desktopDirectory(t, s, second)
+	one, path1 := agenttest.DesktopDirectory(t, s, first)
+	two, path2 := agenttest.DesktopDirectory(t, s, second)
 	src := (&url.URL{Scheme: "device", Host: first, Path: path1.String() + "/source 目录"}).String()
 	dst := (&url.URL{Scheme: "device", Host: second, Path: path2.String() + "/folder"}).String()
 	ssh := (&url.URL{Scheme: "sftp", Host: "fixture", Path: filepath.ToSlash(sshRoot) + "/ssh"}).String()
-	files := s.runWorkspaceFiles(job{account: "one", kind: "ordinary"}, func() string { return agentfs.DefaultCwd })
+	files := s.Workspace.RunWorkspaceFiles(turnstate.Job{Identity: turnstate.Identity{Account: "one", Kind: "ordinary"}}, func() string { return agentfs.DefaultCwd })
 	tools := files.Tools()
 	call := func(item tool.Tool, from, to string, overwrite, conflict bool) {
 		t.Helper()
@@ -193,10 +188,10 @@ func TestMoveBetweenDesktopSSHAndCloud(t *testing.T) {
 }
 
 func TestCrossEndpointMoveDetectsOpenWriter(t *testing.T) {
-	s, sshRoot, _ := setupAgentSSHWorkspace(t, nil)
+	s, sshRoot, _ := agenttest.SetupAgentSSHWorkspace(t, nil)
 	const id = "ABCD-1234_abcd"
-	desktopRoot, desktopPath := desktopDirectory(t, s, id)
-	files := s.runWorkspaceFiles(job{account: "one", kind: "ordinary"}, func() string { return agentfs.DefaultCwd })
+	desktopRoot, desktopPath := agenttest.DesktopDirectory(t, s, id)
+	files := s.Workspace.RunWorkspaceFiles(turnstate.Job{Identity: turnstate.Identity{Account: "one", Kind: "ordinary"}}, func() string { return agentfs.DefaultCwd })
 	for _, endpoint := range []struct{ scheme, alias, root, path string }{
 		{"device", id, desktopRoot, desktopPath.String()},
 		{"sftp", "fixture", sshRoot, filepath.ToSlash(sshRoot)},

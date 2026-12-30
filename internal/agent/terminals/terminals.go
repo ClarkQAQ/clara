@@ -1,4 +1,4 @@
-package agent
+package terminals
 
 import (
 	"context"
@@ -13,65 +13,68 @@ import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/hostedterminal"
 	"clara/ent/cloud/terminalsession"
-	agenttools "clara/internal/agent/tools"
+	runevents "clara/internal/agent/events"
+	"clara/internal/agent/host"
+	terminaltools "clara/internal/agent/tools/terminal"
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
-	"clara/pkg/tool"
+	"clara/pkg/tool/terminal"
 )
 
-type terminalSessions struct {
+type registry struct {
 	mu      sync.Mutex
 	cleanup sync.Mutex
 	items   map[string]*conversationTerminals
 }
 
 type conversationTerminals struct {
-	manager *tool.TerminalManager
+	manager *terminal.Manager
 	cwd     atomic.Value
 }
 
-func (s *Service) terminalsFor(ctx context.Context, j job, cwd func() string) (*tool.TerminalManager, error) {
+func (s *Service) ForConversation(ctx context.Context, j turnstate.Job, cwd func() string) (*terminal.Manager, error) {
 	sessions := &s.terminals
 	sessions.mu.Lock()
 	defer sessions.mu.Unlock()
 	if sessions.items == nil {
 		sessions.items = make(map[string]*conversationTerminals)
 	}
-	if current := sessions.items[j.conversation]; current != nil {
+	if current := sessions.items[j.Conversation]; current != nil {
 		if cwd != nil {
 			current.cwd.Store(cwd)
 		}
 		return current.manager, nil
 	}
-	state, err := s.DB.TerminalSession.Get(ctx, j.conversation)
+	state, err := s.DB.TerminalSession.Get(ctx, j.Conversation)
 	if err != nil && !ent.IsNotFound(err) {
 		return nil, err
 	}
 	entry := &conversationTerminals{}
 	if cwd == nil {
-		cwd = func() string { return agentfs.WorkspaceCwd(j.cwd, workspaceRoot(j.project)) }
+		cwd = func() string { return agentfs.WorkspaceCwd(j.Cwd, turnstate.WorkspaceRoot(j.Project)) }
 	}
 	entry.cwd.Store(cwd)
-	backend := agenttools.Terminals{Account: j.account, Root: workspaceRoot(j.project), Cwd: func() string { return entry.cwd.Load().(func() string)() }}
-	if j.remoteWorkspaceAllowed() {
+	backend := terminaltools.Terminals{Account: j.Account, Root: turnstate.WorkspaceRoot(j.Project), Cwd: func() string { return entry.cwd.Load().(func() string)() }}
+	if j.RemoteWorkspaceAllowed() {
 		backend.Devices = s.Devices
 	}
-	var indexed map[string]tool.TerminalListing
-	entry.manager = tool.NewHostedTerminalManager(backend.Exchange, func(data []byte, windows map[string]tool.TerminalListing) error {
+	var indexed map[string]terminal.Listing
+	entry.manager = terminal.NewHostedManager(backend.Exchange, func(data []byte, windows map[string]terminal.Listing) error {
 		write := context.Background()
 		err := s.DB.Write(write, func(tx *ent.Tx) error {
-			chat, err := s.DB.LockConversation(write, tx, j.conversation)
+			chat, err := s.DB.LockConversation(write, tx, j.Conversation)
 			if err != nil {
 				return err
 			}
 			if chat.Archived {
-				return ErrArchived
+				return host.ErrArchived
 			}
 			if indexed == nil || !maps.Equal(indexed, windows) {
 				if err := indexWindows(write, tx, j, entry.cwd.Load().(func() string)(), windows); err != nil {
 					return err
 				}
 			}
-			return tx.TerminalSession.Create().SetID(j.conversation).SetConversationID(j.conversation).SetState(data).OnConflictColumns(terminalsession.FieldID).UpdateNewValues().Exec(write)
+			return tx.TerminalSession.Create().SetID(j.Conversation).SetConversationID(j.Conversation).SetState(data).OnConflictColumns(terminalsession.FieldID).UpdateNewValues().Exec(write)
 		})
 		if err == nil {
 			indexed = windows
@@ -85,36 +88,40 @@ func (s *Service) terminalsFor(ctx context.Context, j job, cwd func() string) (*
 			return nil, errors.Join(err, entry.manager.Close())
 		}
 	}
-	sessions.items[j.conversation] = entry
+	sessions.items[j.Conversation] = entry
 	return entry.manager, nil
 }
 
-func (s *Service) TerminalAction(ctx context.Context, account, conversation, actor string, input json.RawMessage) (json.RawMessage, error) {
-	chat, err := s.Get(ctx, account, conversation)
+func (s *Service) Action(ctx context.Context, account, conversation, actor string, input json.RawMessage) (json.RawMessage, error) {
+	chat, err := runevents.OwnedConversation(ctx, s.DB.Client, account, conversation)
 	if err != nil {
 		return nil, err
 	}
 	if chat.Locked {
-		return nil, ErrLocked
+		return nil, host.ErrLocked
 	}
 	if chat.Archived {
-		return nil, ErrArchived
+		return nil, host.ErrArchived
 	}
 	if !json.Valid(input) {
-		return nil, ErrInvalid
+		return nil, host.ErrInvalid
 	}
-	project, err := readProject(ctx, s.DB.Client, account, chat.GroupID)
+	project, err := turnstate.ReadProject(ctx, s.DB.Client, account, chat.GroupID)
 	if err != nil {
 		return nil, err
 	}
-	manager, err := s.terminalsFor(ctx, job{account: account, conversation: conversation, project: project, kind: string(chat.Kind), cwd: chat.Cwd}, nil)
+	manager, err := s.ForConversation(ctx, turnstate.Job{
+		Identity:  turnstate.Identity{Account: account, Conversation: conversation, Kind: string(chat.Kind)},
+		Cwd:       chat.Cwd,
+		Resources: turnstate.Resources{Project: project},
+	}, nil)
 	if err != nil {
 		return nil, err
 	}
 	return manager.Action(ctx, "view/"+actor, false, input)
 }
 
-func (s *Service) closeTerminals() {
+func (s *Service) Shutdown() {
 	s.terminals.mu.Lock()
 	items := s.terminals.items
 	s.terminals.items = nil
@@ -126,7 +133,7 @@ func (s *Service) closeTerminals() {
 	}
 }
 
-func (s *Service) destroyTerminals(ctx context.Context, account, conversation string) {
+func (s *Service) Destroy(ctx context.Context, account, conversation string) {
 	s.terminals.mu.Lock()
 	v := s.terminals.items[conversation]
 	delete(s.terminals.items, conversation)
@@ -136,24 +143,24 @@ func (s *Service) destroyTerminals(ctx context.Context, account, conversation st
 			s.Log.Error("close terminals", "error", err)
 		}
 	}
-	s.cleanupTerminals(ctx, account)
+	s.CleanupTerminals(ctx, account)
 }
 
 // Store only host routing data alongside the session. The full checkpoint may
 // be large and is deleted together with the conversation.
-func indexWindows(ctx context.Context, tx *ent.Tx, j job, cwd string, windows map[string]tool.TerminalListing) error {
-	if _, err := tx.HostedTerminal.Delete().Where(hostedterminal.ConversationIDEQ(j.conversation)).Exec(ctx); err != nil {
+func indexWindows(ctx context.Context, tx *ent.Tx, j turnstate.Job, cwd string, windows map[string]terminal.Listing) error {
+	if _, err := tx.HostedTerminal.Delete().Where(hostedterminal.ConversationIDEQ(j.Conversation)).Exec(ctx); err != nil {
 		return err
 	}
 	for _, w := range windows {
-		target, err := agentfs.ResolveWorkspace(w.Cwd, cwd, workspaceRoot(j.project))
+		target, err := agentfs.ResolveWorkspace(w.Cwd, cwd, turnstate.WorkspaceRoot(j.Project))
 		if err != nil {
 			return err
 		}
 		if target.Scheme == "sftp" {
 			target.Scheme = "ssh"
 		}
-		err = tx.HostedTerminal.Create().SetID(w.ID).SetConversationID(j.conversation).SetAccountID(j.account).
+		err = tx.HostedTerminal.Create().SetID(w.ID).SetConversationID(j.Conversation).SetAccountID(j.Account).
 			SetScheme(target.Scheme).SetAlias(target.Alias).SetName(w.Name).SetNumber(w.Number).SetStatus(w.Status).Exec(ctx)
 		if err != nil {
 			return err
@@ -164,7 +171,7 @@ func indexWindows(ctx context.Context, tx *ent.Tx, j job, cwd string, windows ma
 
 // Remove private session content in the same transaction as the chat change.
 // An offline device can acknowledge the close after the chat is gone.
-func retireWindows(ctx context.Context, tx *ent.Tx, id string) error {
+func RetireWindows(ctx context.Context, tx *ent.Tx, id string) error {
 	if _, err := tx.HostedTerminal.Update().Where(hostedterminal.ConversationIDEQ(id)).
 		ClearConversationID().SetName("").SetStatus("closing").Save(ctx); err != nil {
 		return err
@@ -173,13 +180,13 @@ func retireWindows(ctx context.Context, tx *ent.Tx, id string) error {
 	return err
 }
 
-func (s *Service) HostedTerminals(ctx context.Context, account string) ([]*ent.HostedTerminal, error) {
+func (s *Service) List(ctx context.Context, account string) ([]*ent.HostedTerminal, error) {
 	return s.DB.HostedTerminal.Query().Where(hostedterminal.AccountIDEQ(account)).
 		WithConversation(func(q *ent.ConversationQuery) { q.Select(conversation.FieldTitle, conversation.FieldLocked) }).
 		Order(hostedterminal.ByScheme(), hostedterminal.ByAlias(), hostedterminal.ByConversationID(), hostedterminal.ByNumber(), hostedterminal.ByID()).All(ctx)
 }
 
-func (s *Service) CloseHostedTerminal(ctx context.Context, account, id string) error {
+func (s *Service) Close(ctx context.Context, account, id string) error {
 	w, err := s.DB.HostedTerminal.Query().Where(hostedterminal.AccountIDEQ(account), hostedterminal.IDEQ(id)).Only(ctx)
 	if err != nil {
 		return err
@@ -188,14 +195,18 @@ func (s *Service) CloseHostedTerminal(ctx context.Context, account, id string) e
 		return s.finishWindow(ctx, w)
 	}
 	action, _ := json.Marshal(map[string]string{"op": "close", "window": w.ID})
-	_, err = s.TerminalAction(ctx, account, w.ConversationID, "settings", action)
+	_, err = s.Action(ctx, account, w.ConversationID, "settings", action)
 	return err
 }
 
 func (s *Service) finishWindow(ctx context.Context, w *ent.HostedTerminal) error {
-	req := tool.TerminalRequest{Op: "close", ID: w.ID}
+	req := terminal.Request{Op: "close", ID: w.ID}
 	var err error
 	switch w.Scheme {
+	case "container":
+		if s.Devices.Containers != nil {
+			_, err = s.Devices.Containers.Terminal(ctx, w.AccountID, w.Alias, req)
+		}
 	case "device":
 		_, err = s.Devices.DesktopTerminal(ctx, w.AccountID, w.Alias, req)
 	case "ssh":
@@ -203,7 +214,7 @@ func (s *Service) finishWindow(ctx context.Context, w *ent.HostedTerminal) error
 	case "local":
 		// Legacy local windows have no backing process.
 	default:
-		return ErrInvalid
+		return host.ErrInvalid
 	}
 	if err != nil {
 		return err
@@ -214,7 +225,7 @@ func (s *Service) finishWindow(ctx context.Context, w *ent.HostedTerminal) error
 	})
 }
 
-func (s *Service) cleanupTerminals(ctx context.Context, account string) {
+func (s *Service) CleanupTerminals(ctx context.Context, account string) {
 	if !s.terminals.cleanup.TryLock() {
 		return
 	}
@@ -237,11 +248,11 @@ func (s *Service) cleanupTerminals(ctx context.Context, account string) {
 	}
 }
 
-func (s *Service) retryTerminalClosures(ctx context.Context) {
+func (s *Service) RetryClosures(ctx context.Context) {
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	for {
-		s.cleanupTerminals(ctx, "")
+		s.CleanupTerminals(ctx, "")
 		select {
 		case <-ctx.Done():
 			return

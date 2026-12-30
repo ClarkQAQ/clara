@@ -1,4 +1,4 @@
-package agent
+package terminals_test
 
 import (
 	"context"
@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/agent/agenttest"
 	"clara/pkg/appwire"
-	"clara/pkg/tool"
+	"clara/pkg/tool/terminal"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
@@ -16,12 +17,12 @@ import (
 func TestHostedTerminalLifecycle(t *testing.T) {
 	for _, mode := range []string{"archive", "delete", "temporary"} {
 		t.Run(mode, func(t *testing.T) {
-			s := testService(t)
+			s := agenttest.New(t)
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
-			login := offlineDesktop(t, s)
-			conn := desktopSocket(t, s, login)
-			chat, err := s.Create(ctx, "one", "private", false)
+			login := agenttest.OfflineDesktop(t, s)
+			conn := agenttest.DesktopSocket(t, s, login)
+			chat, err := s.Conversations.Create(ctx, "one", "private", false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -34,11 +35,11 @@ func TestHostedTerminalLifecycle(t *testing.T) {
 				if err := wsjson.Read(ctx, conn, &frame); err != nil || frame.Method != "terminal" {
 					t.Fatalf("unexpected frame %+v %v", frame, err)
 				}
-				var req tool.TerminalRequest
+				var req terminal.Request
 				if err := json.Unmarshal(frame.Data, &req); err != nil || req.Op != op || req.ID == "" || req.Input != "" {
 					t.Fatalf("terminal operation %+v %v", req, err)
 				}
-				data, _ := json.Marshal(tool.TerminalFrame{Accepted: true, Running: op == "open"})
+				data, _ := json.Marshal(terminal.Frame{Accepted: true, Running: op == "open"})
 				if err := wsjson.Write(ctx, conn, appwire.DesktopResponse{ID: frame.ID, Data: data, More: true}); err != nil {
 					t.Fatal(err)
 				}
@@ -49,7 +50,7 @@ func TestHostedTerminalLifecycle(t *testing.T) {
 			}
 			done := make(chan error, 1)
 			go func() {
-				_, err := s.TerminalAction(ctx, "one", chat.ID, "browser", []byte(`{"op":"open","name":"dev","cwd":"device://`+desktopFixtureID+`/tmp","wait":"none"}`))
+				_, err := s.Terminals.Action(ctx, "one", chat.ID, "browser", []byte(`{"op":"open","name":"dev","cwd":"device://`+agenttest.DesktopFixtureID+`/tmp","wait":"none"}`))
 				done <- err
 			}()
 			id := exchange(conn, "open")
@@ -57,11 +58,11 @@ func TestHostedTerminalLifecycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			created := s.DB.HostedTerminal.GetX(ctx, id)
-			if created.Alias != desktopFixtureID || created.ConversationID != chat.ID || created.Name != "dev" {
+			if created.Alias != agenttest.DesktopFixtureID || created.ConversationID != chat.ID || created.Name != "dev" {
 				t.Fatalf("index %v", created)
 			}
 			if mode != "temporary" {
-				s.closeTerminals()
+				s.Terminals.Shutdown()
 			}
 			switch mode {
 			case "delete":
@@ -72,22 +73,22 @@ func TestHostedTerminalLifecycle(t *testing.T) {
 					}
 					time.Sleep(time.Millisecond)
 				}
-				if err := s.Delete(ctx, "one", chat.ID, false); err != nil {
+				if err := s.Conversations.Delete(ctx, "one", chat.ID, false); err != nil {
 					t.Fatal(err)
 				}
 				pending := s.DB.HostedTerminal.GetX(ctx, id)
 				if pending.ConversationID != "" || pending.Name != "" || pending.Status != "closing" {
 					t.Fatalf("unexpected pending close %v", pending)
 				}
-				conn = desktopSocket(t, s, login)
-				go func() { s.cleanupTerminals(ctx, ""); done <- nil }()
+				conn = agenttest.DesktopSocket(t, s, login)
+				go func() { s.Terminals.CleanupTerminals(ctx, ""); done <- nil }()
 			case "archive":
 				go func() {
-					_, err := s.Update(ctx, "one", chat.ID, nil, new(true), nil, false)
+					_, err := s.Conversations.Update(ctx, "one", chat.ID, nil, new(true), nil, false)
 					done <- err
 				}()
 			case "temporary":
-				go func() { done <- s.DiscardTemporaryConversation(ctx, "one", chat.ID) }()
+				go func() { done <- s.Conversations.DiscardTemporaryConversation(ctx, "one", chat.ID) }()
 			}
 			if got := exchange(conn, "close"); got != id {
 				t.Fatalf("closed %s instead of %s", got, id)
@@ -99,10 +100,10 @@ func TestHostedTerminalLifecycle(t *testing.T) {
 				t.Fatal("terminal records survived cleanup")
 			}
 			if mode == "archive" {
-				if _, err := s.Update(ctx, "one", chat.ID, nil, new(false), nil, false); err != nil {
+				if _, err := s.Conversations.Update(ctx, "one", chat.ID, nil, new(false), nil, false); err != nil {
 					t.Fatal(err)
 				}
-				out, err := s.TerminalAction(ctx, "one", chat.ID, "browser", []byte(`{"op":"list"}`))
+				out, err := s.Terminals.Action(ctx, "one", chat.ID, "browser", []byte(`{"op":"list"}`))
 				if err != nil || string(out) != `{"cwd":"local:///mnt","windows":[]}` {
 					t.Fatalf("archived terminal restored: %s %v", out, err)
 				}
@@ -112,9 +113,9 @@ func TestHostedTerminalLifecycle(t *testing.T) {
 }
 
 func TestLegacyLocalTerminalIsReadOnly(t *testing.T) {
-	s := testService(t)
+	s := agenttest.New(t)
 	ctx := t.Context()
-	chat := ordinaryTest(t, s)
+	chat := agenttest.OrdinaryTest(t, s)
 	const history = "old command output"
 	state, err := json.Marshal(map[string]any{"Windows": map[string]any{"legacy": map[string]any{
 		"terminal": "legacy", "cols": 80, "rows": 24, "window": 1, "name": "previous", "cwd": "local:///mnt", "running": true, "status": "running", "size": len(history), "History": []byte(history), "Shell": map[string]any{"Busy": true, "Script": "touch replayed"},
@@ -124,7 +125,7 @@ func TestLegacyLocalTerminalIsReadOnly(t *testing.T) {
 	}
 	s.DB.TerminalSession.Create().SetID(chat.ID).SetConversationID(chat.ID).SetState(state).ExecX(ctx)
 	action := func(input string) (json.RawMessage, error) {
-		return s.TerminalAction(ctx, "one", chat.ID, "browser", []byte(input))
+		return s.Terminals.Action(ctx, "one", chat.ID, "browser", []byte(input))
 	}
 	for _, input := range []string{`{"op":"open","command":"touch created"}`, `{"op":"send","window":1,"keys":["touch sent","Enter"]}`} {
 		if _, err := action(input); err == nil {
@@ -142,7 +143,7 @@ func TestLegacyLocalTerminalIsReadOnly(t *testing.T) {
 	if _, err := action(`{"op":"restart","window":1}`); err == nil {
 		t.Fatal("restarted local terminal")
 	}
-	s.closeTerminals()
+	s.Terminals.Shutdown()
 	read()
 	if _, err := action(`{"op":"close","window":1}`); err != nil {
 		t.Fatal(err)

@@ -1,4 +1,4 @@
-package agent
+package transfer_test
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"clara/internal/agent/agenttest"
 	"clara/internal/agentfs"
 	"clara/pkg/model"
 	"clara/pkg/tool"
@@ -19,7 +20,7 @@ import (
 
 func TestSSHTransferUsesOneConnectionPerEndpoint(t *testing.T) {
 	var calls atomic.Int32
-	s, root, _ := setupAgentSSHWorkspace(t, func() { calls.Add(1) })
+	s, root, _ := agenttest.SetupAgentSSHWorkspace(t, func() { calls.Add(1) })
 	ctx := t.Context()
 	files := agentfs.Files{Store: s.Blobs, Account: "one", Devices: s.Devices, Cwd: agentfs.DefaultCwd, RemoteAllowed: true}
 	files.ShowHomeGreetings = true
