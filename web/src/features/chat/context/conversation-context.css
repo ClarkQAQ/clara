@@ -40,10 +40,6 @@
   padding: 16px var(--context-gutter) 24px;
 }
 
-.context-content:focus-visible {
-  outline-offset: -2px;
-}
-
 .context-sections {
   display: grid;
   gap: 24px;
@@ -197,11 +193,6 @@
 
 .context-disclosure > summary::-webkit-details-marker {
   display: none;
-}
-
-.context-disclosure > summary:focus-visible {
-  outline-offset: -2px;
-  border-radius: 8px;
 }
 
 .context-disclosure > summary:hover {

@@ -84,7 +84,6 @@ button.message-file-details-row:is(:hover, :focus-visible) { background: var(--h
 .file-player-heading > .file-preview-name { margin-inline-end: auto; font-size: 0.9em; }
 .file-player-heading > button.file-preview-name { padding: 0; border-radius: 4px; }
 button:is(.file-preview-name, .file-video-title):is(:hover, :focus-visible) { text-decoration: underline; }
-button.file-video-title:focus-visible { outline-color: white; }
 
 .file-audio {
   display: flex;
@@ -112,7 +111,6 @@ button.file-video-title:focus-visible { outline-color: white; }
 .file-audio-play svg { width: 20px; height: 20px; fill: currentColor; }
 .file-audio-progress { flex: 1; min-width: 0; }
 .file-audio-position { position: relative; display: grid; align-items: center; height: 30px; }
-.file-audio-position:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .file-audio-position input {
   position: absolute;
   inset: 0;

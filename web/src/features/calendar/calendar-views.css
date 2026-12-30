@@ -63,7 +63,6 @@
 }
 
 .calendar-timeline-head button:hover { background: var(--hover); }
-.calendar-timeline-head button:focus-visible { outline-offset: -3px; }
 .calendar-timeline-head .calendar-date-number { font-size: 1rem; }
 .calendar-timeline-all-day { display: grid; grid-template-columns: var(--calendar-timegutter) 1fr; border-block-end: 1px solid var(--line); }
 .calendar-timeline-all-day > span { padding: 5px; font-size: .78rem; color: var(--muted); text-align: center; }

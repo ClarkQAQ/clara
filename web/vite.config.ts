@@ -31,6 +31,21 @@ const serveAppPage: Connect.NextHandleFunction = (request, response, next) => {
 const backend = process.env.CLARA_DEV_BACKEND || 'http://127.0.0.1:8080'
 export default defineConfig({
   appType: 'mpa',
+  css: {
+    postcss: {
+      plugins: [{
+        postcssPlugin: 'clara-office-focus',
+        Rule(rule) {
+          if (!rule.selector.includes(':focus')) return
+          const file = rule.source?.input.file?.replaceAll('\\', '/') ?? ''
+          if (!/\/node_modules\/(?:@(?:docx|pptx)-editor\.dev|react-data-grid)\//.test(file)) return
+          rule.walkDecls(/^(?:outline(?:-offset|-color)?|border-color|box-shadow)$/, declaration => {
+            if (declaration.value !== 'none') declaration.remove()
+          })
+        },
+      }],
+    },
+  },
   resolve: {
     // Video.js only imports c, which ships with React 19.
     alias: {'react-compiler-runtime': 'react/compiler-runtime'},

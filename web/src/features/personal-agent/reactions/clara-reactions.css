@@ -32,7 +32,6 @@
   background: color-mix(in srgb, var(--accent) 22%, var(--raised));
 }
 .clara-reaction-badges > button:hover { background: var(--control); }
-.clara-reaction-badges > button:focus-visible { outline-offset: -2px; }
 
 .clara-reaction-picker {
   position: fixed;
@@ -79,8 +78,6 @@
   background: var(--control);
   color: var(--foreground);
 }
-
-.clara-reaction-picker button:focus-visible { outline-offset: -2px; }
 
 .clara-reaction-quick button {
   width: min(38px, calc((var(--clara-picker-width, 300px) - 22px) / 7));

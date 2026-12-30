@@ -47,10 +47,6 @@
   background: var(--hover);
 }
 
-.upload-panel-toggle:focus-visible {
-  outline-offset: -3px;
-}
-
 .upload-panel-toggle > span:first-child {
   margin-inline-end: auto;
 }

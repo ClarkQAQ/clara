@@ -64,7 +64,6 @@
   min-width: 0;
   flex: 1;
   border-radius: inherit;
-  outline-offset: -2px;
 }
 .terminal-window i { flex: none; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
 .terminal-window span, .terminal-path { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -132,11 +132,6 @@
   background: var(--control);
 }
 
-.chat-search-result[aria-selected='true'] {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
 .chat-search-result > svg {
   width: 18px;
   height: 18px;
@@ -191,8 +186,8 @@
   overflow: hidden;
 }
 
-.chat-search-grid .chat-search-result[aria-selected='true'] {
-  outline-offset: 2px;
+.chat-search-grid .chat-search-result[aria-selected='true'] .chat-search-image-name {
+  background: var(--accent);
 }
 
 .chat-search-image {

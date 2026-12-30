@@ -32,9 +32,9 @@
 }
 
 .management-heading .management-return { width: 100%; }
-.management-return:hover { background: var(--raised); }
-.management-heading .management-return:focus-visible { outline-offset: -2px; }
+.management-return:is(:hover, :focus-visible) { background: var(--raised); }
 
+.settings-subpage-return:focus-visible { background: var(--hover); }
 @media (hover: hover) {
   .settings-subpage-return:hover { background: var(--hover); }
 }

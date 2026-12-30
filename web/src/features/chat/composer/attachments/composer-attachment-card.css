@@ -26,7 +26,7 @@
   border-radius: 12px;
   background: color-mix(in srgb, var(--panel) 35%, var(--base));
 }
-.composer-file-card:is(:hover, :focus-within) { border-color: var(--edge); }
+.composer-file-card:hover { border-color: var(--edge); }
 .composer-file-visual {
   position: relative;
   display: grid;
@@ -90,7 +90,6 @@
   inset: 0;
   border-radius: inherit;
 }
-.composer-file-preview:focus-visible { outline-offset: -2px; }
 .composer-file-remove {
   position: absolute;
   z-index: 2;
@@ -105,7 +104,6 @@
   opacity: 0;
 }
 .composer-file-remove svg { width: 14px; height: 14px; }
-.composer-file-remove:focus-visible { outline-offset: -2px; }
 .composer-file-card:is(:hover, :focus-within) .composer-file-remove:not(:disabled) { opacity: 1; }
 @media (any-pointer: coarse) {
   .composer-file-remove { width: var(--action-height); height: var(--action-height); }

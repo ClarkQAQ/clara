@@ -174,8 +174,10 @@
   display:grid; width:100%; gap:12px; padding:8px 8px 12px;
   text-align:start; border:1px solid var(--edge); border-radius:16px; background:var(--panel);
 }
-.library-pack-card:is(:hover,:focus-visible) {
+.library-pack-card:hover {
   border-color:color-mix(in srgb, var(--accent) 55%, var(--edge));
+}
+.library-pack-card:is(:hover,:focus-visible) {
   background:var(--hover);
 }
 .library-pack-cover {

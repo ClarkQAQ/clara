@@ -81,8 +81,6 @@
   border-radius: 8px;
   font-variant-numeric: tabular-nums;
 }
-
-.date-time-content button:focus-visible { outline-offset: -2px; }
 .date-time-days button[data-outside-month] { color: var(--muted); }
 .date-time-days button[aria-current='date'] { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 

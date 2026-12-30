@@ -26,7 +26,6 @@
   outline: none;
   line-height: 1.5;
 }
-.composer:focus-within { border-color: var(--edge); }
 .composer[data-file-drag='true'] { border-color: var(--accent); }
 .composer .composer-field[data-empty]::before { color: var(--muted); }
 .composer-device-error {

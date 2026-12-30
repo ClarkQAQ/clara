@@ -108,10 +108,6 @@
   resize: none;
   field-sizing: content;
 }
-.question-freeform .rounded-textarea:has(> textarea:focus-visible) { outline: none; border-color: var(--accent); }
-@media (forced-colors: active) {
-  .question-freeform .rounded-textarea:has(> textarea:focus-visible) { border-color: Highlight; }
-}
 .question-freeform textarea::placeholder { color: var(--muted); }
 .question-actions .question-send:enabled { color: var(--base); background: var(--foreground); }
 .mine .bubble blockquote.question-quote {

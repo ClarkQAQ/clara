@@ -60,9 +60,6 @@
 :is(.sidebar-popup-scroll, .sidebar-popup-group) > button:is(:hover, :focus-visible, [aria-expanded='true']):enabled {
   background: var(--hover);
 }
-:is(.sidebar-popup-scroll, .sidebar-popup-group) > button:focus-visible {
-  outline-offset: -2px;
-}
 .sidebar-popup-scroll > button[data-separated='true'] {
   margin-block-start: 9px;
   position: relative;

@@ -39,7 +39,6 @@
 .timeline-fold-clip { display: flow-root; min-width: 0; min-height: 0; overflow: clip; }
 .plan-update > button { font-variant-numeric: tabular-nums; border-radius: 6px; }
 .plan-update > button:hover { color: var(--foreground); }
-.plan-update > button:focus-visible { outline-offset: -1px; }
 .plan-update > button + .timeline-fold .plan-checklist { margin-block-start: 8px; }
 .plan-checklist {
   display: grid;
@@ -117,7 +116,7 @@
   :is(.step-summary, .step-title, .step-lines):hover { color: var(--foreground); }
   :is(.step-summary, .step-title, .step-lines):hover::before { opacity: .08; }
 }
-:is(.step-summary, .step-title, .step-lines):focus-visible { color: var(--foreground); outline-offset: -2px; }
+:is(.step-summary, .step-title, .step-lines):focus-visible { color: var(--foreground); }
 :is(.step-summary, .step-title, .step-lines):active::before,
 .step-summary[aria-expanded="true"]::before { opacity: .14; }
 .step-summary[aria-expanded="true"] { color: var(--foreground); }

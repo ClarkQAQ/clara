@@ -46,7 +46,6 @@
   scroll-padding-block: calc(var(--timeline-top-overlap) + 8px) calc(var(--timeline-bottom-overlap) + 8px);
 }
 .clara-chat .timeline[data-following] { overflow-anchor: none; }
-.clara-chat .timeline:focus-visible { outline-offset: -2px; }
 .chat-layout .chat-content {
   position: relative;
   padding-block-start: calc(var(--timeline-top-overlap) + var(--history-leading-space, 16px));

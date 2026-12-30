@@ -102,7 +102,6 @@
 .workspace-breadcrumbs li > :is(a, button):is(:hover, :focus-visible) {
   background: var(--raised);
   color: var(--foreground);
-  outline-offset: -2px;
 }
 .workspace-breadcrumbs li > [aria-current] { color: var(--foreground); }
 .workspace-breadcrumb-label {

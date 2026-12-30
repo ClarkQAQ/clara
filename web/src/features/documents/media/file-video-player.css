@@ -118,7 +118,6 @@
 .file-video-control svg { width: 17px; height: 17px; }
 .file-video-start svg { width: 20px; height: 20px; fill: currentColor; }
 .file-video-control:is(:hover, :focus-visible) { background: rgb(255 255 255 / 20%); }
-.file-video-control:focus-visible, .file-video-slider:focus-visible { outline: 2px solid white; outline-offset: -1px; }
 
 .file-video-time {
   flex: 1;

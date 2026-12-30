@@ -26,7 +26,7 @@ main {
 .controls button:enabled {
   cursor: pointer;
 }
-.controls button:enabled:hover {
+.controls button:enabled:is(:hover, :focus-visible) {
   background: #fae7f2;
 }
 .controls button:disabled {
@@ -36,10 +36,7 @@ main {
   background: #fae7f2;
   border-color: #c57da7;
 }
-.controls :is(button, select, input):focus-visible {
-  outline: 2px solid #9d527a;
-  outline-offset: 3px;
-}
+:focus { outline: none; }
 .page-title {
   padding: 8px 4px 28px;
 }

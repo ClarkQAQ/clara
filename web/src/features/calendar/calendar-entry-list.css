@@ -51,7 +51,6 @@
 .calendar-entry-row[data-completed] .calendar-entry-title { color: var(--muted); }
 
 .calendar-task-check.icon { width: 44px; height: 44px; border-radius: 50%; }
-.calendar-entry-row[data-task] button:focus-visible { outline-offset: -2px; }
 .calendar-task-check::before, .calendar-task-placeholder::before {
   content: "";
   grid-area: 1 / 1;

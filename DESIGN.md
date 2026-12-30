@@ -18,7 +18,7 @@ The default dark theme uses `#0E0E0E` for the page and sidebar, `#EDEDED` for te
 - **Typography.** Use the system sans-serif stack with its Chinese fallbacks. Interface text, message text, and code use `--interface-size` (14px), `--content-size` (15px), and `--code-size` (12px) by default. Set ordinary message line height to 1.6. Page headings use 24px text with a 29px line height and medium weight at the default interface size. Space and Wiki detail titles use 30px with a 36px line height and semibold weight. Let long Chinese descriptions wrap naturally and follow each reading surface’s wrapping rules for code. [Typography and appearance styles](web/src/app/styles/appearance.css)
 - **Spacing.** Choose gaps of 4, 8, 12, 16, 24, or 32px. Keep an icon close to its label and a heading close to its first row. Leave more space between settings groups. Navigation rows and regular toolbar controls start at 36px. Settings rows start at 56px, or 72px with a description, and grow as the text wraps.
 - **Shape.** Use a corner radius of about 8px for navigation rows, 12–16px for standard menus, and 22px for the wide menu beside the composer. Compact composers and short buttons use a pill shape. The send button is circular. A thin border and a light shadow can lift a popover above the page.
-- **Icons and states.** Use the OpenAI Apps SDK UI glyphs for shared navigation and composer controls. Use `lucide-react` for other outline icons, typically at 16–20px. Size the hit area separately so it can grow on touch screens. Give icon-only buttons an accessible name and show a clear 2px focus ring on keyboard focus. Use position, an icon, or text to communicate selection, switch state, and errors. [Icons](web/src/shared/ui/openai-icons.tsx) · [MIT license](web/public/licenses/openai-apps-sdk-ui.txt)
+- **Icons and states.** Use the OpenAI Apps SDK UI glyphs for shared navigation and composer controls. Use `lucide-react` for other outline icons, typically at 16–20px. Size the hit area separately so it can grow on touch screens. Give icon-only buttons an accessible name. Use background, text or icon changes for keyboard focus. Keep borders stable and avoid focus rings and focus shadows. Use position, an icon, or text to communicate selection, switch state, and errors. [Icons](web/src/shared/ui/openai-icons.tsx) · [MIT license](web/public/licenses/openai-apps-sdk-ui.txt)
 
 ## Page layouts
 
@@ -59,6 +59,8 @@ At the default interface size, set the sidebar title at 17px with a 24px line he
 ## Motion and scrolling
 
 A transition should show which element changed. Input, focus, selection, and cancellation respond immediately. Animate the control the user touched, the text that arrived, or the panel that opened. Keep surrounding text and actions in place.
+
+Keep the page heading, shared actions, tab labels and panel origin in place when switching tabs. Use the same label weight in every state and show loading feedback inside the panel. Allow a wide tab strip to scroll horizontally to reveal the selection without scrolling its ancestors. Size tabbed dialogs independently of the active panel and reserve space for scrollbars. [Shared tabs](web/src/shared/ui/forms/settings-components.tsx) · [Dialog layout](web/src/shared/ui/dialog.css)
 
 | Existing interaction | Trigger, transition, and end state | With reduced motion |
 | --- | --- | --- |

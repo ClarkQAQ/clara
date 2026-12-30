@@ -205,7 +205,6 @@
 .effort-track[data-holding="true"] .effort-infinity { animation: enable-hold 1s linear forwards; }
 @keyframes enable-hold { to { background: white; transform: scale(1.12); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 50%, transparent); } }
 .effort-track .effort-scale:focus-visible { outline: none; }
-.effort-track:has(.effort-scale:focus-visible), .effort-infinity:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 18px; }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-reduced-motion]) .effort-track *,
   :root:not([data-reduced-motion]) .effort-track *::before { transition: none; animation: none; }

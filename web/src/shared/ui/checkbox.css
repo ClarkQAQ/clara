@@ -36,11 +36,6 @@
   }
 }
 
-.form-checkbox:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .form-checkbox:disabled { opacity: .55; cursor: default; }
 
 @media (forced-colors: active) {
@@ -52,5 +47,4 @@
 
   .form-checkbox:checked { border-color: Highlight; background: Highlight; }
   .form-checkbox:checked::before { background: HighlightText; }
-  .form-checkbox:focus-visible { outline-color: Highlight; }
 }

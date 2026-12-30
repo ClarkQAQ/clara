@@ -59,7 +59,6 @@
 .tick-activity-view { display:flex; flex:1; flex-direction:column; min-height:0; }
 .tick-activity-view[hidden] { display:none; }
 .tick-activity-scroll { min-height:0; overflow:auto; overscroll-behavior:contain; padding:0 16px 10px; }
-.tick-activity-scroll:focus-visible { outline-offset:-3px; }
 .tick-activity-empty { display:grid; place-items:center; min-height:128px; text-align:center; }
 .tick-activity-sentinel { height:1px; }
 .tick-schedule { flex:none; margin:0 16px; padding-block:2px 8px; }

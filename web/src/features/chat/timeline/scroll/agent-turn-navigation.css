@@ -32,7 +32,6 @@
   block-size: 10px;
   padding: 0 1px;
   border-radius: 3px;
-  outline-offset: -1px;
   color: color-mix(in srgb, var(--foreground) 24%, var(--base));
 }
 

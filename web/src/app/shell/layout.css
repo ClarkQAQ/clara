@@ -60,9 +60,8 @@
   line-height: var(--sidebar-row-line-height);
   color: var(--sidebar-row-text);
 }
-.sidebar .nav-row:is(:hover, .selected, [aria-current='page']) { background: var(--raised); color: var(--foreground); }
+.sidebar .nav-row:is(:hover, :focus-visible, .selected, [aria-current='page']) { background: var(--raised); color: var(--foreground); }
 .sidebar .nav-row > svg { width: 20px; height: 20px; }
-.sidebar :is(.nav-row, .conversation-link, .sidebar-project-toggle):focus-visible { outline-offset: -2px; }
 .sidebar .nav-row-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .profile-menu, .usage-popover, .popup { position: absolute; z-index: 30; border: 1px solid var(--edge); background: var(--panel); border-radius: 14px; padding: 8px; min-width: 185px; box-shadow: 0 12px 36px #0007; }
 .profile-menu {

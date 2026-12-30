@@ -140,16 +140,8 @@
 
 @media (pointer: fine) {
   .connection-desktop-title .icon {
-    width: 28px;
-    height: 28px;
-    margin-block: -4px;
+    --rename-size: 28px;
   }
-}
-
-.connection-desktop:focus,
-.connection-row-button[id]:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .connection-row-button:hover .connection-name {

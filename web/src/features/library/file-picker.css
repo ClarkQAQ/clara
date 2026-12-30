@@ -6,7 +6,6 @@
 .library-picker-row > .icon { flex:none; }
 .file-picker-list > .nav-row + .nav-row { margin-block-start:4px; }
 .file-picker-list .nav-row[aria-pressed="true"] { background:var(--raised);color:var(--foreground); }
-.file-picker-list .nav-row:focus-visible { outline-offset:-2px; }
 .file-picker-list .nav-row > svg { flex:none; }
 .file-picker-name { flex:1;min-width:0;overflow-wrap:anywhere; }
 .file-picker-name small { display:block;color:var(--muted); }

@@ -59,7 +59,6 @@
 }
 
 .calendar-day-button:hover { background: color-mix(in srgb, var(--raised) 55%, transparent); }
-.calendar-day-button:focus-visible { outline-offset: -3px; }
 
 .calendar-date-number {
   display: grid;

@@ -42,11 +42,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 button:disabled { cursor: default; opacity: .5; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:where(textarea, input:not(
-  [type=button], [type=checkbox], [type=color], [type=file], [type=image],
-  [type=radio], [type=range], [type=reset], [type=submit]
-)):focus-visible { outline: none; }
+:focus { outline: none; }
+:where(button, a[href], summary, [role="button"]):focus-visible {
+  background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
 input:not([type=checkbox]), select {
   min-width: 0; border: 1px solid var(--edge); background: var(--raised); border-radius: 9px; padding: 8px 11px;
 }
@@ -73,13 +72,13 @@ small, .subtle { color: var(--muted); }
 .danger { color: #ff9b9c; }
 .inline, .plain, .chip { display: inline-flex; align-items: center; gap: 8px; }
 .plain { padding: 4px; text-align: left; }
-.plain:hover { color: var(--foreground); }
+.plain:is(:hover, :focus-visible) { color: var(--foreground); }
 .chip, .primary { padding: 7px 14px; border-radius: 20px; white-space: nowrap; }
 .chip { background: var(--panel); border: 1px solid var(--edge); }
-.chip:hover { background: var(--hover); }
+.chip:is(:hover, :focus-visible) { background: var(--hover); }
 .primary { background: var(--foreground); color: var(--base); font-weight: 650; }
 .icon { display: inline-grid; place-items: center; width: var(--action-height); height: var(--action-height); border-radius: 8px; color: var(--muted); flex: none; }
-.icon:hover { background: var(--hover); color: var(--foreground); }
+.icon:is(:hover, :focus-visible) { background: var(--hover); color: var(--foreground); }
 .icon[aria-pressed="true"] { background:var(--raised); color:var(--foreground); }
 .clara-mark { background: var(--cyan); border-radius: 50%; display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none; }
 .clara-mark::after { content: ""; background: #12202a; border-radius: 50%; width: 40%; height: 40%; }

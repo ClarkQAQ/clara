@@ -25,9 +25,6 @@
   border-radius: 10px;
   background: var(--control);
 }
-.project-name-control:focus-within {
-  border-color: var(--accent);
-}
 .project-name-control > button {
   display: grid;
   place-items: center;
@@ -75,9 +72,6 @@
   padding-inline: 6px;
   border: 1px solid var(--edge);
   border-radius: 6px;
-}
-.project-icon-search:focus-within {
-  border-color: var(--accent);
 }
 .project-icon-search svg {
   width: 15px;

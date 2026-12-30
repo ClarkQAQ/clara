@@ -32,7 +32,6 @@
 .heat-weekday { position:sticky; inset-inline-start:0; z-index:1; display:grid; align-items:center; line-height:1; background:var(--base); }
 .heat-cell { display:block; width:var(--heat-size); height:var(--heat-size); padding:0; border-radius:3px; background:var(--line); }
 .heat-cell[aria-pressed="true"] { outline:1px solid var(--foreground); outline-offset:-1px; }
-.heat-cell:focus-visible { outline:2px solid var(--foreground); outline-offset:-2px; }
 .heat-description { display:block; margin-top:4px; }
 .heat-1 { background:color-mix(in srgb,var(--accent) 25%,var(--line)); }
 .heat-2 { background:color-mix(in srgb,var(--accent) 50%,var(--line)); }
