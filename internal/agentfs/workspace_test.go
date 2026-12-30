@@ -151,7 +151,7 @@ func TestLocalFileToolsWithAndWithoutRules(t *testing.T) {
 				if !blocked.IsError || !strings.Contains(blocked.Content, "Read the applicable project instructions") {
 					t.Fatalf("rules not enforced: %+v", blocked)
 				}
-				rules := invoke(t, files.Instructions(), path)
+				rules := invoke(t, files.Read(), map[string]any{"path": "notes/AGENTS.override.md"})
 				if rules.IsError || !strings.Contains(rules.Content, "Root rules") || !strings.Contains(rules.Content, "Project rules") {
 					t.Fatalf("rules lookup: %+v", rules)
 				}

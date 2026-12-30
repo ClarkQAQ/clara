@@ -24,6 +24,9 @@ type Device struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Source capabilities are transient, never part of a saved reference.
+	ReadOnly    bool `json:"-"`
+	Unavailable bool `json:"-"`
 }
 
 type Chat struct {

@@ -13,6 +13,7 @@ import (
 
 type TreeTransfer struct {
 	Move, Overwrite, SingleFile bool
+	replaceType                 bool
 }
 
 // TransferTree uses the existing immutable objects and changes the whole tree
@@ -63,7 +64,7 @@ func (s *ScopedStore) transferTree(ctx context.Context, account, from, to string
 			if !op.Overwrite {
 				return fs.ErrExist
 			}
-			if source.Mode.IsDir() != target.Mode.IsDir() {
+			if source.Mode.IsDir() != target.Mode.IsDir() && !op.replaceType {
 				return fs.ErrInvalid
 			}
 			if err := s.removeTree(ctx, tx, account, target); err != nil {
@@ -84,6 +85,15 @@ func (s *ScopedStore) transferTree(ctx context.Context, account, from, to string
 		}
 		return s.copyEntries(ctx, tx, account, entries, uploads)
 	})
+}
+
+// PublishTransfer atomically replaces the old destination with a verified
+// staging tree, even when its root has changed type.
+func (s *ScopedStore) PublishTransfer(ctx context.Context, account, from, to string) error {
+	if !strings.HasPrefix(path.Base(from), ".clara-transfer-") {
+		return fs.ErrInvalid
+	}
+	return s.transferTree(ctx, account, from, to, TreeTransfer{Move: true, Overwrite: true, replaceType: true}, false, nil)
 }
 
 // DiscardTransfer removes unpublished staging data without creating trash items.

@@ -3,48 +3,45 @@ package agentfs
 import (
 	"context"
 	"maps"
-	"slices"
 	"strings"
 
 	"clara/internal/agentfs/remote"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/tool/files"
 )
 
 type fileTools struct {
-	*tool.Files
+	*files.Files
 	storage Files
 }
 
-func (f *fileTools) All() []tool.Tool {
-	// Cloud provides its own view tool with model-specific image lifetimes.
-	items := slices.DeleteFunc(f.Files.All(), func(item tool.Tool) bool { return item.Info().Name == "view" })
-	for i, item := range items {
-		switch item.Info().Name {
-		case "mkdir":
-			items[i] = f.mkdir()
-		case "stat":
-			items[i] = f.stat()
-		case "edit", "write":
-			items[i] = f.scopeEdit(item)
-		case "glob", "grep":
-			items[i] = f.scopeSearch(item)
+// RunOperation reports validation failures under the published operation name.
+// Only the wrapper selects this name. Keep file contents and diagnostics intact.
+func RunOperation(ctx context.Context, item tool.Tool, name string, call model.ToolCall) (tool.Result, error) {
+	call.Name = item.Info().Name
+	result, err := item.Run(ctx, call)
+	if result.IsError {
+		if detail, ok := strings.CutPrefix(result.Content, call.Name+": "); ok {
+			result.Content = name + ": " + detail
 		}
-		items[i] = f.describePaths(items[i])
 	}
-	return append(items, f.SetMeta(), f.Search())
+	return result, err
 }
 
-func (f *fileTools) Write() tool.Tool        { return f.describePaths(f.scopeEdit(f.Files.Write())) }
-func (f *fileTools) Move() tool.Tool         { return f.describePaths(f.Files.Move()) }
-func (f *fileTools) Mkdir() tool.Tool        { return f.describePaths(f.mkdir()) }
-func (f *fileTools) Copy() tool.Tool         { return f.describePaths(f.Files.Copy()) }
-func (f *fileTools) Read() tool.Tool         { return f.describePaths(f.Files.Read()) }
-func (f *fileTools) List() tool.Tool         { return f.describePaths(f.Files.List()) }
-func (f *fileTools) Stat() tool.Tool         { return f.describePaths(f.stat()) }
-func (f *fileTools) Instructions() tool.Tool { return f.describePaths(f.Files.Instructions()) }
-func (f *fileTools) Glob() tool.Tool         { return f.describePaths(f.scopeSearch(f.Files.Glob())) }
-func (f *fileTools) Grep() tool.Tool         { return f.describePaths(f.scopeSearch(f.Files.Grep())) }
+func (f *fileTools) All() []tool.Tool {
+	return []tool.Tool{f.Read(), f.Write(), f.describePaths(f.scopeEdit(f.Files.Edit()))}
+}
+
+func (f *fileTools) Write() tool.Tool { return f.describePaths(f.scopeEdit(f.Files.Write())) }
+func (f *fileTools) Move() tool.Tool  { return f.describePaths(f.Files.Move()) }
+func (f *fileTools) Mkdir() tool.Tool { return f.describePaths(f.mkdir()) }
+func (f *fileTools) Copy() tool.Tool  { return f.describePaths(f.Files.Copy()) }
+func (f *fileTools) Read() tool.Tool  { return f.describePaths(f.Files.Read()) }
+func (f *fileTools) List() tool.Tool  { return f.describePaths(f.Files.List()) }
+func (f *fileTools) Stat() tool.Tool  { return f.describePaths(f.stat()) }
+func (f *fileTools) Glob() tool.Tool  { return f.describePaths(f.scopeSearch(f.GlobListing())) }
+func (f *fileTools) Grep() tool.Tool  { return f.describePaths(f.scopeSearch(f.Files.Grep())) }
 
 type workspacePaths struct {
 	tool.Tool

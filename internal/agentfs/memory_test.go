@@ -57,9 +57,12 @@ func TestMemoryMountsAndProjectRules(t *testing.T) {
 	if edit.IsError {
 		t.Fatal(edit.Content)
 	}
-	rules := invoke(t, files.Instructions(), map[string]string{"path": "/mnt/project/note.md"})
+	if stale := invoke(t, files.Write(), map[string]string{"path": "/mnt/project/note.md", "content": "stale"}); !stale.IsError {
+		t.Fatal("editing instructions did not invalidate the old revision")
+	}
+	rules := invoke(t, files.Read(), map[string]string{"path": rulesPath})
 	if rules.IsError || !strings.Contains(rules.Content, "updated-project-rule") {
-		t.Fatalf("project rules from fs_instructions: %+v", rules)
+		t.Fatalf("project rules from read: %+v", rules)
 	}
 
 	result := invoke(t, files.Write(), map[string]string{"path": "/mnt/project/note.md", "content": "---\ntype: memory\n---\nneedle-text\n"})

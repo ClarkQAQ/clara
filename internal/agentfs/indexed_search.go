@@ -26,6 +26,8 @@ type searchInput struct {
 
 type searchResultHit struct {
 	ID          string   `json:"id,omitempty"`
+	Name        string   `json:"name"`
+	Size        int64    `json:"size"`
 	Path        string   `json:"path"`
 	Kind        string   `json:"kind"`
 	Type        string   `json:"type,omitempty"`
@@ -42,7 +44,7 @@ type searchResults struct {
 
 func (f *fileTools) Search() tool.Tool {
 	return f.describePaths(tool.Func(tool.Definition{Name: "search", OutputSchema: tool.ResultSchema[searchResults](),
-		Description: "Search account file names, paths, and metadata, including titles, descriptions and tags. File bodies are excluded. Filter by OKF type with or without keywords. Use grep to match body text. Use read or stat on matching paths. A skill directory contains its SKILL.md. Continue with next_cursor.",
+		Description: "Search account file names, paths, and metadata, including titles, descriptions and tags. File bodies are excluded. Filter by OKF type with or without keywords. Use clara__library__search to match body text. Use read or clara__library__stat on matching paths. A skill directory contains its SKILL.md. Continue with next_cursor.",
 		Effects:     []tool.Effect{tool.EffectRead}, ParallelSafe: true}, f.storage.indexedSearch))
 }
 
@@ -55,7 +57,7 @@ func (f Files) indexedSearch(ctx context.Context, in searchInput) (tool.Result, 
 		return tool.ErrorResult(err.Error()), nil
 	}
 	if target.Scheme != "local" {
-		return tool.ErrorResult("Search requires an account storage path. Use grep or glob for a device."), nil
+		return tool.ErrorResult("Library searches require an account storage path. Use shell on the device to search remote files."), nil
 	}
 	page, err := f.namespace().search(ctx, target.Path, in.Query, in.Type, in.Cursor, 12)
 	if err != nil {
@@ -64,22 +66,22 @@ func (f Files) indexedSearch(ctx context.Context, in searchInput) (tool.Result, 
 	hits := make([]searchResultHit, 0, len(page.Hits))
 	for _, hit := range page.Hits {
 		kind := "file"
-		if hit.Entry.Mode.IsDir() {
+		if hit.Mode.IsDir() {
 			kind = "directory"
 		}
-		docType, _ := hit.Entry.Meta["type"].(string)
-		title, _ := hit.Entry.Meta["title"].(string)
+		docType, _ := hit.Meta["type"].(string)
+		title, _ := hit.Meta["title"].(string)
 		if title == "" {
-			title, _ = hit.Entry.Meta["name"].(string)
+			title, _ = hit.Meta["name"].(string)
 		}
 		if title == "" {
 			title = hit.Name
 		}
-		description, _ := hit.Entry.Meta["description"].(string)
-		hits = append(hits, searchResultHit{ID: hit.Entry.ID,
-			Path: (Target{Scheme: "local", Path: hit.Entry.Path}).String(), Kind: kind, Type: docType,
+		description, _ := hit.Meta["description"].(string)
+		hits = append(hits, searchResultHit{ID: hit.ID, Name: path.Base(hit.Path), Size: hit.Size,
+			Path: (Target{Scheme: "local", Path: hit.Path}).String(), Kind: kind, Type: docType,
 			Title: searchTextLimit(title, 240), Description: searchTextLimit(description, 600),
-			Tags: searchTags(hit.Entry.Meta["tags"]), Snippet: searchTextLimit(hit.Snippet, 480),
+			Tags: searchTags(hit.Meta["tags"]), Snippet: searchTextLimit(hit.Snippet, 480),
 		})
 	}
 	encoded, err := json.Marshal(searchResults{hits, page.NextCursor})
@@ -160,7 +162,7 @@ func (n Namespace) search(ctx context.Context, name, query, docType, cursor stri
 	}
 	if docType == "" && conversationPath != "" && n.ConversationFiles != nil && n.ConversationFiles.Search != nil {
 		if query == "" {
-			return blob.SearchPage{}, fmt.Errorf("%w: provide query to search conversation attachments, type for indexed documents, or use list to browse", fs.ErrInvalid)
+			return blob.SearchPage{}, fmt.Errorf("%w: provide query to search conversation attachments, type for indexed documents, or use clara__library__list without search filters to browse", fs.ErrInvalid)
 		}
 		conversationID = n.ConversationFiles.ConversationID
 		sources = append(sources, func(cursor string, limit int) (blob.SearchPage, error) {

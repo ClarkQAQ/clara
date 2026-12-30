@@ -1,11 +1,12 @@
 package agentfs
 
 import (
+	"errors"
 	"path"
 	"strings"
 
-	"clara/internal/agentfs/paths"
 	"clara/internal/blob"
+	"clara/pkg/tool/fs/workspace"
 )
 
 func IsSSHWorkspace(cwd string) bool {
@@ -13,9 +14,9 @@ func IsSSHWorkspace(cwd string) bool {
 	return ok && (strings.EqualFold(scheme, "ssh") || strings.EqualFold(scheme, "sftp"))
 }
 
-type Target paths.Target
+type Target workspace.Target
 
-func (t Target) String() string { return paths.Target(t).String() }
+func (t Target) String() string { return workspace.Target(t).String() }
 
 const (
 	MountRoot         = "/mnt"
@@ -124,6 +125,9 @@ func ResolveWorkspace(raw, cwd, root string) (Target, error) {
 }
 
 func Resolve(raw, cwd string) (Target, error) {
-	target, err := paths.Resolve(raw, cwd)
+	target, err := workspace.Resolver{MaxPathBytes: blob.MaxPathBytes}.Resolve(raw, cwd)
+	if errors.Is(err, workspace.ErrImageReference) {
+		return Target{}, errors.New("image:// identifies an image. Use view with the same path on an image-capable model")
+	}
 	return Target(target), err
 }

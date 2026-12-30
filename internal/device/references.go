@@ -39,6 +39,13 @@ func (s *Service) AvailableReferences(ctx context.Context, client *ent.Client, a
 			refs = append(refs, composer.Device{Kind: "desktop", ID: d.ID, Name: d.Name})
 		}
 	}
+	if s.Containers != nil {
+		items, err := s.Containers.References(ctx, account)
+		if err != nil {
+			return nil, err
+		}
+		refs = append(refs, items...)
+	}
 	return refs, nil
 }
 

@@ -45,6 +45,12 @@ func (s *session) close() {
 }
 
 func (e endpoint) open(ctx context.Context) (corefs.FS, func() error, error) {
+	if e.scheme == "container" {
+		if e.devices == nil || e.devices.Containers == nil {
+			return nil, nil, device.ErrInvalid
+		}
+		return e.devices.Containers.Files(ctx, e.account, e.alias)
+	}
 	if e.scheme == "device" {
 		return e.devices.DesktopFiles(ctx, e.account, e.alias)
 	}

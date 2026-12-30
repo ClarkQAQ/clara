@@ -40,6 +40,7 @@ var aliasPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 type Service struct {
 	Settings   *runtimesettings.Store
+	Containers Containers
 	DB         *store.Store
 	key        *secret.Box
 	ssh        sshAccess

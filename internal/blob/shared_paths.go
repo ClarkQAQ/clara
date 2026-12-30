@@ -217,6 +217,9 @@ func (s *Store) SharedRename(ctx context.Context, actor, id, from, to string, ov
 			return fs.ErrPermission
 		}
 		if overwrite {
+			if strings.HasPrefix(path.Base(physical), ".clara-transfer-") {
+				return store.PublishTransfer(ctx, owner, physical, destination)
+			}
 			return store.RenameReplacing(ctx, owner, physical, destination)
 		}
 		return store.Rename(ctx, owner, physical, destination)

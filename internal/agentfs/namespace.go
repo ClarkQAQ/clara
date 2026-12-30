@@ -455,7 +455,7 @@ func (n Namespace) rename(ctx context.Context, from, to string, overwrite bool) 
 	}
 	store := n.storage(source)
 	if overwrite {
-		return store.RenameReplacing(ctx, n.Account, source.physical, destination.physical)
+		return store.PublishTransfer(ctx, n.Account, source.physical, destination.physical)
 	}
 	return store.Rename(ctx, n.Account, source.physical, destination.physical)
 }

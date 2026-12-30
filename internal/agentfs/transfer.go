@@ -114,6 +114,14 @@ func (f accountTransfer) DiscardTransfer(ctx context.Context, stage corefs.Path)
 func (f Files) Transfer(ctx context.Context, from, to corefs.Path, opts corefs.TransferOptions) error {
 	ctx, closeSession := remote.WithSession(ctx)
 	defer closeSession()
+	from, err := f.ResolvePath(from.String())
+	if err != nil {
+		return err
+	}
+	to, err = f.ResolvePath(to.String())
+	if err != nil {
+		return err
+	}
 	source, err := f.target(from)
 	if err != nil {
 		return err
@@ -122,6 +130,7 @@ func (f Files) Transfer(ctx context.Context, from, to corefs.Path, opts corefs.T
 	if err != nil {
 		return err
 	}
+	opts.AllowTypeChange = source.Scheme == "container" || destination.Scheme == "container"
 	if destination.Path == "/" || isDriveRoot(destination) || opts.Move && (source.Path == "/" || isDriveRoot(source)) {
 		return localFileError(fs.ErrPermission)
 	}
@@ -152,6 +161,12 @@ func (f Files) Transfer(ctx context.Context, from, to corefs.Path, opts corefs.T
 		}
 	}
 	across := source.Scheme != destination.Scheme || source.Alias != destination.Alias
+	if !across && source.Scheme == "container" {
+		across, err = f.Devices.Containers.CrossVolume(ctx, f.Account, source.Alias, source.Path, destination.Path)
+		if err != nil {
+			return err
+		}
+	}
 	if !across && source.Scheme == "local" {
 		across = src.scope != dst.scope || src.share != dst.share || src.attachment || src.synthetic
 		op := blob.TreeTransfer{Move: opts.Move, Overwrite: opts.Overwrite, SingleFile: opts.SingleFile}
@@ -179,6 +194,9 @@ func (f Files) Transfer(ctx context.Context, from, to corefs.Path, opts corefs.T
 		opts.RemoveSource = func() error { return localFileError(snapshot.Remove(ctx)) }
 	}
 	var storage corefs.FS = f
+	if destination.Scheme == "container" {
+		storage = containerTransfer{f}
+	}
 	if destination.Scheme == "local" {
 		storage = accountTransfer{f}
 		if dst.editable && dst.share == "" {
@@ -196,4 +214,36 @@ func (f Files) Transfer(ctx context.Context, from, to corefs.Path, opts corefs.T
 
 func isDriveRoot(target Target) bool {
 	return target.Scheme == "device" && len(target.Path) == 3 && target.Path[2] == ':'
+}
+
+type containerTransfer struct{ Files }
+
+func (f containerTransfer) RenameReplacing(ctx context.Context, from, to corefs.Path) error {
+	src, err := f.target(from)
+	if err != nil {
+		return err
+	}
+	dst, err := f.target(to)
+	if err != nil {
+		return err
+	}
+	if src.Scheme != "container" || dst.Scheme != "container" || src.Alias != dst.Alias {
+		return fs.ErrInvalid
+	}
+	files, close, err := dst.DeviceFiles(ctx, f.Devices, f.Account)
+	if err != nil {
+		return err
+	}
+	defer close()
+	target, ok := files.(interface {
+		RenameReplacing(context.Context, corefs.Path, corefs.Path) error
+	})
+	if !ok {
+		return fs.ErrInvalid
+	}
+	err = target.RenameReplacing(ctx, corefs.Path(src.Path), corefs.Path(dst.Path))
+	if err == nil {
+		store.MarkCommittedChange(ctx)
+	}
+	return err
 }

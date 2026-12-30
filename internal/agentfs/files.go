@@ -14,7 +14,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/device"
 	store "clara/internal/store/cloud"
-	"clara/pkg/tool"
+	filestool "clara/pkg/tool/files"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/util/errs"
 )
@@ -35,7 +35,7 @@ type Files struct {
 var _ corefs.FS = Files{}
 
 func (f Files) Tools() *fileTools {
-	items := tool.NewFiles(f)
+	items := filestool.New(f)
 	items.InstructionsSource = f.instructionRules
 	return &fileTools{Files: items, storage: f}
 }
@@ -70,7 +70,7 @@ func (f Files) ResolvePath(value string) (corefs.Path, error) {
 		return "", err
 	}
 	switch target.Scheme {
-	case "ssh", "sftp", "device":
+	case "ssh", "sftp", "device", "container":
 		if !f.RemoteAllowed {
 			return "", fs.ErrPermission
 		}
@@ -89,7 +89,7 @@ func (f Files) accountPath(name string) corefs.Path {
 	return corefs.Path(paths.Mount("local", "", name))
 }
 
-var ErrWorkspaceUnavailable = errors.New("workspace unavailable. Use pwd to select " + DefaultCwd + " or a connected device directory")
+var ErrWorkspaceUnavailable = errors.New("workspace unavailable. Pass a full file URI under " + DefaultCwd + " or a connected host URI as shell cwd")
 
 func workspaceError(err error) error {
 	if errors.Is(err, device.ErrSSHDisabled) {

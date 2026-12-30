@@ -22,11 +22,11 @@ import (
 	storedblob "clara/ent/cloud/blob"
 	"clara/ent/cloud/file"
 	"clara/internal/billing"
-	"clara/internal/cache"
 	"clara/internal/config"
 	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
-
+	"clara/pkg/tool/fs/workspace"
+	"clara/pkg/util/cache"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 )
@@ -173,24 +173,10 @@ func (s *storage) MaxUploadBytes() int64 {
 	return max(v.Storage.MaxFileBytes, l.PDFBytes, l.ImageBytes, l.OfficeBytes, l.TextBytes, l.AudioBytes, l.VideoBytes)
 }
 
+const MaxPathBytes = 4096
+
 func Clean(name string) (string, error) {
-	if !strings.HasPrefix(name, "/") || strings.ContainsAny(name, "\x00\\") || len(name) > 4096 {
-		return "", fs.ErrInvalid
-	}
-	var depth int
-	for part := range strings.SplitSeq(name, "/") {
-		switch part {
-		case "", ".":
-		case "..":
-			depth--
-			if depth < 0 {
-				return "", fs.ErrPermission
-			}
-		default:
-			depth++
-		}
-	}
-	return path.Clean(name), nil
+	return workspace.Resolver{MaxPathBytes: MaxPathBytes}.Clean(name)
 }
 
 func (s *ScopedStore) clean(name string) (string, error) {

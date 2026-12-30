@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"clara/internal/blob"
-	"clara/pkg/tool"
+	filestool "clara/pkg/tool/files"
 	corefs "clara/pkg/tool/fs"
 )
 
@@ -53,7 +53,7 @@ func TestWorkspaceEditChecksRevisionAtWrite(t *testing.T) {
 	if err := space.Write(ctx, name, []byte("first\n"), 0600, true, true); err != nil {
 		t.Fatal(err)
 	}
-	files := fileTools{storage: storage, Files: tool.NewFiles(concurrentEditFS{Files: storage, beforeWrite: func(ctx context.Context) error {
+	files := fileTools{storage: storage, Files: filestool.New(concurrentEditFS{Files: storage, beforeWrite: func(ctx context.Context) error {
 		return space.Write(ctx, name, []byte("concurrent change\n"), 0600, false, true)
 	}})}
 	read := invoke(t, files.Read(), map[string]any{"path": name})
