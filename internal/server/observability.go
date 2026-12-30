@@ -46,20 +46,8 @@ func asRequest(e requestlog.Entry, labels map[string]string) *v1.RequestLog {
 		u := e.Upstream
 		msg.Upstream = &v1.RequestUpstream{ChannelId: u.Channel, ChannelName: u.ChannelName, Model: u.Model, Protocol: u.Protocol, KeyName: u.KeyName}
 	}
-	msg.InputTokens, msg.OutputTokens, msg.CacheHitRate, msg.Quantity = loggedUsage(e.Usage)
+	msg.InputTokens, msg.OutputTokens, msg.CacheHitRate, msg.Quantity = requestlog.LoggedUsage(e.Usage)
 	return msg
-}
-
-func loggedUsage(raw json.RawMessage) (input, output *int64, cacheHitRate *float64, quantity *int64) {
-	var usage requestlog.Usage
-	if len(raw) == 0 || json.Unmarshal(raw, &usage) != nil {
-		return nil, nil, nil, nil
-	}
-	if usage.Input != nil && usage.Cached != nil && *usage.Input > 0 && *usage.Cached >= 0 && *usage.Cached <= *usage.Input {
-		rate := float64(*usage.Cached) / float64(*usage.Input)
-		cacheHitRate = &rate
-	}
-	return usage.Input, usage.Output, cacheHitRate, usage.Quantity
 }
 
 func (s *Server) ListRequestLogs(ctx context.Context, req *connect.Request[v1.ListRequestLogsRequest]) (*connect.Response[v1.ListRequestLogsResponse], error) {

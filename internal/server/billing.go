@@ -153,7 +153,7 @@ func billingAccountLabels[T interface{ GetAccountId() string }](ctx context.Cont
 }
 
 func asMyRequestLog(entry requestlog.Entry) *v1.MyRequestLog {
-	input, output, cacheHitRate, quantity := loggedUsage(entry.Usage)
+	input, output, cacheHitRate, quantity := requestlog.LoggedUsage(entry.Usage)
 	msg := &v1.MyRequestLog{
 		Sequence: entry.Sequence, Alias: entry.Alias, Source: requestlog.SourceOfProtocol(entry.Protocol), State: entry.State,
 		StartedAt: entry.Started, FinishedAt: entry.Finished, InputTokens: input, OutputTokens: output, CacheHitRate: cacheHitRate,

@@ -148,7 +148,7 @@ func (s Store) snapshot(ctx context.Context, filter Filter, before int64, accoun
 			out.Entries = out.Entries[:50]
 			out.Next = out.Entries[len(out.Entries)-1].Sequence
 		}
-		if filter.HistoryOnly {
+		if filter.HistoryOnly || filter.OmitStatistics {
 			return nil
 		}
 		return entLogStats(ctx, query, filter, &out)

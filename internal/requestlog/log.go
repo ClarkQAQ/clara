@@ -71,7 +71,22 @@ type Usage struct {
 	Total    *int64 `json:"total_tokens,omitempty"`
 }
 
+// LoggedUsage decodes account-visible token and tool counters. The cache
+// rate is a fraction and is omitted when the provider did not report it.
+func LoggedUsage(raw json.RawMessage) (input, output *int64, cacheHitRate *float64, quantity *int64) {
+	var usage Usage
+	if len(raw) == 0 || json.Unmarshal(raw, &usage) != nil {
+		return nil, nil, nil, nil
+	}
+	if usage.Input != nil && usage.Cached != nil && *usage.Input > 0 && *usage.Cached >= 0 && *usage.Cached <= *usage.Input {
+		rate := float64(*usage.Cached) / float64(*usage.Input)
+		cacheHitRate = &rate
+	}
+	return usage.Input, usage.Output, cacheHitRate, usage.Quantity
+}
+
 type Filter struct {
+	OmitStatistics              bool
 	HistoryOnly                 bool
 	CalendarFrom, CalendarUntil time.Time
 	From, Until                 int64
