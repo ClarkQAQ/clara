@@ -97,7 +97,7 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, err := encodeBackupFile(file)
-	if err == nil && len(data) > backupMaxSize {
+	if err == nil && int64(len(data)) > s.Auth.Settings.Storage().MaxFileBytes {
 		err = errBackupSize
 	}
 	if err == nil {
@@ -111,7 +111,7 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", `attachment; filename="clara-cloud-backup-`+file.ExportedAt.Format("20060102-150405")+`.json"`)
-	_, _ = w.Write(data)
+	_, _ = s.transferWriter(w, r).Write(data)
 }
 
 func (s *Server) readBackupSections(ctx context.Context, tx *ent.Tx, sections []string, file *backupFile, counts *[]backupCounts) error {
@@ -197,7 +197,7 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request, apply bool
 		s.writeBackupError(ctx, w, err)
 		return
 	}
-	upload, err := readBackupUpload(w, r)
+	upload, err := readBackupUpload(w, r, s.Auth.Settings.Storage().MaxFileBytes)
 	if err != nil {
 		s.writeBackupError(ctx, w, err)
 		return

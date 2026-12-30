@@ -2,7 +2,7 @@ import { useErrorMessage } from '../../../shared/errors/use-error-message'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import { usePwaUpdateGuard } from '../../../app/pwa/pwa-context'
-import { apiURL, authorizedRequest } from '../../../shared/api/requests'
+import { apiURL, authorizedDownloadRequest } from '../../../shared/api/requests'
 import { checkHttpResponse } from '../../../shared/errors/errors'
 import { SettingsGroup } from '../../../shared/ui/forms/settings-components'
 import { DownloadIcon } from '../../../shared/ui/openai-icons'
@@ -25,7 +25,7 @@ export function ExportBackup() {
     setBusy(true)
     setError(undefined)
     try {
-      const response = await authorizedRequest(apiURL('/admin/backup/export'), {
+      const response = await authorizedDownloadRequest(apiURL('/admin/backup/export'), {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({sections: selected}),
       })
       checkHttpResponse(response)

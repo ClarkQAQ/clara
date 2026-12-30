@@ -46,7 +46,7 @@ Test restoration against separate database and blob locations with the original 
 
 ## Move selected administration settings
 
-Use **Administration → Backup and restore** for a v1 JSON transfer of up to 32 MiB. Select accounts, channels, models and prices, runtime settings, billing catalog or log retention. The JSON includes password hashes and plaintext channel credentials. A complete installation backup is needed for conversations, files, sessions, subscriptions, balances, redemption codes, payment preferences, orders and billing history.
+Use **Administration → Backup and restore** for a v1 JSON transfer within the [general file size limit](limits.md#defaults-and-scope). Select accounts, channels, models and prices, runtime settings, billing catalog or log retention. The JSON includes password hashes and plaintext channel credentials. A complete installation backup is needed for conversations, files, sessions, subscriptions, balances, redemption codes, payment preferences, orders and billing history.
 
 1. Export the selected sections from the source. If keeping both administrators, use a distinct email for the destination's first account.
 2. Sign in to the destination as an administrator. Select the file and sections for preview. Accounts, channels and models match by ID. Enable overwrite to replace matching rows.

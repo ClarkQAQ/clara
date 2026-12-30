@@ -98,7 +98,7 @@ export default {
   'error.reason.backup_invalid_file': ['备份文件格式无效或数据不完整', 'The backup format is invalid or the data is incomplete.'],
   'error.reason.backup_version_unsupported': ['此实例不支持该备份文件版本', 'This instance doesn’t support this backup version.'],
   'error.reason.backup_invalid_selection': ['请选择备份中可用的类别', 'Select an available category in the backup.'],
-  'error.reason.backup_too_large': ['备份文件超过 32 MiB', 'The backup exceeds 32 MiB.'],
+  'error.reason.backup_too_large': ['备份文件超过单文件上限', 'The backup exceeds the per-file limit.'],
   'error.reason.backup_changed': ['目标数据已变化，请重新预览', 'The destination data has changed. Preview the import again.'],
   'error.reason.backup_blocked': ['请先解决预览中的导入问题', 'Resolve the issues in the preview before importing.'],
   'error.reason.backup_unavailable': ['暂时无法处理备份，请稍后重试', 'Couldn’t process the backup. Try again later.'],

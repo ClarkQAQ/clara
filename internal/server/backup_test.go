@@ -32,7 +32,6 @@ import (
 	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
-
 	"entgo.io/ent/dialect"
 	"google.golang.org/protobuf/proto"
 )
@@ -159,7 +158,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			value.Account.SSHEnabled = true
 			value.Agent.MaxConcurrentTurns = 13
 			value.Overrides.PDFBytes = 64 << 20
-			value.Overrides.CommandTimeout = 13 * time.Minute
+			value.Overrides.ToolTimeout = 13 * time.Minute
 			value.Overrides.ZipBytes = 12 << 30
 			value.Overrides.TreeBytes = 20 << 30
 			value.Overrides.TreeEntries = 120000
@@ -352,7 +351,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		if l := target.Blobs.Limits(); l.ZipBytes != 12<<30 || l.TreeBytes != 20<<30 || l.TreeEntries != 120000 {
 			t.Fatalf("archive limits: %+v", l)
 		}
-		if target.Blobs.FileLimit("pdf") != 64<<20 || target.Auth.Settings.Limits().SSHCommandTimeout != 13*time.Minute || target.Auth.Settings.Current().Overrides.SSHCommandTimeout != 0 {
+		if target.Blobs.FileLimit("pdf") != 64<<20 || target.Auth.Settings.Limits().ToolTimeout != 13*time.Minute {
 			t.Fatal("import did not apply inherited and explicit limits")
 		}
 		if restored.Reauthenticate || target.Auth.Settings.Agent() != source.Auth.Settings.Agent() || !target.Devices.SSHEnabled() {
@@ -505,6 +504,11 @@ func TestAdminBackupFileValidation(t *testing.T) {
 		app, handler := setupBackupServer(t, db, 3)
 		_, token := registerBackupAccount(t, app, "admin@invalid-backup.test")
 		_, member := registerBackupAccount(t, app, "member@invalid-backup.test")
+		const backupMaxSize = 1 << 20
+		settings := app.Auth.Settings.Current()
+		settings.Storage.MaxFileBytes = backupMaxSize
+		settings.Revision++
+		app.Auth.Settings.PublishCommitted(settings)
 		valid := []byte(`{"format":"clara-cloud-backup","version":1,"exported_at":"2026-12-06T00:00:00Z","accounts":[]}`)
 		for _, path := range []string{"preview", "import"} {
 			response := backupUploadRequest(t, handler, path, member, valid, nil, false, "")
@@ -572,6 +576,16 @@ func TestRuntimeLimitBackupInheritance(t *testing.T) {
 		if app.Blobs.FileLimit("pdf") != 64<<20 || app.Blobs.MaxFileBytes() != 128<<20 {
 			t.Fatal("omitted map lost the override")
 		}
+		legacy := bytes.Replace(data, []byte(`"limit_overrides":{}`), []byte(`"limit_overrides":{"ocr_timeout":1,"command_timeout":2,"upstream_header_timeout":3,"tool_timeout":120000000000}`), 1)
+		restore(legacy)
+		limits := app.Auth.Settings.Limits()
+		if limits.ToolDefaults().OCRTimeout != 2*time.Minute || limits.ChannelDefaults().UpstreamHeaderTimeout != 10*time.Minute {
+			t.Fatal("obsolete settings overrode current limits")
+		}
+		exported := backupPost(t, handler, "export", token, "application/json", []byte(`{"sections":["runtime_settings"]}`))
+		if exported.Code != http.StatusOK || strings.Contains(exported.Body.String(), "ocr_timeout") || !strings.Contains(exported.Body.String(), "tool_timeout") {
+			t.Fatalf("unexpected re-export: %s", exported.Body)
+		}
 		restore(data)
 		if app.Blobs.FileLimit("pdf") != 128<<20 || app.Auth.Settings.Current().Overrides.PDFBytes != 0 {
 			t.Fatal("restore failed to clear the override")
@@ -594,7 +608,7 @@ func TestAdminBackupRejectsRemovedFieldsBeforeSelection(t *testing.T) {
 			`"runtime_settings":{"limit_overrides":{"wiki_bytes":1}}`,
 			`"runtime_settings":{"limit_overrides":{"question_count":1}}`,
 			`"runtime_settings":{"limit_overrides":{"question_options":1}}`,
-			`"runtime_settings":{"limit_overrides":{"ocr_timeout":1}}`,
+			`"runtime_settings":{"limit_overrides":{"ocr_pages":1}}`,
 			`"runtime_settings":{"limit_overrides":{"input_images":1}}`,
 			`"billing_catalog":{"base":{}}`,
 			`"billing_catalog":{"default_tier_id":"trial"}`,

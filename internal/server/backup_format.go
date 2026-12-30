@@ -20,7 +20,6 @@ import (
 const (
 	backupFormat  = "clara-cloud-backup"
 	backupVersion = 1
-	backupMaxSize = 32 << 20
 
 	backupAccounts = "accounts"
 	backupChannels = "model_channels"
@@ -36,7 +35,7 @@ var (
 	errBackupFile        = apperror.New("backup_invalid_file", "The backup file is invalid")
 	errBackupVersion     = apperror.New("backup_version_unsupported", "This backup version is not supported")
 	errBackupSelection   = apperror.New("backup_invalid_selection", "Select one or more available backup sections")
-	errBackupSize        = apperror.New("backup_too_large", "The backup exceeds 32 MiB")
+	errBackupSize        = apperror.New("backup_too_large", "The backup exceeds the configured file size limit")
 	errBackupUnavailable = apperror.New("backup_unavailable", "The selected backup operation is unavailable")
 )
 
@@ -100,6 +99,50 @@ func orderedBackupSections(requested, available []string) ([]string, error) {
 	return sections, nil
 }
 
+// Remove only known obsolete settings. Unknown fields still fail strict backup validation.
+func backupLimits[T any](obsolete ...string) *json.Unmarshalers {
+	return json.UnmarshalFunc(func(raw []byte, dest *T) error {
+		var values map[string]int64
+		if err := json.Unmarshal(raw, &values); err != nil {
+			return err
+		}
+		for _, key := range obsolete {
+			delete(values, key)
+		}
+		cleaned, err := json.Marshal(values)
+		if err != nil {
+			return err
+		}
+		return json.Unmarshal(cleaned, dest, json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true))
+	})
+}
+
+var legacyLimits = json.WithUnmarshalers(json.JoinUnmarshalers(
+	backupLimits[runtimesettings.Limits](
+		"http_header_timeout", "http_body_timeout", "upstream_connect_timeout", "upstream_tls_timeout",
+		"model_discovery_timeout", "codex_auth_timeout", "title_timeout", "web_timeout",
+		"ocr_timeout", "asr_timeout", "speech_timeout", "speech_probe_timeout",
+		"speech_handshake_timeout", "image_timeout", "mcp_timeout", "channel_delivery_timeout",
+		"channel_pairing_timeout", "channel_typing_timeout", "channel_typing_clear_timeout", "wechat_upload_timeout",
+		"wechat_download_timeout", "telegram_upload_per_mib", "ssh_connect_timeout", "ssh_probe_timeout",
+		"desktop_hello_timeout", "desktop_write_timeout", "desktop_ping_timeout", "oidc_discovery_timeout",
+		"oidc_callback_timeout", "web_account_timeout", "web_document_timeout", "web_cursor_timeout",
+		"web_inbox_timeout", "web_share_timeout", "web_read_timeout", "web_discard_timeout",
+		"web_greeting_timeout", "upstream_header_timeout", "upstream_idle_timeout", "task_wait",
+		"command_timeout", "ssh_command_timeout", "desktop_command_timeout",
+	),
+	backupLimits[runtimesettings.ChannelLimits](
+		"upstream_connect_timeout", "upstream_tls_timeout", "title_timeout", "model_discovery_timeout",
+		"codex_auth_timeout",
+	),
+	backupLimits[runtimesettings.ModelLimits](
+		"upstream_connect_timeout", "upstream_tls_timeout", "title_timeout",
+	),
+	backupLimits[runtimesettings.ToolLimits](
+		"speech_probe_timeout", "speech_handshake_timeout",
+	),
+))
+
 func decodeBackupFile(data []byte) (backupFile, error) {
 	var header struct {
 		Format  string `json:"format"`
@@ -112,7 +155,7 @@ func decodeBackupFile(data []byte) (backupFile, error) {
 		return backupFile{}, errBackupVersion
 	}
 	var file backupFile
-	if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true)); err != nil || file.ExportedAt.IsZero() || len(file.available()) == 0 {
+	if err := json.Unmarshal(data, &file, legacyLimits, json.RejectUnknownMembers(true), jsonv1.FormatDurationAsNano(true)); err != nil || file.ExportedAt.IsZero() || len(file.available()) == 0 {
 		return backupFile{}, errBackupFile
 	}
 	return file, nil
@@ -129,9 +172,8 @@ type backupUpload struct {
 	fingerprint string
 }
 
-func readBackupUpload(w http.ResponseWriter, r *http.Request) (backupUpload, error) {
-	const formMargin = 16 << 10
-	r.Body = http.MaxBytesReader(w, r.Body, backupMaxSize+formMargin)
+func readBackupUpload(w http.ResponseWriter, r *http.Request, backupMaxSize int64) (backupUpload, error) {
+
 	reader, err := r.MultipartReader()
 	if err != nil {
 		return backupUpload{}, errBackupFile
@@ -155,7 +197,7 @@ func readBackupUpload(w http.ResponseWriter, r *http.Request) (backupUpload, err
 		if name == "file" {
 			limit = backupMaxSize
 		}
-		data, err := io.ReadAll(io.LimitReader(part, limit+1))
+		data, err := io.ReadAll(http.MaxBytesReader(w, part, limit))
 		if err != nil {
 			return backupUpload{}, backupReadError(err)
 		}
