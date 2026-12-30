@@ -1,9 +1,10 @@
+import { webTimeouts } from '../../shared/api/timeouts'
 import { rich, t } from '../../shared/i18n'
 import { LanguageSelect } from '../../shared/i18n/language-select'
 import React, { useCallback, useEffect, useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { acceptBrowserSession, api } from '../../shared/api/api'
+import { acceptBrowserSession, api, loadWebTimeouts } from '../../shared/api/api'
 import { apiURL } from '../../shared/api/requests'
 import { browserId } from '../../shared/api/browser-session'
 import { useErrorReporter } from '../../shared/errors/error-provider'
@@ -60,7 +61,7 @@ export function Login({onLogin, notice, inviteToken, initialMfaChallenge, cancel
     }).catch(reason => {
       if (!signal.aborted) report(reason)
     })
-    void api.getAuthMethods({}, {signal, timeoutMs: 15000}).then(result => {
+    void loadWebTimeouts().then(() => api.getAuthMethods({}, {signal, timeoutMs: webTimeouts.http_timeout})).then(result => {
       if (!signal.aborted) setMethods(result)
     }).catch(reason => {
       if (signal.aborted) return

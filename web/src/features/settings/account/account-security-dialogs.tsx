@@ -1,3 +1,4 @@
+import { webTimeouts } from '../../../shared/api/timeouts'
 import { rich, t, type PlainTag } from '../../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -150,7 +151,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
         setVerified(false)
         return
       }
-      const result = await api.getAccount({}, {signal: request.signal, timeoutMs: 15_000})
+      const result = await api.getAccount({}, {signal: request.signal, timeoutMs: webTimeouts.http_timeout})
       complete('settings.nostrLinked', result.account)
     }} />
   }
@@ -166,7 +167,7 @@ export function SecurityTaskDialog({account, security, task, close, complete, re
           <button type="button" className="chip danger" disabled={request.busy} onClick={() => void request.run(async () => {
             await unlinkNostr()
             try {
-              const result = await api.getAccount({}, {timeoutMs: 15_000})
+              const result = await api.getAccount({}, {timeoutMs: webTimeouts.http_timeout})
               complete('settings.nostrUnlinked', result.account)
             } catch (reason) {
               if (ConnectError.from(reason).code !== Code.Unauthenticated) throw reason

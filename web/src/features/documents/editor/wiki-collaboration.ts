@@ -1,3 +1,4 @@
+import { webTimeouts } from '../../../shared/api/timeouts'
 import { t } from '../../../shared/i18n'
 import { changedRange, mergeSource } from './merge-source'
 import { bodyCursors } from './wiki-presence'
@@ -207,7 +208,7 @@ export class WikiCollaboration {
 
   private async fetchPage() {
     try {
-      return await knowledgeApi.getPage({pageId:this.page.pageId}, {signal: this.lifetime.signal, timeoutMs: 10_000})
+      return await knowledgeApi.getPage({pageId:this.page.pageId}, {signal: this.lifetime.signal, timeoutMs: webTimeouts.http_timeout})
     } catch (reason) {
       if (!this.lifetime.signal.aborted) this.denied(reason)
       throw reason
@@ -434,7 +435,7 @@ export class WikiCollaboration {
     const sessionId = this.page.sessionId
     try {
       const result = await knowledgeApi.applyPageSteps({...this.page,baseRevision:BigInt(pending.version),stepsJson,
-        clientId:this.clientId,operationId:this.attempt.id}, {signal,timeoutMs:10_000})
+        clientId:this.clientId,operationId:this.attempt.id}, {signal,timeoutMs: webTimeouts.http_timeout})
       if (sessionId !== this.page.sessionId) return false
       if (result.batch) this.receive(result.batch)
       if (result.page) this.reset(result.page)
@@ -482,7 +483,7 @@ export class WikiCollaboration {
     const sessionId = this.page.sessionId
     try {
       const result = await knowledgeApi.applyPageSteps({...this.page, baseRevision: attempt.baseRevision, markdown: attempt.markdown,
-        clientId: this.sourceClientId, operationId: attempt.id}, {signal, timeoutMs: 10_000})
+        clientId: this.sourceClientId, operationId: attempt.id}, {signal, timeoutMs: webTimeouts.http_timeout})
       if (sessionId !== this.page.sessionId) return false
       if (result.batch) {
         this.receive(result.batch)
@@ -529,7 +530,7 @@ export class WikiCollaboration {
       }
       const mode = this.cursor || this.source ? 'source' : 'rich'
       void knowledgeApi.updatePagePresence({...this.page,clientId:this.clientId,revision:this.version(),mode,...position},
-        {signal:this.lifetime.signal,timeoutMs:4_000}).catch(reason => {
+        {signal:this.lifetime.signal,timeoutMs: webTimeouts.http_timeout}).catch(reason => {
           if (!this.lifetime.signal.aborted) this.denied(reason)
         })
     }, 100)

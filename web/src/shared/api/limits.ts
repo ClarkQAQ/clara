@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { applyWebTimeouts } from './timeouts'
 import { api } from './api'
 
 const defaults = {
@@ -44,6 +45,7 @@ export async function refreshLimits(signal?: AbortSignal) {
   for (const name of Object.keys(defaults) as Array<keyof typeof defaults>) {
     if (limits[name] !== undefined) next[name] = Number(limits[name])
   }
+  applyWebTimeouts(limits)
   current = next
   for (const notify of listeners) notify()
   return liveDictation

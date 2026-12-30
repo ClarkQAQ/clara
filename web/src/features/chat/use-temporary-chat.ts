@@ -1,3 +1,4 @@
+import { webTimeouts } from '../../shared/api/timeouts'
 import { t } from '../../shared/i18n'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../shared/api/api'
@@ -10,7 +11,7 @@ type TemporaryPersonalizationChoice = {enabled: boolean; locked: boolean}
 type TemporaryChat = { id?: string; saving?: Promise<Conversation>; personalization: TemporaryPersonalizationChoice }
 
 export function discardTemporary(id: string) {
-  return api.discardTemporaryConversation({id}, {timeoutMs: 5000}).then(() => {}, () => {})
+  return api.discardTemporaryConversation({id}, {timeoutMs: webTimeouts.http_timeout}).then(() => {}, () => {})
 }
 
 export function useTemporaryChat(navigationVersion: React.RefObject<number>, setHomeDraft: React.Dispatch<React.SetStateAction<number>>,

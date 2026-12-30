@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { webTimeouts } from './timeouts'
 
 export type Reachability = 'checking' | 'reachable' | 'offline' | 'unreachable'
 type ServerStatus = {
@@ -8,7 +9,6 @@ type ServerStatus = {
 }
 
 const ServerStatusContext = createContext<ServerStatus | null>(null)
-const probeTimeout = 5000
 const retryInterval = 5000
 const healthyInterval = 30000
 
@@ -51,7 +51,7 @@ export function ServerStatusProvider({children}: {children: ReactNode}) {
       active = controller
       setChecking(true)
       setStatus(current => current === 'offline' ? 'checking' : current)
-      const timeout = window.setTimeout(() => controller.abort(), probeTimeout)
+      const timeout = window.setTimeout(() => controller.abort(), webTimeouts.http_timeout)
       let reachable = false
       try {
         reachable = await probeServer(controller.signal)

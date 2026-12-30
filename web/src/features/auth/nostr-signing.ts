@@ -1,3 +1,4 @@
+import { webTimeouts } from '../../shared/api/timeouts'
 import { t } from '../../shared/i18n'
 import type { BunkerPointer, BunkerSigner } from 'nostr-tools/nip46'
 import { decode } from 'nostr-tools/nip19'
@@ -75,7 +76,16 @@ async function signRemotely(pointer: BunkerPointer, event: () => EventTemplate, 
   const [{BunkerSigner: RemoteSigner}, {SimplePool}] = await Promise.all([import('nostr-tools/nip46'), import('nostr-tools/pool')])
   signal.throwIfAborted()
   const clientKey = generateSecretKey()
-  const pool = new SimplePool()
+  const {web_signer_timeout: timeout, web_signer_auth_timeout: authTimeout} = webTimeouts
+  class SigningPool extends SimplePool {
+    override async ensureRelay(...args: Parameters<typeof SimplePool.prototype.ensureRelay>) {
+      const relay = await super.ensureRelay(...args)
+      relay.publishTimeout = Math.max(timeout, authTimeout)
+      return relay
+    }
+  }
+  const pool = new SigningPool()
+  pool.maxWaitForConnection = timeout
   let signer: BunkerSigner | undefined
   let connected = false
   let releaseTimer: ReturnType<typeof setTimeout> | undefined
@@ -88,7 +98,7 @@ async function signRemotely(pointer: BunkerPointer, event: () => EventTemplate, 
   }
   signal.addEventListener('abort', close, {once: true})
   try {
-    signer = RemoteSigner.fromBunker(clientKey, pointer, {pool, timeout: 25_000, authTimeout: 45_000, onauth(value) {
+    signer = RemoteSigner.fromBunker(clientKey, pointer, {pool, timeout, authTimeout, onauth(value) {
       if (!signal.aborted && releaseTimer === undefined) {
         try {
           const url = new URL(value)
@@ -116,7 +126,7 @@ async function signRemotely(pointer: BunkerPointer, event: () => EventTemplate, 
     throw new DisplayError(() => t('auth.nostr.remoteFailed'))
   } finally {
     if (connected && signer && !signal.aborted) {
-      releaseTimer = setTimeout(close, 1_000)
+      releaseTimer = setTimeout(close, timeout)
       void signer.logout().then(close, close)
     } else {
       close()

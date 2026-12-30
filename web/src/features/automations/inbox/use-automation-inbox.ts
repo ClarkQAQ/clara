@@ -1,3 +1,4 @@
+import { webTimeouts } from '../../../shared/api/timeouts'
 import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { ListAutomationMessagesResponse } from '../../../rpc/cloud/v1/integrations_pb'
@@ -32,7 +33,7 @@ export function useAutomationInbox(automationId: string, before: bigint) {
         setFailed(false)
       }
       try {
-        const value = await api.listAutomationMessages({ automationId, before }, { signal, timeoutMs: 8000 })
+        const value = await api.listAutomationMessages({ automationId, before }, { signal, timeoutMs: webTimeouts.http_timeout })
         if (!signal.aborted) {
           unread = value.messages.some(message => !message.readByClara)
           setSnapshot({ before, value })

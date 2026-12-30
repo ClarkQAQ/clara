@@ -1,3 +1,4 @@
+import { webTimeouts } from '../../shared/api/timeouts'
 import { t } from '../../shared/i18n'
 import { useEffect, useState, type ComponentProps } from 'react'
 import { api } from '../../shared/api/api'
@@ -75,7 +76,7 @@ export function HomeGreeting({ avatar = defaultPersonalAgentAvatarPath, color, n
   const {reducedMotion} = usePreferences()
   useEffect(() => {
     const controller = new AbortController()
-    void api.getHomeGreetings({}, {signal: controller.signal, timeoutMs: 5000}).then(({greetings, usesDefaults}) => {
+    void api.getHomeGreetings({}, {signal: controller.signal, timeoutMs: webTimeouts.http_timeout}).then(({greetings, usesDefaults}) => {
       if (controller.signal.aborted) return
       const index = Math.floor(Math.random() * greetings.length)
       setSelection(usesDefaults && greetingTags[index] ? index : greetings[index] ?? 1)

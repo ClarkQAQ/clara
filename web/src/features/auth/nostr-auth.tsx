@@ -1,3 +1,4 @@
+import { webTimeouts } from '../../shared/api/timeouts'
 import { useErrorMessage } from '../../shared/errors/use-error-message'
 import { t } from '../../shared/i18n'
 import { fromJson } from '@bufbuild/protobuf'
@@ -18,7 +19,7 @@ type NostrRequest = {
 type NostrSecurityAction = 'link' | 'reauth'
 
 function requestSignal(signal: AbortSignal) {
-  return AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+  return AbortSignal.any([signal, AbortSignal.timeout(webTimeouts.http_timeout)])
 }
 
 async function signedRequest(path: string, payload: {timezone: string; browser_id: string} | {challenge: string}, request: NostrRequest) {
@@ -47,7 +48,7 @@ export async function nostrSecurity(action: NostrSecurityAction, request: NostrR
 }
 
 export async function unlinkNostr() {
-  checkHttpResponse(await authorizedRequest(apiURL('/nostr/unlink'), {method: 'POST', signal: AbortSignal.timeout(15_000)}))
+  checkHttpResponse(await authorizedRequest(apiURL('/nostr/unlink'), {method: 'POST', signal: AbortSignal.timeout(webTimeouts.http_timeout)}))
 }
 
 const methods = () => [

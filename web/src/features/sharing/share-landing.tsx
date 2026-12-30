@@ -1,3 +1,5 @@
+import { webTimeouts } from '../../shared/api/timeouts'
+import { loadWebTimeouts } from '../../shared/api/api'
 import { useErrorMessage } from '../../shared/errors/use-error-message'
 import { t } from '../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -52,7 +54,7 @@ export function ShareLanding({token, identity, login, open, onUnauthenticated}: 
     if (!token) return
     const controller = new AbortController()
     setLoadError(undefined)
-    void sharingApi.previewShareLink({token}, {signal: controller.signal, timeoutMs: 15000}).then(result => {
+    void loadWebTimeouts().then(() => sharingApi.previewShareLink({token}, {signal: controller.signal, timeoutMs: webTimeouts.http_timeout})).then(result => {
       if (!controller.signal.aborted) setPreview(result)
     }).catch(reason => {
       if (!controller.signal.aborted) failed(reason, setLoadError)
@@ -70,7 +72,7 @@ export function ShareLanding({token, identity, login, open, onUnauthenticated}: 
     setAcceptError(undefined)
     try {
       const result = await sharingApi.acceptShareLink({token, confirmedRole: preview.role}, {
-        signal: controller.signal, timeoutMs: 15000,
+        signal: controller.signal, timeoutMs: webTimeouts.http_timeout,
       })
       if (controller.signal.aborted) return
       const destination = shareDestination(result)

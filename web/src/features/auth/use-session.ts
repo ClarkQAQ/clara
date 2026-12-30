@@ -1,8 +1,9 @@
+import { webTimeouts } from '../../shared/api/timeouts'
 import { t } from '../../shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { refreshLimits } from '../../shared/api/limits'
-import { acceptBrowserSession, api } from '../../shared/api/api'
+import { acceptBrowserSession, api, loadWebTimeouts } from '../../shared/api/api'
 import { tokenKey, pendingOIDCTokenKey, sessionToken, sessionTokenStorage } from '../../shared/api/browser-session'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { DisplayError, errorMessage, errorReason, isCanceled, reasonMessage } from '../../shared/errors/errors'
@@ -58,9 +59,11 @@ export function useSession({loginGrant, oidcToken, initialAuthError, initialSecu
     }
     reload()
     window.addEventListener('focus', reload)
+    window.addEventListener('online', reload)
     return () => {
       controller.abort()
       window.removeEventListener('focus', reload)
+      window.removeEventListener('online', reload)
     }
   }, [account?.id, report])
 
@@ -98,7 +101,9 @@ export function useSession({loginGrant, oidcToken, initialAuthError, initialSecu
     }
     async function restore() {
       try {
-        const options = {signal: controller.signal, timeoutMs: 15000}
+        await loadWebTimeouts()
+        if (!current()) return
+        const options = {signal: controller.signal, timeoutMs: webTimeouts.http_timeout}
         if (oidc) {
           const account = await acceptBrowserSession(oidc, controller.signal)
           if (controller.signal.aborted) return
