@@ -30,7 +30,7 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 
 		for _, name := range []string{"linked", "inherited"} {
 			t.Run(name, func(t *testing.T) {
-				chat, err := agents.Create(ctx, account.ID, name, false)
+				chat, err := agents.Conversations.Create(ctx, account.ID, name, false)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -106,7 +106,7 @@ func TestBranchGroupsAcrossTimelineAndCopyPages(t *testing.T) {
 		owner := seedServerAccount(t, ctx, db, "branch-pages@example.test", false)
 		agents := agent.New(db, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: auth.Service{DB: db}, Agents: agents, Log: slog.Default()}
-		source, err := agents.Create(ctx, owner.ID, "Source", false)
+		source, err := agents.Conversations.Create(ctx, owner.ID, "Source", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +140,7 @@ func TestBranchGroupsAcrossTimelineAndCopyPages(t *testing.T) {
 		db.Message.CreateBulk(writes...).ExecX(ctx)
 		var previousGroup string
 		for range 2 {
-			branch, err := agents.Branch(ctx, owner.ID, source.ID, "", "")
+			branch, err := agents.Conversations.Branch(ctx, owner.ID, source.ID, "", "")
 			if err != nil {
 				t.Fatal(err)
 			}

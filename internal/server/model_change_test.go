@@ -6,7 +6,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
 	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
@@ -27,7 +27,7 @@ func TestTimelineModelChanges(t *testing.T) {
 			}
 			return alias, nil
 		}
-		chat, err := app.Agents.Create(ctx, "one", "Model changes", false)
+		chat, err := app.Agents.Conversations.Create(ctx, "one", "Model changes", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +64,7 @@ func TestTimelineModelChanges(t *testing.T) {
 		// An older session can end with picker changes that the user never sent.
 		legacy := func(after int64, body string) {
 			t.Helper()
-			if err := db.Event.Create().SetConversationID(chat.ID).SetKind(agent.ModelSelectionChanged).
+			if err := db.Event.Create().SetConversationID(chat.ID).SetKind(chats.ModelSelectionChanged).
 				SetTurnID("").SetAfterMessageSequence(after).SetCreatedAt(1).SetBody(body).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -88,10 +88,10 @@ func TestTimelineModelChanges(t *testing.T) {
 		before = page(0)
 		update("first", "low", "")
 		update("first", "max", "")
-		if _, err := app.Agents.SetPresentation(ctx, "one", chat.ID, agent.Presentation{Effort: new("invalid")}); err == nil {
+		if _, err := app.Agents.Conversations.SetPresentation(ctx, "one", chat.ID, chats.Presentation{Effort: new("invalid")}); err == nil {
 			t.Fatal("invalid effort was accepted")
 		}
-		if _, err := app.Agents.Submit(ctx, "one", chat.ID, agent.SubmitInput{Text: ""}); err == nil {
+		if _, err := app.Agents.Conversations.Submit(ctx, "one", chat.ID, chats.SubmitInput{Text: ""}); err == nil {
 			t.Fatal("empty message was accepted")
 		}
 		if unsent := page(0); unsent.Cursor != before.Cursor || len(unsent.Process) != 0 {
@@ -126,7 +126,7 @@ func TestTimelineModelChanges(t *testing.T) {
 		cursor := before.Cursor
 		var streamed []*v1.Event
 		if err := app.drainTimelineEvents(ctx, "one", chat.ID, &cursor, func(e *v1.Event) error {
-			if e.Kind == agent.ModelSelectionChanged {
+			if e.Kind == chats.ModelSelectionChanged {
 				streamed = append(streamed, e)
 			}
 			return nil

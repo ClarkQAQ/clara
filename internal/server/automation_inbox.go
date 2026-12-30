@@ -8,7 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"clara/internal/agent"
+	automations "clara/internal/agent/automation"
+	"clara/internal/agent/host"
 )
 
 func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {
@@ -24,10 +25,10 @@ func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	if err := s.Agents.AuthorizeAutomationInbox(r.Context(), r.PathValue("id"), token); err != nil {
-		if errors.Is(err, agent.ErrAutomationInboxUnauthorized) {
+	if err := s.Agents.Automation.AuthorizeAutomationInbox(r.Context(), r.PathValue("id"), token); err != nil {
+		if errors.Is(err, automations.ErrAutomationInboxUnauthorized) {
 			fail(http.StatusUnauthorized, "unauthorized")
-		} else if errors.Is(err, agent.ErrPersonalAgent) {
+		} else if errors.Is(err, host.ErrPersonalAgent) {
 			fail(http.StatusForbidden, "personal_agent_unavailable")
 		} else {
 			s.Log.ErrorContext(r.Context(), "automation inbox authorization failed", "error_type", errorType(err))
@@ -60,19 +61,19 @@ func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	id, err := s.Agents.ReceiveAutomationInbox(r.Context(), r.PathValue("id"), token, r.Header.Get("Idempotency-Key"), string(body))
+	id, err := s.Agents.Automation.ReceiveAutomationInbox(r.Context(), r.PathValue("id"), token, r.Header.Get("Idempotency-Key"), string(body))
 	switch {
 	case err == nil:
 		writeInboxJSON(w, http.StatusAccepted, map[string]string{"id": id})
-	case errors.Is(err, agent.ErrAutomationInboxUnauthorized):
+	case errors.Is(err, automations.ErrAutomationInboxUnauthorized):
 		fail(http.StatusUnauthorized, "unauthorized")
-	case errors.Is(err, agent.ErrPersonalAgent):
+	case errors.Is(err, host.ErrPersonalAgent):
 		fail(http.StatusForbidden, "personal_agent_unavailable")
-	case errors.Is(err, agent.ErrAutomationPaused):
+	case errors.Is(err, automations.ErrAutomationPaused):
 		fail(http.StatusConflict, "paused")
-	case errors.Is(err, agent.ErrAutomationInboxConflict):
+	case errors.Is(err, automations.ErrAutomationInboxConflict):
 		fail(http.StatusConflict, "idempotency_conflict")
-	case errors.Is(err, agent.ErrInvalid):
+	case errors.Is(err, host.ErrInvalid):
 		fail(http.StatusBadRequest, "invalid_request")
 	default:
 		s.Log.ErrorContext(r.Context(), "automation inbox failed", "error_type", errorType(err))

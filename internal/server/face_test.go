@@ -11,6 +11,7 @@ import (
 
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	msgcontract "clara/internal/agent/tools/messaging/contract"
 	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -43,7 +44,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 			}
 			agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 			app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-			chat, err := agents.Create(ctx, owner.ID, name, resident)
+			chat, err := agents.Conversations.Create(ctx, owner.ID, name, resident)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -56,7 +57,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 			}
 			emit := func(body string) {
 				t.Helper()
-				if err := agents.Emit(ctx, chat.ID, "face-run", agent.FaceExpressionEventKind, body); err != nil {
+				if err := agents.Events.Emit(ctx, chat.ID, "face-run", msgcontract.FaceExpressionEventKind, body); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -74,13 +75,13 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 				fresh = append(fresh, string(body))
 				emit(string(body))
 			}
-			if err := agents.Emit(ctx, chat.ID, "face-run", "test.marker", "done"); err != nil {
+			if err := agents.Events.Emit(ctx, chat.ID, "face-run", "test.marker", "done"); err != nil {
 				t.Fatal(err)
 			}
 			checkHistory := func(events []*v1.Event) {
 				t.Helper()
 				for _, event := range events {
-					if event.Kind == agent.FaceExpressionEventKind {
+					if event.Kind == msgcontract.FaceExpressionEventKind {
 						t.Fatal("snapshot replays Face expressions")
 					}
 				}
@@ -121,7 +122,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 				t.Fatalf("unexpected streamed events: %+v %v", received, err)
 			}
 			for i, event := range received {
-				if event.Kind != agent.FaceExpressionEventKind || event.Text != fresh[i] {
+				if event.Kind != msgcontract.FaceExpressionEventKind || event.Text != fresh[i] {
 					t.Fatalf("unexpected Face event: %+v, want %s", event, fresh[i])
 				}
 			}

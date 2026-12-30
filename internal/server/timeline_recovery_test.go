@@ -8,10 +8,10 @@ import (
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/submission"
 	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
 	"clara/internal/auth"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
-
 	"connectrpc.com/connect"
 )
 
@@ -21,7 +21,7 @@ func TestTimelineUserStopAfterContinue(t *testing.T) {
 		owner := seedServerAccount(t, ctx, database, "stop@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Create(ctx, owner.ID, "Stop and continue", false)
+		chat, err := agents.Conversations.Create(ctx, owner.ID, "Stop and continue", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -40,13 +40,13 @@ func TestTimelineUserStopAfterContinue(t *testing.T) {
 			event := func(kind, body string) *ent.EventCreate {
 				return database.Event.Create().SetConversationID(chat.ID).SetTurnID(turn).SetKind(kind).SetBody(body).SetCreatedAt(20)
 			}
-			if err := database.Event.CreateBulk(event("state", "running").SetCreatedAt(10), event(agent.UserStopEvent, ""),
+			if err := database.Event.CreateBulk(event("state", "running").SetCreatedAt(10), event(chats.UserStopEvent, ""),
 				event("state", "stopped"), event("state", "running")).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
 		}
 		stop, err := database.Event.Create().SetConversationID(chat.ID).SetTurnID("user-stop").
-			SetKind(agent.UserStopEvent).SetBody("").SetCreatedAt(20).Save(ctx)
+			SetKind(chats.UserStopEvent).SetBody("").SetCreatedAt(20).Save(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,7 +54,7 @@ func TestTimelineUserStopAfterContinue(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(page.Process) != 1 || page.Process[0].Sequence != stop.ID || page.Process[0].Kind != agent.UserStopEvent {
+		if len(page.Process) != 1 || page.Process[0].Sequence != stop.ID || page.Process[0].Kind != chats.UserStopEvent {
 			t.Fatalf("expected only the stop after the latest start: %v", page.Process)
 		}
 		if len(page.Turns) != 2 || page.Turns[0].StartedAt != 10 || !page.Turns[0].RequiresConfirmation {
@@ -74,7 +74,7 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Create(ctx, owner.ID, "Edit retry", false)
+		chat, err := agents.Conversations.Create(ctx, owner.ID, "Edit retry", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +110,7 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 		}
 		older := snapshot(latest.Messages[0].Sequence + 1)
 		for _, page := range []*v1.GetTimelineResponse{latest, older} {
-			if len(page.Process) != 1 || page.Process[0].Kind != agent.UserStopEvent || page.Process[0].TurnId != turnID {
+			if len(page.Process) != 1 || page.Process[0].Kind != chats.UserStopEvent || page.Process[0].TurnId != turnID {
 				t.Fatalf("missing stop before the turn started: %v", page.Process)
 			}
 		}

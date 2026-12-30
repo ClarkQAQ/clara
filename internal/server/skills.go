@@ -12,7 +12,6 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
-
 	"connectrpc.com/connect"
 )
 

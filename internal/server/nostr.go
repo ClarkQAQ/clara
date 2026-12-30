@@ -11,7 +11,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/auth"
 	"clara/internal/authzen"
-	"clara/internal/weborigin"
+	"clara/pkg/util/weborigin"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 

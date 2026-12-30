@@ -8,6 +8,7 @@ import (
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -23,7 +24,7 @@ func TestTemporaryConversationRPC(t *testing.T) {
 	}
 	defer database.Close()
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
-	app := Server{Auth: accounts, Agents: agent.New(database, nil, nil, agent.Demo{}, 1, slog.Default()), Log: slog.Default()}
+	app := Server{Auth: accounts, Agents: agent.New(database, nil, nil, demo.Fixture{}, 1, slog.Default()), Log: slog.Default()}
 	issue := func(email string) string {
 		t.Helper()
 		account := seedServerAccount(t, ctx, database, email, false)

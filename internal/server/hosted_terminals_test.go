@@ -10,13 +10,13 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/desktopfixture"
-	"clara/pkg/tool"
+	"clara/pkg/tool/terminal"
 	"connectrpc.com/connect"
 )
 
 // The fixture runs the desktop connector inside the test binary, including its PTY subprocess.
 func TestMain(m *testing.M) {
-	if tool.RunTerminalHost() {
+	if terminal.RunHost() {
 		return
 	}
 	os.Exit(m.Run())
@@ -28,7 +28,7 @@ func TestHostedTerminalSettings(t *testing.T) {
 		f := adminDeviceFixture(t, db)
 		app, admin, owner := f.app, f.token["one"], f.token["two"]
 		app.Agents = agent.New(db, app.Blobs, app.Devices, nil, 1, app.Log)
-		chat, err := app.Agents.Create(ctx, "two", "staging project", false)
+		chat, err := app.Agents.Conversations.Create(ctx, "two", "staging project", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,13 +84,13 @@ func TestHostedTerminalSettings(t *testing.T) {
 		if _, err := app.AdminCloseHostedTerminal(ctx, preferenceRequest(&v1.AdminCloseHostedTerminalRequest{Id: id, AccountId: "two"}, owner)); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("admin required: %v", err)
 		}
-		if _, err := app.Agents.SetLocked(ctx, "two", chat.ID, true); err != nil {
+		if _, err := app.Agents.Conversations.SetLocked(ctx, "two", chat.ID, true); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := app.CloseHostedTerminal(ctx, preferenceRequest(&v1.CloseHostedTerminalRequest{Id: id}, owner)); err == nil {
 			t.Fatal("closed a locked chat")
 		}
-		if _, err := app.Agents.SetLocked(ctx, "two", chat.ID, false); err != nil {
+		if _, err := app.Agents.Conversations.SetLocked(ctx, "two", chat.ID, false); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := app.CloseHostedTerminal(ctx, preferenceRequest(&v1.CloseHostedTerminalRequest{Id: id}, owner)); err != nil {

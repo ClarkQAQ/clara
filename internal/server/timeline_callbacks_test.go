@@ -11,6 +11,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
 	"clara/internal/auth"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
@@ -31,15 +32,15 @@ func TestTimelineCallbackQueries(t *testing.T) {
 		}
 		agents := agent.New(db, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-		clara, err := agents.Clara.Ensure(ctx, owner.ID)
+		clara, err := agents.Conversations.Ensure(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		foreign, err := agents.Create(ctx, other.ID, "foreign", false)
+		foreign, err := agents.Conversations.Create(ctx, other.ID, "foreign", false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		target, err := agents.Create(ctx, owner.ID, "target", false)
+		target, err := agents.Conversations.Create(ctx, owner.ID, "target", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +78,7 @@ func TestTimelineCallbackQueries(t *testing.T) {
 		}
 		targets := []string{target.ID, foreign.ID, "deleted"}
 		for i := 0; i <= timelinePageSize; i++ {
-			data, err := json.Marshal(agent.DelegationEvent{ConversationID: targets[i%len(targets)]})
+			data, err := json.Marshal(chats.DelegationEvent{ConversationID: targets[i%len(targets)]})
 			if err != nil {
 				t.Fatal(err)
 			}

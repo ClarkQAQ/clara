@@ -27,7 +27,7 @@ func TestTimelineOffersCorrectionWithContinuation(t *testing.T) {
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Create(ctx, owner.ID, "Correction", false)
+		chat, err := agents.Conversations.Create(ctx, owner.ID, "Correction", false)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/apipath"
 	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -65,7 +65,7 @@ func (s *Server) CreateDownload(ctx context.Context, req *connect.Request[v1.Cre
 	}
 	name, err := blob.Clean(req.Msg.Path)
 	if err != nil || name == "/" {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	result, err := s.issueTransferDownload(ctx, account.ID, transferTarget{Kind: "file", Path: name}, "download")
 	if errors.Is(err, errDownloadKey) {
@@ -121,11 +121,11 @@ func (s *Server) verifyTicket(raw string) (downloadTicket, error) {
 	}
 	value, signature, ok := strings.Cut(raw, ".")
 	if !ok || len(raw) > maxDownloadTicket {
-		return ticket, agent.ErrInvalid
+		return ticket, host.ErrInvalid
 	}
 	auth, err := base64.RawURLEncoding.DecodeString(signature)
 	if err != nil || !hmac.Equal(auth, signTicket(key, value)) {
-		return ticket, agent.ErrInvalid
+		return ticket, host.ErrInvalid
 	}
 	data, err := base64.RawURLEncoding.DecodeString(value)
 	if err != nil {
@@ -135,7 +135,7 @@ func (s *Server) verifyTicket(raw string) (downloadTicket, error) {
 		return ticket, err
 	}
 	if ticket.Expiry <= time.Now().Unix() {
-		return ticket, agent.ErrInvalid
+		return ticket, host.ErrInvalid
 	}
 	return ticket, nil
 }

@@ -20,7 +20,6 @@ import (
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
-
 	"connectrpc.com/connect"
 )
 

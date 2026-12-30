@@ -253,11 +253,11 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *store.S
 		t.Fatal("preferences leaked across accounts")
 	}
 
-	chat, err := agents.Create(ctx, owner.ID, "\u804a\u5929", false)
+	chat, err := agents.Conversations.Create(ctx, owner.ID, "\u804a\u5929", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	foreign, err := agents.Create(ctx, other.ID, "\u5176\u4ed6\u8d26\u53f7", false)
+	foreign, err := agents.Conversations.Create(ctx, other.ID, "\u5176\u4ed6\u8d26\u53f7", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func checkPreferencesIsolationVersionsAndSidebar(t *testing.T, database *store.S
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("atomic move accepted a foreign reorder: %v", err)
 	}
-	unchanged, err := agents.Get(ctx, owner.ID, chat.ID)
+	unchanged, err := agents.Conversations.Get(ctx, owner.ID, chat.ID)
 	if err != nil || unchanged.GroupID != "" || unchanged.ManualOrder != chat.ManualOrder {
 		t.Fatalf("failed reorder left a partial move: %+v, %v", unchanged, err)
 	}

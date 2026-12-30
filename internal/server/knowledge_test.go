@@ -15,12 +15,12 @@ import (
 
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	"clara/internal/blob"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/testutil/sharefixture"
-
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -232,7 +232,7 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	app.Knowledge = knowledge.New(app.Auth.DB, app.Blobs)
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
 	app.Agents.Knowledge = app.Knowledge
 	ctx := t.Context()
 	normal, err := app.CreateConversation(ctx, wikiRequest(fixture, "one", &v1.CreateConversationRequest{Title: "\u666e\u901a\u804a\u5929"}))

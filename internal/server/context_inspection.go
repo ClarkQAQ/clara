@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 
-	"clara/internal/agent"
+	"clara/internal/agent/host"
+	"clara/internal/agent/inspection"
+	"clara/internal/composer"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
@@ -13,18 +15,18 @@ func (s *Server) GetConversationContext(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	var choice *agent.ModelSelection
+	var choice *composer.ModelSelection
 	if selection := req.Msg.ModelSelection; selection != nil {
-		choice = &agent.ModelSelection{Alias: selection.Alias, Effort: selection.Effort, RuntimeMode: selection.RuntimeMode}
+		choice = &composer.ModelSelection{Alias: selection.Alias, Effort: selection.Effort, RuntimeMode: selection.RuntimeMode}
 	}
-	var snapshot agent.ContextInspection
+	var snapshot inspection.ContextInspection
 	if req.Msg.SummaryOnly {
 		if req.Msg.Before != nil || req.Msg.Version != nil {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
+			return nil, s.rpcError(ctx, host.ErrInvalid)
 		}
-		snapshot, err = s.Agents.InspectContextSummary(ctx, account.ID, req.Msg.Id, choice)
+		snapshot, err = s.Agents.Inspection.Summary(ctx, account.ID, req.Msg.Id, choice)
 	} else {
-		snapshot, err = s.Agents.InspectContext(ctx, account.ID, req.Msg.Id, choice, req.Msg.Before, req.Msg.Version)
+		snapshot, err = s.Agents.Inspection.Context(ctx, account.ID, req.Msg.Id, choice, req.Msg.Before, req.Msg.Version)
 	}
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
@@ -34,7 +36,7 @@ func (s *Server) GetConversationContext(ctx context.Context, req *connect.Reques
 	return result, nil
 }
 
-func asContextInspection(snapshot agent.ContextInspection) *v1.GetConversationContextResponse {
+func asContextInspection(snapshot inspection.ContextInspection) *v1.GetConversationContextResponse {
 	out := &v1.GetConversationContextResponse{
 		CapturedAt: snapshot.InspectedAt, Version: snapshot.Version,
 		MessageCount: snapshot.MessageCount, NextBefore: snapshot.Before,
@@ -90,7 +92,7 @@ func asContextInspection(snapshot agent.ContextInspection) *v1.GetConversationCo
 	return out
 }
 
-func asContextPrompts(sections []agent.ContextPromptSection) []*v1.ConversationContextPrompt {
+func asContextPrompts(sections []inspection.ContextPromptSection) []*v1.ConversationContextPrompt {
 	out := make([]*v1.ConversationContextPrompt, len(sections))
 	for i, section := range sections {
 		out[i] = &v1.ConversationContextPrompt{

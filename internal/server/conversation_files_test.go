@@ -10,6 +10,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/internal/agent"
+	chatlog "clara/internal/agent/history"
 	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
@@ -20,7 +21,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	ctx, app := t.Context(), fixture.app
 	app.Auth.Config.SecretsConfigKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
-	chat, err := app.Agents.Create(ctx, "one", "\u6587\u4ef6\u6d4b\u8bd5", false)
+	chat, err := app.Agents.Conversations.Create(ctx, "one", "\u6587\u4ef6\u6d4b\u8bd5", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +47,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	fixture.request(t, "one", http.MethodGet, fmt.Sprintf("/api/library/entry?id=%d", oldID), nil, http.StatusBadRequest)
 	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads",
 		fmt.Appendf(nil, `{"target":{"kind":"conversation_file","path":%q},"purpose":"download"}`, oldPath), http.StatusBadRequest)
-	if attachment := asFileAttachment(&agent.MessageAttachment{Path: node.Path, Name: node.Name}); attachment.GetFileId() != node.ID {
+	if attachment := asFileAttachment(&chatlog.MessageAttachment{Path: node.Path, Name: node.Name}); attachment.GetFileId() != node.ID {
 		t.Fatalf("RPC file ID = %q, want %q", attachment.GetFileId(), node.ID)
 	}
 	downloadRequest := fmt.Sprintf(`{"target":{"kind":"conversation_file","path":%q},"purpose":"download"}`, node.Path)
@@ -102,7 +103,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	}
 	fixture.request(t, "one", http.MethodGet, "/api/files?path="+url.QueryEscape(blob.DefaultChatFolder+"/test.txt"), nil, http.StatusOK)
 
-	retained, err := app.Agents.Create(ctx, "one", "\u4fdd\u7559\u6587\u4ef6", false)
+	retained, err := app.Agents.Conversations.Create(ctx, "one", "\u4fdd\u7559\u6587\u4ef6", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +118,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	if err != nil || !prefs.Msg.GetPreferences().GetDeleteConversationFiles() {
 		t.Fatalf("legacy delete changed the remembered choice: %v, %v", prefs, err)
 	}
-	unchecked, err := app.Agents.Create(ctx, "one", "\u53d6\u6d88\u52fe\u9009", false)
+	unchecked, err := app.Agents.Conversations.Create(ctx, "one", "\u53d6\u6d88\u52fe\u9009", false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -127,7 +127,7 @@ Use **Add → Add from Library** to search for files, pages or skills. Project c
 | Browse the library | **Folders** finds owned and shared folders at any depth, or immediate children inside a folder. Opening one switches to **All**. Going back restores the filter. **Skills** lists skill folders. |
 | Sort files | **Filter → Sort by** offers newest changes first or natural ordering such as File 2 before File 10. The browser remembers category and sort per account. |
 
-The agent can retrieve attachments with `message_search` or `/files/libfile_…/<name>`. Model context, image count and request size determine which images fit. Others keep their paths and load status. On a vision model, call `view` directly with a path or `image://` reference. In Code Mode, use `image(await tools.view({path, lifetime:"turn"}))`. Alternate `text()` and `image()` to [label each picture](../../pkg/codemode/README.md#compare-images) in order. Cloud keeps the references in the tool result and sends interleaved text and pictures together after the batch of tool replies. Set `lifetime` to `turn` for the next step, `loop` for the current execution (default) or `persistent` while the reference remains in context. Both forms of `view` keep the same reference in history and recheck access and revision on reuse. Animated images supply a still frame without changing the file. Inline tool pictures, selected references and input attachments share the model's image and request budgets. The model receives an explanation for omitted pictures.
+The agent can retrieve attachments with `clara__context__list` or `/files/libfile_…/<name>`. Model context, image count and request size determine which images fit. Others keep their paths and load status. On a vision model, call `view` directly with a path or `image://` reference. In Code Mode, use `image(await tools.view({path, lifetime:"turn"}))`. Alternate `text()` and `image()` to [label each picture](../../pkg/codemode/README.md#compare-images) in order. Cloud keeps the references in the tool result and sends interleaved text and pictures together after the batch of tool replies. Set `lifetime` to `turn` for the next step, `loop` for the current execution (default) or `persistent` while the reference remains in context. Both forms of `view` keep the same reference in history and recheck access and revision on reuse. Animated images supply a still frame without changing the file. Inline tool pictures, selected references and input attachments share the model's image and request budgets. The model receives an explanation for omitted pictures.
 
 ### Instructions and memory
 
@@ -144,7 +144,7 @@ For explicit rules, open **Settings → Personalization → Custom instructions*
 
 ### Creating and finding library files with the agent
 
-Cloud workspaces support file operations without a connected computer. Use `read`, `write` and `edit` for file contents. In Code Mode, use `mkdir` to create a directory, `copy` to duplicate files or directory trees, `move` to rename or relocate them and `remove` to delete them. Clara recognizes OKF documents by location and front matter. Keep the complete YAML or TOML header within the first 32 KiB so search can index its type, name, title, description and tags. Add the body after the closing delimiter.
+Cloud workspaces support file operations without a connected computer. Use `read`, `write` and `edit` for file contents. In Code Mode, use `clara__library__mkdir` to create a directory, `clara__library__copy` to duplicate files or directory trees, `clara__library__move` to rename or relocate them and `clara__library__remove` to move them to the trash. Clara recognizes OKF documents by location and front matter. Keep the complete YAML or TOML header within the first 32 KiB so search can index its type, name, title, description and tags. Add the body after the closing delimiter.
 
 | Destination | YAML front matter | Result |
 | --- | --- | --- |
@@ -154,8 +154,8 @@ Cloud workspaces support file operations without a connected computer. Use `read
 
 Rename the file (or the skill folder) to change the title, or confirm a title in the editor. A manifest with a title or name can identify a skill without an explicit type. The library root stays an ordinary folder even if it contains `SKILL.md`. A model request initially previews up to 100 skills each from `/mnt` and `/shared` and includes a cursor to retrieve more.
 
-- `search({"type":"memory"})` lists accessible memories across folders. Add `"path":"local:///mnt/Design"` to narrow the scope or `"query":"colors"` to match a keyword. Continue with the returned `next_cursor` as `cursor` and keep the same path, type, and query. Use `stat` for metadata and `read` for the full document.
-- `glob({"path":"local:///mnt/Design","pattern":"**/*.md"})` finds Markdown files by name. `grep({"path":"local:///mnt/Design","query":"teal","include":["**/*.md"]})` searches the text, including the body. The server walks stored files in batches of 256 by stable file ID and opens up to eight objects concurrently to overlap storage latency. Neither batch size limits the total matches. Follow the reported `offset` for more results and check warnings for skipped files.
+- `clara__library__list({"type":"memory"})` lists accessible memories across folders. Add `"path":"local:///mnt/Design"` to narrow the scope or `"query":"colors"` to match a keyword. Continue with the returned `next_cursor` as `cursor` and keep the same path, type, and query. Use `clara__library__stat` for metadata and `read` for the full document.
+- `clara__library__list({"path":"local:///mnt/Design","pattern":"**/*.md"})` finds Markdown files by name. `clara__library__search({"path":"local:///mnt/Design","query":"teal","include":["**/*.md"]})` searches the text, including the body. The server walks stored files in batches of 256 by stable file ID and opens up to eight objects concurrently to overlap storage latency. Neither batch size limits the total matches. Follow the reported `offset` for more results and check warnings for skipped files.
 
 ### File transfers
 
@@ -178,27 +178,24 @@ Start the [device connector](../device-agent/README.md) on the computer. Double-
 
 In **Settings → Connections → Local devices**, use the pencil to rename the computer. Names change for both agents and device search. Existing `device://<id>/path` links still work. Disable the device to pause access. To disconnect, quit from the tray or press Ctrl+C in the connector terminal. Pausing and disconnecting preserve model access. Signing out ends both kinds of access.
 
-When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `sftp://<alias>/path` for files. Both `ssh://<alias>/path` and `sftp://<alias>/path` select the same host in `pwd`.
+When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `sftp://<alias>/path` for files. Both `ssh://<alias>/path` and `sftp://<alias>/path` refer to the same host.
 
-Use `pwd` to select the working directory before calling `shell`. Commands use the selected host’s programs and native paths. Cloud never executes them in its local storage or on the server. For example, on a connected Linux computer with a work folder, the agent can run this Code Mode script.
+Find available hosts with `clara__source__list` and pass a directory URI as `cwd` to `shell`. The command runs with the selected host’s programs and native paths. It leaves the conversation’s working directory unchanged. Cloud never executes them in its local storage or on the server. For example, on a connected Linux computer with a work folder, the agent can run this Code Mode script.
 
 ```js
-await tools.copy({from: "local:///mnt/report.txt", to: "device://ID/work/report.txt"})
-await tools.pwd({path: "device://ID/work"})
-const result = await tools.shell({command: "wc -l report.txt"})
-await tools.pwd({path: "local:///mnt"})
-return result
+await tools.clara__transfer__copy({from: "local:///mnt/report.txt", to: "device://ID/work/report.txt"})
+return await tools.shell({cwd: "device://ID/work", command: "wc -l report.txt"})
 ```
 
 Replace `ID` with the connected computer’s ID. The source and destination can use different workspace URLs. Give the full destination path. An existing destination requires `overwrite: true`, which replaces an entire directory including entries missing from the source. Cross-host moves publish the copy first. For a Cloud source, Clara reads a fixed revision and checks the full tree again in the removal transaction. A concurrent change leaves the source in place.
 
-For a device or SFTP source, `move` automatically removes verified originals and temporary paths on success. If the source changes or a transfer is interrupted, check the destination and any [reported recovery paths](../device-agent/README.md#recover-a-moved-file) before retrying.
+For a device or SFTP source, `clara__transfer__move` automatically removes verified originals and temporary paths on success. If the source changes or a transfer is interrupted, check the destination and any [reported recovery paths](../device-agent/README.md#recover-a-moved-file) before retrying.
 
-Use the [command limits](limits.md) for the selected host. Retrieve additional output through `read_output` with the saved reference and byte offset. If a device disconnects, check the outcome before repeating a command.
+Use the [command limits](limits.md) for the selected host. Retrieve additional output through `read` with the saved reference and byte offset. If a device disconnects, check the outcome before repeating a command.
 
-Without a `path`, `glob` and `grep` search the active working directory. Each SFTP search reuses one connection for the entire traversal and closes it when the search finishes or is canceled. To search chat attachments while working on a device, specify `"path":"/files"` or the attachment's exact path.
+Run a search in the remote shell, for example `await tools.shell({cwd: "sftp://build/work", command: "find . -name '*.md'"})`. Only the command output travels back to Cloud. To search Cloud chat attachments, use `clara__library__search` with `"path":"/files"` or `read` with the exact attachment path.
 
-For a jump host, select another connection on the same account. Each hop needs its own enabled login, key and trusted fingerprint. Intermediate hosts must allow forwarding. Disabling a hop pauses dependent paths. If SSH is disabled, switch the working directory to `local:///mnt` or a connected computer.
+For a jump host, select another connection on the same account. Each hop needs its own enabled login, key and trusted fingerprint. Intermediate hosts must allow forwarding. Disabling a hop pauses dependent paths. When SSH is disabled, use `local:///mnt` for library files or specify another connected host.
 
 In the chat picker's **Devices** section, search by SSH alias (terminal icon) or online computer name (monitor icon). Adding a reference passes paths and keeps the working directory unchanged. Click the name to open connection settings. If a device goes offline before sending, reconnect it or remove the reference.
 
@@ -227,7 +224,7 @@ Available tools depend on the [channels and tier](configuration.md#tool-channels
 
 ### Search the web or use an MCP service
 
-Ask Clara to look something up with `web_search`. When page fetching is enabled, `web_fetch` can read an individual URL. For [MCP](configuration.md#mcp-services), use `return await api()` in Code Mode to find the available server namespaces and `return await api(namespace)` to inspect the tools. The compatibility tool `mcp_search` matches service names, tool names and descriptions. An empty query lists accessible tools. Narrow multiple results with a returned ID. Use `read_output` for long results.
+Ask Clara to look something up with `clara__web__search`. When page fetching is enabled, `clara__web__fetch` can read an individual URL. For [MCP](configuration.md#mcp-services), use `return await api()` in Code Mode to find the available server namespaces and `return await api(namespace)` to inspect the tools. Each service also has `list_resources`, `read_resource`, `list_prompts` and `get_prompt` under its own namespace. When a native tool has the same name the helper gains a `clara_` prefix. Use `read` for long results.
 
 Each agent connects on demand and reuses its session within the run. Plan mode and read-only research use tools the provider marks read-only. The timeline names the service and original tool. Check interrupted calls before retrying. Cloud does not repeat a remote action to retrieve missing output.
 
@@ -260,9 +257,11 @@ Open the personal chat's details in the upper-right corner and choose a platform
 - **Telegram** needs the deployment's shared bot. An administrator sets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` (MTProto credentials from [my.telegram.org](https://my.telegram.org)) and restarts Cloud. The database stores the session with `SECRETS_CONFIG_KEY`. Changing credentials replaces cached authorization. Send the single-use code in a direct chat within 30 minutes, or send `/pair@bot-username pairing-code` to a group. Group members can invoke the agent and see its replies. The browser updates after confirmation.
 - **WeChat** uses an iLink pairing QR code. It accepts text, files, images and voice transcription input.
 
+To change how long a file can stop moving, edit the transfer idle timeout under the linked chat and save. Clear it to use the system HTTP request timeout. Each binding can use a different value, including chats on the same Telegram bot. The setting also covers files attached to quoted messages. See [uploads and attachments](limits.md#uploads-and-attachments).
+
 Both channels supply the conversation type and available sender information. The agent sees short message IDs. Telegram supports `file`, `image`, `voice` (including generated WAV), `audio` (MP3 or AAC M4A) and `video` (H.264 MP4 with AAC or silent).
 
-For a sticker, use `file_send({"path":"local:///mnt/wave.gif","type":"sticker"})` in an ordinary chat or pass the same object in the personal agent's `message_send` attachments. Web chat displays the original as a sticker. Telegram converts compatible static JPEG, PNG or WebP and sends the original when conversion would lose content. WeChat uses an image where possible.
+Ordinary chats can display a linked file such as `[Wave](local:///mnt/wave.gif)`. For a sticker, pass `{"path":"local:///mnt/wave.gif","type":"sticker"}` in the personal agent's `clara__message__send` attachments. Web chat displays the original as a sticker. Telegram converts compatible static JPEG, PNG or WebP and sends the original when conversion would lose content. WeChat uses an image where possible.
 
 ### Resolve interrupted deliveries
 
@@ -293,7 +292,7 @@ curl 'https://clara.example.com/api/automations/<rule-id>/inbox' \
 
 A `202` response returns the event `id`. Retry with the same body and `Idempotency-Key` to obtain the original receipt, even after deletion. A changed body with that key or a new message to a paused rule returns `409`.
 
-HTTP, IMAP and manual messages notify the personal agent via `channel=internal` and `event=inbox`. It passes the full `inbox_message_id` to `inbox_read` as `message_id`. The result separates the rule's task at receipt from external content. IMAP uses byte ranges (initially 1 MiB) to parse the complete MIME body, keeps sender and subject and reports unavailable or incomplete text. The first successful read marks the message read. Deletion cancels pending notifications and further reads. Earlier records keep their original delivery and read behavior.
+HTTP, IMAP and manual messages notify the personal agent via `channel=internal` and `event=inbox`. It passes the full `inbox_message_id` to `clara__inbox__read` as `message_id`. The result separates the rule's task at receipt from external content. IMAP uses byte ranges (initially 1 MiB) to parse the complete MIME body, keeps sender and subject and reports unavailable or incomplete text. The first successful read marks the message read. Deletion cancels pending notifications and further reads. Earlier records keep their original delivery and read behavior.
 
 ### Heartbeat
 
@@ -305,7 +304,7 @@ Each heartbeat is a personal run using the same memory, notes and available tool
 
 A heartbeat yields to a new Web or linked-channel message before another model call or tool batch while its work is still safe to defer. Paused queues and messages deliberately queued for later keep their ordering. A heartbeat that has already sent a message or started a write finishes handling its result. Follow changes survive a yield, interruption or failed check. The scheduler scans eligible accounts in pages of 64 and starts up to 64 heartbeats per poll, subject to worker availability. Both values use the existing dispatch batch size. A busy page does not block later accounts.
 
-A heartbeat can request an extra early check for new personal chat input with `report_tick`, `next_after_seconds` and `only_if_new_messages`. When no new input arrived and there are no follows, the extra check records `no_new_messages` without calling a model. Only successful runs advance the stored message sequence, up to the sequence seen at the start. The regular check, explicit schedules and external follow checks keep their triggers.
+A heartbeat can request an extra early check for new personal chat input with `clara__tick__report`, `next_after_seconds` and `only_if_new_messages`. When no new input arrived and there are no follows, the extra check records `no_new_messages` without calling a model. Only successful runs advance the stored message sequence, up to the sequence seen at the start. The regular check, explicit schedules and external follow checks keep their triggers.
 
 ## Language
 

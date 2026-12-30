@@ -9,20 +9,29 @@ import (
 	"net/http"
 	"time"
 
-	"google.golang.org/protobuf/types/known/structpb"
-
 	ent "clara/ent/cloud"
 	blobentity "clara/ent/cloud/blob"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	"clara/internal/agent/activity"
+	automations "clara/internal/agent/automation"
+	chats "clara/internal/agent/conversation"
+	chatlog "clara/internal/agent/history"
+	"clara/internal/agent/host"
+	"clara/internal/agent/inspection"
+	chatsearch "clara/internal/agent/search"
+	"clara/internal/agent/tools/messaging"
+	msgcontract "clara/internal/agent/tools/messaging/contract"
+	speechtools "clara/internal/agent/tools/speech"
 	"clara/internal/auth"
 	"clara/internal/authzen"
 	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/calendar"
 	"clara/internal/channel"
+	"clara/internal/composer"
 	"clara/internal/container"
 	"clara/internal/device"
 	"clara/internal/knowledge"
@@ -30,10 +39,10 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/secret"
-	"clara/internal/speech"
 	store "clara/internal/store/cloud"
-
+	"clara/pkg/tool/tts"
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 type Server struct {
@@ -75,28 +84,28 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, auth.ErrCredentials):
 		code = connect.CodeUnauthenticated
-	case errors.Is(err, agent.ErrPersonalAgent), errors.Is(err, auth.ErrRegistration), errors.Is(err, auth.ErrDelegatedSession), errors.Is(err, secret.ErrUnavailable):
+	case errors.Is(err, host.ErrPersonalAgent), errors.Is(err, auth.ErrRegistration), errors.Is(err, auth.ErrDelegatedSession), errors.Is(err, secret.ErrUnavailable):
 		code = connect.CodePermissionDenied
 	case errors.Is(err, authzen.ErrDenied), errors.Is(err, auth.ErrNostrDisabled), errors.Is(err, relay.ErrCodexLoginDenied):
 		code = connect.CodePermissionDenied
-	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, auth.ErrPasskeyExists), errors.Is(err, fs.ErrExist), errors.Is(err, agent.ErrAutomationInboxConflict),
+	case errors.Is(err, auth.ErrEmailInUse), errors.Is(err, auth.ErrPasskeyExists), errors.Is(err, fs.ErrExist), errors.Is(err, automations.ErrAutomationInboxConflict),
 		errors.Is(err, device.ErrAliasExists):
 		code = connect.CodeAlreadyExists
 	case ent.IsNotFound(err), errors.Is(err, fs.ErrNotExist):
 		code = connect.CodeNotFound
-	case errors.Is(err, agent.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrPrice), errors.Is(err, relay.ErrModel), errors.Is(err, relay.ErrCodexCallbackInvalid), errors.Is(err, device.ErrInvalid), errors.Is(err, agent.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
+	case errors.Is(err, host.ErrInvalid), errors.Is(err, auth.ErrDisplayName), errors.Is(err, relay.ErrRoute), errors.Is(err, relay.ErrPrice), errors.Is(err, relay.ErrModel), errors.Is(err, relay.ErrCodexCallbackInvalid), errors.Is(err, device.ErrInvalid), errors.Is(err, host.ErrNotOrdinary), errors.Is(err, fs.ErrInvalid),
 		errors.Is(err, auth.ErrSecurityPassword), errors.Is(err, auth.ErrPasskeyName), errors.Is(err, auth.ErrPasskeyResponse),
 		errors.Is(err, auth.ErrMFACode),
 		errors.Is(err, auth.ErrEmailChangeCode), errors.Is(err, auth.ErrEmailChangeAddress), errors.Is(err, auth.ErrOIDCOrigin):
 		code = connect.CodeInvalidArgument
-	case errors.Is(err, agent.ErrQueueChanged), errors.Is(err, knowledge.ErrConflict), errors.Is(err, device.ErrDeviceChanged):
+	case errors.Is(err, chats.ErrQueueChanged), errors.Is(err, knowledge.ErrConflict), errors.Is(err, device.ErrDeviceChanged):
 		code = connect.CodeAborted
 	case errors.Is(err, blob.ErrDirectoryNotEmpty), errors.Is(err, blob.ErrProjectFolderRequired), errors.Is(err, blob.ErrProjectFolderInUse),
-		errors.Is(err, agent.ErrQueuePaused), errors.Is(err, agent.ErrLocked), errors.Is(err, agent.ErrContextChanged),
-		errors.Is(err, agent.ErrTemporaryConversation), errors.Is(err, agent.ErrAutomationPaused),
+		errors.Is(err, chats.ErrQueuePaused), errors.Is(err, host.ErrLocked), errors.Is(err, inspection.ErrContextChanged),
+		errors.Is(err, chats.ErrTemporaryConversation), errors.Is(err, automations.ErrAutomationPaused),
 		errors.Is(err, device.ErrKeyInUse), errors.Is(err, device.ErrDeviceInUse), errors.Is(err, device.ErrSSHDisabled),
 		errors.Is(err, device.ErrKeyRequired), errors.Is(err, device.ErrJumpUnavailable),
-		errors.Is(err, agent.ErrAutomationRunRequiresCron), errors.Is(err, agent.ErrAutomationInboxTokenUnreadable),
+		errors.Is(err, automations.ErrAutomationRunRequiresCron), errors.Is(err, automations.ErrAutomationInboxTokenUnreadable),
 		errors.Is(err, auth.ErrUnsettledPayments), errors.Is(err, channel.ErrBotNotConfigured),
 		errors.Is(err, auth.ErrSecurityVerification), errors.Is(err, auth.ErrPasswordEmailRequired), errors.Is(err, auth.ErrLastLoginMethod), errors.Is(err, auth.ErrPasskeysUnavailable),
 		errors.Is(err, auth.ErrMFAChallenge), errors.Is(err, auth.ErrMFAReauthRequired), errors.Is(err, auth.ErrAuthenticatorEnabled), errors.Is(err, auth.ErrAuthenticatorMissing),
@@ -109,7 +118,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 	case errors.Is(err, auth.ErrEmailChangeDelivery), errors.Is(err, auth.ErrOIDCUnavailable), errors.Is(err, authzen.ErrUnavailable), errors.Is(err, relay.ErrCodexLoginFailed):
 		code = connect.CodeUnavailable
 	case errors.Is(err, relay.ErrCodexLoginExpired), errors.Is(err, relay.ErrCodexReauthRequired),
-		errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, agent.ErrArchived), errors.Is(err, agent.ErrBusy), errors.Is(err, agent.ErrConfirmation), errors.Is(err, agent.ErrStalePlan), errors.Is(err, agent.ErrStaleRetry), errors.Is(err, agent.ErrStaleContinue):
+		errors.Is(err, relay.ErrUpstreamUnavailable), errors.Is(err, relay.ErrRevision), errors.Is(err, auth.ErrBusy), errors.Is(err, auth.ErrProtected), errors.Is(err, auth.ErrInactive), errors.Is(err, host.ErrArchived), errors.Is(err, host.ErrBusy), errors.Is(err, host.ErrConfirmation), errors.Is(err, host.ErrStalePlan), errors.Is(err, chats.ErrStaleRetry), errors.Is(err, chats.ErrStaleContinue):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, fs.ErrPermission):
 		code = connect.CodePermissionDenied
@@ -140,7 +149,7 @@ func asConversation(value *ent.Conversation) *v1.Conversation {
 	clara := value.Kind == conversation.KindClara
 	avatarPath := value.AvatarPath
 	if clara {
-		avatarPath = agent.ResolvePersonalAgentAvatarPath(avatarPath)
+		avatarPath = chats.ResolvePersonalAgentAvatarPath(avatarPath)
 	}
 	result := &v1.Conversation{
 		Id: value.ID, Title: value.Title, Clara: clara, Archived: value.Archived, HideDetails: value.HideDetails,
@@ -170,12 +179,12 @@ func rawConversationMeta(value *structpb.Struct) (json.RawMessage, error) {
 	}
 	raw, err := json.Marshal(value)
 	if err != nil {
-		return nil, agent.ErrInvalid
+		return nil, host.ErrInvalid
 	}
 	return raw, nil
 }
 
-func asKnowledgeContext(ref *agent.KnowledgeReference) *v1.KnowledgeReference {
+func asKnowledgeContext(ref *chatlog.KnowledgeReference) *v1.KnowledgeReference {
 	if ref == nil {
 		return nil
 	}
@@ -183,21 +192,21 @@ func asKnowledgeContext(ref *agent.KnowledgeReference) *v1.KnowledgeReference {
 }
 
 func asMessage(value *ent.Message) *v1.ChatMessage {
-	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: agent.VisibleMessageText(value), ReplyTo: agent.VisibleReplyTo(value), CreatedAt: value.CreatedAt, Sequence: value.ID, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionReplies: asQuestionReplies(value.QuestionReplies), QuestionQuote: value.QuestionQuote}
+	message := &v1.ChatMessage{Id: value.Key, TurnId: value.TurnID, Role: value.Role, Text: chatlog.VisibleMessageText(value), ReplyTo: chatlog.VisibleReplyTo(value), CreatedAt: value.CreatedAt, Sequence: value.ID, ChannelId: value.ChannelID, ChannelLabel: value.ChannelLabel, DeliveryState: value.DeliveryState, QuestionReplies: asQuestionReplies(value.QuestionReplies), QuestionQuote: value.QuestionQuote}
 	message.SendKey = sendMessageKey(value.Key, value.SendKey)
 	message.ComposerContent = asComposerContent(value.ComposerContent)
-	if file, err := agent.MessageFile(value); err == nil && file != nil {
+	if file, err := chatlog.MessageFile(value); err == nil && file != nil {
 		message.Attachment = asFileAttachment(file)
 		if value.Role != "user" || value.ChannelID != "web" || value.SendKey != "" {
 			message.Text = ""
 		}
 	}
-	message.SpeechEligible = agent.MessageSpeechText(value) != ""
+	message.SpeechEligible = speechtools.MessageSpeechText(value) != ""
 	message.Feedback = v1.MessageFeedback(value.Feedback)
 	message.FeedbackRevision = value.FeedbackRevision
-	references, _ := agent.DecodeKnowledgeReferences(value.KnowledgeReferences)
+	references, _ := chatlog.DecodeKnowledgeReferences(value.KnowledgeReferences)
 	message.KnowledgeReferences = asKnowledgeReferences(references)
-	knowledgeContext, _ := agent.DecodeKnowledgeContext(value.KnowledgeContext)
+	knowledgeContext, _ := chatlog.DecodeKnowledgeContext(value.KnowledgeContext)
 	message.KnowledgeContext = asKnowledgeContext(knowledgeContext)
 	if value.Role == "user" && message.KnowledgeContext == nil {
 		message.KnowledgeContext = &v1.KnowledgeReference{}
@@ -206,7 +215,7 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 		message.Source = &v1.MessageSource{AgentId: value.SourceAgentID, Name: value.SourceName}
 	}
 	if value.Role == "callback" {
-		var event agent.DelegationEvent
+		var event chats.DelegationEvent
 		if json.Unmarshal([]byte(value.Callback), &event) == nil {
 			failure, detail := storedError(event.Error)
 			message.Callback = &v1.DelegationCallback{DispatchId: event.DispatchID, ConversationId: event.ConversationID, Title: event.Title, TurnId: event.TurnID, MessageId: event.MessageID, Status: event.Status, Read: event.Read, Answer: event.Answer, Error: failure, ErrorDetail: detail, QuestionSequence: event.QuestionSequence, QuestionsJson: string(event.Questions)}
@@ -216,7 +225,7 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 		}
 	}
 	if value.PlanProposal {
-		proposal, ok := agent.ParseProposal(value.Body)
+		proposal, ok := chats.ParseProposal(value.Body)
 		if !ok {
 			proposal.Markdown = value.Body
 		}
@@ -225,7 +234,7 @@ func asMessage(value *ent.Message) *v1.ChatMessage {
 	return message
 }
 
-func asFileAttachment(file *agent.MessageAttachment) *v1.FileAttachment {
+func asFileAttachment(file *chatlog.MessageAttachment) *v1.FileAttachment {
 	if file == nil {
 		return nil
 	}
@@ -239,7 +248,7 @@ func sendMessageKey(key, sendKey string) string {
 	return sendKey
 }
 
-func asKnowledgeReferences(references []agent.KnowledgeReference) []*v1.KnowledgeReference {
+func asKnowledgeReferences(references []chatlog.KnowledgeReference) []*v1.KnowledgeReference {
 	var result []*v1.KnowledgeReference
 	for _, ref := range references {
 		result = append(result, &v1.KnowledgeReference{PageId: ref.PageID})
@@ -249,15 +258,15 @@ func asKnowledgeReferences(references []agent.KnowledgeReference) []*v1.Knowledg
 
 func asEvent(value *ent.Event) *v1.Event {
 	event := &v1.Event{Sequence: value.ID, CreatedAt: value.CreatedAt, TurnId: value.TurnID, Kind: value.Kind, Text: value.Body}
-	if prompt := agent.QuestionMessage(value); prompt != nil {
+	if prompt := chats.QuestionMessage(value); prompt != nil {
 		event.QuestionMessage = asMessage(prompt)
 	}
-	if value.Kind == agent.ModelSelectionChanged {
+	if value.Kind == chats.ModelSelectionChanged {
 		event.Text = ""
-		var change agent.ModelChange
+		var change chats.ModelChange
 		if json.Unmarshal([]byte(value.Body), &change) == nil {
-			selection := func(item agent.ModelSelection) *v1.ModelSelection {
-				item = agent.NormalizeSelection(item)
+			selection := func(item composer.ModelSelection) *v1.ModelSelection {
+				item = chats.NormalizeSelection(item)
 				return &v1.ModelSelection{Alias: item.Alias, Effort: item.Effort, RuntimeMode: item.RuntimeMode}
 			}
 			event.ModelChange = &v1.ModelSelectionChange{
@@ -268,7 +277,7 @@ func asEvent(value *ent.Event) *v1.Event {
 	}
 	if value.Kind == "tool.call" || value.Kind == "tool.result" || value.Kind == "tool.output" {
 		event.Text = ""
-		var activity agent.ToolActivity
+		var activity activity.ToolActivity
 		if json.Unmarshal([]byte(value.Body), &activity) == nil {
 			if value.Kind == "tool.call" {
 				activity.Call = value.ID
@@ -359,8 +368,8 @@ func (s *Server) CreateConversation(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	value, err := s.Agents.CreateConversationWithFallback(ctx, account.ID, req.Msg.Title, req.Msg.FallbackTitle,
-		req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, req.Msg.Temporary, meta, agent.ConversationCreationOptions{
+	value, err := s.Agents.Conversations.CreateConversationWithFallback(ctx, account.ID, req.Msg.Title, req.Msg.FallbackTitle,
+		req.Msg.Clara, req.Msg.ProjectId, req.Msg.RequestId, req.Msg.Temporary, meta, chats.ConversationCreationOptions{
 			PlanMode: req.Msg.PlanMode, TemporaryPersonalization: req.Msg.TemporaryPersonalization,
 		})
 	return response(&v1.CreateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
@@ -376,7 +385,7 @@ func (s *Server) UpdateConversation(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	value, err := s.Agents.Update(ctx, account.ID, msg.Id, msg.Title, msg.Archived, msg.HideDetails, false, patch)
+	value, err := s.Agents.Conversations.Update(ctx, account.ID, msg.Id, msg.Title, msg.Archived, msg.HideDetails, false, patch)
 	return response(&v1.UpdateConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
 }
 
@@ -385,14 +394,14 @@ func (s *Server) DeleteConversation(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
-	return response(&v1.DeleteConversationResponse{}, s.rpcError(ctx, s.Agents.DeleteConversation(ctx, account.ID, req.Msg.Id, req.Msg.DeleteFiles)))
+	return response(&v1.DeleteConversationResponse{}, s.rpcError(ctx, s.Agents.Conversations.DeleteConversation(ctx, account.ID, req.Msg.Id, req.Msg.DeleteFiles)))
 }
 
-func asModelSelection(selection *v1.ModelSelection) *agent.ModelSelection {
+func asModelSelection(selection *v1.ModelSelection) *composer.ModelSelection {
 	if selection == nil {
 		return nil
 	}
-	return &agent.ModelSelection{Alias: selection.Alias, Effort: selection.Effort, RuntimeMode: selection.RuntimeMode}
+	return &composer.ModelSelection{Alias: selection.Alias, Effort: selection.Effort, RuntimeMode: selection.RuntimeMode}
 }
 
 func (s *Server) SendMessage(ctx context.Context, req *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error) {
@@ -401,19 +410,19 @@ func (s *Server) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		return nil, err
 	}
 	msg := req.Msg
-	skills := make([]agent.ComposerSkill, 0, len(msg.Skills))
+	skills := make([]chatlog.ComposerSkill, 0, len(msg.Skills))
 	for _, skill := range msg.Skills {
-		skills = append(skills, agent.ComposerSkill{Name: skill.Name, Path: skill.Path})
+		skills = append(skills, chatlog.ComposerSkill{Name: skill.Name, Path: skill.Path})
 	}
-	refs := make([]agent.KnowledgeReference, 0, len(msg.KnowledgeReferences))
+	refs := make([]chatlog.KnowledgeReference, 0, len(msg.KnowledgeReferences))
 	for _, ref := range msg.KnowledgeReferences {
-		refs = append(refs, agent.KnowledgeReference{PageID: ref.GetPageId()})
+		refs = append(refs, chatlog.KnowledgeReference{PageID: ref.GetPageId()})
 	}
-	var knowledgeContext *agent.KnowledgeReference
+	var knowledgeContext *chatlog.KnowledgeReference
 	if msg.KnowledgeContext != nil {
-		knowledgeContext = &agent.KnowledgeReference{PageID: msg.KnowledgeContext.PageId}
+		knowledgeContext = &chatlog.KnowledgeReference{PageID: msg.KnowledgeContext.PageId}
 	}
-	result, err := s.Agents.Submit(ctx, account.ID, msg.Id, agent.SubmitInput{
+	result, err := s.Agents.Conversations.Submit(ctx, account.ID, msg.Id, chats.SubmitInput{
 		Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths,
 		Selection: asModelSelection(msg.ModelSelection), Mode: msg.Mode, QueueAction: msg.QueueAction, QueueVersion: msg.QueueVersion,
 		Draft: msg.Draft, ComposerContent: composerContent(msg.ComposerContent), Skills: skills, WithdrawnMessageID: msg.WithdrawnMessageId,
@@ -428,10 +437,10 @@ func (s *Server) StopTurn(ctx context.Context, req *connect.Request[v1.StopTurnR
 		return nil, err
 	}
 	if req.Msg.ContextOperationId != "" {
-		err := s.Agents.StopContextOperation(ctx, account.ID, req.Msg.Id, req.Msg.ContextOperationId)
+		err := s.Agents.Context.Stop(ctx, account.ID, req.Msg.Id, req.Msg.ContextOperationId)
 		return response(&v1.StopTurnResponse{}, s.rpcError(ctx, err))
 	}
-	return response(&v1.StopTurnResponse{}, s.rpcError(ctx, s.Agents.Stop(ctx, account.ID, req.Msg.Id, false, req.Msg.TurnId)))
+	return response(&v1.StopTurnResponse{}, s.rpcError(ctx, s.Agents.Conversations.Stop(ctx, account.ID, req.Msg.Id, false, req.Msg.TurnId)))
 }
 
 func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error) {
@@ -452,12 +461,12 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 	if err != nil {
 		return err
 	}
-	if _, err := s.Agents.Get(ctx, account.ID, owner); err != nil {
+	if _, err := s.Agents.Conversations.Get(ctx, account.ID, owner); err != nil {
 		return s.rpcError(ctx, err)
 	}
 	cursor := after
 	if cursor < 0 {
-		return s.rpcError(ctx, agent.ErrInvalid)
+		return s.rpcError(ctx, host.ErrInvalid)
 	}
 	store := s.Auth.DB
 	changes, stop := store.WatchTimeline(owner)
@@ -514,8 +523,8 @@ func (s *Server) drainTimelineEvents(ctx context.Context, account, owner string,
 			return publicConnectError(connect.CodeFailedPrecondition, "timeline_cursor_expired", "The event cursor has expired. Reload the conversation")
 		}
 		for _, item := range events {
-			if item.Kind != agent.FaceExpressionEventKind ||
-				(kind == conversation.KindClara && agent.ActiveFaceExpressionEvent(item.Body, time.Now().UnixMilli())) {
+			if item.Kind != msgcontract.FaceExpressionEventKind ||
+				(kind == conversation.KindClara && messaging.ActiveFaceExpressionEvent(item.Body, time.Now().UnixMilli())) {
 				if err := send(asEvent(item)); err != nil {
 					return err
 				}
@@ -534,12 +543,12 @@ func (s *Server) SearchMessages(ctx context.Context, req *connect.Request[v1.Sea
 		return nil, err
 	}
 	msg := &v1.SearchMessagesResponse{}
-	var rows []agent.SearchHit
-	search := agent.ConversationSearch{Query: req.Msg.Term, Cursor: req.Msg.Cursor, Limit: int(req.Msg.Limit)}
+	var rows []chatsearch.SearchHit
+	search := chatsearch.ConversationSearch{Query: req.Msg.Term, Cursor: req.Msg.Cursor, Limit: int(req.Msg.Limit)}
 	if req.Msg.GroupByConversation {
-		rows, msg.NextCursor, err = s.Agents.SearchConversations(ctx, account.ID, req.Msg.ExcludeConversationId, search)
+		rows, msg.NextCursor, err = s.Agents.Search.Conversations(ctx, account.ID, req.Msg.ExcludeConversationId, search)
 	} else {
-		rows, msg.NextCursor, err = s.Agents.SearchMessages(ctx, account.ID, search)
+		rows, msg.NextCursor, err = s.Agents.Search.Messages(ctx, account.ID, search)
 	}
 	for _, value := range rows {
 		hit := &v1.SearchHit{ConversationId: value.ConversationID, Title: value.Title}
@@ -625,7 +634,7 @@ func (s *Server) AnswerQuestion(ctx context.Context, req *connect.Request[v1.Ans
 		return nil, err
 	}
 	msg := req.Msg
-	err = s.Agents.Answer(ctx, account.ID, msg.Id, msg.TurnId, msg.QuestionSequence, msg.Answers, agent.QuestionAnswerOptions{
+	err = s.Agents.Conversations.Answer(ctx, account.ID, msg.Id, msg.TurnId, msg.QuestionSequence, msg.Answers, chats.QuestionAnswerOptions{
 		SkippedIDs: msg.SkippedQuestionIds,
 		Dismiss:    msg.Dismiss,
 	})
@@ -637,8 +646,8 @@ func (s *Server) GetSpeech(ctx context.Context, req *connect.Request[v1.GetSpeec
 	if err != nil {
 		return nil, err
 	}
-	session, err := s.Agents.SpeechSession(ctx, account.ID)
-	if errors.Is(err, speech.ErrNotConfigured) {
+	session, err := s.Agents.Speech.SpeechSession(ctx, account.ID)
+	if errors.Is(err, tts.ErrNotConfigured) {
 		return connect.NewResponse(&v1.GetSpeechResponse{}), nil
 	}
 	if err != nil {
@@ -655,12 +664,12 @@ func (s *Server) SetSpeech(ctx context.Context, req *connect.Request[v1.SetSpeec
 	if err != nil {
 		return nil, err
 	}
-	session, err := s.Agents.SpeechSession(ctx, account.ID)
+	session, err := s.Agents.Speech.SpeechSession(ctx, account.ID)
 	if err != nil {
 		return nil, s.speechError(ctx, err)
 	}
 	if _, err := session.Resolve(req.Msg.Voice); err != nil {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	err = s.Auth.DB.Account.UpdateOneID(account.ID).SetSpeechVoice(req.Msg.Voice).Exec(ctx)
 	return response(&v1.SetSpeechResponse{}, s.rpcError(ctx, err))
@@ -671,6 +680,6 @@ func (s *Server) SynthesizeSpeech(ctx context.Context, req *connect.Request[v1.S
 	if err != nil {
 		return nil, err
 	}
-	path, err := s.Agents.Synthesize(ctx, account.ID, req.Msg.ConversationId, "", req.Msg.Text)
+	path, err := s.Agents.Speech.Synthesize(ctx, account.ID, req.Msg.ConversationId, "", req.Msg.Text)
 	return response(&v1.SynthesizeSpeechResponse{Path: path}, s.speechError(ctx, err))
 }

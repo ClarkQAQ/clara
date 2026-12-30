@@ -9,6 +9,8 @@ import (
 
 	"clara/ent/cloud/accountpreference"
 	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
+	"clara/internal/agent/demo"
 	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -36,7 +38,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	agents := agent.New(database, nil, nil, agent.Demo{}, 2, slog.Default())
+	agents := agent.New(database, nil, nil, demo.Fixture{}, 2, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
 	result, err := app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "queue"}}, token))
 	if err != nil {
@@ -164,7 +166,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if err != nil || !override.Msg.GetConversation().GetPlanMode() {
 		t.Fatalf("explicit conversation mode was not applied: %v", err)
 	}
-	c, err := agents.Create(ctx, owner.ID, "", false)
+	c, err := agents.Conversations.Create(ctx, owner.ID, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,21 +226,21 @@ func TestMessageRPCDecodedByteLimit(t *testing.T) {
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
 	host := httptest.NewServer(app.Handler(app.Auth.Config))
 	defer host.Close()
 	client := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())
-	ordinary, err := app.Agents.Create(ctx, "one", "Long message", false)
+	ordinary, err := app.Agents.Conversations.Create(ctx, "one", "Long message", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resident, err := app.Agents.Clara.Ensure(ctx, "one")
+	resident, err := app.Agents.Conversations.Ensure(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
 	limit := app.Blobs.Limits().MessageBytes
 	for _, chat := range []string{ordinary.ID, resident.ID} {
-		if _, err := app.Agents.Submit(ctx, "one", chat, agent.SubmitInput{Text: "first"}); err != nil {
+		if _, err := app.Agents.Conversations.Submit(ctx, "one", chat, chats.SubmitInput{Text: "first"}); err != nil {
 			t.Fatal(err)
 		}
 		send := func(text string, draft *string, key string) (string, error) {

@@ -31,9 +31,26 @@ When upgrading these libraries, check the static imports in `web/dist/.vite/mani
 | Responsibility | Start here |
 | --- | --- |
 | Process, routes and RPCs | [Cloud entry point](../../cmd/clara-cloud) · [Server](../../internal/server) · [Contracts](../../proto/cloud/v1) |
-| Agent behavior | [Cloud agent](../../internal/agent) · [Shared runtime](../code/core.md) · [Remote shell and terminals](../../internal/agent/tools) · [Workspace files](../../internal/agentfs) |
-| Persistence | [Ent schemas](../../ent/cloud/schema) · [Store and transactions](../../internal/store/cloud) · [File storage](storage.md) |
+| Agent behavior | [Cloud Agent module guide](agent-modules.md) · [Assembly](../../internal/agent/agent.go) · [Shared runtime](../code/core.md) · [Remote shell](../../internal/agent/tools/shell) · [Terminals](../../internal/agent/tools/terminal) · [Workspace files](../../internal/agentfs) |
+| Persistence | [Ent schemas](../../ent/cloud/schema) · [Store and transactions](../../internal/store/cloud) · [Account preferences](../../internal/agent/preferences) · [File storage](storage.md) |
 | React application | [App and routing](../../web/src/app) · [Features](../../web/src/features) · [Design guide](../../DESIGN.md) |
+
+## Shared network transport
+
+Use [the shared HTTP client](../../pkg/util/httputil/client.go) with the current HTTP timeout for ordinary requests. When the caller owns the deadline, use `httputil.Client(0)` and pass that context to the request. Configure a dedicated pool with `httputil.NewTransport()` and `httputil.Wrap(tr)` only when the caller needs distinct protocol options.
+
+For HTTPS targets behind HTTP or HTTPS proxies, [the tunnel setup](../../pkg/util/httputil/connect.go) performs CONNECT under the request context. This avoids Go's internal one-minute CONNECT timer. Proxy selection still uses the configured resolver, including environment bypass rules. Proxy credentials stay on CONNECT. Separate pools isolate proxy routes, and Go handles target TLS, protocol negotiation and connection reuse. Canceling a setup closes the pending socket. After setup, an HTTP/2 request can end independently of other streams. Proxy policy, remote disconnects and network errors can still end a request.
+
+Keep the local [WebSocket](../../third_party/websocket/CLARA.md) and [ACP](../../third_party/acp-go-sdk/CLARA.md) module replacements and licenses in source distributions. The WebSocket patch lets active Ping and Pong processing inherit caller cancellation. Upstream teardown and diagnostic timers apply after a close or a failed handshake. The ACP patch removes a fixed line limit in both directions. Inspect upstream APIs before refreshing either dependency. The patch notes describe the runtime files to refresh and the exact changes to reapply. A build uses the checked-in modules with the default Go toolchain.
+
+Run these checks after updating transport dependencies. Local pipe tests advance a virtual clock across the former 60-second proxy and five-second control frame limits. A loopback proxy tests HTTP/2 negotiation and reuse.
+
+```sh
+sh scripts/verify-go-modules.sh
+go test ./pkg/util/httputil
+go test ./internal/container -run 'TestNodeStreamsSurviveDelayedPong|TestContainerCommitOutlivesTransferIdle'
+go test ./pkg/core -run 'TestACPLargeExtensionRoundTrip|TestACPFrameChunksPreserveToolAndHistory'
+```
 
 ## Verification
 
@@ -62,12 +79,12 @@ go test -race ./...
 Run the same fixtures and toolchain on each revision. Use a separate test database for PostgreSQL. Without `TEST_POSTGRES_DSN`, the workspace benchmarks use SQLite and local object storage.
 
 ```sh
-go test ./internal/agentfs ./internal/agent -run '^$' -bench '^BenchmarkWorkspace' -benchtime=1x -count=5 -benchmem
-go test ./internal/agent -run '^$' -bench '^BenchmarkRemoteShell' -benchtime=1x -count=5 -benchmem
-go test ./pkg/tool -run '^$' -bench '^BenchmarkWorkspaceShellOutput$' -benchmem -count=3
+go test ./internal/agentfs ./internal/agent/workspace -run '^$' -bench '^BenchmarkWorkspace' -benchtime=1x -count=5 -benchmem
+go test ./internal/agent/workspace -run '^$' -bench '^BenchmarkRemoteShell' -benchtime=1x -count=5 -benchmem
+go test ./pkg/tool/shell -run '^$' -bench '^BenchmarkWorkspaceShellOutput$' -benchmem -count=3
 ```
 
-The [file benchmarks](../../internal/agentfs/benchmark_test.go) read the last 4 KiB of a 64 MiB + 1 byte file, stream the complete object and copy it within the account. Copy throughput measures logical data, since a same-store copy can reuse the original object. The [remote fixtures](../../internal/agent/workspace_benchmark_test.go) count SSH connections for a directory copy and measure time to the first output callback on a loopback connector and an SSH test server. The [output benchmark](../../pkg/tool/shell_benchmark_test.go) isolates text processing and in-memory storage. Compare medians and ranges. `B/op` measures cumulative allocations, excluding setup. Measure peak resident memory separately using prebuilt test binaries.
+The [file benchmarks](../../internal/agentfs/benchmark_test.go) read the last 4 KiB of a 64 MiB + 1 byte file, stream the complete object and copy it within the account. Copy throughput measures logical data, since a same-store copy can reuse the original object. The [remote fixtures](../../internal/agent/workspace/workspace_benchmark_test.go) count SSH connections for a directory copy and measure time to the first output callback on a loopback connector and an SSH test server. The [output benchmark](../../pkg/tool/shell/shell_benchmark_test.go) isolates text processing and in-memory storage. Compare medians and ranges. `B/op` measures cumulative allocations, excluding setup. Measure peak resident memory separately using prebuilt test binaries.
 
 ### Check the model gateway
 
@@ -142,7 +159,7 @@ Run `go test -v ./internal/store/cloud` for temporary SQLite tests. Set `TEST_PO
 
 For an installation snapshot, stop Cloud, finish SQLite checkpointing and point `CLARA_INSTALLATION_SNAPSHOT` at the directory. Run `go test ./internal/store/cloud -run TestInstallationSnapshot`. It works on a copy without starting background jobs.
 
-When testing stop recovery, run `go test -race ./internal/agent -run TestStoppedToolRecoveryDropsOversizeExchangeAsUnit`. The live stop worker allows five seconds per attempt to acquire the transaction, account and conversation locks so contention cannot stall dispatch indefinitely. This fixed wait in `settleStoppingTurn` ends once the locks are held. On timeout the turn stays in `stopping` for a scheduler retry. Rebuilding a large checkpoint can take longer. Startup recovery uses the caller's context.
+When testing stop recovery, run `go test -race ./internal/agent/recovery -run TestStoppedToolRecoveryKeepsLargeExchangeAndPromptWindow`. The live stop worker uses `persist_timeout` (five seconds by default) per attempt to acquire the transaction, account and conversation locks so contention cannot stall dispatch indefinitely. This wait in `settleStoppingTurn` ends once the locks are held. On timeout the turn stays in `stopping` for a scheduler retry. Rebuilding a large checkpoint can take longer. Startup recovery uses the caller's context.
 
 ### Verify the unified file layout
 
@@ -159,7 +176,7 @@ CLARA_WIKI_SCALE_TEST=1 go test -v ./internal/blob ./internal/knowledge ./intern
 Run the grid checks on SQLite, then repeat with `TEST_POSTGRES_DSN`. Inspect the parent lookup and partitioned cover query plans.
 
 ```sh
-go test ./internal/blob ./internal/server -run 'TestGrid|TestLibraryGrid|TestImageMetadataIngestion|TestBlurHash|TestTransferPreviewBlurHash|TestS3DirectUploadImageBlurHash'
+go test ./pkg/tool/fs/image ./internal/blob ./internal/server -run 'TestGrid|TestLibraryGrid|TestImageMetadataIngestion|TestReadEXIFOrientation|TestBlurHash|TestTransferPreviewBlurHash|TestS3DirectUploadImageBlurHash'
 ```
 
 Use the production build and isolated data for a browser check.

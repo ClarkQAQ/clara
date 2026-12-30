@@ -8,12 +8,12 @@ import (
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/submission"
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	"clara/internal/apperror"
 	"clara/internal/config"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
-
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -23,7 +23,7 @@ func TestInlineComposerLifecycle(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	app.Knowledge = knowledge.New(app.Auth.DB, app.Blobs)
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
 	app.Agents.Knowledge = app.Knowledge
 	space, err := app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Manuals", "root")
 	if err != nil {
@@ -33,7 +33,7 @@ func TestInlineComposerLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, err := app.Agents.Create(ctx, "one", "", false)
+	chat, err := app.Agents.Conversations.Create(ctx, "one", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestInlineComposerLifecycle(t *testing.T) {
 	if err != nil || len(search.Msg.Hits) != 1 || search.Msg.Hits[0].Message.Text != draft || !proto.Equal(search.Msg.Hits[0].Message.ComposerContent, content) {
 		t.Fatalf("inline search: %v, %v", search, err)
 	}
-	if err := app.Agents.Stop(ctx, "one", chat.ID, false, first.Msg.TurnId); err != nil {
+	if err := app.Agents.Conversations.Stop(ctx, "one", chat.ID, false, first.Msg.TurnId); err != nil {
 		t.Fatal(err)
 	}
 	queue := snapshot().Queue.Messages
@@ -116,20 +116,20 @@ func TestConversationReferenceLifecycle(t *testing.T) {
 		ctx := t.Context()
 		f := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db)
 		app := f.app
-		app.Agents = agent.New(db, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
-		current, err := app.Agents.Create(ctx, "one", "Current", false)
+		app.Agents = agent.New(db, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
+		current, err := app.Agents.Conversations.Create(ctx, "one", "Current", false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		source, err := app.Agents.Create(ctx, "one", "Notes", false)
+		source, err := app.Agents.Conversations.Create(ctx, "one", "Notes", false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		foreign, err := app.Agents.Create(ctx, "two", "Other", false)
+		foreign, err := app.Agents.Conversations.Create(ctx, "two", "Other", false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		temp, err := app.Agents.CreateTemporaryConversation(ctx, "one", "Private", "")
+		temp, err := app.Agents.Conversations.CreateTemporaryConversation(ctx, "one", "Private", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -170,7 +170,7 @@ func TestConversationReferenceLifecycle(t *testing.T) {
 			!proto.Equal(snapshot.Msg.Messages[0].ComposerContent, content) || !proto.Equal(snapshot.Msg.GetEditableInput().GetComposerContent(), content) {
 			t.Fatalf("timeline and editor: %v, %v", snapshot, err)
 		}
-		if err := app.Agents.DeleteConversation(ctx, "one", source.ID, nil); err != nil {
+		if err := app.Agents.Conversations.DeleteConversation(ctx, "one", source.ID, nil); err != nil {
 			t.Fatal(err)
 		}
 		if retry, err := app.SendMessage(ctx, wikiRequest(f, "one", input)); err != nil || retry.Msg.MessageId != key {

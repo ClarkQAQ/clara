@@ -8,6 +8,9 @@ import (
 	"time"
 
 	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
+	"clara/internal/agent/demo"
+	"clara/internal/agent/subscriptions"
 	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -19,7 +22,7 @@ import (
 )
 
 type gatedHeartbeatModel struct {
-	agent.Demo
+	demo.Fixture
 	release <-chan struct{}
 }
 
@@ -28,7 +31,7 @@ func (m gatedHeartbeatModel) Stream(ctx context.Context, call model.Call) (model
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-m.release:
-		return m.Demo.Stream(ctx, call)
+		return m.Fixture.Stream(ctx, call)
 	}
 }
 
@@ -41,7 +44,7 @@ func TestClaraTimelineHeartbeatActivity(t *testing.T) {
 		release := make(chan struct{})
 		agents.Model = gatedHeartbeatModel{release: release}
 		owner := fixture.token["one"]
-		clara, err := agents.Clara.Ensure(ctx, "one")
+		clara, err := agents.Conversations.Ensure(ctx, "one")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -72,13 +75,13 @@ func TestClaraTimelineHeartbeatActivity(t *testing.T) {
 		if snapshot := receiveStream(t, stream).GetSnapshot(); snapshot == nil {
 			t.Fatal("workspace sent no initial snapshot")
 		}
-		if _, err := agents.PutTickSubscription(ctx, "one", agent.TickSubscription{Target: "go releases"}); err != nil {
+		if _, err := agents.Subscriptions.PutSubscription(ctx, "one", subscriptions.TickSubscription{Target: "go releases"}); err != nil {
 			t.Fatal(err)
 		}
 		stopped := make(chan struct{})
 		go func() {
 			defer close(stopped)
-			agents.RunAgentTicks(ctx)
+			agents.Ticks.Run(ctx)
 		}()
 		defer func() {
 			cancel()
@@ -117,7 +120,7 @@ func TestClaraTimelinePaginatesMessages(t *testing.T) {
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-		clara, err := agents.Clara.Ensure(ctx, owner.ID)
+		clara, err := agents.Conversations.Ensure(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -157,13 +160,13 @@ func TestControlClaraClearMessagesRevisesTimeline(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
 		owner, other := fixture.token["one"], fixture.token["two"]
-		clara, err := fixture.app.Agents.Clara.Ensure(ctx, "one")
+		clara, err := fixture.app.Agents.Conversations.Ensure(ctx, "one")
 		if err != nil {
 			t.Fatal(err)
 		}
 		const oldText = "old clear timeline history"
 		seedUserMessages(t, ctx, database.Message, clara.ID, "clear-history-", oldText, 51, 0)
-		ordinary, err := fixture.app.Agents.Create(ctx, "one", "Other chat", false)
+		ordinary, err := fixture.app.Agents.Conversations.Create(ctx, "one", "Other chat", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,7 +220,7 @@ func TestControlClaraClearMessagesRevisesTimeline(t *testing.T) {
 			t.Fatal(err)
 		}
 		cleared := receiveStream(t, stream).GetEvent()
-		if cleared.GetKind() != agent.TimelineClearedEvent || cleared.GetSequence() <= old.Cursor {
+		if cleared.GetKind() != chats.TimelineClearedEvent || cleared.GetSequence() <= old.Cursor {
 			t.Fatalf("clear event: %v", cleared)
 		}
 		for _, before := range []int64{0, old.Messages[0].Sequence} {
@@ -264,7 +267,7 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	agents := agent.New(database, nil, nil, agent.Demo{}, 2, slog.Default())
+	agents := agent.New(database, nil, nil, demo.Fixture{}, 2, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
 	resident, err := app.GetClara(ctx, preferenceRequest(&v1.GetClaraRequest{}, token))
 	if err != nil {
@@ -291,7 +294,7 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 	if _, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross account read: %v", err)
 	}
-	ordinary, err := agents.Create(ctx, owner.ID, "ordinary", false)
+	ordinary, err := agents.Conversations.Create(ctx, owner.ID, "ordinary", false)
 	if err != nil {
 		t.Fatal(err)
 	}

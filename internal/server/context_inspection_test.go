@@ -9,13 +9,14 @@ import (
 	"clara/ent/cloud/agentcontext"
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/pkg/model"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
 
-type contextInspectionModel struct{ agent.Demo }
+type contextInspectionModel struct{ demo.Fixture }
 
 func (contextInspectionModel) ModelLimits() (int64, int64, []string) { return 32768, 4096, nil }
 
@@ -24,11 +25,11 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, contextInspectionModel{}, 1, slog.Default())
-	ordinary, err := app.Agents.Create(ctx, "one", "\u4e0a\u4e0b\u6587\u6d4b\u8bd5", false)
+	ordinary, err := app.Agents.Conversations.Create(ctx, "one", "\u4e0a\u4e0b\u6587\u6d4b\u8bd5", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	resident, err := app.Agents.Clara.Ensure(ctx, "one")
+	resident, err := app.Agents.Conversations.Ensure(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}

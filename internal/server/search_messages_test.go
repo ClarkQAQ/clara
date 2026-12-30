@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
@@ -13,12 +14,12 @@ func TestSearchMessagesGroupedRPC(t *testing.T) {
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, app.Log)
-	title, err := app.Agents.Create(ctx, "one", "Manual", false)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, app.Log)
+	title, err := app.Agents.Conversations.Create(ctx, "one", "Manual", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := app.Agents.Create(ctx, "one", "Notes", false)
+	body, err := app.Agents.Conversations.Create(ctx, "one", "Notes", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,9 +58,9 @@ func TestSearchMessagesUngroupedRPC(t *testing.T) {
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, app.Log)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, app.Log)
 	for i, count := range []int{1, 201} {
-		chat, err := app.Agents.Create(ctx, "one", "Notes", false)
+		chat, err := app.Agents.Conversations.Create(ctx, "one", "Notes", false)
 		if err != nil {
 			t.Fatal(err)
 		}

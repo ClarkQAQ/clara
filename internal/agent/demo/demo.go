@@ -1,4 +1,4 @@
-package agent
+package demo
 
 import (
 	"context"
@@ -10,52 +10,50 @@ import (
 	"strings"
 	"time"
 
+	automations "clara/internal/agent/automation"
+	chats "clara/internal/agent/conversation"
+	chatlog "clara/internal/agent/history"
+	"clara/internal/agent/host"
+	chatsearch "clara/internal/agent/search"
+	"clara/internal/agent/subscriptions"
+	"clara/internal/agent/titles"
+	"clara/internal/agent/tools/messaging"
+	msgcontract "clara/internal/agent/tools/messaging/contract"
+	ticktools "clara/internal/agent/tools/tick"
 	"clara/internal/relay"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
-	"clara/pkg/tool"
+	questiontool "clara/pkg/tool/question"
 )
 
 const demoPlanQuestion = "What should the health check return?"
 
-type Demo struct{}
+type Fixture struct{}
 
-func (Demo) Provider() string          { return "fixture" }
-func (Demo) Model() string             { return "demo" }
-func (Demo) ReasoningLevels() []string { return relay.DemoModel().Efforts }
+func (Fixture) Provider() string { return "fixture" }
 
-func demoToolCall(id, name, input string) model.ToolCallContent {
-	if name == "manage_conversations" {
-		var params map[string]any
-		if json.Unmarshal([]byte(input), &params) == nil {
-			for _, op := range managementActions {
-				if params["action"] == op.action {
-					name = op.name
-					delete(params, "action")
-					body, _ := json.Marshal(params)
-					input = string(body)
-					break
-				}
-			}
-		}
-	}
+func (Fixture) Model() string { return "demo" }
+
+func (Fixture) ReasoningLevels() []string { return relay.DemoModel().Efforts }
+
+func DemoToolCall(id, name, input string) model.ToolCallContent {
 	if core.ScriptNamespace(name) == "" {
 		return model.ToolCallContent{ToolCallID: id, ToolName: name, Input: input}
 	}
-	return demoScriptCall(id, fmt.Sprintf("return await tools[%q](%s)", name, input))
+	return DemoScriptCall(id, fmt.Sprintf("return await tools[%q](%s)", name, input))
 }
 
-func demoScriptCall(id, code string) model.ToolCallContent {
+func DemoScriptCall(id, code string) model.ToolCallContent {
 	input, _ := json.Marshal(map[string]string{"code": code})
 	return model.ToolCallContent{ToolCallID: id, ToolName: "codemode", Input: string(input)}
 }
 
 func demoScript(id, code string) *model.Response {
-	return &model.Response{Content: model.ResponseContent{demoScriptCall(id, code)}, FinishReason: model.FinishReasonToolCalls}
+	return &model.Response{Content: model.ResponseContent{DemoScriptCall(id, code)}, FinishReason: model.FinishReasonToolCalls}
 }
 
-func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
+func (Fixture) Generate(ctx context.Context, call model.Call) (*model.Response, error) {
 	if model.IsSuggestion(ctx) {
 		for i := len(call.Prompt) - 2; i >= 0; i-- {
 			input := call.Prompt[i]
@@ -64,35 +62,35 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			}
 			for _, part := range input.Content {
 				if text, ok := model.AsMessagePart[model.TextPart](part); ok && strings.Contains(text.Text, "NO_SUGGESTION") {
-					return demoText(""), nil
+					return DemoText(""), nil
 				}
 			}
 			break
 		}
-		return demoText("补上回归测试"), nil
+		return DemoText("补上回归测试"), nil
 	}
 	for _, item := range call.ScriptTools {
-		if item.GetName() == "report_verification" {
-			return demoScript("demo-verification", `return await tools.report_verification({status:"passed", evidence:"Demo delivery checked."})`), nil
+		if item.GetName() == "clara__verification__report" {
+			return demoScript("demo-verification", `return await tools.clara__verification__report({status:"passed", evidence:"Demo delivery checked."})`), nil
 		}
 	}
-	if demoSummaryRequest(call) {
+	if DemoSummaryRequest(call) {
 		return demoSummary(ctx, call.Prompt[:len(call.Prompt)-1])
 	}
-	if len(call.Tools) == 1 && call.Tools[0].GetName() == conversationTitleTool {
+	if len(call.Tools) == 1 && call.Tools[0].GetName() == titles.ConversationTitleTool {
 		return demoConversationTitle(ctx, call)
 	}
 	if demoOnlyNameChanges(call.Prompt) {
-		return demoText(""), nil
+		return DemoText(""), nil
 	}
 	if response, ok := demoManagement(call); ok {
 		return response, nil
 	}
 	var last, turn string
 	var lastToolOutput string
-	var ranTool bool
+	var ranTool, failedWrite bool
 	var approved bool
-	canReadInbox := slices.ContainsFunc(call.ScriptTools, func(t model.Tool) bool { return t.GetName() == inboxReadToolName })
+	canReadInbox := slices.ContainsFunc(call.ScriptTools, func(t model.Tool) bool { return t.GetName() == msgcontract.InboxReadToolName })
 	var inboxReads model.ResponseContent
 	toolResults := make(map[string]bool)
 	for _, message := range call.Prompt {
@@ -112,6 +110,9 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			for _, part := range message.Content {
 				if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok {
 					toolResults[result.ToolCallID] = true
+					if _, failed := model.AsToolResultOutputType[model.ToolResultOutputContentError](result.Output); failed && (result.ToolCallID == "demo-html-write" || strings.HasPrefix(result.ToolCallID, "demo-file-write-")) {
+						failedWrite = true
+					}
 					if output, ok := result.Output.(model.ToolResultOutputContentText); ok {
 						lastToolOutput = output.Text
 					}
@@ -128,14 +129,15 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		ranTool = false
 		lastToolOutput = ""
 		clear(toolResults)
+		failedWrite = false
 		if message.Metadata != nil {
 			turn = message.Metadata.TurnID
 		}
 		for _, part := range message.Content {
 			if text, ok := model.AsMessagePart[model.TextPart](part); ok {
-				if id := demoInboxMessageID(text.Text); canReadInbox && id != "" {
-					input, _ := json.Marshal(inboxReadInput{MessageID: id})
-					inboxReads = append(inboxReads, demoToolCall("read_"+id, inboxReadToolName, string(input)))
+				if id := DemoInboxMessageID(text.Text); canReadInbox && id != "" {
+					input, _ := json.Marshal(messaging.InboxReadInput{MessageID: id})
+					inboxReads = append(inboxReads, DemoToolCall("read_"+id, msgcontract.InboxReadToolName, string(input)))
 					continue
 				}
 				last = text.Text
@@ -147,23 +149,26 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 			return &model.Response{Content: inboxReads, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 		if last == "" {
-			return demoText(""), nil
+			return DemoText(""), nil
 		}
 	}
 	body, channel, _ := splitDemoInput(last)
-	if len(call.ScriptTools) == 0 {
-		return demoText("Demo reply: " + body), nil
+	if failedWrite {
+		return DemoText("The demo file could not be written."), nil
 	}
-	if replies := tool.ParseQuestionReplies(body); len(replies) > 0 {
+	if len(call.ScriptTools) == 0 {
+		return DemoText("Demo reply: " + body), nil
+	}
+	if replies := questiontool.ParseReplies(body); len(replies) > 0 {
 		if replies[0].Question == demoPlanQuestion {
 			body = "PLAN_TEST"
 			toolResults["demo-plan-list"] = true
 		} else {
-			return demoText("Answers received."), nil
+			return DemoText("Answers received."), nil
 		}
 	}
 	for _, info := range call.ScriptTools {
-		if info.GetName() == reportTickToolName {
+		if info.GetName() == ticktools.ReportTickToolName {
 			return demoHeartbeat(body, lastToolOutput, toolResults), nil
 		}
 	}
@@ -171,20 +176,20 @@ func (Demo) Generate(ctx context.Context, call model.Call) (*model.Response, err
 		return response, nil
 	}
 	if (body == "EXECUTION_STEPS_TEST" || body == "COMMAND_STREAM_TEST" || body == "CODEMODE_TEST") && !ranTool {
-		return demoScript("demo-steps", `const dir = await tools.list({path: "local:///mnt"})
-return {dir, workspace: await tools.pwd({})}`), nil
+		return demoScript("demo-steps", `const dir = await tools.clara__library__list({path: "local:///mnt"})
+return {dir, workspace: await tools.clara__source__list({})}`), nil
 	}
 	if body == "SWARM_THREAD_TEST" {
 		var action model.ToolCallContent
 		switch {
 		case !toolResults["delegate"]:
-			action = demoToolCall("delegate", "spawn_agent", `{"task_name":"client","display_name":"Client","role":"general","message":"Create the demo client file."}`)
+			action = DemoToolCall("delegate", "clara__subagent__spawn", `{"name":"client","role":"general","task":"Create the demo client file."}`)
 		case !toolResults["collect"]:
-			action = demoToolCall("collect", "wait_agent", `{"target":"client","timeout_ms":10000}`)
+			action = DemoToolCall("collect", "clara__subagent__wait", `{"target":"client","timeout_ms":10000}`)
 		case !toolResults["follow"]:
-			action = demoToolCall("follow", "followup_task", `{"target":"client","message":"TOOL_TEST SLOW_TEST Check that the client file is listed."}`)
+			action = DemoToolCall("follow", "clara__subagent__send", `{"follow":true,"to":"client","message":"TOOL_TEST SLOW_TEST Check that the client file is listed."}`)
 		default:
-			return demoText("Demo delegation completed."), nil
+			return DemoText("Demo delegation completed."), nil
 		}
 		return &model.Response{Content: model.ResponseContent{action}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
@@ -195,11 +200,15 @@ return {dir, workspace: await tools.pwd({})}`), nil
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
 	if body == "SWARM_TEAM_TEST" && !ranTool {
+		suffix := "_" + turn[max(0, len(turn)-8):]
+		launch := func(name, role, task string) model.ToolCallContent {
+			return DemoToolCall(name, "clara__subagent__spawn", host.PromptJSON(map[string]string{"name": name + suffix, "role": role, "task": task}))
+		}
 		return &model.Response{Content: model.ResponseContent{
-			demoToolCall("backend", "spawn_agent", `{"task_name":"backend","display_name":"Backend","role":"general","message":"SLOW_TEST Review the shared workspace."}`),
-			demoToolCall("backend-message", "send_message", `{"target":"backend","message":"TOOL_TEST List the workspace files."}`),
-			demoToolCall("frontend", "spawn_agent", `{"task_name":"frontend","display_name":"Frontend","role":"explorer","message":"Inspect the UI files."}`),
-			demoToolCall("integration", "spawn_agent", `{"task_name":"integration","display_name":"Integration","role":"reviewer","message":"Verify the integration."}`),
+			launch("backend", "general", "SLOW_TEST Review the shared workspace."),
+			DemoToolCall("backend-message", "clara__subagent__send", host.PromptJSON(map[string]string{"to": "backend" + suffix, "message": "TOOL_TEST List the workspace files."})),
+			launch("frontend", "explorer", "Inspect the UI files."),
+			launch("integration", "reviewer", "Verify the integration."),
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
 	if body == "FAIL_RUN_TEST" {
@@ -207,37 +216,37 @@ return {dir, workspace: await tools.pwd({})}`), nil
 	}
 	if approved {
 		if toolResults["demo-plan-complete"] {
-			return demoText("Implemented the demo plan."), nil
+			return DemoText("Implemented the demo plan."), nil
 		}
 		return &model.Response{Content: model.ResponseContent{
-			demoToolCall("demo-plan-complete", "update_plan", `{"plan":[{"step":"Implement and check the demo plan","status":"completed"}],"status":"completed","summary":"Verified the demo plan."}`),
+			DemoToolCall("demo-plan-complete", "clara__plan__update", `{"plan":[{"step":"Implement and check the demo plan","status":"completed"}],"status":"completed","summary":"Verified the demo plan."}`),
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
 	if strings.Contains(body, "QUESTION_UI_TEST") || strings.Contains(body, "QUEUE_HOLD_TEST") {
 		return demoQuestions(body, toolResults), nil
 	}
 	if body == "TURN_FILES_TEST" || body == "TURN_FILES_TEST ONLY" {
-		return demoTurnFiles(toolResults, lastToolOutput, body == "TURN_FILES_TEST ONLY"), nil
+		return demoTurnFiles(toolResults), nil
 	}
 	if strings.Contains(body, "PLAN_TEST") {
 		if !toolResults["demo-plan-list"] {
 			return &model.Response{Content: model.ResponseContent{
 				model.TextContent{Text: "I will check the workspace first."},
-				demoToolCall("demo-plan-list", "list", `{"path":"/"}`),
-				demoToolCall("demo-plan-stat", "stat", `{"path":"/"}`),
+				DemoToolCall("demo-plan-list", "clara__library__list", `{"path":"/"}`),
+				DemoToolCall("demo-plan-stat", "clara__library__stat", `{"path":"/"}`),
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 		if strings.Contains(body, "ASK") && !toolResults["demo-plan-question"] {
 			input := `{"questions":[{"id":"check","text":"` + demoPlanQuestion + `","options":["Basic status","Service details"]}]}`
-			name := tool.QuestionTool
+			name := questiontool.Ask
 			if strings.Contains(body, "ASYNC") {
-				name = tool.AsyncQuestionTool
+				name = questiontool.AskAsync
 			}
 			return &model.Response{Content: model.ResponseContent{
-				demoToolCall("demo-plan-question", name, input),
+				DemoToolCall("demo-plan-question", name, input),
 			}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
-		return demoText("Follow these steps to implement it.\n\n<proposed_plan>\n# Add a health check\n\n## Goal\nReport the health of the service.\n\n## Implementation\nAdd a health check endpoint.\n\n## Verification\nCheck the response status and body.\n</proposed_plan>"), nil
+		return DemoText("Follow these steps to implement it.\n\n<proposed_plan>\n# Add a health check\n\n## Goal\nReport the health of the service.\n\n## Implementation\nAdd a health check endpoint.\n\n## Verification\nCheck the response status and body.\n</proposed_plan>"), nil
 	}
 	if strings.Contains(body, "TIMELINE_LIVE_TEST") && ranTool {
 		timer := time.NewTimer(2300 * time.Millisecond)
@@ -260,48 +269,48 @@ return {dir, workspace: await tools.pwd({})}`), nil
 	if (strings.Contains(body, "TOOL_TEST") || strings.Contains(body, "TIMELINE_LIVE_TEST")) && !ranTool {
 		return &model.Response{Content: model.ResponseContent{
 			model.TextContent{Text: "Checking workspace files"},
-			demoToolCall("demo-files", "list", `{"path":"local:///mnt"}`),
+			DemoToolCall("demo-files", "clara__library__list", `{"path":"local:///mnt"}`),
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
 	if body == "CLARA_REACTION_TEST" && channel == "web" && !toolResults["demo-react"] {
 		for _, info := range call.ScriptTools {
-			if info.GetName() != "message_react" {
+			if info.GetName() != "clara__message__react" {
 				continue
 			}
-			header, _, ok := parseMessageHeader(last)
+			header, _, ok := chatlog.ParseMessageHeader(last)
 			if !ok {
 				return nil, errors.New("fixture reaction is missing a message reference")
 			}
-			input, _ := json.Marshal(map[string]string{"message_id": header.id, "emoji": "👍"})
-			return &model.Response{Content: model.ResponseContent{demoToolCall("demo-react", "message_react", string(input))}, FinishReason: model.FinishReasonToolCalls}, nil
+			input, _ := json.Marshal(map[string]string{"message_id": header.ID, "emoji": "👍"})
+			return &model.Response{Content: model.ResponseContent{DemoToolCall("demo-react", "clara__message__react", string(input))}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 	}
 	for _, info := range call.ScriptTools {
-		if body == "HTML_FILE_TEST" && (info.GetName() == "file_send" || info.GetName() == "message_send" && channel == "web") {
-			return demoHTMLFile(turn, info.GetName(), toolResults, lastToolOutput), nil
+		if body == "HTML_FILE_TEST" && (info.GetName() == chats.QuestionToolName || info.GetName() == "clara__message__send" && channel == "web") {
+			return demoHTMLFile(turn, info.GetName(), toolResults), nil
 		}
-		if info.GetName() == questionToolName {
+		if info.GetName() == chats.QuestionToolName {
 			switch body {
 			case "UI_TEST":
-				return demoText(demoUI), nil
+				return DemoText(demoUI), nil
 			case "HTML_TEST":
-				return demoText(demoHTML), nil
+				return DemoText(DemoHTML), nil
 			case "HTML_CODE_TEST":
-				return demoText("这是一个点击计数器。\n\n```html\n<button onclick=\"this.textContent = Number(this.textContent) + 1\">0</button>\n```"), nil
+				return DemoText("这是一个点击计数器。\n\n```html\n<button onclick=\"this.textContent = Number(this.textContent) + 1\">0</button>\n```"), nil
 			}
 		}
-		if info.GetName() == "message_send" {
+		if info.GetName() == "clara__message__send" {
 			if toolResults["demo-send"] {
-				return demoText(""), nil
+				return DemoText(""), nil
 			}
 			if channel == "" || channel == "internal" {
 				channel = "web"
 			}
-			input, _ := json.Marshal(SendOutput{Channel: channel, Text: "Demo reply: " + body})
-			return &model.Response{Content: model.ResponseContent{demoToolCall("demo-send", "message_send", string(input))}, FinishReason: model.FinishReasonToolCalls}, nil
+			input, _ := json.Marshal(chatlog.SendOutput{Channel: channel, Text: "Demo reply: " + body})
+			return &model.Response{Content: model.ResponseContent{DemoToolCall("demo-send", "clara__message__send", string(input))}, FinishReason: model.FinishReasonToolCalls}, nil
 		}
 	}
-	return demoText("Demo reply: " + body), nil
+	return DemoText("Demo reply: " + body), nil
 }
 
 const demoUI = "本周跑了 **32 公里**，周日的长跑占了四分之一。\n\n```clara-ui\n" + `{
@@ -325,41 +334,35 @@ const demoUI = "本周跑了 **32 公里**，周日的长跑占了四分之一�
 }` + "\n```"
 
 //go:embed demo-tide.html
-var demoTide string
+var DemoTide string
 
-var demoHTML = "拖动滑块可以改变波浪的高度。\n\n```clara-html 潮汐实验室\n" + demoTide + "```"
+var DemoHTML = "拖动滑块可以改变波浪的高度。\n\n```clara-html 潮汐实验室\n" + DemoTide + "```"
 
-func demoHTMLFile(turn, sendTool string, results map[string]bool, output string) *model.Response {
+func demoHTMLFile(turn, sendTool string, results map[string]bool) *model.Response {
 	const writeID, sendID = "demo-html-write", "demo-html-send"
 	path := "local:///mnt/demo-tide-" + turn[max(0, len(turn)-8):] + ".html"
 	invoke := func(id, name string, input any) *model.Response {
 		raw, _ := json.Marshal(input)
-		call := demoToolCall(id, name, string(raw))
+		call := DemoToolCall(id, name, string(raw))
 		return &model.Response{Content: model.ResponseContent{call}, FinishReason: model.FinishReasonToolCalls}
 	}
 	if !results[writeID] {
-		return invoke(writeID, "write", map[string]string{"path": path, "content": demoTide})
+		return invoke(writeID, "write", map[string]string{"path": path, "content": DemoTide})
 	}
-	if sendTool == "message_send" {
+	if sendTool == "clara__message__send" {
 		if results[sendID] {
-			return demoText("")
+			return DemoText("")
 		}
-		return invoke(sendID, sendTool, SendOutput{Channel: "web", Attachments: []SendAttachment{{Path: path, Type: "file"}}})
+		return invoke(sendID, sendTool, chatlog.SendOutput{Channel: "web", Attachments: []chatlog.SendAttachment{{Path: path, Type: "file"}}})
 	}
-	if !results[sendID] {
-		return invoke(sendID, sendTool, map[string]string{"path": path})
-	}
-	if link, ok := strings.CutPrefix(output, "File attached: "); ok {
-		return demoText("打开潮汐实验室 " + link)
-	}
-	return demoText("The HTML file could not be attached.")
+	return DemoText("打开 [潮汐实验室](" + path + ")")
 }
 
-func streamDemoText(ctx context.Context, text string, yield func(model.StreamPart) bool) bool {
+func StreamDemoText(ctx context.Context, text string, yield func(model.StreamPart) bool) bool {
 	emit := func(value string) bool {
 		return yield(model.StreamPart{Type: model.StreamPartTypeTextDelta, ID: "text", Delta: value})
 	}
-	if text != demoHTML {
+	if text != DemoHTML {
 		return emit(text)
 	}
 	runes := []rune(text)
@@ -389,23 +392,23 @@ func demoHeartbeat(instruction, lastOutput string, results map[string]bool) *mod
 	var call model.ToolCallContent
 	switch {
 	case results[report]:
-		return demoText("")
+		return DemoText("")
 	case follow != "":
 		if !results[send] {
-			call = demoToolCall(send, "message_send", `{"channel":"web","text":"Heartbeat fixture message."}`)
+			call = DemoToolCall(send, "clara__message__send", `{"channel":"web","text":"Heartbeat fixture message."}`)
 			break
 		}
 		input, _ := json.Marshal(map[string]any{"summary": "Reviewed the heartbeat fixture.",
 			"checked_follow_ids": []string{follow}})
-		call = demoToolCall(report, reportTickToolName, string(input))
+		call = DemoToolCall(report, ticktools.ReportTickToolName, string(input))
 	case !results[search]:
-		call = demoToolCall(search, "message_search", `{"scope":"all","feedback":"rated","limit":5}`)
+		call = DemoToolCall(search, "clara__context__list", `{"scope":"all","feedback":"rated","limit":5}`)
 	default:
-		var page SearchPage
+		var page chatsearch.SearchPage
 		if json.Unmarshal([]byte(lastOutput), &page) != nil || len(page.Messages) == 0 {
-			return demoText("")
+			return DemoText("")
 		}
-		call = demoToolCall(report, reportTickToolName, `{"summary":"Reviewed recent conversations and reply feedback."}`)
+		call = DemoToolCall(report, ticktools.ReportTickToolName, `{"summary":"Reviewed recent conversations and reply feedback."}`)
 	}
 	return &model.Response{Content: model.ResponseContent{call}, FinishReason: model.FinishReasonToolCalls}
 }
@@ -416,7 +419,7 @@ func demoHeartbeatFollow(instruction string) string {
 		return ""
 	}
 	line, _, _ := strings.Cut(pending, "\n")
-	var follows []TickSubscription
+	var follows []subscriptions.TickSubscription
 	if json.Unmarshal([]byte(line), &follows) != nil {
 		return ""
 	}
@@ -428,51 +431,35 @@ func demoHeartbeatFollow(instruction string) string {
 	return ""
 }
 
-func demoTurnFiles(results map[string]bool, output string, fileOnly bool) *model.Response {
-	const first = "turn-first.txt"
-	const second = "turn-second.txt"
-	link := strings.TrimPrefix(output, "File attached: ")
-	var content model.ResponseContent
-	var call model.ToolCallContent
-	switch {
-	case !results["demo-file-write-first"]:
-		call = demoToolCall("demo-file-write-first", "write", `{"path":"`+first+`","content":"first"}`)
-	case !results["demo-file-send-first"]:
-		call = demoToolCall("demo-file-send-first", "file_send", `{"path":"`+first+`"}`)
-	case !results["demo-file-write-second"]:
-		if !fileOnly {
-			content = append(content, model.TextContent{Text: "First file " + link})
+func demoTurnFiles(results map[string]bool) *model.Response {
+	for _, name := range []string{"first", "second"} {
+		id := "demo-file-write-" + name
+		if !results[id] {
+			call := DemoToolCall(id, "write", `{"path":"local:///outputs/turn-`+name+`.txt","content":"`+name+`"}`)
+			return &model.Response{Content: model.ResponseContent{call}, FinishReason: model.FinishReasonToolCalls}
 		}
-		call = demoToolCall("demo-file-write-second", "write", `{"path":"`+second+`","content":"second"}`)
-	case !results["demo-file-send-second"]:
-		call = demoToolCall("demo-file-send-second", "file_send", `{"path":"`+second+`"}`)
-	default:
-		if fileOnly {
-			return demoText("")
-		}
-		return demoText("Second file " + link)
 	}
-	return &model.Response{Content: append(content, call), FinishReason: model.FinishReasonToolCalls}
+	return DemoText("[first](local:///outputs/turn-first.txt) [second](/outputs/turn-second.txt)")
 }
 
 func demoQuestions(body string, results map[string]bool) *model.Response {
 	const color = `{"id":"color","text":"Which color would you like?","options":["Blue","Green","Orange"],"option_descriptions":["Keep the default color scheme","Use the green color scheme","Use the orange color scheme"],"recommended":"Blue"}`
 	const preference = `{"id":"preference","text":"Describe your preference."}`
-	name := tool.AsyncQuestionTool
+	name := questiontool.AskAsync
 	if strings.Contains(body, "SYNC") && !strings.Contains(body, "ASYNC") {
-		name = tool.QuestionTool
+		name = questiontool.Ask
 	}
 	ask := func(id, input string) *model.Response {
 		return &model.Response{
-			Content:      model.ResponseContent{demoToolCall(id, name, input)},
+			Content:      model.ResponseContent{DemoToolCall(id, name, input)},
 			FinishReason: model.FinishReasonToolCalls,
 		}
 	}
 	switch {
 	case strings.Contains(body, "QUESTION_UI_TEST MULTI") && !results["demo-one"]:
 		return &model.Response{Content: model.ResponseContent{
-			demoToolCall("demo-one", tool.QuestionTool, `{"questions":[`+color+`,`+preference+`]}`),
-			demoToolCall("demo-two", tool.QuestionTool, `{"questions":[{"id":"color","text":"Which editor do you use?","options":["VS Code","Neovim"]}]}`),
+			DemoToolCall("demo-one", questiontool.Ask, `{"questions":[`+color+`,`+preference+`]}`),
+			DemoToolCall("demo-two", questiontool.Ask, `{"questions":[{"id":"color","text":"Which editor do you use?","options":["VS Code","Neovim"]}]}`),
 		}, FinishReason: model.FinishReasonToolCalls}
 	case strings.Contains(body, "QUEUE_HOLD_TEST") && !results["demo-queue-hold"]:
 		return ask("demo-queue-hold", `{"questions":[`+color+`]}`)
@@ -485,18 +472,18 @@ func demoQuestions(body string, results map[string]bool) *model.Response {
 	case strings.Contains(body, "QUESTION_UI_TEST ASYNC") && !results["demo-question-preference"]:
 		return ask("demo-question-preference", `{"questions":[`+preference+`]}`)
 	default:
-		return demoText("The demo questions are complete.")
+		return DemoText("The demo questions are complete.")
 	}
 }
 
 func demoConversationTitle(ctx context.Context, call model.Call) (*model.Response, error) {
 	if len(call.Prompt) != 2 || len(call.Prompt[1].Content) != 1 {
-		return nil, ErrInvalid
+		return nil, host.ErrInvalid
 	}
 	text, ok := model.AsMessagePart[model.TextPart](call.Prompt[1].Content[0])
-	var input conversationTitleInput
+	var input titles.ConversationTitleInput
 	if !ok || json.Unmarshal([]byte(text.Text), &input) != nil {
-		return nil, ErrInvalid
+		return nil, host.ErrInvalid
 	}
 	if strings.Contains(input.UserMessage, "TITLE_SHIMMER_TEST") {
 		timer := time.NewTimer(2500 * time.Millisecond)
@@ -512,19 +499,19 @@ func demoConversationTitle(ctx context.Context, call model.Call) (*model.Respons
 	}
 	line, _, _ := strings.Cut(strings.TrimSpace(input.UserMessage), "\n")
 	title := []rune("Demo · " + strings.TrimSpace(line))
-	result, err := json.Marshal(conversationTitleResult{Title: string(title[:min(len(title), conversationTitleLimit)])})
+	result, err := json.Marshal(titles.ConversationTitleResult{Title: string(title[:min(len(title), titles.ConversationTitleLimit)])})
 	if err != nil {
 		return nil, err
 	}
 	return &model.Response{
 		Content: model.ResponseContent{model.ToolCallContent{
-			ToolCallID: "demo-title", ToolName: conversationTitleTool, Input: string(result),
+			ToolCallID: "demo-title", ToolName: titles.ConversationTitleTool, Input: string(result),
 		}},
 		FinishReason: model.FinishReasonToolCalls,
 	}, nil
 }
 
-func demoSummaryRequest(call model.Call) bool {
+func DemoSummaryRequest(call model.Call) bool {
 	if len(call.Prompt) < 2 || len(call.Tools) != 0 {
 		return false
 	}
@@ -558,23 +545,23 @@ func demoSummary(ctx context.Context, history []model.Message) (*model.Response,
 			return nil, errors.New("fixture compaction failure")
 		}
 	}
-	return demoText("Compacted the demo conversation context."), nil
+	return DemoText("Compacted the demo conversation context."), nil
 }
 
-func demoInboxMessageID(text string) string {
-	header, _, ok := parseMessageHeader(text)
-	if !ok || header.channel != "internal" || header.event != AutomationInbox {
+func DemoInboxMessageID(text string) string {
+	header, _, ok := chatlog.ParseMessageHeader(text)
+	if !ok || header.Channel != "internal" || header.Event != automations.AutomationInbox {
 		return ""
 	}
-	return header.inboxMessageID
+	return header.InboxMessageID
 }
 
 func splitDemoInput(text string) (body, channel, event string) {
-	header, body, ok := parseMessageHeader(text)
+	header, body, ok := chatlog.ParseMessageHeader(text)
 	if !ok {
 		return text, "", ""
 	}
-	for _, prompt := range []string{conversationLookupPrompt, deviceLookupPrompt} {
+	for _, prompt := range []string{chatlog.ConversationLookupPrompt, chatlog.DeviceLookupPrompt} {
 		if prefix, rest, found := strings.Cut(body, prompt); found {
 			references, _, _ := strings.Cut(rest, "\n")
 			if json.Valid([]byte(references)) {
@@ -582,7 +569,7 @@ func splitDemoInput(text string) (body, channel, event string) {
 			}
 		}
 	}
-	return body, header.channel, header.event
+	return body, header.Channel, header.Event
 }
 
 func demoInput(message model.Message) bool {
@@ -597,7 +584,7 @@ func demoNameChange(message model.Message) bool {
 	for _, part := range message.Content {
 		if text, ok := model.AsMessagePart[model.TextPart](part); ok {
 			_, channel, event := splitDemoInput(text.Text)
-			return channel == "internal" && event == personalAgentNameChangedEvent
+			return channel == "internal" && event == chats.PersonalAgentNameChangedEvent
 		}
 	}
 	return false
@@ -620,11 +607,11 @@ func demoOnlyNameChanges(messages []model.Message) bool {
 	return latestNameChangeTurn != ""
 }
 
-func demoText(text string) *model.Response {
+func DemoText(text string) *model.Response {
 	return &model.Response{Content: model.ResponseContent{model.TextContent{Text: text}}, FinishReason: model.FinishReasonStop}
 }
 
-func (d Demo) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
+func (d Fixture) Stream(ctx context.Context, call model.Call) (model.StreamResponse, error) {
 	response, err := d.Generate(ctx, call)
 	if err != nil {
 		return nil, err
@@ -634,7 +621,7 @@ func (d Demo) Stream(ctx context.Context, call model.Call) (model.StreamResponse
 			switch item := part.(type) {
 			case model.TextContent:
 				if !yield(model.StreamPart{Type: model.StreamPartTypeTextStart, ID: "text"}) ||
-					!streamDemoText(ctx, item.Text, yield) ||
+					!StreamDemoText(ctx, item.Text, yield) ||
 					!yield(model.StreamPart{Type: model.StreamPartTypeTextEnd, ID: "text"}) {
 					return
 				}
@@ -649,9 +636,10 @@ func (d Demo) Stream(ctx context.Context, call model.Call) (model.StreamResponse
 	}, nil
 }
 
-func (Demo) GenerateObject(context.Context, model.ObjectCall) (*model.ObjectResponse, error) {
+func (Fixture) GenerateObject(context.Context, model.ObjectCall) (*model.ObjectResponse, error) {
 	return nil, errors.New("object generation is unavailable in demo mode")
 }
-func (Demo) StreamObject(context.Context, model.ObjectCall) (model.ObjectStreamResponse, error) {
+
+func (Fixture) StreamObject(context.Context, model.ObjectCall) (model.ObjectStreamResponse, error) {
 	return nil, errors.New("object generation is unavailable in demo mode")
 }

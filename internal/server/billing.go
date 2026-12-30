@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/billing"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -116,7 +116,7 @@ func (s *Server) ListMyRequestLogs(ctx context.Context, req *connect.Request[v1.
 	switch filter.Source {
 	case "", "agent", "api", "tool", "other":
 	default:
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	if err := prepareRequestLogFilter(&filter, req.Msg.Before, req.Msg.Timezone, req.Msg.CalendarEnd); err != nil {
 		return nil, s.rpcError(ctx, err)

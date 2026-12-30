@@ -1,17 +1,19 @@
-package agent
+package demo
 
 import (
 	"encoding/json"
 	"strings"
 
 	ent "clara/ent/cloud"
+	chats "clara/internal/agent/conversation"
+	chatlog "clara/internal/agent/history"
 	"clara/pkg/model"
 )
 
 func demoManagement(call model.Call) (*model.Response, bool) {
 	resident := false
 	for _, t := range call.ScriptTools {
-		if t.GetName() == "manage_conversations" {
+		if t.GetName() == "clara__message__send" {
 			resident = true
 		}
 	}
@@ -43,17 +45,17 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 	}
 	invoke := func(id, name string, in any) (*model.Response, bool) {
 		raw, _ := json.Marshal(in)
-		return &model.Response{Content: model.ResponseContent{demoToolCall(id, name, string(raw))}, FinishReason: model.FinishReasonToolCalls}, true
+		return &model.Response{Content: model.ResponseContent{DemoToolCall(id, name, string(raw))}, FinishReason: model.FinishReasonToolCalls}, true
 	}
 	reply := func(text string) (*model.Response, bool) {
 		if _, sent := results["demo-manager-reply"]; sent {
-			return demoText(""), true
+			return DemoText(""), true
 		}
-		return invoke("demo-manager-reply", "message_send", SendOutput{Channel: "web", Text: text})
+		return invoke("demo-manager-reply", "clara__message__send", chatlog.SendOutput{Channel: "web", Text: text})
 	}
 	body, _, eventKind := splitDemoInput(incoming)
 	if eventKind == "delegation" {
-		var event DelegationEvent
+		var event chats.DelegationEvent
 		if json.Unmarshal([]byte(body), &event) != nil {
 			return nil, false
 		}
@@ -62,14 +64,14 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 		}
 		if event.Status == "waiting_for_input" {
 			if _, answered := results["demo-manager-answer"]; answered {
-				return demoText(""), true
+				return DemoText(""), true
 			}
 			var questions []struct {
 				ID      string   `json:"id"`
 				Options []string `json:"options"`
 			}
 			if json.Unmarshal(event.Questions, &questions) != nil {
-				return demoText(""), true
+				return DemoText(""), true
 			}
 			answers := map[string]string{}
 			for _, q := range questions {
@@ -78,25 +80,28 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 					answers[q.ID] = q.Options[0]
 				}
 			}
-			return invoke("demo-manager-answer", "manage_conversations", manageInput{Action: "answer", ID: event.ConversationID, TurnID: event.TurnID, QuestionSequence: event.QuestionSequence, Answers: answers})
+			return invoke("demo-manager-answer", "clara__session__send", map[string]any{"id": event.ConversationID, "turn_id": event.TurnID, "question_sequence": event.QuestionSequence, "user_input": answers})
 		}
 		return reply("Delegation result: " + event.Title + " · " + event.Status)
 	}
 	if strings.HasPrefix(body, "MANAGER_TOOL_TEST ") {
 		input := strings.TrimPrefix(body, "MANAGER_TOOL_TEST ")
-		if json.Unmarshal([]byte(input), &manageInput{}) != nil {
+		var fields map[string]any
+		if json.Unmarshal([]byte(input), &fields) != nil {
 			return reply("Invalid management test parameters")
 		}
 		if result, ok := results["demo-manager-tool"]; ok {
 			return reply("Management operation receipt: " + result)
 		}
-		return &model.Response{Content: model.ResponseContent{demoToolCall("demo-manager-tool", "manage_conversations", input)}, FinishReason: model.FinishReasonToolCalls}, true
+		name, _ := fields["tool"].(string)
+		delete(fields, "tool")
+		return invoke("demo-manager-tool", name, fields)
 	}
 	if !strings.HasPrefix(body, "DELEGATION_TEST") {
 		return nil, false
 	}
 	if _, ok := results["demo-manager-create"]; !ok {
-		return invoke("demo-manager-create", "manage_conversations", manageInput{Action: "create", Title: "Personal Agent delegation test"})
+		return invoke("demo-manager-create", "clara__session__make", map[string]any{"title": "Personal Agent delegation test"})
 	}
 	var c ent.Conversation
 	if json.Unmarshal([]byte(results["demo-manager-create"]), &c) != nil || c.ID == "" {
@@ -105,14 +110,14 @@ func demoManagement(call model.Call) (*model.Response, bool) {
 	questions := strings.Contains(body, "ASK")
 	if _, configured := results["demo-manager-plan"]; questions && !configured {
 		enabled := true
-		return invoke("demo-manager-plan", "manage_conversations", manageInput{Action: "plan_mode", ID: c.ID, Enabled: &enabled})
+		return invoke("demo-manager-plan", "clara__session__configure", map[string]any{"id": c.ID, "plan_mode": enabled})
 	}
 	if _, ok := results["demo-manager-send"]; !ok {
 		text := "Complete the delegation test task"
 		if questions {
 			text = "PLAN_TEST ASK"
 		}
-		return invoke("demo-manager-send", "manage_conversations", manageInput{Action: "send", ID: c.ID, Text: text})
+		return invoke("demo-manager-send", "clara__session__send", map[string]string{"id": c.ID, "text": text})
 	}
 	return reply("Task delegated. Waiting for the result.")
 }

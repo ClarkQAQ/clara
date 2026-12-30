@@ -1,10 +1,12 @@
-package agent
+package demo
 
 import (
 	"encoding/json"
 	"slices"
 	"strings"
 
+	chatlog "clara/internal/agent/history"
+	remindertools "clara/internal/agent/tools/reminder"
 	"clara/pkg/model"
 )
 
@@ -18,12 +20,12 @@ func demoCalendar(tools []model.Tool, body, channel, output string, results map[
 	}
 	invoke := func(id, name, input string) *model.Response {
 		return &model.Response{Content: model.ResponseContent{
-			demoToolCall(id, name, input),
+			DemoToolCall(id, name, input),
 		}, FinishReason: model.FinishReasonToolCalls}
 	}
 	const callID, replyID = "demo-calendar-tool", "demo-calendar-reply"
 	if results[replyID] {
-		return demoText("")
+		return DemoText("")
 	}
 	var input struct {
 		Tool  string          `json:"tool"`
@@ -35,17 +37,17 @@ func demoCalendar(tools []model.Tool, body, channel, output string, results map[
 		if output != "" {
 			message = "The calendar operation completed."
 		}
-	case json.Unmarshal([]byte(raw), &input) != nil || !isCalendarTool(input.Tool) || !hasTool(input.Tool):
+	case json.Unmarshal([]byte(raw), &input) != nil || !remindertools.Contains(input.Tool) || !hasTool(input.Tool):
 		message = "The calendar tool is unavailable."
 	default:
 		return invoke(callID, input.Tool, string(input.Input))
 	}
-	if hasTool("message_send") {
+	if hasTool("clara__message__send") {
 		if channel == "" || channel == "internal" {
 			channel = "web"
 		}
-		data, _ := json.Marshal(SendOutput{Channel: channel, Text: message})
-		return invoke(replyID, "message_send", string(data))
+		data, _ := json.Marshal(chatlog.SendOutput{Channel: channel, Text: message})
+		return invoke(replyID, "clara__message__send", string(data))
 	}
-	return demoText(message)
+	return DemoText(message)
 }

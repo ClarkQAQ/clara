@@ -30,11 +30,11 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 	}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-	chat, err := agents.Create(ctx, owner.ID, "\u5206\u9875", false)
+	chat, err := agents.Conversations.Create(ctx, owner.ID, "\u5206\u9875", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clara, err := agents.Clara.Ensure(ctx, owner.ID)
+	clara, err := agents.Conversations.Ensure(ctx, owner.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -34,7 +34,7 @@ func (s *Server) AdminCloseHostedTerminal(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	err = s.Agents.CloseHostedTerminal(ctx, req.Msg.AccountId, req.Msg.Id)
+	err = s.Agents.Terminals.Close(ctx, req.Msg.AccountId, req.Msg.Id)
 	return response(&v1.CloseHostedTerminalResponse{}, s.rpcError(ctx, err))
 }
 

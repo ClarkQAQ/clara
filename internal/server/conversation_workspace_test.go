@@ -13,6 +13,7 @@ import (
 	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	"clara/internal/apperror"
 	"clara/internal/config"
 	"clara/internal/device"
@@ -29,7 +30,7 @@ func testConversationStreams(t *testing.T, db *store.Store) (libraryFixture, clo
 		DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
 	}, db)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
 	http := httptest.NewServer(app.Handler(config.Env{}))
 	t.Cleanup(http.Close)
 	return fixture, cloudv1connect.NewCloudServiceClient(http.Client(), http.URL+"/api/rpc", connect.WithProtoJSON())
@@ -239,7 +240,7 @@ func TestTimelineProposesLatestPlainReply(t *testing.T) {
 		fixture, client := testConversationStreams(t, db)
 		ctx := t.Context()
 		token := fixture.token["one"]
-		chat, err := fixture.app.Agents.Create(ctx, "one", "Plan a page", false)
+		chat, err := fixture.app.Agents.Conversations.Create(ctx, "one", "Plan a page", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -293,7 +294,7 @@ func TestTimelinePlanApprovalKeepsManualQuotes(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		fixture, client := testConversationStreams(t, db)
 		ctx, token := t.Context(), fixture.token["one"]
-		chat, err := fixture.app.Agents.Create(ctx, "one", "Plan approval", false)
+		chat, err := fixture.app.Agents.Conversations.Create(ctx, "one", "Plan approval", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -311,7 +312,7 @@ func TestTimelinePlanApprovalKeepsManualQuotes(t *testing.T) {
 			t.Fatal(err)
 		}
 		const command = "Please implement the plan."
-		if _, err := fixture.app.Agents.Send(ctx, "one", chat.ID, command, key, "manual", "user"); err != nil {
+		if _, err := fixture.app.Agents.Conversations.Send(ctx, "one", chat.ID, command, key, "manual", "user"); err != nil {
 			t.Fatal(err)
 		}
 		snapshot, err := client.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
@@ -330,7 +331,7 @@ func TestTimelinePreservesCompletedPlanDurations(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		fixture, client := testConversationStreams(t, db)
 		ctx := t.Context()
-		chat, err := fixture.app.Agents.Create(ctx, "one", "Plan timing", false)
+		chat, err := fixture.app.Agents.Conversations.Create(ctx, "one", "Plan timing", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -375,7 +376,7 @@ func checkConversationTimelineStreamsPlanAndResumes(t *testing.T, db *store.Stor
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	token := fixture.token["one"]
-	chat, err := app.Agents.Create(ctx, "one", "\u76ee\u6807\u540c\u6b65", false)
+	chat, err := app.Agents.Conversations.Create(ctx, "one", "\u76ee\u6807\u540c\u6b65", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -447,7 +448,7 @@ func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, db *store.Store
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	for _, resident := range []bool{false, true} {
-		chat, err := app.Agents.Create(ctx, "one", "\u65f6\u95f4\u7ebf\u540c\u6b65", resident)
+		chat, err := app.Agents.Conversations.Create(ctx, "one", "\u65f6\u95f4\u7ebf\u540c\u6b65", resident)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -509,7 +510,7 @@ func TestWorkspaceTracksOpenDecisionsAfterRead(t *testing.T) {
 		fixture, client := testConversationStreams(t, db)
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
-		chat, err := fixture.app.Agents.Create(ctx, "one", "Open items", false)
+		chat, err := fixture.app.Agents.Conversations.Create(ctx, "one", "Open items", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -570,7 +571,7 @@ func TestWorkspaceRequiresReviewForUncertainDeviceTick(t *testing.T) {
 		fixture, client := testConversationStreams(t, db)
 		ctx := t.Context()
 		owner := fixture.token["one"]
-		chat, err := fixture.app.Agents.Clara.Ensure(ctx, "one")
+		chat, err := fixture.app.Agents.Conversations.Ensure(ctx, "one")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -629,7 +630,7 @@ func TestWorkspaceDecisionReplay(t *testing.T) {
 		s, ctx := fixture.app, t.Context()
 		ids := make(map[string]string)
 		for _, kind := range []string{"plan", "question", "question.async", "reply"} {
-			chat, err := s.Agents.Create(ctx, "one", kind, false)
+			chat, err := s.Agents.Conversations.Create(ctx, "one", kind, false)
 			if err != nil {
 				t.Fatal(err)
 			}

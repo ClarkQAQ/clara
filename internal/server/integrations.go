@@ -4,18 +4,19 @@ import (
 	"context"
 	"time"
 
-	"clara/internal/agent"
+	automations "clara/internal/agent/automation"
+	"clara/internal/agent/host"
 	"clara/internal/channel"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
 
-func asAutomation(value agent.Automation) *v1.Automation {
+func asAutomation(value automations.Automation) *v1.Automation {
 	item := &v1.Automation{Id: value.ID, Title: value.Title, Prompt: value.Prompt, Enabled: value.Enabled}
 	switch value.Kind {
-	case agent.AutomationInbox:
+	case automations.AutomationInbox:
 		item.Trigger = &v1.Automation_Inbox{Inbox: &v1.AutomationInboxTrigger{}}
-	case agent.AutomationIMAP:
+	case automations.AutomationIMAP:
 		failure, detail := storedError(value.IMAPError)
 		item.Trigger = &v1.Automation_Imap{Imap: &v1.AutomationImapTrigger{
 			Host: value.IMAPHost, Port: uint32(value.IMAPPort), Username: value.IMAPUsername, Mailbox: value.IMAPMailbox,
@@ -34,7 +35,7 @@ func (s *Server) ListAutomations(ctx context.Context, req *connect.Request[v1.Li
 	if err != nil {
 		return nil, err
 	}
-	values, err := s.Agents.ListAutomations(ctx, account.ID)
+	values, err := s.Agents.Automation.List(ctx, account.ID)
 	msg := &v1.ListAutomationsResponse{}
 	for _, value := range values {
 		msg.Automations = append(msg.Automations, asAutomation(value))
@@ -49,17 +50,17 @@ func (s *Server) PutAutomation(ctx context.Context, req *connect.Request[v1.PutA
 	}
 	input := req.Msg.Automation
 	if input == nil {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
-	value := agent.Automation{ID: input.Id, Title: input.Title, Prompt: input.Prompt, Enabled: input.Enabled}
+	value := automations.Automation{ID: input.Id, Title: input.Title, Prompt: input.Prompt, Enabled: input.Enabled}
 	switch trigger := input.GetTrigger().(type) {
 	case *v1.Automation_Cron:
-		value.Kind = agent.AutomationCron
+		value.Kind = automations.AutomationCron
 		value.Expression = trigger.Cron.GetExpression()
 	case *v1.Automation_Inbox:
-		value.Kind = agent.AutomationInbox
+		value.Kind = automations.AutomationInbox
 	case *v1.Automation_Imap:
-		value.Kind = agent.AutomationIMAP
+		value.Kind = automations.AutomationIMAP
 		value.IMAPHost = trigger.Imap.GetHost()
 		value.IMAPPort = int(trigger.Imap.GetPort())
 		value.IMAPUsername = trigger.Imap.GetUsername()
@@ -67,7 +68,7 @@ func (s *Server) PutAutomation(ctx context.Context, req *connect.Request[v1.PutA
 	default:
 		value.Expression = input.Expression
 	}
-	saved, token, err := s.Agents.PutAutomationWithCredentials(ctx, account.ID, value, req.Msg.ImapPassword)
+	saved, token, err := s.Agents.Automation.PutWithCredentials(ctx, account.ID, value, req.Msg.ImapPassword)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -83,7 +84,7 @@ func (s *Server) DeleteAutomation(ctx context.Context, req *connect.Request[v1.D
 	if err != nil {
 		return nil, err
 	}
-	err = s.Agents.DeleteAutomation(ctx, account.ID, req.Msg.Id)
+	err = s.Agents.Automation.Delete(ctx, account.ID, req.Msg.Id)
 	return response(&v1.DeleteAutomationResponse{}, s.rpcError(ctx, err))
 }
 
@@ -92,13 +93,13 @@ func (s *Server) ListAutomationMessages(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	values, err := s.Agents.ListAutomationMessages(ctx, account.ID, req.Msg.AutomationId, req.Msg.Before)
+	values, err := s.Agents.Automation.ListAutomationMessages(ctx, account.ID, req.Msg.AutomationId, req.Msg.Before)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
 	result := &v1.ListAutomationMessagesResponse{}
-	if len(values) > agent.AutomationMessagePageSize {
-		values = values[:agent.AutomationMessagePageSize]
+	if len(values) > automations.AutomationMessagePageSize {
+		values = values[:automations.AutomationMessagePageSize]
 		result.NextBefore = values[len(values)-1].Cursor
 	}
 	for _, value := range values {
@@ -117,7 +118,7 @@ func (s *Server) AddAutomationMessage(ctx context.Context, req *connect.Request[
 		return nil, err
 	}
 	input := req.Msg
-	id, err := s.Agents.AddAutomationMessage(ctx, account.ID, input.AutomationId, input.RequestId, input.Subject, input.Topic, input.Body)
+	id, err := s.Agents.Automation.AddAutomationMessage(ctx, account.ID, input.AutomationId, input.RequestId, input.Subject, input.Topic, input.Body)
 	return response(&v1.AddAutomationMessageResponse{MessageId: id}, s.rpcError(ctx, err))
 }
 
@@ -126,7 +127,7 @@ func (s *Server) DeleteAutomationMessage(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	cancelled, err := s.Agents.DeleteAutomationMessage(ctx, account.ID, req.Msg.AutomationId, req.Msg.MessageId)
+	cancelled, err := s.Agents.Automation.DeleteAutomationMessage(ctx, account.ID, req.Msg.AutomationId, req.Msg.MessageId)
 	return response(&v1.DeleteAutomationMessageResponse{DeliveryCancelled: cancelled}, s.rpcError(ctx, err))
 }
 
@@ -135,7 +136,7 @@ func (s *Server) RunAutomationNow(ctx context.Context, req *connect.Request[v1.R
 	if err != nil {
 		return nil, err
 	}
-	id, err := s.Agents.RunAutomationNow(ctx, account.ID, req.Msg.AutomationId, req.Msg.RequestId)
+	id, err := s.Agents.Automation.RunNow(ctx, account.ID, req.Msg.AutomationId, req.Msg.RequestId)
 	return response(&v1.RunAutomationNowResponse{Id: id}, s.rpcError(ctx, err))
 }
 
@@ -144,7 +145,7 @@ func (s *Server) GetAutomationInboxToken(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	token, err := s.Agents.GetAutomationInboxToken(ctx, account.ID, req.Msg.AutomationId)
+	token, err := s.Agents.Automation.GetAutomationInboxToken(ctx, account.ID, req.Msg.AutomationId)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -158,7 +159,7 @@ func (s *Server) RotateAutomationInboxToken(ctx context.Context, req *connect.Re
 	if err != nil {
 		return nil, err
 	}
-	token, err := s.Agents.RotateAutomationInboxToken(ctx, account.ID, req.Msg.AutomationId)
+	token, err := s.Agents.Automation.RotateAutomationInboxToken(ctx, account.ID, req.Msg.AutomationId)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -255,7 +256,7 @@ func (s *Server) ListAutomationRuns(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
-	runs, next, err := s.Agents.ListAutomationRuns(ctx, account.ID, req.Msg.AutomationId, req.Msg.Before)
+	runs, next, err := s.Agents.Automation.Runs(ctx, account.ID, req.Msg.AutomationId, req.Msg.Before)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}

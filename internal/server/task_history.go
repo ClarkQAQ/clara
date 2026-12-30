@@ -5,7 +5,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/event"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/pkg/appwire"
 	"connectrpc.com/connect"
@@ -18,9 +18,9 @@ func (s *Server) GetTaskHistory(ctx context.Context, req *connect.Request[v1.Get
 	}
 	m := req.Msg
 	if m.TaskId == "" || m.Before < 0 || m.After < 0 || (m.After != 0 && m.Before != 0) {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
-	if _, err = s.Agents.Get(ctx, account.ID, m.Id); err != nil {
+	if _, err = s.Agents.Conversations.Get(ctx, account.ID, m.Id); err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
 	query := s.Auth.DB.Event.Query().Where(event.ConversationIDEQ(m.Id), event.TaskIDEQ(m.TaskId), event.KindEQ("team.detail"))

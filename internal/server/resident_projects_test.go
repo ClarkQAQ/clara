@@ -36,7 +36,7 @@ func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			app.Agents.Run(ctx)
+			app.Agents.Workers.Run(ctx)
 		}()
 		defer func() {
 			cancel()
@@ -46,7 +46,7 @@ func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
 		requests := 0
 		send := func(action string, fields map[string]any) {
 			t.Helper()
-			fields["action"] = action
+			fields["tool"] = action
 			raw, err := json.Marshal(fields)
 			if err != nil {
 				t.Fatal(err)
@@ -70,7 +70,7 @@ func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
 			t.Fatalf("workspace did not receive %s: %v", label, workspace.Err())
 		}
 
-		send("create_project", map[string]any{"project": map[string]string{"title": "\u4ea4\u4ed8"}})
+		send("clara__project__make", map[string]any{"project": map[string]string{"title": "\u4ea4\u4ed8"}})
 		var first *v1.SidebarGroup
 		var version int64
 		await("\u9879\u76ee\u521b\u5efa", func(change *v1.ConversationWorkspaceChanges) bool {
@@ -84,7 +84,7 @@ func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
 		if first.Title != "\u4ea4\u4ed8" || first.FolderPath != "/\u4ea4\u4ed8" {
 			t.Fatalf("unexpected project: %v", first)
 		}
-		send("update_project", map[string]any{"project_id": first.Id, "project": map[string]any{"title": "\u91cc\u7a0b\u7891", "pinned": true}})
+		send("clara__project__configure", map[string]any{"project_id": first.Id, "project": map[string]any{"title": "\u91cc\u7a0b\u7891", "pinned": true}})
 		await("\u9879\u76ee\u8bbe\u7f6e", func(change *v1.ConversationWorkspaceChanges) bool {
 			sidebar := change.GetSidebar()
 			if len(sidebar.GetGroups()) != 1 || sidebar.Groups[0].Title != "\u91cc\u7a0b\u7891" || !sidebar.Groups[0].GetPinned() {
@@ -102,7 +102,7 @@ func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
 			t.Fatal(err)
 		}
 		secondID := second.Msg.Sidebar.Groups[1].Id
-		send("create", map[string]any{"project_id": first.Id, "title": "\u53d1\u5e03\u6e05\u5355"})
+		send("clara__session__make", map[string]any{"project_id": first.Id, "title": "\u53d1\u5e03\u6e05\u5355"})
 		var chatID string
 		await("\u9879\u76ee\u5bf9\u8bdd\u521b\u5efa", func(change *v1.ConversationWorkspaceChanges) bool {
 			for _, row := range change.Upserts {
@@ -116,7 +116,7 @@ func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
 		})
 		move := func(target string) {
 			t.Helper()
-			send("move", map[string]any{"id": chatID, "project_id": target})
+			send("clara__project__move", map[string]any{"id": chatID, "project_id": target})
 			await("\u5bf9\u8bdd\u79fb\u52a8", func(change *v1.ConversationWorkspaceChanges) bool {
 				return slices.ContainsFunc(change.Upserts, func(row *v1.ConversationWorkspaceEntry) bool {
 					return row.GetConversation().GetId() == chatID && row.GetConversation().GetGroupId() == target
@@ -127,7 +127,7 @@ func TestResidentProjectsUpdateOpenWorkspace(t *testing.T) {
 		move("")
 		move(first.Id)
 
-		send("delete_project", map[string]any{"project_id": first.Id})
+		send("clara__project__remove", map[string]any{"project_id": first.Id})
 		await("\u9879\u76ee\u5220\u9664\u548c\u5bf9\u8bdd\u4fdd\u7559", func(change *v1.ConversationWorkspaceChanges) bool {
 			groups := change.GetSidebar().GetGroups()
 			return len(groups) == 1 && groups[0].GetId() == secondID &&

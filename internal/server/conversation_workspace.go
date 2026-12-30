@@ -6,6 +6,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/accountpreference"
+	"clara/internal/agent/preferences"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -166,7 +167,7 @@ func readWorkspaceSidebarSettings(ctx context.Context, tx *ent.Tx, account strin
 		return nil, err
 	}
 	result.Version = row.SidebarVersion
-	result.Settings, err = decodeSidebarSettings(row.Sidebar)
+	result.Settings, err = preferences.DecodeSidebar(row.Sidebar)
 	return result, err
 }
 

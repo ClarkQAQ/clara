@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"clara/internal/agent"
+	automations "clara/internal/agent/automation"
 	"clara/internal/audit"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
@@ -148,7 +149,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	if receipt == "" {
 		t.Fatal("event ID missing")
 	}
-	for i := range agent.AutomationMessagePageSize {
+	for i := range automations.AutomationMessagePageSize {
 		post(inbox.InboxToken, fmt.Sprintf("event-%d", i), mediaType, "[]", false, http.StatusAccepted)
 	}
 	if value := post(inbox.InboxToken, "first", mediaType, `{}`, false, http.StatusConflict); value["error"] != "idempotency_conflict" {
@@ -164,7 +165,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 		t.Fatalf("cross-account history: %v", err)
 	}
 	first, err := list(owner, 0)
-	if err != nil || len(first.Msg.Messages) != agent.AutomationMessagePageSize || first.Msg.NextBefore <= 0 {
+	if err != nil || len(first.Msg.Messages) != automations.AutomationMessagePageSize || first.Msg.NextBefore <= 0 {
 		t.Fatalf("first page: %v %v", first, err)
 	}
 	second, err := list(owner, first.Msg.NextBefore)

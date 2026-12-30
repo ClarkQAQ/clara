@@ -7,7 +7,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/auditentry"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/requestlog"
 )
 
@@ -52,7 +52,7 @@ func (s *Server) readLogRetention(ctx context.Context, tx *ent.Tx, lock bool) (l
 
 func (s *Server) writeLogRetention(ctx context.Context, tx *ent.Tx, before, after logRetention) error {
 	if !after.valid() {
-		return agent.ErrInvalid
+		return host.ErrInvalid
 	}
 	if before == after {
 		return nil

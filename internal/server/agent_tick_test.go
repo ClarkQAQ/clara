@@ -101,15 +101,15 @@ func TestAgentTickDeliveriesRPC(t *testing.T) {
 	db := app.Auth.DB
 	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log)
 	ctx := t.Context()
-	owner, err := app.Agents.Clara.Ensure(ctx, "one")
+	owner, err := app.Agents.Conversations.Ensure(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := app.Agents.Clara.Ensure(ctx, "two")
+	other, err := app.Agents.Conversations.Ensure(ctx, "two")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ordinary, err := app.Agents.Create(ctx, "one", "Ordinary chat", false)
+	ordinary, err := app.Agents.Conversations.Create(ctx, "one", "Ordinary chat", false)
 	if err != nil {
 		t.Fatal(err)
 	}

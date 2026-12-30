@@ -11,7 +11,7 @@ import (
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
@@ -21,7 +21,7 @@ func (s *Server) GetClara(ctx context.Context, req *connect.Request[v1.GetClaraR
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.Agents.Clara.Ensure(ctx, account.ID)
+	c, err := s.Agents.Conversations.Ensure(ctx, account.ID)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -109,7 +109,7 @@ func (s *Server) SetClaraMessageReaction(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	value, err := s.Agents.Clara.SetUserMessageReaction(ctx, account.ID, req.Msg.Id, req.Msg.MessageId, req.Msg.Emoji)
+	value, err := s.Agents.Messages.React(ctx, account.ID, req.Msg.Id, req.Msg.MessageId, req.Msg.Emoji)
 	return response(&v1.SetClaraMessageReactionResponse{State: &v1.ClaraMessageReactionState{
 		MessageId: value.MessageID, UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji, Version: value.Version,
 	}}, s.rpcError(ctx, err))
@@ -153,7 +153,7 @@ func (s *Server) GetClaraTimeline(ctx context.Context, req *connect.Request[v1.G
 	if req.Msg.ReactionsAfter != nil {
 		clara.reactionsAfter = req.Msg.GetReactionsAfter()
 		if clara.reactionsAfter < 0 {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
+			return nil, s.rpcError(ctx, host.ErrInvalid)
 		}
 	}
 	m, err := s.getTimeline(ctx, account.ID, &v1.GetTimelineRequest{Id: req.Msg.Id, After: req.Msg.After, Before: req.Msg.Before}, &clara)
@@ -189,11 +189,11 @@ func (s *Server) RewriteClaraContext(ctx context.Context, req *connect.Request[v
 	}
 	switch req.Msg.Action {
 	case "fold":
-		err = s.Agents.Fold(ctx, account.ID, req.Msg.Id)
+		err = s.Agents.Context.Fold(ctx, account.ID, req.Msg.Id)
 	case "compress":
-		err = s.Agents.Compress(ctx, account.ID, req.Msg.Id)
+		err = s.Agents.Context.Compress(ctx, account.ID, req.Msg.Id)
 	default:
-		err = agent.ErrInvalid
+		err = host.ErrInvalid
 	}
 	return response(&v1.RewriteClaraContextResponse{}, s.rpcError(ctx, err))
 }
@@ -202,12 +202,12 @@ func (s *Server) FoldConversation(ctx context.Context, req *connect.Request[v1.F
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.Agents.Get(ctx, account.ID, req.Msg.Id)
+	c, err := s.Agents.Conversations.Get(ctx, account.ID, req.Msg.Id)
 	if err == nil && c.Kind != "ordinary" {
-		err = agent.ErrNotOrdinary
+		err = host.ErrNotOrdinary
 	}
 	if err == nil {
-		err = s.Agents.Fold(ctx, account.ID, req.Msg.Id)
+		err = s.Agents.Context.Fold(ctx, account.ID, req.Msg.Id)
 	}
 	return response(&v1.FoldConversationResponse{}, s.rpcError(ctx, err))
 }

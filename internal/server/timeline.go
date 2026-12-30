@@ -18,7 +18,9 @@ import (
 	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
+	chatlog "clara/internal/agent/history"
+	"clara/internal/agent/retry"
 	v1 "clara/internal/rpc/cloud/v1"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -55,12 +57,12 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			}
 		}
 		msg.PlanMode = selected.Kind == conversation.KindOrdinary && selected.PlanMode
-		approved, pending, err := agent.ReadConversationPlans(ctx, tx.Client(), selected)
+		approved, pending, err := chats.ReadPlans(ctx, tx.Client(), selected)
 		if err != nil {
 			return err
 		}
 		msg.Plan, msg.PendingPlan = asConversationPlan(approved), asConversationPlan(pending)
-		queue, err := agent.ReadQueue(ctx, tx, id)
+		queue, err := chats.ReadQueue(ctx, tx, id)
 		if err != nil {
 			return err
 		}
@@ -76,7 +78,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			return err
 		}
 		slices.Reverse(rows)
-		if err := agent.RestoreComposerContent(ctx, tx.Client(), rows); err != nil {
+		if err := chatlog.RestoreComposerContent(ctx, tx.Client(), rows); err != nil {
 			return err
 		}
 		if clara != nil {
@@ -85,7 +87,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			}
 		}
 		if selected.Kind == conversation.KindOrdinary {
-			if err := agent.RestoreInputGroups(ctx, tx, id, rows); err != nil {
+			if err := chatlog.RestoreInputGroups(ctx, tx, id, rows); err != nil {
 				return err
 			}
 		}
@@ -131,7 +133,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		var continueTurn string
 		var continueSequence int64
 		if includeActive {
-			continueTurn, continueSequence, err = agent.ContinueTarget(ctx, tx, selected)
+			continueTurn, continueSequence, err = chats.ContinueTarget(ctx, tx, selected)
 			if err != nil {
 				return err
 			}
@@ -141,7 +143,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 		}
 		if selected.Kind == conversation.KindOrdinary {
 			msg.BranchAfterMessageSequence = selected.BranchAfterMessageSequence
-			msg.TimelineRevision, err = latestTimelineSequence(ctx, tx, event.ConversationIDEQ(id), event.KindEQ(agent.TimelineRegeneratedEvent))
+			msg.TimelineRevision, err = latestTimelineSequence(ctx, tx, event.ConversationIDEQ(id), event.KindEQ(chats.TimelineRegeneratedEvent))
 			if err != nil {
 				return err
 			}
@@ -149,11 +151,11 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 				if !selected.Locked && selected.SuggestionTurnID != "" {
 					if selected.PromptSuggestion != "" {
 						msg.PromptSuggestion = &v1.PromptSuggestion{TurnId: selected.SuggestionTurnID, Text: selected.PromptSuggestion}
-					} else if s.Agents != nil && s.Agents.PromptSuggestionPending(selected.SuggestionTurnID) {
+					} else if s.Agents != nil && s.Agents.Suggestions.Pending(selected.SuggestionTurnID) {
 						msg.PromptSuggestion = &v1.PromptSuggestion{TurnId: selected.SuggestionTurnID, Pending: true}
 					}
 				}
-				retryTurn, retryMessage, edit, err := agent.RetryTarget(ctx, tx, selected)
+				retryTurn, retryMessage, edit, err := chats.RetryTarget(ctx, tx, selected)
 				if err != nil {
 					return err
 				}
@@ -176,7 +178,7 @@ func (s *Server) getTimeline(ctx context.Context, account string, req *v1.GetTim
 			if err != nil {
 				return err
 			}
-			if first.Kind == agent.TimelineClearedEvent {
+			if first.Kind == chats.TimelineClearedEvent {
 				msg.TimelineRevision = first.ID
 			}
 		}
@@ -228,7 +230,7 @@ func timelineModelChanges(ctx context.Context, tx *ent.Tx, id string, page []*en
 		return nil, nil
 	}
 	// A divider belongs to the page containing the submitted message, even at a page boundary.
-	rows, err := agent.SentModelChanges(ctx, tx, id, preceding, page[len(page)-1].ID)
+	rows, err := chats.SentModelChanges(ctx, tx, id, preceding, page[len(page)-1].ID)
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +246,7 @@ func timelineModelChanges(ctx context.Context, tx *ent.Tx, id string, page []*en
 		// An older picker event can precede a message sent after reverting the choice.
 		change := asEvent(row)
 		current := asModelSelection(change.GetModelChange().GetCurrent())
-		if current == nil || input.ModelSelection != nil && *current != agent.NormalizeSelection(*input.ModelSelection) {
+		if current == nil || input.ModelSelection != nil && *current != chats.NormalizeSelection(*input.ModelSelection) {
 			continue
 		}
 		changes = append(changes, change)
@@ -366,7 +368,7 @@ func contextRetryEvents(ctx context.Context, tx *ent.Tx, conversation string, op
 		return nil, nil
 	}
 	rows, err := tx.Event.Query().Where(event.ConversationIDEQ(conversation), event.TurnIDIn(active...),
-		event.KindIn(agent.ModelRetryEvent, agent.ModelRetryEndEvent)).All(ctx)
+		event.KindIn(retry.ModelRetryEvent, retry.ModelRetryEndEvent)).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -457,9 +459,9 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 	}
 	kinds := event.KindIn("tool", "tool.call", "tool.output", "tool.result", "resume", "question", "question.async", "question.answered",
 		"question.canceled", "step", "step.text", "progress", "task", "task.wait", "task.wait_end", "team", "runtime", "plan", "channel.interrupted", "channel.retry", "channel.confirmed",
-		"model.start", "model.end", agent.ModelRetryEvent, agent.ModelRetryEndEvent, agent.ModelPartialEvent, "reasoning.summary", "reasoning.text")
+		"model.start", "model.end", retry.ModelRetryEvent, retry.ModelRetryEndEvent, retry.ModelPartialEvent, "reasoning.summary", "reasoning.text")
 	if turns[0].Kind == run.KindOrdinary {
-		kinds = event.Or(kinds, event.KindIn("message", agent.UserStopEvent))
+		kinds = event.Or(kinds, event.KindIn("message", chats.UserStopEvent))
 	}
 	rows, err := events.Where(event.Or(kinds, event.And(event.KindEQ("reasoning.preview"), event.TurnIDIn(running...)),
 		event.And(event.KindEQ("text.delta"), event.TurnIDIn(active...), afterProcessBoundary))).
@@ -473,7 +475,7 @@ func timelineProcess(ctx context.Context, tx *ent.Tx, id string, turns []*ent.Ru
 	var process []*v1.Event
 	for _, row := range rows {
 		// Continuing a turn reuses its ID and supersedes the previous stop.
-		if row.Kind == agent.UserStopEvent && row.ID <= started[row.TurnID].LastSequence {
+		if row.Kind == chats.UserStopEvent && row.ID <= started[row.TurnID].LastSequence {
 			continue
 		}
 		if row.Kind == "message" {

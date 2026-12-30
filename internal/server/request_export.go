@@ -15,7 +15,7 @@ import (
 
 	"clara/ent/cloud/account"
 	"clara/ent/cloud/session"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/apipath"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -40,7 +40,7 @@ func (s *Server) CreateRequestLogExport(ctx context.Context, req *connect.Reques
 	}
 	filter := requestFilter(req.Msg.Filter)
 	if !validRange(filter.From, filter.Until) || filter.Until == 0 {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	var secret [32]byte
 	if _, err := rand.Read(secret[:]); err != nil {
@@ -61,7 +61,7 @@ func (s *Server) CreateRequestLogExport(ctx context.Context, req *connect.Reques
 		}
 	}
 	if len(tickets.items) >= 128 {
-		return nil, connectError(connect.CodeResourceExhausted, agent.ErrBusy)
+		return nil, connectError(connect.CodeResourceExhausted, host.ErrBusy)
 	}
 	tickets.items[token] = ticket
 	result := connect.NewResponse(&v1.CreateRequestLogExportResponse{Url: apipath.Prefix + "/admin/request-logs/export/" + token})

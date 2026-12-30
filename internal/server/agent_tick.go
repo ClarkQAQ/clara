@@ -5,7 +5,7 @@ import (
 
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/message"
-	"clara/internal/agent"
+	"clara/internal/agent/subscriptions"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
@@ -15,7 +15,7 @@ func (s *Server) ListAgentTicks(ctx context.Context, req *connect.Request[v1.Lis
 	if err != nil {
 		return nil, err
 	}
-	status, err := s.Agents.ListFilteredAgentTicks(ctx, account.ID, req.Msg.Before, req.Msg.Status, req.Msg.HideScheduled)
+	status, err := s.Agents.Subscriptions.ListFiltered(ctx, account.ID, req.Msg.Before, req.Msg.Status, req.Msg.HideScheduled)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -48,7 +48,7 @@ func (s *Server) ListAgentTicks(ctx context.Context, req *connect.Request[v1.Lis
 	return connect.NewResponse(result), nil
 }
 
-func asTickSubscription(value agent.TickSubscription) *v1.TickSubscription {
+func asTickSubscription(value subscriptions.TickSubscription) *v1.TickSubscription {
 	return &v1.TickSubscription{Id: value.ID, Target: value.Target, LastCheckedAt: value.LastCheckedAt}
 }
 
@@ -57,7 +57,7 @@ func (s *Server) ListTickSubscriptions(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	values, err := s.Agents.ListTickSubscriptions(ctx, account.ID)
+	values, err := s.Agents.Subscriptions.ListSubscriptions(ctx, account.ID)
 	result := &v1.ListTickSubscriptionsResponse{}
 	for _, value := range values {
 		result.Subscriptions = append(result.Subscriptions, asTickSubscription(value))
@@ -70,7 +70,7 @@ func (s *Server) PutTickSubscription(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
-	value, err := s.Agents.PutTickSubscription(ctx, account.ID, agent.TickSubscription{ID: req.Msg.Id, Target: req.Msg.Target})
+	value, err := s.Agents.Subscriptions.PutSubscription(ctx, account.ID, subscriptions.TickSubscription{ID: req.Msg.Id, Target: req.Msg.Target})
 	return response(&v1.PutTickSubscriptionResponse{Subscription: asTickSubscription(value)}, s.rpcError(ctx, err))
 }
 
@@ -79,6 +79,6 @@ func (s *Server) DeleteTickSubscription(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	err = s.Agents.DeleteTickSubscription(ctx, account.ID, req.Msg.Id)
+	err = s.Agents.Subscriptions.DeleteSubscription(ctx, account.ID, req.Msg.Id)
 	return response(&v1.DeleteTickSubscriptionResponse{}, s.rpcError(ctx, err))
 }

@@ -39,7 +39,7 @@ func TestMessageFeedbackRPC(t *testing.T) {
 	httpServer := httptest.NewServer(app.Handler(cfg))
 	defer httpServer.Close()
 	client := cloudv1connect.NewCloudServiceClient(httpServer.Client(), httpServer.URL+"/api/rpc")
-	chat, err := agents.Create(ctx, owner.ID, "\u5feb\u7167\u6807\u9898", false)
+	chat, err := agents.Conversations.Create(ctx, owner.ID, "\u5feb\u7167\u6807\u9898", false)
 	if err != nil {
 		t.Fatal(err)
 	}

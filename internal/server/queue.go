@@ -1,14 +1,15 @@
 package server
 
 import (
-	"clara/internal/agent"
-	v1 "clara/internal/rpc/cloud/v1"
-	"clara/pkg/tool"
-	"connectrpc.com/connect"
 	"context"
+
+	chats "clara/internal/agent/conversation"
+	v1 "clara/internal/rpc/cloud/v1"
+	"clara/pkg/tool/question"
+	"connectrpc.com/connect"
 )
 
-func asQueuedMessage(item *agent.Submission) *v1.QueuedMessage {
+func asQueuedMessage(item *chats.Submission) *v1.QueuedMessage {
 	if item == nil {
 		return nil
 	}
@@ -27,7 +28,7 @@ func asQueuedMessage(item *agent.Submission) *v1.QueuedMessage {
 	}
 	return result
 }
-func asQueue(q agent.Queue) *v1.MessageQueue {
+func asQueue(q chats.Queue) *v1.MessageQueue {
 	result := &v1.MessageQueue{Returned: q.Returned, Paused: q.Paused, Version: q.Version}
 	for _, item := range q.Messages {
 		result.Messages = append(result.Messages, asQueuedMessage(&item))
@@ -39,7 +40,7 @@ func (s *Server) GetMessageQueue(ctx context.Context, req *connect.Request[v1.Ge
 	if err != nil {
 		return nil, err
 	}
-	q, err := s.Agents.MessageQueue(ctx, account.ID, req.Msg.Id)
+	q, err := s.Agents.Conversations.MessageQueue(ctx, account.ID, req.Msg.Id)
 	return response(&v1.GetMessageQueueResponse{Queue: asQueue(q)}, s.rpcError(ctx, err))
 }
 func (s *Server) UpdateMessageQueue(ctx context.Context, req *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error) {
@@ -48,7 +49,7 @@ func (s *Server) UpdateMessageQueue(ctx context.Context, req *connect.Request[v1
 		return nil, err
 	}
 	msg := req.Msg
-	result, err := s.Agents.ChangeQueue(ctx, account.ID, msg.Id, msg.MessageId, msg.Action, msg.Version, msg.RequestId)
+	result, err := s.Agents.Conversations.ChangeQueue(ctx, account.ID, msg.Id, msg.MessageId, msg.Action, msg.Version, msg.RequestId)
 	out := &v1.UpdateMessageQueueResponse{Queue: asQueue(result.Queue), Withdrawn: asQueuedMessage(result.Withdrawn)}
 	for i := range result.Returned {
 		out.Returned = append(out.Returned, asQueuedMessage(&result.Returned[i]))
@@ -56,7 +57,7 @@ func (s *Server) UpdateMessageQueue(ctx context.Context, req *connect.Request[v1
 	return response(out, s.rpcError(ctx, err))
 }
 
-func asQuestionReplies(replies tool.QuestionReplies) []*v1.QuestionReply {
+func asQuestionReplies(replies question.Replies) []*v1.QuestionReply {
 	var result []*v1.QuestionReply
 	for _, r := range replies {
 		result = append(result, &v1.QuestionReply{QuestionItemId: r.QuestionItemID, Question: r.Question, Answer: r.Answer})

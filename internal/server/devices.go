@@ -68,7 +68,7 @@ func (s *Server) listDevices(ctx context.Context, accountID string, admin bool) 
 		msg.DesktopDevices = append(msg.DesktopDevices, &v1.DesktopDevice{Id: d.ID, Name: d.Name, Platform: d.Platform, Online: d.Online, Enabled: d.Enabled, LastSeenAt: d.LastSeenAt, SessionId: d.SessionID})
 	}
 	if s.Agents != nil {
-		windows, err := s.Agents.HostedTerminals(ctx, accountID)
+		windows, err := s.Agents.Terminals.List(ctx, accountID)
 		if err != nil {
 			return nil, s.rpcError(ctx, err)
 		}
@@ -93,7 +93,7 @@ func (s *Server) CloseHostedTerminal(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
-	err = s.Agents.CloseHostedTerminal(ctx, account.ID, req.Msg.Id)
+	err = s.Agents.Terminals.Close(ctx, account.ID, req.Msg.Id)
 	return response(&v1.CloseHostedTerminalResponse{}, s.rpcError(ctx, err))
 }
 

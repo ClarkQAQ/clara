@@ -9,7 +9,7 @@ import (
 	"time"
 
 	ent "clara/ent/cloud"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/audit"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -88,7 +88,7 @@ func (s *Server) ListRequestLogs(ctx context.Context, req *connect.Request[v1.Li
 
 func prepareRequestLogFilter(filter *requestlog.Filter, before int64, zone, end string) error {
 	if !validRange(filter.From, filter.Until) || before < 0 || len(zone) > 100 {
-		return agent.ErrInvalid
+		return host.ErrInvalid
 	}
 	if zone == "" && end == "" {
 		return nil
@@ -98,11 +98,11 @@ func prepareRequestLogFilter(filter *requestlog.Filter, before int64, zone, end 
 	}
 	location, err := time.LoadLocation(zone)
 	if err != nil {
-		return agent.ErrInvalid
+		return host.ErrInvalid
 	}
 	filter.CalendarFrom, filter.CalendarUntil, err = requestlog.CalendarBounds(location, end, *filter, time.Now())
 	if err != nil {
-		return agent.ErrInvalid
+		return host.ErrInvalid
 	}
 	return nil
 }
@@ -124,7 +124,7 @@ func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.W
 	}
 	cursor := req.Msg.After
 	if cursor < 0 {
-		return s.rpcError(ctx, agent.ErrInvalid)
+		return s.rpcError(ctx, host.ErrInvalid)
 	}
 	logs := requestlog.New(s.Auth.DB)
 	if err := stream.Send(&v1.WatchRequestLogsResponse{Cursor: cursor}); err != nil {
@@ -197,7 +197,7 @@ func (s *Server) ClearRequestLogs(ctx context.Context, req *connect.Request[v1.C
 	}
 	from, until := req.Msg.From, req.Msg.Until
 	if until <= from || from < 0 {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	msg := &v1.ClearRequestLogsResponse{}
 	err = s.Auth.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -217,7 +217,7 @@ func (s *Server) ListAudit(ctx context.Context, req *connect.Request[v1.ListAudi
 	}
 	f := auditFilter(req.Msg.Filter, req.Msg.Before)
 	if !validRange(f.From, f.Until) || f.Before < 0 {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	msg := &v1.ListAuditResponse{}
 	var entries []audit.Entry
@@ -330,7 +330,7 @@ func (s *Server) ExportRequestLogs(ctx context.Context, req *connect.Request[v1.
 	}
 	f := requestFilter(req.Msg.Filter)
 	if !validRange(f.From, f.Until) || f.Until == 0 {
-		return s.rpcError(ctx, agent.ErrInvalid)
+		return s.rpcError(ctx, host.ErrInvalid)
 	}
 	return s.rpcError(ctx, exportJSONL(func(enc *json.Encoder) error {
 		return requestlog.New(s.Auth.DB).Export(ctx, f, func(e requestlog.Entry) error { return enc.Encode(e) })
@@ -343,7 +343,7 @@ func (s *Server) ExportAudit(ctx context.Context, req *connect.Request[v1.Export
 	}
 	f := auditFilter(req.Msg.Filter, 0)
 	if !validRange(f.From, f.Until) || f.Until == 0 {
-		return s.rpcError(ctx, agent.ErrInvalid)
+		return s.rpcError(ctx, host.ErrInvalid)
 	}
 	return s.rpcError(ctx, exportJSONL(func(enc *json.Encoder) error {
 		return audit.Entries(ctx, s.Auth.DB, f, -1, func(e audit.Entry) error { return enc.Encode(e) })
@@ -386,7 +386,7 @@ func (s *Server) GetRequestLogBody(ctx context.Context, req *connect.Request[v1.
 		return nil, err
 	}
 	if req.Msg.Sequence <= 0 || (req.Msg.Direction != "input" && req.Msg.Direction != "output") {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	body, err := requestlog.New(s.Auth.DB).Body(ctx, req.Msg.Sequence, req.Msg.Direction)
 	if err != nil {

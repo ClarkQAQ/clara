@@ -22,6 +22,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/internal/agent"
+	demomodel "clara/internal/agent/demo"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/authzen"
@@ -41,7 +42,6 @@ import (
 	"clara/internal/server"
 	store "clara/internal/store/cloud"
 	"clara/internal/toolchannel"
-
 	"github.com/gofrs/flock"
 	"github.com/samber/do/v2"
 )
@@ -247,7 +247,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	agents.Knowledge = pages
 	agents.AutomationSecrets = credentials
 	agents.ImageReferenceSecrets = credentials
-	channels, err := channel.New(database, objects, agents.Clara, cfg, logger)
+	channels, err := channel.New(database, objects, agents.Conversations, cfg, logger)
 	if err != nil {
 		return err
 	}
@@ -287,17 +287,17 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	agents.ListModels = relays.Models
 	agents.SelectModel = relays.SelectModel
 	if demo {
-		agents.Model = agent.Demo{}
+		agents.Model = demomodel.Fixture{}
 	} else {
 		agents.ResolveModel = relays.AgentModel
 	}
-	if err := agents.RecoverContextOperations(ctx); err != nil {
+	if err := agents.Context.Recover(ctx); err != nil {
 		return err
 	}
-	if err := agents.RecoverStoppingTurns(ctx); err != nil {
+	if err := agents.Scheduler.RecoverStoppingTurns(ctx); err != nil {
 		return err
 	}
-	if err := agents.PruneTemporaryConversations(ctx); err != nil {
+	if err := agents.Conversations.PruneTemporaryConversations(ctx); err != nil {
 		return err
 	}
 	logger.Debug("services initialized", "model_demo", demo,
@@ -325,10 +325,10 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		})
 	}
 	startWorker("billing", func(ctx context.Context) { accountBilling.Run(ctx, logger) })
-	startWorker("agent", agents.Run)
-	startWorker("automation", agents.RunAutomations)
-	startWorker("automation_imap", agents.RunAutomationIMAP)
-	startWorker("agent_tick", agents.RunAgentTicks)
+	startWorker("agent", agents.Workers.Run)
+	startWorker("automation", agents.Automation.Run)
+	startWorker("automation_imap", agents.Automation.RunIMAP)
+	startWorker("agent_tick", agents.Ticks.Run)
 	startWorker("channel", channels.Run)
 	startWorker("archives", func(ctx context.Context) { objects.RunArchives(ctx, logger) })
 	startWorker("transfers", func(runCtx context.Context) {
@@ -369,7 +369,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			if err := objects.PurgeExpiredTrash(runCtx, started); err != nil && runCtx.Err() == nil {
 				logger.Warn("trash cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
-			if err := agents.PruneAgentTickRuns(runCtx, started); err != nil && runCtx.Err() == nil {
+			if err := agents.Subscriptions.Prune(runCtx, started); err != nil && runCtx.Err() == nil {
 				logger.Warn("Agent heartbeat history cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
 			if err := objects.CleanUnreferenced(runCtx, started.Add(-cfg.BlobGrace)); err != nil && runCtx.Err() == nil {
@@ -389,7 +389,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			}
 			select {
 			case <-ticker.C:
-				if err := agents.PruneTemporaryConversations(runCtx); err != nil && runCtx.Err() == nil {
+				if err := agents.Conversations.PruneTemporaryConversations(runCtx); err != nil && runCtx.Err() == nil {
 					logger.Warn("temporary conversation cleanup failed", "error_type", fmt.Sprintf("%T", err))
 				}
 			case <-runCtx.Done():

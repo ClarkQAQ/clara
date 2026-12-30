@@ -11,7 +11,7 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/messagefeedback"
 	"clara/ent/cloud/messagefeedbacksnapshotitem"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -49,7 +49,7 @@ func (s *Server) ListAdminMessageFeedback(ctx context.Context, req *connect.Requ
 	}
 	input := req.Msg
 	if !validRange(input.From, input.Until) {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	const pageSize = 50
 	entries := s.Auth.DB.MessageFeedback.Query().Where(messagefeedback.UpdatedAtGTE(input.From)).
@@ -62,18 +62,18 @@ func (s *Server) ListAdminMessageFeedback(ctx context.Context, req *connect.Requ
 	}
 	if input.Status != nil {
 		if !validMessageFeedback(*input.Status) && *input.Status != v1.MessageFeedback_MESSAGE_FEEDBACK_EXECUTION_ERROR {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
+			return nil, s.rpcError(ctx, host.ErrInvalid)
 		}
 		entries.Where(messagefeedback.FeedbackEQ(int64(*input.Status)))
 	}
 	if input.Cursor != "" {
 		if len(input.Cursor) > 128 {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
+			return nil, s.rpcError(ctx, host.ErrInvalid)
 		}
 		var cursor feedbackCursor
 		raw, err := base64.RawURLEncoding.DecodeString(input.Cursor)
 		if err != nil || json.Unmarshal(raw, &cursor) != nil || cursor.At <= 0 || cursor.ID <= 0 {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
+			return nil, s.rpcError(ctx, host.ErrInvalid)
 		}
 		entries.Where(messagefeedback.Or(messagefeedback.UpdatedAtLT(cursor.At),
 			messagefeedback.And(messagefeedback.UpdatedAtEQ(cursor.At), messagefeedback.IDLT(cursor.ID))))
@@ -132,7 +132,7 @@ func (s *Server) GetAdminMessageFeedback(ctx context.Context, req *connect.Reque
 	}
 	input := req.Msg
 	if input.Id <= 0 || input.Before < 0 {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	const pageSize = 25
 	var entry *ent.MessageFeedback

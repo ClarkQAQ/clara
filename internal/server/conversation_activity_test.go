@@ -43,7 +43,7 @@ func checkConversationActivityAndLock(t *testing.T, database *store.Store) {
 	other, otherToken := account("other@conversation-activity.test")
 	chat := func(account, title string, clara bool) *ent.Conversation {
 		t.Helper()
-		value, err := agents.Create(ctx, account, title, clara)
+		value, err := agents.Conversations.Create(ctx, account, title, clara)
 		if err != nil {
 			t.Fatal(err)
 		}

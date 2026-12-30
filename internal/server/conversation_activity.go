@@ -12,7 +12,7 @@ import (
 	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/apperror"
 	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -234,7 +234,7 @@ func (s *Server) MarkConversationRead(ctx context.Context, req *connect.Request[
 	}
 	msg := req.Msg
 	if msg.Id == "" || msg.ThroughMessageSequence <= 0 {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	sequence, err := s.markConversationRead(ctx, account.ID, msg.Id, msg.ThroughMessageSequence)
 	return response(&v1.MarkConversationReadResponse{ReadSequence: sequence}, s.rpcError(ctx, err))
@@ -245,6 +245,6 @@ func (s *Server) SetConversationLocked(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	value, err := s.Agents.SetLocked(ctx, account.ID, req.Msg.Id, req.Msg.Locked)
+	value, err := s.Agents.Conversations.SetLocked(ctx, account.ID, req.Msg.Id, req.Msg.Locked)
 	return response(&v1.SetConversationLockedResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
 }

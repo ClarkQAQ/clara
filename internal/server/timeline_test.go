@@ -16,6 +16,9 @@ import (
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
 	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
+	"clara/internal/agent/demo"
+	"clara/internal/agent/suggestions"
 	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
@@ -30,16 +33,16 @@ func TestPromptSuggestionSnapshots(t *testing.T) {
 		ctx := t.Context()
 		f := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, database)
 		app := f.app
-		app.Agents = agent.New(database, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
-		chat, err := app.Agents.Create(ctx, "one", "Chat", false)
+		app.Agents = agent.New(database, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
+		chat, err := app.Agents.Conversations.Create(ctx, "one", "Chat", false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		personal, err := app.Agents.Clara.Ensure(ctx, "one")
+		personal, err := app.Agents.Conversations.Ensure(ctx, "one")
 		if err != nil {
 			t.Fatal(err)
 		}
-		other, err := app.Agents.Create(ctx, "two", "Other", false)
+		other, err := app.Agents.Conversations.Create(ctx, "two", "Other", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -92,7 +95,7 @@ func TestPromptSuggestionSnapshots(t *testing.T) {
 				t.Fatalf("unexpected conversation state after disabling suggestions: %v", changed)
 			}
 		}
-		notice := database.Event.Query().Where(event.KindEQ(agent.PromptSuggestionEvent)).OnlyX(ctx)
+		notice := database.Event.Query().Where(event.KindEQ(suggestions.PromptSuggestionEvent)).OnlyX(ctx)
 		if notice.ConversationID != chat.ID || notice.Body != "" {
 			t.Fatal("expected one empty suggestion refresh for the ordinary chat")
 		}
@@ -103,7 +106,7 @@ func TestPromptSuggestionSnapshots(t *testing.T) {
 }
 
 type pendingSuggestionDemo struct {
-	agent.Demo
+	demo.Fixture
 	started, resume chan struct{}
 }
 
@@ -120,7 +123,7 @@ func (m pendingSuggestionDemo) Generate(ctx context.Context, call model.Call) (*
 			return nil, ctx.Err()
 		}
 	}
-	return m.Demo.Generate(ctx, call)
+	return m.Fixture.Generate(ctx, call)
 }
 
 func TestPromptSuggestionPendingSnapshots(t *testing.T) {
@@ -131,18 +134,18 @@ func TestPromptSuggestionPendingSnapshots(t *testing.T) {
 	db := app.Auth.DB
 	language := pendingSuggestionDemo{started: make(chan struct{}), resume: make(chan struct{}, 1)}
 	app.Agents = agent.New(db, app.Blobs, nil, language, 1, app.Log)
-	chat, err := app.Agents.Create(ctx, "one", "Chat", false)
+	chat, err := app.Agents.Conversations.Create(ctx, "one", "Chat", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	temporary, err := app.Agents.CreateTemporaryConversation(ctx, "one", "Temporary", "")
+	temporary, err := app.Agents.Conversations.CreateTemporaryConversation(ctx, "one", "Temporary", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		app.Agents.Run(ctx)
+		app.Agents.Workers.Run(ctx)
 	}()
 	defer func() { cancel(); <-done }()
 	for _, c := range []*ent.Conversation{chat, temporary} {
@@ -150,7 +153,7 @@ func TestPromptSuggestionPendingSnapshots(t *testing.T) {
 		if c.Temporary {
 			text = "NO_SUGGESTION"
 		}
-		submitted, err := app.Agents.Submit(ctx, "one", c.ID, agent.SubmitInput{Text: text})
+		submitted, err := app.Agents.Conversations.Submit(ctx, "one", c.ID, chats.SubmitInput{Text: text})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -179,7 +182,7 @@ func TestPromptSuggestionPendingSnapshots(t *testing.T) {
 		changes, stop := db.WatchTimeline(c.ID)
 		defer stop()
 		language.resume <- struct{}{}
-		for !db.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ(agent.PromptSuggestionEvent)).ExistX(ctx) {
+		for !db.Event.Query().Where(event.ConversationIDEQ(c.ID), event.KindEQ(suggestions.PromptSuggestionEvent)).ExistX(ctx) {
 			select {
 			case <-changes:
 			case <-ctx.Done():
@@ -209,7 +212,7 @@ func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Clara.Ensure(ctx, owner.ID)
+		chat, err := agents.Conversations.Ensure(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -263,7 +266,7 @@ func TestTimelineRestoresActiveContextRetry(t *testing.T) {
 		owner := seedServerAccount(t, ctx, database, "context-retry@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Create(ctx, owner.ID, "Compaction", false)
+		chat, err := agents.Conversations.Create(ctx, owner.ID, "Compaction", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -289,7 +292,7 @@ func TestBranchCopyUsesSendRootAcrossBatches(t *testing.T) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, db, "branch-send-root@example.test", false)
 		agents := agent.New(db, nil, nil, nil, 1, slog.Default())
-		source, err := agents.Create(ctx, owner.ID, "Source", false)
+		source, err := agents.Conversations.Create(ctx, owner.ID, "Source", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -301,7 +304,7 @@ func TestBranchCopyUsesSendRootAcrossBatches(t *testing.T) {
 		db.Message.Create().SetKey("reply").SetConversationID(source.ID).SetTurnID("retry").
 			SetRole("assistant").SetBody("done").SetCreatedAt(102).ExecX(ctx)
 
-		branch, err := agents.Branch(ctx, owner.ID, source.ID, "", "")
+		branch, err := agents.Conversations.Branch(ctx, owner.ID, source.ID, "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -331,7 +334,7 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Create(ctx, owner.ID, "\u9644\u4ef6\u65f6\u95f4\u7ebf", false)
+		chat, err := agents.Conversations.Create(ctx, owner.ID, "\u9644\u4ef6\u65f6\u95f4\u7ebf", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -400,7 +403,7 @@ func TestPersonalTimelineKeepsDeliveriesInMessageOrder(t *testing.T) {
 		owner := seedServerAccount(t, ctx, database, "delivery@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Clara.Ensure(ctx, owner.ID)
+		chat, err := agents.Conversations.Ensure(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -440,7 +443,7 @@ func TestTimelineSteeringOrderAcrossPages(t *testing.T) {
 		owner := seedServerAccount(t, ctx, database, "steering@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
-		chat, err := agents.Create(ctx, owner.ID, "Steering", false)
+		chat, err := agents.Conversations.Create(ctx, owner.ID, "Steering", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -517,7 +520,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *store.Store
 	}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-	chat, err := agents.Create(ctx, owner.ID, "\u65f6\u95f4\u7ebf", false)
+	chat, err := agents.Conversations.Create(ctx, owner.ID, "\u65f6\u95f4\u7ebf", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -652,7 +655,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *stor
 	_, foreign := register("foreign@question.test")
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
 	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-	chat, err := agents.Create(ctx, owner, "\u65e7\u95ee\u9898", false)
+	chat, err := agents.Conversations.Create(ctx, owner, "\u65e7\u95ee\u9898", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -710,7 +713,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *stor
 	for _, message := range latest.Messages {
 		if message.QuestionQuote == "\u9009\u4ec0\u4e48\u989c\u8272\uff1f" && message.Text == answer.Answers["color"] && message.Role == "user" {
 			if len(message.QuestionReplies) != 1 || message.QuestionReplies[0].Question != message.QuestionQuote ||
-				message.QuestionReplies[0].Answer != message.Text || message.QuestionReplies[0].QuestionItemId != `["request_user_input_async","tool-call",0]` {
+				message.QuestionReplies[0].Answer != message.Text || message.QuestionReplies[0].QuestionItemId != `["clara__question__ask_async","tool-call",0]` {
 				t.Fatalf("unexpected structured reply %v", message.QuestionReplies)
 			}
 			matches++

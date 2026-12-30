@@ -11,7 +11,7 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/account"
 	"clara/ent/cloud/billingsubscription"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/billing"
@@ -128,11 +128,11 @@ func (s *Server) ListSecurityHistory(ctx context.Context, req *connect.Request[v
 	var cursor audit.SecurityCursor
 	if value := req.Msg.Cursor; value != "" {
 		if len(value) > 128 {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
+			return nil, s.rpcError(ctx, host.ErrInvalid)
 		}
 		data, err := base64.RawURLEncoding.DecodeString(value)
 		if err != nil || json.Unmarshal(data, &cursor) != nil || cursor.ID <= 0 || cursor.At <= 0 {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
+			return nil, s.rpcError(ctx, host.ErrInvalid)
 		}
 	}
 	limit := int(req.Msg.Limit)
@@ -216,7 +216,7 @@ func (s *Server) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if err != nil {
 		return nil, err
 	}
-	tokens, bytes, err := s.Agents.Usage(ctx, account.ID)
+	tokens, bytes, err := s.Agents.Usage.Read(ctx, account.ID)
 	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
@@ -245,13 +245,13 @@ func (s *Server) ListAccounts(ctx context.Context, req *connect.Request[v1.ListA
 	}
 	input := req.Msg
 	if input.From < 0 || input.Until < 0 || (input.Until != 0 && input.Until <= input.From) {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
 	var cursor accountCursor
 	if input.Cursor != "" {
 		raw, err := base64.RawURLEncoding.DecodeString(input.Cursor)
 		if err != nil || len(raw) > 256 || json.Unmarshal(raw, &cursor) != nil || cursor.ID == "" {
-			return nil, s.rpcError(ctx, agent.ErrInvalid)
+			return nil, s.rpcError(ctx, host.ErrInvalid)
 		}
 	}
 	accounts := s.Auth.DB.Account.Query().Where(account.CreatedAtGTE(input.From))

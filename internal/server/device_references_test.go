@@ -5,6 +5,7 @@ import (
 
 	"clara/ent/cloud/message"
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
@@ -17,7 +18,7 @@ func TestDeviceReferenceLifecycle(t *testing.T) {
 		ctx := t.Context()
 		f := adminDeviceFixture(t, db)
 		app := f.app
-		app.Agents = agent.New(db, app.Blobs, app.Devices, agent.Demo{}, 1, app.Log)
+		app.Agents = agent.New(db, app.Blobs, app.Devices, demo.Fixture{}, 1, app.Log)
 		app.Devices.SetSSHEnabled(true)
 		search := func(query, cursor string, limit int32) *v1.SearchDevicesResponse {
 			t.Helper()
@@ -59,7 +60,7 @@ func TestDeviceReferenceLifecycle(t *testing.T) {
 		if len(second.Devices) != 1 || !proto.Equal(second.Devices[0], host) || second.NextCursor != "" {
 			t.Fatalf("second page: %v", second)
 		}
-		chat, err := app.Agents.Create(ctx, "two", "Current", false)
+		chat, err := app.Agents.Conversations.Create(ctx, "two", "Current", false)
 		if err != nil {
 			t.Fatal(err)
 		}

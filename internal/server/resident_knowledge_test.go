@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
-
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -16,7 +16,7 @@ func TestResidentMessagePreservesKnowledgeSelection(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	app.Knowledge = knowledge.New(app.Auth.DB, app.Blobs)
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, agent.Demo{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
 	app.Agents.Knowledge = app.Knowledge
 	ctx := t.Context()
 	resident, err := app.GetClara(ctx, wikiRequest(fixture, "one", &v1.GetClaraRequest{}))
