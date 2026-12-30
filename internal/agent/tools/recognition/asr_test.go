@@ -1,4 +1,4 @@
-package agent
+package recognition_test
 
 import (
 	"context"
@@ -15,22 +15,28 @@ import (
 	"time"
 
 	logrow "clara/ent/cloud/requestlog"
+	"clara/internal/agent"
+	"clara/internal/agent/agenttest"
+	chats "clara/internal/agent/conversation"
+	"clara/internal/agent/tools/recognition"
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
-	"clara/internal/asr"
 	"clara/internal/blob"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
-	"clara/internal/speech"
 	"clara/internal/testutil/sharefixture"
 	"clara/internal/toolchannel"
 	"clara/pkg/model"
+	"clara/pkg/tool/asr"
+	"clara/pkg/tool/audio"
+	"clara/pkg/tool/media"
 )
 
 const asrFixtureResult = `{"request_id":"test","text":"Test transcript","duration_ms":1001}`
 
-func writeASRFixture(t *testing.T, s *Service, name string) {
+func writeASRFixture(t *testing.T, s *agent.Service, name string) {
 	t.Helper()
-	data, err := speech.EncodeWAV(make([]byte, 32032), 16000)
+	data, err := audio.EncodeWAV(make([]byte, 32032), 16000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,48 +54,48 @@ func TestASRToolSharesRecognitionWithChild(t *testing.T) {
 		io.WriteString(w, asrFixtureResult)
 	}))
 	defer upstream.Close()
-	s := testService(t)
-	j := job{kind: "ordinary", account: "one"}
-	if _, _, err := s.prepareTools(ctx, &j); err != nil || j.asr != nil {
-		t.Fatalf("unexpected unconfigured ASR: %v, %v", j.asr, err)
+	s := agenttest.New(t)
+	j := turnstate.Job{Identity: turnstate.Identity{Kind: "ordinary", Account: "one"}}
+	if _, _, err := s.Tools.PrepareTools(ctx, &j); err != nil || j.ASR != nil {
+		t.Fatalf("unexpected unconfigured ASR: %v, %v", j.ASR, err)
 	}
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "3.6", Limits: runtimesettings.ToolLimits{ASRBytes: 40000, ASRSeconds: 2}})
-	chat := ordinaryTest(t, s)
+	agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "3.6", Limits: runtimesettings.ToolLimits{ASRBytes: 40000, ASRSeconds: 2}})
+	chat := agenttest.OrdinaryTest(t, s)
 	writeASRFixture(t, s, "/clip.wav")
-	sent, err := s.Submit(ctx, "one", chat.ID, SubmitInput{Text: "Transcribe the audio", Paths: []string{"/clip.wav"}, Mode: "steer"})
+	sent, err := s.Conversations.Submit(ctx, "one", chat.ID, chats.SubmitInput{Text: "Transcribe the audio", Paths: []string{"/clip.wav"}, Mode: "steer"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := submittedFilePath(t, s, sent.MessageID, 0)
-	language := &inputImageCapture{modalities: []string{"text"}}
-	language.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+	name := agenttest.SubmittedFilePath(t, s, sent.MessageID, 0)
+	language := &agenttest.InputImageCapture{Modalities: []string{"text"}}
+	language.Reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		switch step {
 		case 1, 3:
-			if !promptTool(call, asrToolName) || promptTool(call, "speech_generate") {
+			if !agenttest.PromptTool(call, media.ASRName) || agenttest.PromptTool(call, "clara__speech__generate") {
 				t.Fatal("ASR should be available independently of speech synthesis")
 			}
 			for _, item := range call.Tools {
-				if item.GetName() == asrToolName {
+				if item.GetName() == media.ASRName {
 					description := item.(model.FunctionTool).Description
-					requirePromptText(t, description, "16-bit PCM WAV", "Ogg Opus", "40000 bytes", "2 seconds", "duration_ms", "billed")
+					agenttest.RequirePromptText(t, description, "16-bit PCM WAV", "Ogg Opus", "40000 bytes", "2 seconds", "duration_ms", "billed")
 
 				}
 			}
-			return knowledgeFixtureCall(t, asrToolName, map[string]any{"path": name}), nil
+			return agenttest.KnowledgeFixtureCall(t, media.ASRName, map[string]any{"path": name}), nil
 		case 2, 4:
-			requirePromptText(t, memoryToolResult(t, call, asrToolName), `"text":"Test transcript"`, `"duration_ms":1001`)
+			agenttest.RequirePromptText(t, agenttest.MemoryToolResult(t, call, media.ASRName), `"text":"Test transcript"`, `"duration_ms":1001`)
 			if step == 2 {
-				return knowledgeFixtureCall(t, "subagent_task", map[string]any{"task_name": "review", "role": "researcher", "message": "Review the same recording"}), nil
+				return agenttest.KnowledgeFixtureCall(t, "clara__subagent__spawn", map[string]any{"wait": true, "name": "review", "role": "researcher", "task": "Review the same recording"}), nil
 			}
 		}
-		return residentTextStream("Reviewed"), nil
+		return agenttest.ResidentTextStream("Reviewed"), nil
 	}
 	s.Model = language
-	if err := s.run(ctx, nextJob(t, s, chat.ID)); err != nil {
+	if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if len(language.calls) != 5 || requests.Load() != 1 {
-		t.Fatalf("model calls = %d, ASR requests = %d", len(language.calls), requests.Load())
+	if len(language.Calls) != 5 || requests.Load() != 1 {
+		t.Fatalf("model calls = %d, ASR requests = %d", len(language.Calls), requests.Load())
 	}
 	log, err := s.DB.RequestLog.Query().Where(logrow.KindEQ("asr")).Only(ctx)
 	if err != nil {
@@ -103,7 +109,7 @@ func TestASRToolSharesRecognitionWithChild(t *testing.T) {
 
 func TestASRDictationAndFileSegmentsUseSelectedChannel(t *testing.T) {
 	ctx := t.Context()
-	s := testService(t)
+	s := agenttest.New(t)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
@@ -111,28 +117,28 @@ func TestASRDictationAndFileSegmentsUseSelectedChannel(t *testing.T) {
 		io.WriteString(w, `{"request_id":"ok","text":"one","duration_ms":1000}`)
 	}))
 	defer server.Close()
-	recording, err := speech.EncodeWAV(make([]byte, 2*8000*2), 8000)
+	recording, err := audio.EncodeWAV(make([]byte, 2*8000*2), 8000)
 	if err != nil {
 		t.Fatal(err)
 	}
 	limits := runtimesettings.ToolLimits{ASRBytes: len(recording), ASRSeconds: 1}
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL, Limits: limits})
-	if _, err := s.RecognizeSpeech(ctx, "one", recording); !errors.Is(err, asr.ErrTooLong) {
+	agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL, Limits: limits})
+	if _, err := s.Recognition.RecognizeSpeech(ctx, "one", recording); !errors.Is(err, asr.ErrTooLong) {
 		t.Fatalf("overlong dictation: %v", err)
 	}
-	if _, err := s.RecognizeSpeech(ctx, "one", append(recording, 0)); !errors.Is(err, asr.ErrTooLarge) {
+	if _, err := s.Recognition.RecognizeSpeech(ctx, "one", append(recording, 0)); !errors.Is(err, asr.ErrTooLarge) {
 		t.Fatalf("oversize dictation: %v", err)
 	}
 	if err := s.Blobs.Write(ctx, "one", "/clip.wav", recording, 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
-	session := newASRSession(s.ToolChannels, "one", limits)
-	if result, err := session.read(ctx, files, "clip.wav"); err != nil || result.Text != "oneone" || calls.Load() != 2 {
+	session := recognition.NewASRSession(s.ToolChannels, "one", limits)
+	if result, err := session.Read(ctx, files, "clip.wav"); err != nil || result.Text != "oneone" || calls.Load() != 2 {
 		t.Fatalf("segmented transcript: %+v calls=%d err=%v", result, calls.Load(), err)
 	}
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL})
-	if result, err := session.read(ctx, files, "clip.wav"); err != nil || result.Text != "one" || calls.Load() != 3 {
+	agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL})
+	if result, err := session.Read(ctx, files, "clip.wav"); err != nil || result.Text != "one" || calls.Load() != 3 {
 		t.Fatalf("switched channel: %+v calls=%d err=%v", result, calls.Load(), err)
 	}
 }
@@ -150,8 +156,8 @@ func TestASRSharedAudioRechecksAccessAndSettlesAfterCancel(t *testing.T) {
 		io.WriteString(w, asrFixtureResult)
 	}))
 	defer upstream.Close()
-	s := testService(t)
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "3.6"})
+	s := agenttest.New(t)
+	agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "3.6"})
 	if err := s.DB.Account.UpdateOneID("two").SetBillingBalance("1").Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -166,9 +172,9 @@ func TestASRSharedAudioRechecksAccessAndSettlesAfterCancel(t *testing.T) {
 	sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: entry.ID}, blob.ShareViewer)
 	name := path.Join(agentfs.SharedRoot, entry.ID, "clip.wav")
 	files := agentfs.Files{Store: s.Blobs, Account: "two", Cwd: agentfs.DefaultCwd}
-	session := newASRSession(s.ToolChannels, "two", runtimesettings.ToolLimits{})
+	session := recognition.NewASRSession(s.ToolChannels, "two", runtimesettings.ToolLimits{})
 	read := func(ctx context.Context) error {
-		_, err := session.read(ctx, files, name)
+		_, err := session.Read(ctx, files, name)
 		return err
 	}
 	work, cancel := context.WithCancel(ctx)
@@ -197,7 +203,7 @@ func TestASRSharedAudioRechecksAccessAndSettlesAfterCancel(t *testing.T) {
 	if err := read(ctx); err != nil || requests.Load() != 1 {
 		t.Fatalf("reused recognition = %v, requests = %d", err, requests.Load())
 	}
-	if !(job{asr: session}).privateFilesUsed(&imageViewSession{}) {
+	if !(turnstate.Job{Resources: turnstate.Resources{ASR: session}}).PrivateFilesUsed(false) {
 		t.Fatal("shared audio did not mark the run private")
 	}
 	row, err := s.DB.RequestLog.Query().Where(logrow.KindEQ("asr")).Only(ctx)
@@ -214,7 +220,7 @@ func TestASRSharedAudioRechecksAccessAndSettlesAfterCancel(t *testing.T) {
 
 func TestASRRetryResumesAtFailedSegment(t *testing.T) {
 	ctx := t.Context()
-	s := testService(t)
+	s := agenttest.New(t)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
@@ -228,7 +234,7 @@ func TestASRRetryResumesAtFailedSegment(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL, Price: "0.78"})
+	agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: server.URL, Price: "0.78"})
 	cfg := runtimesettings.Defaults()
 	cfg.Overrides.AudioBytes = 4 << 20
 	limits, err := runtimesettings.OpenWithDefaults(ctx, s.DB, cfg)
@@ -236,20 +242,20 @@ func TestASRRetryResumesAtFailedSegment(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Blobs.UseRuntimeSettings(limits)
-	data, err := speech.EncodeWAV(make([]byte, 121*8000*2), 8000)
+	data, err := audio.EncodeWAV(make([]byte, 121*8000*2), 8000)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Blobs.Write(ctx, "one", "/dictation.wav", data, 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
-	session := newASRSession(s.ToolChannels, "one", runtimesettings.ToolLimits{})
+	session := recognition.NewASRSession(s.ToolChannels, "one", runtimesettings.ToolLimits{})
 	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
-	if _, err = session.read(ctx, files, "dictation.wav"); err == nil || !strings.Contains(err.Error(), "120000 ms") {
+	if _, err = session.Read(ctx, files, "dictation.wav"); err == nil || !strings.Contains(err.Error(), "120000 ms") {
 		t.Fatalf("missing continuation position: %v", err)
 	}
 	for range 2 {
-		result, err := session.read(ctx, files, "dictation.wav")
+		result, err := session.Read(ctx, files, "dictation.wav")
 		if err != nil || result.Text != "你好世界" || result.DurationMS != 121000 || calls.Load() != 3 {
 			t.Fatalf("result=%+v calls=%d err=%v", result, calls.Load(), err)
 		}

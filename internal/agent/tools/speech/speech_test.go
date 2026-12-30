@@ -1,4 +1,4 @@
-package agent
+package speech_test
 
 import (
 	"bytes"
@@ -9,16 +9,18 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	ent "clara/ent/cloud"
+	"clara/internal/agent/agenttest"
+	"clara/internal/agent/host"
+	speechtools "clara/internal/agent/tools/speech"
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/audit"
 	"clara/internal/runtimesettings"
-	"clara/internal/speech"
-	"clara/internal/testutil/toolfixture"
 	"clara/internal/toolchannel"
 	"clara/pkg/model"
 	"clara/pkg/tool"
+	"clara/pkg/tool/tts"
 )
 
 func TestMessageSpeechTextSkipsInteractiveBlocks(t *testing.T) {
@@ -36,7 +38,7 @@ func TestMessageSpeechTextSkipsInteractiveBlocks(t *testing.T) {
 		{"inline", "Use `clara-ui`.", "Use `clara-ui`."},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := MessageSpeechText(&ent.Message{Role: "assistant", Body: test.body}); got != test.want {
+			if got := speechtools.MessageSpeechText(&ent.Message{Role: "assistant", Body: test.body}); got != test.want {
 				t.Fatalf("speech = %q, want %q", got, test.want)
 			}
 		})
@@ -46,14 +48,14 @@ func TestMessageSpeechTextSkipsInteractiveBlocks(t *testing.T) {
 func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 	const residentText = "Literal text\n```clara-ui\n{}\n```"
 	longReply := "Hello " + strings.Repeat("界", 6000) + " world"
-	s := testService(t)
+	s := agenttest.New(t)
 	ctx := t.Context()
-	ordinary := ordinaryTest(t, s)
-	clara, err := s.Clara.Ensure(ctx, "one")
+	ordinary := agenttest.OrdinaryTest(t, s)
+	clara, err := s.Conversations.Ensure(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
-	temporary, err := s.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u5bf9\u8bdd", "")
+	temporary, err := s.Conversations.CreateTemporaryConversation(ctx, "one", "\u4e34\u65f6\u5bf9\u8bdd", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,8 +89,8 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		_, _ = w.Write([]byte{1, 0, 2, 0})
 	}))
 	t.Cleanup(upstream.Close)
-	enableTestSpeech(t, s, upstream.URL)
-	session, err := s.SpeechSession(ctx, "one")
+	agenttest.EnableTestSpeech(t, s, upstream.URL)
+	session, err := s.Speech.SpeechSession(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,9 +130,9 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 		{"one", clara.ID, "branch:reply", ent.IsNotFound},
 		{"one", ordinary.ID, "missing", ent.IsNotFound},
 		{"one", ordinary.ID, "user", ent.IsNotFound},
-		{"one", ordinary.ID, "blank", func(err error) bool { return errors.Is(err, ErrInvalid) }},
+		{"one", ordinary.ID, "blank", func(err error) bool { return errors.Is(err, host.ErrInvalid) }},
 	} {
-		session, err := s.SpeechSession(ctx, tc.accountID)
+		session, err := s.Speech.SpeechSession(ctx, tc.accountID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -172,41 +174,30 @@ func TestStreamMessageSpeechReadsOwnedAssistantText(t *testing.T) {
 	}
 }
 
-func enableTestSpeech(t *testing.T, s *Service, endpoint string) {
-	t.Helper()
-	s.ToolChannels = toolfixture.Enable(t, s.DB, toolchannel.Channel{
-		Kind: toolchannel.Speech, Provider: "breeze", Endpoint: endpoint,
-		Voice: runtimesettings.Speech{
-			Voices:         []runtimesettings.Voice{{Alias: "default", ID: "default_voice"}, {Alias: "warm", ID: "other_voice"}},
-			RequestTimeout: 2 * time.Second,
-		},
-	})
-}
-
 func TestSpeechToolDoesNotAdvertiseDelivery(t *testing.T) {
-	s := testService(t)
+	s := agenttest.New(t)
 	for _, kind := range []string{"ordinary", "clara"} {
-		description := s.speechTool(job{kind: kind}, toolchannel.Channel{}).Info().Description
-		if strings.Contains(description, "message_send") || strings.Contains(description, "file_send") {
+		description := s.Speech.SpeechTool(turnstate.Job{Identity: turnstate.Identity{Kind: kind}}, toolchannel.Channel{}).Info().Description
+		if strings.Contains(description, "clara__message__send") || strings.Contains(description, "file_send") {
 			t.Errorf("%s speech tool refers to optional delivery tools: %s", kind, description)
 		}
 	}
 }
 
 func TestSpeechSegmentsFollowSelectedChannel(t *testing.T) {
-	s := testService(t)
+	s := agenttest.New(t)
 	ctx := t.Context()
 	for _, test := range []struct {
 		limit int
 		want  string
 	}{{6, "语音|测试"}, {0, "语音测试"}} {
-		enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Speech, Provider: "deepseek", Limits: runtimesettings.ToolLimits{SpeechBytes: test.limit}})
-		session, err := s.SpeechSession(ctx, "one")
+		agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Speech, Provider: "deepseek", Limits: runtimesettings.ToolLimits{SpeechBytes: test.limit}})
+		session, err := s.Speech.SpeechSession(ctx, "one")
 		if err != nil {
 			t.Fatal(err)
 		}
 		var parts []string
-		err = session.generate(ctx, "", "语音测试", func(part string) (int64, error) {
+		err = session.Generate(ctx, "", "语音测试", func(part string) (int64, error) {
 			parts = append(parts, part)
 			return int64(len([]rune(part))), nil
 		})
@@ -227,24 +218,26 @@ func TestSpeechToolBillsCompletedSegmentsAndRechecksAvailability(t *testing.T) {
 		_, _ = w.Write([]byte{1, 0})
 	}))
 	t.Cleanup(upstream.Close)
-	s := testService(t)
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Speech, Provider: "deepseek", Endpoint: upstream.URL, Price: "0.5"})
-	j := job{kind: "ordinary", account: "one", conversation: ordinaryTest(t, s).ID}
-	tools, _, err := s.prepareTools(ctx, &j)
+	s := agenttest.New(t)
+	agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Speech, Provider: "deepseek", Endpoint: upstream.URL, Price: "0.5"})
+	j := turnstate.Job{
+		Identity: turnstate.Identity{Kind: "ordinary", Account: "one", Conversation: agenttest.OrdinaryTest(t, s).ID},
+	}
+	tools, _, err := s.Tools.PrepareTools(ctx, &j)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var generate tool.Tool
 	for _, item := range tools {
-		if item.Info().Name == "speech_generate" {
+		if item.Info().Name == "clara__speech__generate" {
 			generate = item
 		}
 	}
 	if generate == nil || !strings.Contains(generate.Info().Description, "海星, 暗潮") {
-		t.Fatal("speech_generate must advertise the selected channel's aliases")
+		t.Fatal("clara__speech__generate must advertise the selected channel's aliases")
 	}
-	call := model.ToolCall{Name: "speech_generate", Input: `{"text":"` + strings.Repeat("文", 5001) + `"}`}
-	if _, err := generate.Run(ctx, call); !errors.Is(err, speech.ErrUnavailable) {
+	call := model.ToolCall{Name: "clara__speech__generate", Input: `{"text":"` + strings.Repeat("文", 5001) + `"}`}
+	if _, err := generate.Run(ctx, call); !errors.Is(err, tts.ErrUnavailable) {
 		t.Fatalf("incomplete synthesis error = %v", err)
 	}
 	charge, err := s.DB.BillingCharge.Query().Only(ctx)
@@ -267,7 +260,7 @@ func TestSpeechToolBillsCompletedSegmentsAndRechecksAvailability(t *testing.T) {
 	if _, err := s.ToolChannels.Put(ctx, audit.Actor{Identity: "one"}, channel, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := generate.Run(ctx, call); !errors.Is(err, speech.ErrNotConfigured) || calls.Load() != 2 {
+	if _, err := generate.Run(ctx, call); !errors.Is(err, tts.ErrNotConfigured) || calls.Load() != 2 {
 		t.Fatalf("disabled speech reached upstream, calls = %d, error = %v", calls.Load(), err)
 	}
 }

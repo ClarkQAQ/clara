@@ -20,6 +20,7 @@ import (
 	"clara/internal/runtimesettings"
 	"clara/internal/testutil/toolfixture"
 	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
 	"connectrpc.com/connect"
 )
 
@@ -136,7 +137,7 @@ func TestSpeechStreamChecksSessionAndMessage(t *testing.T) {
 	questionID := speechQuestionID(t, fixture, valid.ConversationId)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	otherConversation, err := fixture.app.Agents.Create(ctx, "one", "\u5176\u4ed6\u4f1a\u8bdd", false)
+	otherConversation, err := fixture.app.Agents.Conversations.Create(ctx, "one", "\u5176\u4ed6\u4f1a\u8bdd", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,12 +329,12 @@ func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.
 	app.Agents.ToolChannels = toolfixture.Enable(t, app.Auth.DB, toolchannel.Channel{
 		Kind: toolchannel.Speech, Provider: "breeze", Endpoint: upstreamURL, WSURL: upstreamURL + "/unsupported-websocket",
 		Voice: runtimesettings.Speech{
-			Voices:      []runtimesettings.Voice{{Alias: "默认", ID: "voice-a"}},
+			Voices:      []audio.Voice{{Alias: "默认", ID: "voice-a"}},
 			Instruction: "Read steadily.", RequestTimeout: 5 * time.Second,
 		},
 	})
 
-	chat, err := app.Agents.Create(ctx, "one", "\u8bed\u97f3\u9a8c\u6536", false)
+	chat, err := app.Agents.Conversations.Create(ctx, "one", "\u8bed\u97f3\u9a8c\u6536", false)
 	if err != nil {
 		t.Fatal(err)
 	}

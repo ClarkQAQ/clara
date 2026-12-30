@@ -15,9 +15,9 @@ import (
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/runtimesettings"
-	"clara/internal/speech"
 	"clara/internal/testutil/toolfixture"
 	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
 	"connectrpc.com/connect"
 )
 
@@ -27,7 +27,7 @@ func TestRecognizeSpeechRPC(t *testing.T) {
 	app := fixture.app
 	db := app.Auth.DB
 	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log)
-	recording, err := speech.EncodeWAV(make([]byte, 120*16000*2), 16000)
+	recording, err := audio.EncodeWAV(make([]byte, 120*16000*2), 16000)
 	if err != nil {
 		t.Fatal(err)
 	}

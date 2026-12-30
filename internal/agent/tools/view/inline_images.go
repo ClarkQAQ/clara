@@ -1,4 +1,4 @@
-package agent
+package view
 
 import (
 	"encoding/base64"
@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"clara/internal/agent/imagelimits"
+	"clara/internal/agent/redaction"
 	"clara/pkg/model"
 )
 
@@ -49,7 +51,7 @@ func toolImageCaptions(messages []model.Message) []model.Message {
 	return out
 }
 
-func (v *imageViewSession) projectInline(media model.ToolResultOutputContentMedia, budget *inputImageBudget) (model.ToolResultOutputContent, bool) {
+func (v *Session) ProjectInline(media model.ToolResultOutputContentMedia, budget *imagelimits.InputImageBudget) (model.ToolResultOutputContent, bool) {
 	items := media.Parts()
 	selected := items[:0]
 	segments := media.TextSegments()
@@ -59,7 +61,7 @@ func (v *imageViewSession) projectInline(media model.ToolResultOutputContentMedi
 	for i, item := range items {
 		text.WriteString(segments[i])
 		if strings.HasPrefix(item.MediaType, "image/") {
-			picture, reason := v.inlinePicture(item, budget)
+			picture, reason := v.InlinePicture(item, budget)
 			if reason != "" {
 				if text.Len() > 0 {
 					text.WriteByte('\n')
@@ -89,9 +91,9 @@ func (v *imageViewSession) projectInline(media model.ToolResultOutputContentMedi
 	return media, sent
 }
 
-func (v *imageViewSession) inlineFile(item model.ToolImage, budget *inputImageBudget) (model.FilePart, string) {
+func (v *Session) inlineFile(item model.ToolImage, budget *imagelimits.InputImageBudget) (model.FilePart, string) {
 	next := *budget
-	picture, reason := v.inlinePicture(item, &next)
+	picture, reason := v.InlinePicture(item, &next)
 	if reason != "" {
 		return model.FilePart{}, reason
 	}
@@ -103,12 +105,12 @@ func (v *imageViewSession) inlineFile(item model.ToolImage, budget *inputImageBu
 	return model.FilePart{Data: data, MediaType: picture.MediaType}, ""
 }
 
-func (v *imageViewSession) inlinePicture(item model.ToolImage, budget *inputImageBudget) (model.ToolImage, string) {
-	if !budget.supported {
+func (v *Session) InlinePicture(item model.ToolImage, budget *imagelimits.InputImageBudget) (model.ToolImage, string) {
+	if !budget.Supported {
 		return model.ToolImage{}, "The current model does not accept image inputs."
 	}
-	if budget.count <= 0 || budget.wireBytes <= 0 {
-		return model.ToolImage{}, imageOverBudget
+	if budget.Count <= 0 || budget.WireBytes <= 0 {
+		return model.ToolImage{}, redaction.ImageOverBudget
 	}
 	// Reuse JPEG and PNG data when it fits the current model's dimensions.
 	limits := v.files.Store.Limits()
@@ -119,14 +121,14 @@ func (v *imageViewSession) inlinePicture(item model.ToolImage, budget *inputImag
 		if err != nil {
 			return model.ToolImage{}, "The image encoding is invalid."
 		}
-		view, err := budget.normalize(raw, "", limits.ImageBytes, limits.ImagePixels)
+		view, err := budget.Normalize(raw, "", limits.ImageBytes, limits.ImagePixels)
 		if err != nil {
 			return model.ToolImage{}, err.Error()
 		}
 		item = model.ToolImage{MediaType: view.MIME, Data: base64.StdEncoding.EncodeToString(view.Data)}
 	}
-	if !budget.takeSize(encodedImageWireSize(len(item.Data), item.MediaType)) {
-		return model.ToolImage{}, imageOverBudget
+	if !budget.TakeSize(imagelimits.EncodedImageWireSize(len(item.Data), item.MediaType)) {
+		return model.ToolImage{}, redaction.ImageOverBudget
 	}
 	return item, ""
 }

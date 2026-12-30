@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"clara/internal/apperror"
-	"clara/internal/asr"
+	"clara/pkg/tool/asr"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
@@ -58,13 +58,13 @@ func (s *Server) dictate(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
-	err = s.Agents.Dictate(ctx, account.ID, reader, emit)
+	err = s.Agents.Media.Dictate(ctx, account.ID, reader, emit)
 	switch {
 	case err == nil || ctx.Err() != nil:
 	case errors.Is(err, asr.ErrOffline):
 		_ = emit(asr.Update{Type: "offline"})
 	default:
-		detail, ok := apperror.Details(err)
+		detail, ok := apperror.Details(publicASRError(err))
 		if !ok {
 			detail.Reason = "asr_unavailable"
 		}

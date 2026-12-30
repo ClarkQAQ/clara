@@ -1,4 +1,4 @@
-package agent
+package speech
 
 import (
 	"bytes"
@@ -11,13 +11,20 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/message"
-	"clara/ent/cloud/run"
+	chats "clara/internal/agent/conversation"
+	runevents "clara/internal/agent/events"
+	"clara/internal/agent/host"
 	"clara/internal/agent/prompts"
+	imagetools "clara/internal/agent/tools/image"
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/speech"
 	"clara/internal/toolchannel"
 	"clara/pkg/tool"
+	"clara/pkg/tool/audio"
+	"clara/pkg/tool/media"
+	"clara/pkg/tool/tts"
+	"clara/pkg/util/transferidle"
 )
 
 var speechAttachmentLink = regexp.MustCompile(`!?\[(?:\\.|[^\]\\])*\]\(\s*<?attachment:[^>\s)]+>?\s*\)|<attachment:[^>\s]+>`)
@@ -25,7 +32,7 @@ var speechAttachmentLink = regexp.MustCompile(`!?\[(?:\\.|[^\]\\])*\]\(\s*<?atta
 // SpeechSession pins the account, channel, voice configuration and rate for
 // a single request, including synthesis that spans several upstream calls.
 type SpeechSession struct {
-	*speech.Client
+	*tts.Client
 	service      *Service
 	account      string
 	channel      toolchannel.Channel
@@ -34,23 +41,23 @@ type SpeechSession struct {
 
 func (s *Service) SpeechSession(ctx context.Context, account string) (*SpeechSession, error) {
 	if s == nil {
-		return nil, speech.ErrNotConfigured
+		return nil, tts.ErrNotConfigured
 	}
 	ch, err := s.ToolChannels.Resolve(ctx, account, toolchannel.Speech)
 	if errors.Is(err, toolchannel.ErrUnavailable) {
-		return nil, speech.ErrNotConfigured
+		return nil, tts.ErrNotConfigured
 	}
 	if err != nil {
 		return nil, err
 	}
-	client := speech.New(ch)
+	client := tts.New(ch.SpeechConfig())
 	if !client.Enabled() {
-		return nil, speech.ErrNotConfigured
+		return nil, tts.ErrNotConfigured
 	}
-	return &SpeechSession{Client: client, service: s, account: account, channel: ch, segmentBytes: ch.Limits.Effective().SpeechBytes}, nil
+	return &SpeechSession{Client: client, service: s, account: account, channel: ch, segmentBytes: ch.EffectiveLimits().SpeechBytes}, nil
 }
 
-func (s *SpeechSession) generate(ctx context.Context, voice, text string, synthesize func(string) (int64, error)) error {
+func (s *SpeechSession) Generate(ctx context.Context, voice, text string, synthesize func(string) (int64, error)) error {
 	if _, err := s.Resolve(voice); err != nil {
 		return err
 	}
@@ -69,7 +76,7 @@ func (s *SpeechSession) generate(ctx context.Context, voice, text string, synthe
 				end--
 			}
 			if end == 0 {
-				err = ErrInvalid
+				err = host.ErrInvalid
 				break
 			}
 			if at := strings.LastIndexAny(text[:end], ".!?。！？\n"); at >= 0 {
@@ -97,8 +104,8 @@ func (s *Service) Synthesize(ctx context.Context, account, conversation, voice, 
 }
 
 func (s *SpeechSession) speechMessage(ctx context.Context, conversationID, messageID string) (*ent.Message, error) {
-	if isQuestionMessageID(messageID) {
-		return readQuestionMessage(ctx, s.service.DB.Client, s.account, conversationID, messageID)
+	if chats.IsQuestionMessageID(messageID) {
+		return chats.ReadQuestionMessage(ctx, s.service.DB.Client, s.account, conversationID, messageID)
 	}
 	return s.service.DB.Message.Query().Where(
 		message.KeyEQ(messageID), message.ConversationIDEQ(conversationID), message.RoleEQ("assistant"),
@@ -109,22 +116,24 @@ func (s *SpeechSession) speechMessage(ctx context.Context, conversationID, messa
 // StreamMessageSpeech relays audio for a saved assistant message without creating a file.
 func (s *SpeechSession) StreamMessageSpeech(ctx context.Context, conversationID, messageID, voice string, emit func(sampleRate int, pcm []byte, waitForCompletion bool) error) error {
 	if conversationID == "" || messageID == "" {
-		return ErrInvalid
+		return host.ErrInvalid
 	}
+	ctx, cancel := context.WithTimeout(ctx, s.channel.EffectiveLimits().SpeechTimeout)
+	defer cancel()
 	row, err := s.speechMessage(ctx, conversationID, messageID)
 	if err != nil {
 		return err
 	}
 	text := MessageSpeechText(row)
 	if text == "" {
-		return ErrInvalid
+		return host.ErrInvalid
 	}
 	voice = s.SelectedAlias(voice)
 	var rate int
-	return s.generate(ctx, voice, text, func(part string) (int64, error) {
+	return s.Generate(ctx, voice, text, func(part string) (int64, error) {
 		return s.StreamPlayback(ctx, voice, part, func(sampleRate int, pcm []byte, buffered bool) error {
 			if rate != 0 && sampleRate != rate {
-				return speech.ErrUnavailable
+				return tts.ErrUnavailable
 			}
 			rate = sampleRate
 			if emit == nil {
@@ -142,15 +151,15 @@ func MessageSpeechText(row *ent.Message) string {
 	}
 	text := row.Body
 	if row.PlanProposal {
-		if proposal, ok := ParseProposal(text); ok {
+		if proposal, ok := chats.ParseProposal(text); ok {
 			text = proposal.Markdown
 		}
 	} else if row.DeliveryState == "" && (strings.Contains(text, "```") || strings.Contains(text, "~~~")) {
-		// Resident message_send deliveries display literal text, including fences.
-		var fence markdownFence
+		// Resident clara__message__send deliveries display literal text, including fences.
+		var fence chats.MarkdownFence
 		var spoken strings.Builder
 		for raw := range strings.Lines(text) {
-			language := fence.read(markdownLine(raw)).language
+			language := fence.Read(chats.MarkdownLine(raw)).Language
 			if !strings.EqualFold(language, "clara-html") && !strings.EqualFold(language, "clara-ui") {
 				spoken.WriteString(raw)
 			}
@@ -166,19 +175,51 @@ func MessageSpeechText(row *ent.Message) string {
 
 func (s *Service) synthesize(ctx context.Context, account, conversation, turn, voice, text string) (string, error) {
 	if conversation == "" || strings.TrimSpace(text) == "" || !utf8.ValidString(text) {
-		return "", ErrInvalid
+		return "", host.ErrInvalid
 	}
-	if _, err := s.Get(ctx, account, conversation); err != nil {
+	if _, err := runevents.OwnedConversation(ctx, s.DB.Client, account, conversation); err != nil {
 		return "", err
 	}
 	session, err := s.SpeechSession(ctx, account)
 	if err != nil {
 		return "", err
 	}
+	ctx, cancel := context.WithTimeout(transferidle.WithOwner(ctx), session.channel.EffectiveLimits().SpeechTimeout)
+	defer cancel()
+	wav, err := s.synthesizeWAV(ctx, session, account, voice, text)
+	if err != nil {
+		return "", err
+	}
+	file, err := s.Blobs.CreateChatOutput(ctx, account, conversation, "voice.wav", wav, func(tx *ent.Tx, _ blob.ChatFile) error {
+		if _, err := runevents.LockOwnedConversation(ctx, s.DB, tx, account, conversation); err != nil {
+			return err
+		}
+		if turn == "" {
+			return nil
+		}
+		return imagetools.EnsureFileSendRunning(ctx, tx, conversation, turn)
+	})
+	return file.Path, err
+}
+
+func (s *Service) SynthesizeWAV(ctx context.Context, account, voice, text string) ([]byte, error) {
+	if strings.TrimSpace(text) == "" || !utf8.ValidString(text) {
+		return nil, host.ErrInvalid
+	}
+	session, err := s.SpeechSession(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, session.channel.EffectiveLimits().SpeechTimeout)
+	defer cancel()
+	return s.synthesizeWAV(ctx, session, account, voice, text)
+}
+
+func (s *Service) synthesizeWAV(ctx context.Context, session *SpeechSession, account, voice, text string) ([]byte, error) {
 	if voice == "" {
 		owner, err := s.DB.AccountProfile(ctx, account)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		voice = session.SelectedAlias(owner.SpeechVoice)
 	}
@@ -187,65 +228,45 @@ func (s *Service) synthesize(ctx context.Context, account, conversation, turn, v
 	var sampleRate int
 	write := func(rate int, chunk []byte) error {
 		if sampleRate != 0 && sampleRate != rate {
-			return speech.ErrUnavailable
+			return tts.ErrUnavailable
 		}
 		sampleRate = rate
-		if int64(pcm.Len())+int64(len(chunk))+speech.WAVHeaderBytes > fileLimit {
+		if int64(pcm.Len())+int64(len(chunk))+audio.WAVHeaderBytes > fileLimit {
 			return errors.New("synthesized audio exceeds file limit")
 		}
 		_, err := pcm.Write(chunk)
 		return err
 	}
-	err = session.generate(ctx, voice, text, func(part string) (int64, error) {
+	err := session.Generate(ctx, voice, text, func(part string) (int64, error) {
 		return session.StreamPCM(ctx, voice, part, write)
 	})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	wav, err := speech.EncodeWAV(pcm.Bytes(), sampleRate)
+	wav, err := audio.EncodeWAV(pcm.Bytes(), sampleRate)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	file, err := s.Blobs.CreateChatOutput(ctx, account, conversation, "voice.wav", wav, func(tx *ent.Tx, _ blob.ChatFile) error {
-		if _, err := lockOwnedConversation(ctx, s.DB, tx, account, conversation); err != nil {
-			return err
-		}
-		if turn == "" {
-			return nil
-		}
-		return ensureFileSendRunning(ctx, tx, conversation, turn)
-	})
-	return file.Path, err
+	return wav, nil
 }
 
-func (s *Service) speechTool(j job, channel toolchannel.Channel) tool.Tool {
-	config := channel.Voice
-	voices := config.Voices
+func (s *Service) SpeechTool(j turnstate.Job, channel toolchannel.Channel) tool.Tool {
+	limits := channel.EffectiveLimits()
+	voices := channel.Voice.Voices
 	aliases := make([]string, len(voices))
 	for i, voice := range voices {
 		aliases[i] = voice.Alias
 	}
-	description := prompts.MustRender("tool-speech_generate", struct {
+	description := prompts.MustRender("tool-clara__speech__generate", struct {
 		Voices      string
 		SpeechBytes int
-	}{strings.Join(aliases, ", "), channel.Limits.Effective().SpeechBytes})
-	return tool.Func(tool.Definition{Name: "speech_generate", OutputSchema: tool.TextSchema(), Description: description, Effects: []tool.Effect{tool.EffectNetwork}, Timeout: max(s.Settings.Limits().ToolTimeout, config.RequestTimeout)},
-		func(ctx context.Context, in struct {
-			Text  string `json:"text" minLength:"1"`
-			Voice string `json:"voice,omitempty" description:"Configured voice alias."`
-		}) (tool.Result, error) {
+	}{strings.Join(aliases, ", "), limits.SpeechBytes})
+	return tool.ManagedTimeout(tool.Func(tool.Definition{Name: media.SpeechName, OutputSchema: tool.TextSchema(), Description: description, Effects: []tool.Effect{tool.EffectNetwork}, Timeout: limits.SpeechTimeout},
+		func(ctx context.Context, in media.SpeechInput) (tool.Result, error) {
 			if strings.TrimSpace(in.Text) == "" {
 				return tool.ErrorResult("text must contain speech to synthesize."), nil
 			}
-			name, err := s.synthesize(ctx, j.account, j.conversation, j.turn, in.Voice, in.Text)
+			name, err := s.synthesize(ctx, j.Account, j.Conversation, j.Turn, in.Voice, in.Text)
 			return tool.TextResult((agentfs.Target{Scheme: "local", Path: name}).String()), err
-		})
-}
-
-func ensureFileSendRunning(ctx context.Context, tx *ent.Tx, conversation, turn string) error {
-	running, err := tx.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation), run.StateEQ(run.StateRunning)).Exist(ctx)
-	if err == nil && !running {
-		return context.Canceled
-	}
-	return err
+		}))
 }

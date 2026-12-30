@@ -1,21 +1,19 @@
-package agent
+package recognition
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	"clara/internal/agent/prompts"
 	"clara/internal/agentfs"
-	"clara/internal/asr"
 	"clara/internal/runtimesettings"
 	"clara/internal/toolchannel"
 	"clara/pkg/tool"
+	"clara/pkg/tool/asr"
+	"clara/pkg/tool/media"
 )
-
-const asrToolName = "speech_recognize"
 
 // RecognizeSpeech transcribes an in-memory recording without creating a chat or file.
 func (s *Service) RecognizeSpeech(ctx context.Context, account string, audio []byte) (asr.Result, error) {
@@ -26,15 +24,17 @@ func (s *Service) RecognizeSpeech(ctx context.Context, account string, audio []b
 	if err != nil {
 		return asr.Result{}, err
 	}
-	limits := channel.Limits.Effective()
+	limits := channel.EffectiveLimits()
 	if _, err := asr.Parse(audio, limits.ASRBytes, limits.ASRSeconds); err != nil {
 		return asr.Result{}, err
 	}
-	return recognizeSpeech(ctx, s.ToolChannels, account, channel, audio, limits, nil)
+	return RecognizeSpeech(ctx, s.ToolChannels, account, channel, audio, limits, nil)
 }
 
-func recognizeSpeech(ctx context.Context, channels *toolchannel.Service, account string, channel toolchannel.Channel, data []byte, limits runtimesettings.ToolLimits, completed map[int64]asr.Result) (asr.Result, error) {
-	provider, err := asr.New(ctx, channel)
+func RecognizeSpeech(ctx context.Context, channels *toolchannel.Service, account string, channel toolchannel.Channel, data []byte, limits runtimesettings.ToolLimits, completed map[int64]asr.Result) (asr.Result, error) {
+	ctx, cancel := context.WithTimeout(ctx, limits.ASRTimeout)
+	defer cancel()
+	provider, err := asr.New(ctx, channel.ASRConfig())
 	if err != nil {
 		return asr.Result{}, err
 	}
@@ -69,38 +69,37 @@ func recognizeSpeech(ctx context.Context, channels *toolchannel.Service, account
 	return asr.Result{Text: transcript.String(), DurationMS: duration}, err
 }
 
-type asrSession struct {
+type ASRSession struct {
 	recognitionSession[asr.Result]
 	partial map[recognitionKey]map[int64]asr.Result
 }
 
-func newASRSession(channels *toolchannel.Service, account string, limits runtimesettings.ToolLimits) *asrSession {
-	return &asrSession{newRecognitionSession[asr.Result](channels, account, limits), make(map[recognitionKey]map[int64]asr.Result)}
+func NewASRSession(channels *toolchannel.Service, account string, limits runtimesettings.ToolLimits) *ASRSession {
+	return &ASRSession{newRecognitionSession[asr.Result](channels, account, limits), make(map[recognitionKey]map[int64]asr.Result)}
 }
 
-func (s *asrSession) tool(files agentfs.Files) tool.Tool {
-	return tool.Func(tool.Definition{
-		Name: asrToolName, OutputSchema: tool.ResultSchema[asr.Result](),
-		Description: prompts.MustRender("tool-speech_recognize", s.advertised),
+func (s *ASRSession) Tool(files agentfs.Files) tool.Tool {
+	return tool.ManagedTimeout(tool.Func(tool.Definition{
+		Name: media.ASRName, Timeout: s.advertised.ASRTimeout, OutputSchema: tool.ResultSchema[asr.Result](),
+		Description: prompts.MustRender("tool-clara__speech__recognize", s.advertised),
 		Effects:     []tool.Effect{tool.EffectRead, tool.EffectNetwork}, ParallelSafe: true,
-	}, func(ctx context.Context, in struct {
-		Path string `json:"path" description:"Path of a WAV or Ogg Opus recording."`
-	}) (tool.Result, error) {
-		result, err := s.read(ctx, files, in.Path)
+	}, func(ctx context.Context, in media.ASRInput) (tool.Result, error) {
+		result, err := s.Read(ctx, files, in.Path)
 		if err != nil {
 			return tool.Result{}, err
 		}
-		raw, err := json.Marshal(result)
-		return tool.TextResult(string(raw)), err
-	})
+		return tool.JSONResult(result)
+	}))
 }
 
-func (s *asrSession) read(ctx context.Context, files agentfs.Files, path string) (asr.Result, error) {
+func (s *ASRSession) Read(ctx context.Context, files agentfs.Files, path string) (asr.Result, error) {
 	channel, err := s.channels.Resolve(ctx, s.account, toolchannel.ASR)
 	if err != nil {
 		return asr.Result{}, err
 	}
-	limits := channel.Limits.Effective()
+	limits := channel.EffectiveLimits()
+	ctx, cancel := context.WithTimeout(ctx, limits.ASRTimeout)
+	defer cancel()
 	purpose := fmt.Sprintf("%d/%d/%d", channel.Revision, limits.ASRBytes, limits.ASRSeconds)
 	return s.readFile(ctx, files, channel.ID, path, purpose, func(ctx context.Context, file agentfs.FileSource) (asr.Result, error) {
 		// The enclosing recognition cache serializes work on a given source version.
@@ -112,7 +111,7 @@ func (s *asrSession) read(ctx context.Context, files agentfs.Files, path string)
 			s.partial[key] = completed
 		}
 		s.mu.Unlock()
-		result, err := recognizeSpeech(ctx, s.channels, s.account, channel, file.Data, limits, completed)
+		result, err := RecognizeSpeech(ctx, s.channels, s.account, channel, file.Data, limits, completed)
 		if err == nil {
 			s.mu.Lock()
 			delete(s.partial, key)

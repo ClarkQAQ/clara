@@ -1,4 +1,4 @@
-package agent
+package recognition_test
 
 import (
 	"bytes"
@@ -9,16 +9,20 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"clara/internal/agent/agenttest"
+	"clara/internal/agent/tools/recognition"
+	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
 	"clara/internal/audit"
 	"clara/internal/runtimesettings"
-	"clara/internal/speech"
 	"clara/internal/toolchannel"
+	"clara/pkg/tool/audio"
+	"clara/pkg/tool/tts"
 )
 
 func TestAudioCPPResumeAndChangeModel(t *testing.T) {
 	ctx := t.Context()
-	s := testService(t)
+	s := agenttest.New(t)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/models" {
@@ -35,16 +39,16 @@ func TestAudioCPPResumeAndChangeModel(t *testing.T) {
 		io.WriteString(w, `{"text":"`+r.FormValue("model")+`"}`)
 	}))
 	defer server.Close()
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "audiocpp", Endpoint: server.URL, Model: "a",
+	agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "audiocpp", Endpoint: server.URL, Model: "a",
 		Price: "0.78", Limits: runtimesettings.ToolLimits{ASRSeconds: 1}})
 	writeASRFixture(t, s, "/voice.wav")
 	files := agentfs.Files{Store: s.Blobs, Account: "one", Cwd: agentfs.DefaultCwd}
-	session := newASRSession(s.ToolChannels, "one", runtimesettings.ToolLimits{})
-	if _, err := session.read(ctx, files, "voice.wav"); err == nil {
+	session := recognition.NewASRSession(s.ToolChannels, "one", runtimesettings.ToolLimits{})
+	if _, err := session.Read(ctx, files, "voice.wav"); err == nil {
 		t.Fatal("missing interruption")
 	}
 	for range 2 {
-		got, err := session.read(ctx, files, "voice.wav")
+		got, err := session.Read(ctx, files, "voice.wav")
 		if err != nil || got.Text != "aa" || got.DurationMS != 1001 || calls.Load() != 3 {
 			t.Fatalf("resume: %+v calls=%d %v", got, calls.Load(), err)
 		}
@@ -57,7 +61,7 @@ func TestAudioCPPResumeAndChangeModel(t *testing.T) {
 	if _, err := s.ToolChannels.Put(ctx, audit.Actor{Identity: "one"}, ch, nil); err != nil {
 		t.Fatal(err)
 	}
-	got, err := session.read(ctx, files, "voice.wav")
+	got, err := session.Read(ctx, files, "voice.wav")
 	if err != nil || got.Text != "bb" || calls.Load() != 5 {
 		t.Fatalf("model change: %+v calls=%d %v", got, calls.Load(), err)
 	}
@@ -65,8 +69,8 @@ func TestAudioCPPResumeAndChangeModel(t *testing.T) {
 
 func TestAudioCPPGenerateFileAndBillCompletedSegments(t *testing.T) {
 	ctx := t.Context()
-	s := testService(t)
-	wav, err := speech.EncodeWAV([]byte{1, 0}, 22050)
+	s := agenttest.New(t)
+	wav, err := audio.EncodeWAV([]byte{1, 0}, 22050)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,25 +96,25 @@ func TestAudioCPPGenerateFileAndBillCompletedSegments(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	enablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Speech, Provider: "audiocpp", Endpoint: server.URL, Model: "test",
+	agenttest.EnablePaidTool(t, s, toolchannel.Channel{Kind: toolchannel.Speech, Provider: "audiocpp", Endpoint: server.URL, Model: "test",
 		Price: "1", Limits: runtimesettings.ToolLimits{SpeechBytes: 6}})
-	chat := ordinaryTest(t, s)
-	if file, err := s.Synthesize(ctx, "one", chat.ID, "", "语音生成"); !errors.Is(err, speech.ErrUnavailable) || file != "" {
+	chat := agenttest.OrdinaryTest(t, s)
+	if file, err := s.Speech.Synthesize(ctx, "one", chat.ID, "", "语音生成"); !errors.Is(err, tts.ErrUnavailable) || file != "" {
 		t.Fatalf("partial: %q %v", file, err)
 	}
 	charge, err := s.DB.BillingCharge.Query().Only(ctx)
 	if err != nil || charge.Quantity != 4 {
 		t.Fatalf("partial charge %v %v", charge, err)
 	}
-	file, err := s.Synthesize(ctx, "one", chat.ID, "", "语音生成")
+	file, err := s.Speech.Synthesize(ctx, "one", chat.ID, "", "语音生成")
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := s.workspaceNamespace(job{account: "one", conversation: chat.ID}).Read(ctx, file)
+	data, err := s.Workspace.WorkspaceNamespace(turnstate.Job{Identity: turnstate.Identity{Account: "one", Conversation: chat.ID}}).Read(ctx, file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := speech.DecodeWAV(data)
+	out, err := audio.DecodeWAV(data)
 	if err != nil || out.SampleRate != 22050 || !bytes.Equal(out.PCM, []byte{1, 0, 2, 0}) {
 		t.Fatalf("file: %+v %v", out, err)
 	}

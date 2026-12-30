@@ -5,10 +5,10 @@ import (
 	"errors"
 
 	ent "clara/ent/cloud"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/billing"
 	v1 "clara/internal/rpc/cloud/v1"
-	"clara/internal/speech"
+	"clara/pkg/tool/tts"
 	"connectrpc.com/connect"
 )
 
@@ -20,7 +20,7 @@ func (s *Server) StreamMessageSpeech(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return err
 	}
-	session, err := s.Agents.SpeechSession(ctx, account.ID)
+	session, err := s.Agents.Speech.SpeechSession(ctx, account.ID)
 	if err != nil {
 		return s.speechError(ctx, err)
 	}
@@ -47,21 +47,21 @@ func (s *Server) speechError(ctx context.Context, err error) error {
 		return nil
 	case ent.IsNotFound(err):
 		return publicConnectError(connect.CodeNotFound, "speech_message_not_found", "No speakable message was found")
-	case errors.Is(err, agent.ErrInvalid), errors.Is(err, speech.ErrNoText):
+	case errors.Is(err, host.ErrInvalid), errors.Is(err, tts.ErrNoText):
 		return publicConnectError(connect.CodeInvalidArgument, "speech_message_invalid", "The message cannot be read aloud")
-	case errors.Is(err, speech.ErrNotConfigured):
+	case errors.Is(err, tts.ErrNotConfigured):
 		return publicConnectError(connect.CodeFailedPrecondition, "speech_not_configured", "The speech service is not configured")
-	case errors.Is(err, speech.ErrUnknownVoice):
+	case errors.Is(err, tts.ErrUnknownVoice):
 		return publicConnectError(connect.CodeFailedPrecondition, "speech_voice_unavailable", "The selected voice is unavailable")
 	case errors.Is(err, billing.ErrInsufficient):
 		return connectError(connect.CodeResourceExhausted, err)
-	case errors.Is(err, speech.ErrBusy):
+	case errors.Is(err, tts.ErrBusy):
 		return publicConnectError(connect.CodeResourceExhausted, "speech_busy", "The speech service is busy. Try again later")
 	case errors.Is(err, context.Canceled), connect.CodeOf(err) == connect.CodeCanceled:
 		return connect.NewError(connect.CodeCanceled, context.Canceled)
 	case errors.Is(err, context.DeadlineExceeded), connect.CodeOf(err) == connect.CodeDeadlineExceeded:
 		return publicConnectError(connect.CodeDeadlineExceeded, "speech_timeout", "The speech request timed out. Try again")
-	case errors.Is(err, speech.ErrUnavailable):
+	case errors.Is(err, tts.ErrUnavailable):
 		return publicConnectError(connect.CodeUnavailable, "speech_unavailable", "Speech generation failed. Try again")
 	default:
 		return s.rpcError(ctx, err)

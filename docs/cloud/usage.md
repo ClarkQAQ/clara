@@ -237,15 +237,17 @@ Click the microphone or press **Ctrl+Shift+D**. Allow browser microphone access 
 
 Streaming audio.cpp shows revisable text separately while you speak. Other channels and offline models upload WAV segments in order after recording. Cancel to keep your original draft. On a later segment failure, completed text stays unsent in the draft. Completed requests are billed even if dismissed.
 
-**Read aloud** and `speech_generate` use the same channel and voices. Long replies play in order using segment sizes determined by the channel and speech settings. audio.cpp can play the first chunk immediately. A generated file appears once every segment succeeds. Replaying a cached recording reuses it.
+**Read aloud** and `clara__speech__generate` use the same channel and voices. Long replies play in order using segment sizes determined by the channel and speech settings. audio.cpp can play the first chunk immediately. A generated file appears once every segment succeeds. Replaying a cached recording reuses it.
 
 ### Read a recording or document
 
-The Agent can use `speech_recognize(path)` on a workspace file or attachment. Cloud splits 16-bit PCM WAV and Ogg Opus recordings to fit channel settings. For audio.cpp, Cloud converts the left channel to mono 16 kHz WAV. [DeepSeek speech recognition](https://api-docs.deepseek.com/zh-cn/guides/asr/) also uses the left channel and allows up to 8 MiB and 120 seconds per upload. Each successful upload is billed separately. Repeat reads of the same file version through the same channel in a run share the result with child tasks. If a segment fails, retrying the same file in that run reuses completed segments for the same channel revision and batch settings.
+The Agent can use `clara__speech__recognize({path})` on a workspace file or attachment. Cloud splits 16-bit PCM WAV and Ogg Opus recordings to fit channel settings. For audio.cpp, Cloud converts the left channel to mono 16 kHz WAV. [DeepSeek speech recognition](https://api-docs.deepseek.com/zh-cn/guides/asr/) also uses the left channel and allows up to 8 MiB and 120 seconds per upload. Each successful upload is billed separately. Repeat reads of the same file version through the same channel in a run share the result with child tasks. If a segment fails, retrying the same file in that run reuses completed segments for the same channel revision and batch settings.
 
-Ask the Agent to read an attachment or workspace file with `document_ocr`. It accepts PDF, Word, PowerPoint, and image files. Use `text_recognition` for text or `rich_layout_recognition` for layout and coordinates. The first request processes the entire file. To continue, use `next_page` as `start_page` with the same file version and purpose during the same run. A page with `finish_reason` set to `length` has incomplete text. [DeepSeek OCR](https://api-docs.deepseek.com/zh-cn/guides/ocr/) accepts up to 100 MiB and 1,000 pages per file, with a 120-second upload deadline and a 180-second total deadline.
+Ask the Agent to read an attachment or workspace file with `clara__document__ocr`. It accepts PDF, Word, PowerPoint, and image files. Use `text_recognition` for text or `rich_layout_recognition` for layout and coordinates. The first request processes the entire file. To continue, use `next_page` as `start_page` with the same file version and purpose during the same run. A page with `finish_reason` set to `length` has incomplete text. [DeepSeek OCR](https://api-docs.deepseek.com/zh-cn/guides/ocr/) accepts up to 100 MiB and 1,000 pages per file, with a 120-second upload deadline and a 180-second total deadline.
 
-With a vision model, `pdf_read` is a separate built-in fallback for PDFs only. It can inspect rendered pages and answer a specific question even when document recognition is off. It incurs model usage charges and no OCR page charge. The Agent can inspect any page again. When the wait interval ends, the Agent can continue waiting for the same task with `wait_agent` or cancel it with `close_agent`.
+### Generate or edit an image
+
+With an [image channel](configuration.md#image-generation) enabled, use `clara__image__generate({prompt})`. An optional `path` supplies an image to edit. The result is a PNG path. Link it in an ordinary chat with Markdown, or include it as an attachment in `clara__message__send` for a personal agent.
 
 ## Reminders
 

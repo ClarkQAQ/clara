@@ -1,4 +1,4 @@
-package agent
+package view_test
 
 import (
 	"bytes"
@@ -10,6 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"clara/internal/agent/agenttest"
+	"clara/internal/agent/imagelimits"
+	"clara/internal/agent/prompting"
+	"clara/internal/agent/redaction"
+	viewtools "clara/internal/agent/tools/view"
 	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 )
@@ -25,13 +30,13 @@ func TestInlineToolImageProjection(t *testing.T) {
 	history := []model.Message{{Role: model.MessageRoleTool, Content: []model.MessagePart{
 		model.ToolResultPart{ToolCallID: "script", Output: media, ClientMetadata: `{"script_resumed":true}`},
 	}}}
-	original := promptHistoryJSON(t, history)
-	limits := imageModelLimits(&inputImageCapture{modalities: []string{"text", "image"}})
-	project := func(t *testing.T, limits imageLimits, wantImages bool) model.ToolResultOutputContent {
+	original := agenttest.PromptHistoryJSON(t, history)
+	limits := imagelimits.ForModel(&agenttest.InputImageCapture{Modalities: []string{"text", "image"}})
+	project := func(t *testing.T, limits imagelimits.Limits, wantImages bool) model.ToolResultOutputContent {
 		t.Helper()
-		v := &imageViewSession{limits: limits}
-		projected, viewed := v.project(t.Context(), requestPrompt{}, 1, history)
-		if (viewed != nil) != wantImages || promptHistoryJSON(t, history) != original {
+		v := &viewtools.Session{Limits: limits}
+		projected, viewed := v.Project(t.Context(), prompting.Request{}, 1, history)
+		if (viewed != nil) != wantImages || agenttest.PromptHistoryJSON(t, history) != original {
 			t.Fatal("incorrect image presence or mutated history")
 		}
 		got := projected[0].Content[0].(model.ToolResultPart)
@@ -45,14 +50,14 @@ func TestInlineToolImageProjection(t *testing.T) {
 		reason string
 	}{
 		{"text", "does not accept image"},
-		{"no-room", imageOverBudget},
+		{"no-room", redaction.ImageOverBudget},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			restricted := limits
 			if tc.name == "text" {
-				restricted.supported = false
+				restricted.Supported = false
 			} else {
-				restricted.window = restricted.output + prompt.ImageTokenEstimate - 1
+				restricted.Window = restricted.Output + prompt.ImageTokenEstimate - 1
 			}
 			got, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](project(t, restricted, false))
 			if !ok || !strings.HasPrefix(got.Text, caption) || strings.Count(got.Text, tc.reason) != 2 || strings.Contains(got.Text, picture.Data) {
@@ -77,8 +82,8 @@ func TestInlineToolImageProjection(t *testing.T) {
 	}
 	media.Text, media.ImageOffsets = "ABC", []int{1, 2}
 	media.Data = "invalid image"
-	v := &imageViewSession{limits: limits}
-	projected, sent := v.projectInline(media, &inputImageBudget{imageLimits: limits, count: 1, wireBytes: 1024})
+	v := &viewtools.Session{Limits: limits}
+	projected, sent := v.ProjectInline(media, &imagelimits.InputImageBudget{Limits: limits, Count: 1, WireBytes: 1024})
 	selected, ok := model.AsToolResultOutputType[model.ToolResultOutputContentMedia](projected)
 	if !ok || !sent || selected.Data != picture.Data || len(selected.AdditionalImages) != 0 {
 		t.Fatal("invalid image prevented delivery of the next image")
@@ -87,25 +92,25 @@ func TestInlineToolImageProjection(t *testing.T) {
 	if !strings.HasPrefix(segments[0], "A\nTool image 1 omitted.") || !strings.HasSuffix(segments[0], "B") || segments[1] != "C" {
 		t.Fatalf("omission changed text positions: %q", segments)
 	}
-	budget := limits.budget(requestPrompt{}, history)
-	if budget.count != 0 || budget.take(model.FilePart{MediaType: picture.MediaType, Data: pngData.Bytes()}) {
+	budget := limits.Budget(nil, history)
+	if budget.Count != 0 || budget.Take(model.FilePart{MediaType: picture.MediaType, Data: pngData.Bytes()}) {
 		t.Fatal("input attachments did not share the tool image budget")
 	}
-	size := imageWireSize(model.FilePart{MediaType: picture.MediaType, Data: pngData.Bytes()})
-	budget = inputImageBudget{imageLimits: limits, count: 1, wireBytes: size - 1}
-	if _, reason := v.inlinePicture(picture, &budget); reason != imageOverBudget || budget.count != 1 || budget.wireBytes != size-1 {
+	size := imagelimits.ImageWireSize(model.FilePart{MediaType: picture.MediaType, Data: pngData.Bytes()})
+	budget = imagelimits.InputImageBudget{Limits: limits, Count: 1, WireBytes: size - 1}
+	if _, reason := v.InlinePicture(picture, &budget); reason != redaction.ImageOverBudget || budget.Count != 1 || budget.WireBytes != size-1 {
 		t.Fatal("oversized image consumed the remaining budget")
 	}
-	budget.wireBytes++
-	if _, reason := v.inlinePicture(picture, &budget); reason != "" || budget.count != 0 || budget.wireBytes != 0 {
+	budget.WireBytes++
+	if _, reason := v.InlinePicture(picture, &budget); reason != "" || budget.Count != 0 || budget.WireBytes != 0 {
 		t.Fatal("exactly fitting image did not consume the remaining budget")
 	}
 }
 
 func TestCodeModeInlineAndSealedImages(t *testing.T) {
-	s := testService(t)
+	s := agenttest.New(t)
 	setTestImageReferenceSecrets(t, s)
-	chat := ordinaryTest(t, s)
+	chat := agenttest.OrdinaryTest(t, s)
 	inline := func(width int) string {
 		var data bytes.Buffer
 		if err := png.Encode(&data, image.NewNRGBA(image.Rect(0, 0, width, 1))); err != nil {
@@ -113,11 +118,11 @@ func TestCodeModeInlineAndSealedImages(t *testing.T) {
 		}
 		return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data.Bytes())
 	}
-	writeInputImage(t, s, "/sealed.png", image.Pt(4, 1))
-	capture := &inputImageCapture{modalities: []string{"text", "image"}}
-	capture.reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+	agenttest.WriteInputImage(t, s, "/sealed.png", image.Pt(4, 1))
+	capture := &agenttest.InputImageCapture{Modalities: []string{"text", "image"}}
+	capture.Reply = func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
 		if step == 1 {
-			return knowledgeFixtureCall(t, "codemode", map[string]any{"code": fmt.Sprintf(`
+			return agenttest.KnowledgeFixtureCall(t, "codemode", map[string]any{"code": fmt.Sprintf(`
 text("first")
 image(%q)
 text("second")
@@ -126,19 +131,19 @@ text("third")
 image(%q)
 text("compare")`, inline(2), inline(3))}), nil
 		}
-		output, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](questionTestResults(call)["codemode-fixture"])
-		if !ok || strings.Contains(output.Text, "compare") || strings.Contains(output.Text, "iVBOR") || !strings.Contains(output.Text, imageViewURI) {
+		output, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](agenttest.QuestionTestResults(call)["codemode-fixture"])
+		if !ok || strings.Contains(output.Text, "compare") || strings.Contains(output.Text, "iVBOR") || !strings.Contains(output.Text, redaction.ImageViewURI) {
 			t.Fatalf("expected only the image reference in tool output: %v", output)
 		}
 		requireScriptSequence(t, call.Prompt, "first", "png(2)", "second", "png(4)", "third", "png(3)", "compare")
-		return residentTextStream("Done."), nil
+		return agenttest.ResidentTextStream("Done."), nil
 	}
 	s.Model = capture
-	submitTest(t, s, chat.ID, "Inspect the images", "steer")
-	if err := s.run(t.Context(), nextJob(t, s, chat.ID)); err != nil {
+	agenttest.SubmitTest(t, s, chat.ID, "Inspect the images", "steer")
+	if err := s.Execution.Run(t.Context(), agenttest.NextJob(t, s, chat.ID)); err != nil {
 		t.Fatal(err)
 	}
-	if len(capture.calls) != 2 {
+	if len(capture.Calls) != 2 {
 		t.Fatal("missing model continuation")
 	}
 }

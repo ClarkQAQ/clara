@@ -1,4 +1,4 @@
-package agent
+package recognition
 
 import (
 	"context"
@@ -9,18 +9,7 @@ import (
 	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
 	"clara/internal/toolchannel"
-	"clara/pkg/tool"
 )
-
-func (j job) appendRecognitionTools(tools []tool.Tool, files agentfs.Files) []tool.Tool {
-	if j.documents != nil {
-		tools = append(tools, j.documents.tool(files))
-	}
-	if j.asr != nil {
-		tools = append(tools, j.asr.tool(files))
-	}
-	return tools
-}
 
 type recognitionKey struct {
 	channel, path, revision, purpose string
@@ -38,7 +27,7 @@ type recognitionSession[T any] struct {
 	channels    *toolchannel.Service
 	account     string
 	advertised  runtimesettings.ToolLimits
-	privateUsed atomic.Bool
+	PrivateUsed atomic.Bool
 	mu          sync.Mutex
 	reads       map[recognitionKey]*recognitionRead[T]
 }
@@ -56,7 +45,7 @@ func (s *recognitionSession[T]) readFile(ctx context.Context, files agentfs.File
 		return zero, err
 	}
 	if source.Sensitive {
-		s.privateUsed.Store(true)
+		s.PrivateUsed.Store(true)
 	}
 	key := recognitionKey{channelID, source.Canonical, source.Revision, purpose}
 	s.mu.Lock()

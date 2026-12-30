@@ -1,4 +1,4 @@
-package agent
+package view
 
 import (
 	"context"
@@ -11,10 +11,12 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"clara/internal/agent/imagelimits"
+	"clara/internal/agent/prompting"
 	"clara/internal/agent/prompts"
+	"clara/internal/agent/redaction"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
-	"clara/internal/relay"
 	"clara/internal/secret"
 	store "clara/internal/store/cloud"
 	"clara/pkg/core"
@@ -23,21 +25,12 @@ import (
 	"clara/pkg/util/id"
 )
 
-const (
-	imageViewToolName     = "view"
-	imageViewResultPrefix = "image-view-result:"
-	pdfPageResultPrefix   = "pdf-page-result:"
-	imageViewURI          = "image://"
-	imageViewExpired      = "The image lifetime has ended."
-	imageOverBudget       = "The image exceeds the remaining model request budget."
-)
-
-type imageLifetime string
+type ImageLifetime string
 
 const (
-	imageTurn       imageLifetime = "turn"
-	imageLoop       imageLifetime = "loop"
-	imagePersistent imageLifetime = "persistent"
+	ImageTurn       ImageLifetime = "turn"
+	ImageLoop       ImageLifetime = "loop"
+	ImagePersistent ImageLifetime = "persistent"
 )
 
 type imageViewReference struct {
@@ -49,19 +42,18 @@ type imageViewResult struct {
 	source     agentfs.FileSource
 	part       model.FilePart
 	dimensions string
-	page       int
 }
 
 type cachedImageView struct {
 	image         imageViewResult
-	lifetime      imageLifetime
+	lifetime      ImageLifetime
 	availableStep int
 }
 
 // Only the model request contains image pixels. History keeps sealed source references.
-type imageViewSession struct {
+type Session struct {
 	files       agentfs.Files
-	limits      imageLimits
+	Limits      imagelimits.Limits
 	secrets     *secret.Box
 	scope       string
 	mu          sync.Mutex
@@ -69,44 +61,40 @@ type imageViewSession struct {
 	order       []string
 	bytes       int
 	step        int
-	privateUsed atomic.Bool
+	PrivateUsed atomic.Bool
 }
 
-func newImageViewSession(files agentfs.Files, secrets *secret.Box, conversation, task string, limits imageLimits) *imageViewSession {
-	return &imageViewSession{files: files, limits: limits, secrets: secrets, scope: "image-view\x00" + files.Account + "\x00" + conversation + "\x00" + task,
+func New(files agentfs.Files, secrets *secret.Box, conversation, task string, limits imagelimits.Limits) *Session {
+	return &Session{files: files, Limits: limits, secrets: secrets, scope: "image-view\x00" + files.Account + "\x00" + conversation + "\x00" + task,
 		results: make(map[string]cachedImageView)}
-}
-
-func (limits imageLimits) description() string {
-	return fmt.Sprintf(" The model's image limit is %d per request. Each image is scaled as needed to fit %d total pixels and a %d-pixel long side.", limits.InputImages, limits.ImageOutputPixels, limits.ImageEdge)
 }
 
 var imageReferenceSchema = json.RawMessage(`{"type":"object","properties":{"type":{"const":"image"},"reference":{"type":"string"},"text":{"type":"string"}},"required":["type","reference","text"],"additionalProperties":false}`)
 
-func (v *imageViewSession) appendTool(items []tool.Tool) []tool.Tool {
-	if !v.limits.supported {
+func (v *Session) AppendTool(items []tool.Tool) []tool.Tool {
+	if !v.Limits.Supported {
 		return items
 	}
 	type input struct {
 		Path     string        `json:"path" description:"One workspace image path or an image:// reference returned by view."`
-		Lifetime imageLifetime `json:"lifetime,omitempty" enum:"turn,loop,persistent" description:"turn: the next model step. loop: the current Agent Loop (default). persistent: later turns in this context."`
+		Lifetime ImageLifetime `json:"lifetime,omitempty" enum:"turn,loop,persistent" description:"turn: the next model step. loop: the current Agent Loop (default). persistent: later turns in this context."`
 	}
 	item := tool.Func(tool.Definition{
-		Name: imageViewToolName, OutputSchema: imageReferenceSchema, Description: prompts.MustRender("tool-view", nil) + v.limits.description(),
+		Name: redaction.ImageViewToolName, OutputSchema: imageReferenceSchema, Description: prompts.MustRender("tool-view", nil) + v.Limits.Description(),
 		Effects: []tool.Effect{tool.EffectRead},
 	}, func(ctx context.Context, in input) (tool.Result, error) {
-		return v.open(store.WithoutDebugLogging(ctx), in.Path, in.Lifetime)
+		return v.Open(store.WithoutDebugLogging(ctx), in.Path, in.Lifetime)
 	})
 	return append(slices.Clip(items), item)
 }
 
-func (v *imageViewSession) open(ctx context.Context, path string, lifetime imageLifetime) (tool.Result, error) {
+func (v *Session) Open(ctx context.Context, path string, lifetime ImageLifetime) (tool.Result, error) {
 	if lifetime == "" {
-		lifetime = imageLoop
+		lifetime = ImageLoop
 	}
 	var source agentfs.FileSource
 	var err error
-	key, reopen := strings.CutPrefix(path, imageViewURI)
+	key, reopen := strings.CutPrefix(path, redaction.ImageViewURI)
 	if reopen {
 		source, err = v.readReference(ctx, key)
 	} else {
@@ -133,7 +121,7 @@ func (v *imageViewSession) open(ctx context.Context, path string, lifetime image
 		if err != nil {
 			return tool.Result{}, err
 		}
-		if key == "" && lifetime == imagePersistent {
+		if key == "" && lifetime == ImagePersistent {
 			return tool.ErrorResult("Persistent image references are unavailable."), nil
 		}
 	}
@@ -142,27 +130,24 @@ func (v *imageViewSession) open(ctx context.Context, path string, lifetime image
 }
 
 // Key each tool result separately so reopening a source cannot extend an earlier result.
-func (v *imageViewSession) cacheResult(view imageViewResult, lifetime imageLifetime, reference, text string) tool.Result {
+func (v *Session) cacheResult(view imageViewResult, lifetime ImageLifetime, reference, text string) tool.Result {
 	cacheKey := id.New("image")
 	v.mu.Lock()
 	v.cache(cacheKey, cachedImageView{image: view, lifetime: lifetime, availableStep: v.step + 1})
 	v.mu.Unlock()
 
 	result := tool.TextResult(text)
-	prefix := imageViewResultPrefix
-	if view.page != 0 {
-		prefix = pdfPageResultPrefix
-	}
+	prefix := redaction.ImageViewResultPrefix
 	result.Metadata = prefix + string(lifetime) + ":" + cacheKey + ":" + reference
 	result.ScriptValue = map[string]string{"type": "image", "reference": result.Metadata, "text": text}
 	return result
 }
 
-func (v *imageViewSession) normalize(source agentfs.FileSource) (imageViewResult, string) {
+func (v *Session) normalize(source agentfs.FileSource) (imageViewResult, string) {
 	if source.Sensitive {
-		v.privateUsed.Store(true)
+		v.PrivateUsed.Store(true)
 	}
-	image, err := v.limits.normalize(source.Data, source.Name, int64(len(source.Data)), v.files.Store.Limits().ImagePixels)
+	image, err := v.Limits.Normalize(source.Data, source.Name, int64(len(source.Data)), v.files.Store.Limits().ImagePixels)
 	if err != nil {
 		return imageViewResult{}, "The file could not be decoded as a supported image. " + err.Error()
 	}
@@ -171,7 +156,7 @@ func (v *imageViewSession) normalize(source agentfs.FileSource) (imageViewResult
 		dimensions: image.Dimensions()}, ""
 }
 
-func (v *imageViewSession) sealReference(source agentfs.FileSource) (string, error) {
+func (v *Session) sealReference(source agentfs.FileSource) (string, error) {
 	if v.secrets == nil {
 		return "", nil
 	}
@@ -186,7 +171,7 @@ func (v *imageViewSession) sealReference(source agentfs.FileSource) (string, err
 	return base64.RawURLEncoding.EncodeToString(sealed), nil
 }
 
-func (v *imageViewSession) readReference(ctx context.Context, key string) (agentfs.FileSource, error) {
+func (v *Session) readReference(ctx context.Context, key string) (agentfs.FileSource, error) {
 	sealed, err := base64.RawURLEncoding.DecodeString(key)
 	if err != nil {
 		return agentfs.FileSource{}, err
@@ -209,9 +194,9 @@ func (v *imageViewSession) readReference(ctx context.Context, key string) (agent
 	return source, nil
 }
 
-func (v *imageViewSession) cache(key string, view cachedImageView) {
+func (v *Session) cache(key string, view cachedImageView) {
 	// Keep a request worth of decoded results. Evicted sources can be reopened by path or reference.
-	for len(v.order) > 0 && v.bytes+len(view.image.part.Data) > relay.MaxRequestBodyBytes {
+	for len(v.order) > 0 && v.bytes+len(view.image.part.Data) > v.Limits.RequestBytes() {
 		expired := v.order[0]
 		v.bytes -= len(v.results[expired].image.part.Data)
 		delete(v.results, expired)
@@ -222,7 +207,7 @@ func (v *imageViewSession) cache(key string, view cachedImageView) {
 	v.bytes += len(view.image.part.Data)
 }
 
-func (v *imageViewSession) startStep(step int) {
+func (v *Session) startStep(step int) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.step = step
@@ -234,7 +219,7 @@ func (v *imageViewSession) startStep(step int) {
 	}
 	v.order = slices.DeleteFunc(v.order, func(key string) bool {
 		view := v.results[key]
-		if view.lifetime != imageTurn || view.availableStep >= step {
+		if view.lifetime != ImageTurn || view.availableStep >= step {
 			return false
 		}
 		v.bytes -= len(view.image.part.Data)
@@ -245,9 +230,9 @@ func (v *imageViewSession) startStep(step int) {
 
 // The returned map is non-nil when the request includes tool images. Only
 // source-backed images have paths to deduplicate against input attachments.
-func (v *imageViewSession) project(ctx context.Context, request requestPrompt, step int, messages []model.Message) ([]model.Message, map[string]bool) {
+func (v *Session) Project(ctx context.Context, request prompting.Request, step int, messages []model.Message) ([]model.Message, map[string]bool) {
 	v.startStep(step)
-	var budget *inputImageBudget
+	var budget *imagelimits.InputImageBudget
 	var out []model.Message
 	var viewed map[string]bool
 	var batches map[int][]model.MessagePart
@@ -268,12 +253,12 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, s
 			if strings.Contains(result.ClientMetadata, `"script_images"`) {
 				meta = core.ScriptDetails(result.ClientMetadata)
 			}
-			direct := strings.HasPrefix(result.ClientMetadata, imageViewResultPrefix) || strings.HasPrefix(result.ClientMetadata, pdfPageResultPrefix)
+			direct := strings.HasPrefix(result.ClientMetadata, redaction.ImageViewResultPrefix)
 			if !inline && !direct && len(meta.Images) == 0 {
 				continue
 			}
 			if budget == nil {
-				remaining := v.limits.budget(request, toolImageCaptions(messages))
+				remaining := v.Limits.Budget(request.Tools, toolImageCaptions(messages))
 				budget = &remaining
 			}
 			var batch []model.MessagePart
@@ -285,10 +270,6 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, s
 				if reason == "" {
 					batch = []model.MessagePart{model.TextPart{Text: image.caption(result.ToolCallID)}, image.part}
 					paths = []string{image.source.Canonical}
-				} else if strings.HasPrefix(result.ClientMetadata, pdfPageResultPrefix) {
-					if page, ok := model.AsToolResultOutputType[model.ToolResultOutputContentText](result.Output); ok {
-						reason = strings.TrimSuffix(page.Text, " rendered.") + ": " + reason
-					}
 				}
 				result.Output = projectedImageResult(result.Output, reason, ref)
 				result.ClientMetadata = ""
@@ -299,7 +280,7 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, s
 					result.ClientMetadata = `{"script_resumed":true}`
 				}
 			default:
-				result.Output, sent = v.projectInline(media, budget)
+				result.Output, sent = v.ProjectInline(media, budget)
 			}
 			if sent || len(batch) > 0 {
 				if viewed == nil {
@@ -349,23 +330,15 @@ func (v *imageViewSession) project(ctx context.Context, request requestPrompt, s
 }
 
 func (i imageViewResult) caption(callID string) string {
-	if i.page != 0 {
-		return fmt.Sprintf("Result of pdf_page call %q. Page %d of %q (%s, %s).", callID,
-			i.page, i.source.Canonical, i.part.MediaType, i.dimensions)
-	}
 	return fmt.Sprintf("Result of view call %q. Source image at %q (%s, %s).", callID,
 		i.source.Canonical, i.part.MediaType, i.dimensions)
 }
 
-func (v *imageViewSession) resolveReference(ctx context.Context, reference string, budget *inputImageBudget) (imageViewResult, string, string) {
-	name := imageViewToolName
-	value, found := strings.CutPrefix(reference, imageViewResultPrefix)
+func (v *Session) resolveReference(ctx context.Context, reference string, budget *imagelimits.InputImageBudget) (imageViewResult, string, string) {
+	name := redaction.ImageViewToolName
+	value, found := strings.CutPrefix(reference, redaction.ImageViewResultPrefix)
 	if !found {
-		value, found = strings.CutPrefix(reference, pdfPageResultPrefix)
-		if !found {
-			return imageViewResult{}, "unknown image reference", ""
-		}
-		name = pdfPageToolName
+		return imageViewResult{}, "unknown image reference", ""
 	}
 	lifetime, key, ref := parseImageViewResult(value)
 	image, reason := v.resolve(store.WithoutDebugLogging(ctx), name, lifetime, key, ref, budget)
@@ -374,7 +347,7 @@ func (v *imageViewSession) resolveReference(ctx context.Context, reference strin
 
 // Resolve inline images and sealed references against the same budget in
 // emission order. Only the projected request contains the resolved files.
-func (v *imageViewSession) projectScriptImages(ctx context.Context, result model.ToolResultPart, meta core.ScriptMetadata, budget *inputImageBudget) (model.ToolResultOutputContent, []model.MessagePart, []string) {
+func (v *Session) projectScriptImages(ctx context.Context, result model.ToolResultPart, meta core.ScriptMetadata, budget *imagelimits.InputImageBudget) (model.ToolResultOutputContent, []model.MessagePart, []string) {
 	var text string
 	var inline []model.ToolImage
 	failed := false
@@ -411,14 +384,14 @@ func (v *imageViewSession) projectScriptImages(ctx context.Context, result model
 			}
 		}
 		if ref != "" {
-			notes = append(notes, fmt.Sprintf("Image %d reference: %s%s", i+1, imageViewURI, ref))
+			notes = append(notes, fmt.Sprintf("Image %d reference: %s%s", i+1, redaction.ImageViewURI, ref))
 		}
 		if reason == "" {
 			sent = true
 			batch = append(batch, image.part)
 			continue
 		}
-		failed = failed || reason != imageViewExpired
+		failed = failed || reason != redaction.ImageViewExpired
 		omission := fmt.Sprintf("Tool image %d omitted. %s", i+1, reason)
 		if interleaved {
 			batch = append(batch, model.TextPart{Text: omission})
@@ -459,29 +432,29 @@ func projectedImageResult(original model.ToolResultOutputContent, reason, ref st
 	}
 	var reference string
 	if ref != "" {
-		reference = " Image reference: " + imageViewURI + ref
+		reference = " Image reference: " + redaction.ImageViewURI + ref
 	}
 	switch reason {
 	case "":
 		return model.ToolResultOutputContentText{Text: "Image opened." + reference}
-	case imageViewExpired:
+	case redaction.ImageViewExpired:
 		return model.ToolResultOutputContentText{Text: reason + reference}
 	default:
 		return model.ToolResultOutputContentError{Error: errors.New(reason + reference)}
 	}
 }
 
-func parseImageViewResult(value string) (imageLifetime, string, string) {
+func parseImageViewResult(value string) (ImageLifetime, string, string) {
 	lifetime, rest, hasLifetime := strings.Cut(value, ":")
 	if !hasLifetime {
-		return imageLoop, value, ""
+		return ImageLoop, value, ""
 	}
 	key, reference, _ := strings.Cut(rest, ":")
-	return imageLifetime(lifetime), key, reference
+	return ImageLifetime(lifetime), key, reference
 }
 
-func (v *imageViewSession) resolve(ctx context.Context, name string, lifetime imageLifetime, key, ref string, budget *inputImageBudget) (imageViewResult, string) {
-	if !budget.supported {
+func (v *Session) resolve(ctx context.Context, name string, lifetime ImageLifetime, key, ref string, budget *imagelimits.InputImageBudget) (imageViewResult, string) {
+	if !budget.Supported {
 		return imageViewResult{}, "The current model does not accept image inputs."
 	}
 	unavailable := "The image is unavailable. Call " + name + " again if you still have access."
@@ -491,8 +464,8 @@ func (v *imageViewSession) resolve(ctx context.Context, name string, lifetime im
 	if cached {
 		image := view.image
 		nextBudget := *budget
-		if !nextBudget.take(image.part) {
-			return imageViewResult{}, imageOverBudget
+		if !nextBudget.Take(image.part) {
+			return imageViewResult{}, redaction.ImageOverBudget
 		}
 		if err := v.files.ValidateFileSource(ctx, image.source, 0); err != nil {
 			return imageViewResult{}, unavailable
@@ -503,11 +476,11 @@ func (v *imageViewSession) resolve(ctx context.Context, name string, lifetime im
 	if ref == "" {
 		return imageViewResult{}, unavailable
 	}
-	if lifetime != imagePersistent {
-		return imageViewResult{}, imageViewExpired
+	if lifetime != ImagePersistent {
+		return imageViewResult{}, redaction.ImageViewExpired
 	}
-	if budget.count <= 0 || budget.wireBytes <= 0 {
-		return imageViewResult{}, imageOverBudget
+	if budget.Count <= 0 || budget.WireBytes <= 0 {
+		return imageViewResult{}, redaction.ImageOverBudget
 	}
 	source, err := v.readReference(ctx, ref)
 	if err != nil {
@@ -517,94 +490,11 @@ func (v *imageViewSession) resolve(ctx context.Context, name string, lifetime im
 	if reason != "" {
 		return imageViewResult{}, unavailable
 	}
-	if !budget.take(image.part) {
-		return imageViewResult{}, imageOverBudget
+	if !budget.Take(image.part) {
+		return imageViewResult{}, redaction.ImageOverBudget
 	}
 	v.mu.Lock()
 	v.cache(key, cachedImageView{image: image, lifetime: lifetime})
 	v.mu.Unlock()
 	return image, ""
-}
-
-func redactImageReasoning(messages []model.Message, from int) []model.Message {
-	isReasoning := func(part model.MessagePart) bool { return part != nil && part.GetType() == model.ContentTypeReasoning }
-	var out []model.Message
-	for i := from; i < len(messages); i++ {
-		message := messages[i]
-		if slices.ContainsFunc(message.Content, isReasoning) {
-			if out == nil {
-				out = append(make([]model.Message, 0, len(messages)), messages[:i]...)
-			}
-			message.Content = slices.DeleteFunc(slices.Clone(message.Content), isReasoning)
-			if len(message.Content) == 0 {
-				continue
-			}
-		}
-		if out != nil {
-			out = append(out, message)
-		}
-	}
-	if out == nil {
-		return messages
-	}
-	return out
-}
-
-func privateImageCall(name, input string) bool {
-	for _, media := range []string{imageViewToolName, pdfReadToolName, pdfInfoToolName, pdfPageToolName} {
-		if name == media || name == "codemode" && model.ScriptMentionsTool(input, media) {
-			return true
-		}
-	}
-	return false
-}
-
-func redactImageCalls(messages []model.Message) []model.Message {
-	var out []model.Message
-	for i, message := range messages {
-		var parts []model.MessagePart
-		for n, part := range message.Content {
-			if result, ok := model.AsMessagePart[model.ToolResultPart](part); ok && strings.Contains(result.ClientMetadata, `"script_calls"`) {
-				meta := core.ScriptDetails(result.ClientMetadata)
-				changed := false
-				for j, c := range meta.Calls {
-					if privateImageCall(c.Name, "") && len(c.Args) != 0 {
-						meta.Calls[j].Args = nil
-						changed = true
-					}
-				}
-				if changed {
-					if parts == nil {
-						parts = slices.Clone(message.Content)
-					}
-					redacted, _ := json.Marshal(meta)
-					result.ClientMetadata = string(redacted)
-					parts[n] = result
-				}
-				continue
-			}
-			call, ok := model.AsMessagePart[model.ToolCallPart](part)
-			if !ok || call.Input == "{}" || !privateImageCall(call.ToolName, call.Input) {
-				continue
-			}
-			if parts == nil {
-				parts = slices.Clone(message.Content)
-			}
-			call.Input = "{}"
-			if call.ToolName == "codemode" {
-				call.Input = `{"code":"// Media tool arguments omitted."}`
-			}
-			parts[n] = call
-		}
-		if parts != nil {
-			if out == nil {
-				out = slices.Clone(messages)
-			}
-			out[i].Content = parts
-		}
-	}
-	if out == nil {
-		return messages
-	}
-	return out
 }

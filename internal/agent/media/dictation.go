@@ -1,4 +1,4 @@
-package agent
+package media
 
 import (
 	"bufio"
@@ -6,9 +6,10 @@ import (
 	"errors"
 	"io"
 
-	"clara/internal/asr"
 	"clara/internal/toolchannel"
+	"clara/pkg/tool/asr"
 	"clara/pkg/tool/audiocpp"
+	"clara/pkg/util/httputil"
 )
 
 // Dictate forwards raw mono PCM16 in consecutive, separately charged requests.
@@ -20,11 +21,11 @@ func (s *Service) Dictate(ctx context.Context, account string, pcm io.Reader, em
 	if err != nil {
 		return err
 	}
-	client := audiocpp.Client{Endpoint: ch.Endpoint, Model: ch.Model}
+	limits := ch.EffectiveLimits()
+	client := audiocpp.Client{Endpoint: ch.Endpoint, Model: ch.Model, HTTP: httputil.Client(limits.ASRTimeout)}
 	if ch.Provider != "audiocpp" || client.Lookup(ctx, "asr").Mode != "streaming" {
 		return asr.ErrOffline
 	}
-	limits := ch.Limits.Effective()
 	batch := asr.PCMBytes(limits.ASRBytes, limits.ASRSeconds, asr.LiveRate)
 	if batch == 0 {
 		return asr.ErrTooLarge
