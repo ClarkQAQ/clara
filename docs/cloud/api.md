@@ -237,6 +237,12 @@ To add a host, set `create_only` to true in `PutDevice` or `AdminPutDevice`. An 
 2. Send the code, verifier, redirect URI, installation ID, platform and name to `POST /api/desktop/token`. Save `account_id` and use `token` as the bearer credential for the endpoints below. Browser sessions and the public gateway use separate credentials.
 3. Find the login under **Settings → Security → Active sessions** even for model-only use. Reauthorizing the same account and installation replaces the session. Replacement, revocation or `POST /api/desktop/logout` invalidates the old credential and closes its device connection.
 
+### Tool discovery and execution
+
+`GET /api/desktop/tools` returns the [account tool catalog](../../pkg/appwire/channels.go) with web and MCP schemas, media capabilities, voice aliases and OCR batch settings. It uses the desktop login and works independently of the selected model or a device connection.
+
+`POST /api/desktop/tools` accepts a tool `name`, JSON `input` and, for MCP, the opaque `binding` from discovery. Code also sends `Clara-Tool-Name` and, when present, `Clara-Tool-Binding` so Cloud can select the execution deadline before receiving the body. These values must match the JSON. Older clients can omit the headers. When media input is required, Code sends the selected `file` as base64 and only its basename in the input. Results carry `output`, optional `script_value` and, for generated media, the new `file` bytes. Code writes those bytes locally. Every call rechecks Cloud permissions and uses normal channel billing. A changed MCP binding requires fresh discovery. The endpoint provides only channel operations. [Local selection rules](../code/channels.md) apply before execution.
+
 ### Models
 
 `GET /api/desktop/models` returns the [catalog](../../pkg/appwire/cloud.go) available to this account in the WebUI. The first available alias is `default_alias`, or an empty string when `models` is empty. Each model exposes `alias`, `display_name`, `context_window`, `max_output_tokens`, `modalities` and `reasoning_levels` (each with `level` and `display_name`). The two token counts use zero for an unspecified limit. The `compaction` object supplies the effective `reserve_tokens`, `background_tokens` and `keep_recent_tokens` for each model. Explicit [Code settings](../code/configuration.md#context-window-and-compaction) override these values locally. Channel credentials, upstream model IDs and routing configuration stay on the server.
