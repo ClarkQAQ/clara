@@ -247,7 +247,7 @@
 .contact-dialog .dialog-content > header { display: contents; }
 .contact-dialog header h2 { order: 1; text-align: center; font-size: 25px; margin: 18px 0 24px; }
 .contact-dialog header .icon { position: absolute; right: 15px; top: 15px; color: var(--muted); }
-.contact-dialog .dialog-content > .clara-avatar { align-self: center; width: 80px; height: 80px; order: 0; }
+.contact-dialog .dialog-content > .clara-avatar { flex: none; align-self: center; width: 80px; height: 80px; order: 0; }
 .contact-platforms { order: 2; display: flex; justify-content: center; gap: 28px; margin-bottom: 28px; }
 .contact-platforms button { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--muted); padding: 0; }
 .contact-platforms button > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--edge); background: var(--base); }

@@ -52,27 +52,70 @@ export function SettingRow({ label, description, children, controlId, className,
   </div>
 }
 
-export function SettingsTabs<T extends string>({ label, items, value, onChange, id }: {
-  label: string; items: readonly {id: T; label: string}[]; value: T; onChange: (id: T) => void; id: string
+function panelSpace(list: HTMLElement) {
+  const viewport = list.closest<HTMLElement>('.settings-content, .dialog-content')
+  if (!viewport || viewport.scrollTop <= 0) return
+  const current = list.parentElement?.querySelector<HTMLElement>(':scope > [role="tabpanel"]:not([hidden])')
+  if (!current) return
+  const available = viewport.getBoundingClientRect().bottom - current.getBoundingClientRect().top
+  const padding = parseFloat(getComputedStyle(viewport).paddingBottom)
+  return {viewport, top: viewport.scrollTop, height: Math.ceil(available - padding)}
+}
+
+export function SettingsTabs<T extends string>({ label, items, value, onChange, id, className = 'settings-tabs', panelId }: {
+  label: string; items: readonly {id: T; label: ReactNode}[]; value: T; onChange: (id: T) => void; id: string
+  className?: string; panelId?: string
 }) {
   const list = useRef<HTMLDivElement>(null)
+  const space = useRef<ReturnType<typeof panelSpace>>(undefined)
+  const panel = (key: T) => panelId ?? `${id}-${key}-panel`
+  function select(key: T) {
+    if (list.current && key !== value) space.current = panelSpace(list.current)
+    onChange(key)
+  }
+
+  // Keep a shorter panel from clamping the outer scroll position until the user scrolls back up.
+  const activePanel = panel(value)
+  useLayoutEffect(() => {
+    const previous = space.current
+    space.current = undefined
+    if (!previous) return
+    const content = document.getElementById(activePanel)
+    if (!content) return
+    const {viewport, top, height} = previous
+    content.style.minHeight = `${height}px`
+    viewport.scrollTop = top
+    const reset = () => {
+      content.style.minHeight = ''
+      viewport.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', reset)
+    }
+    const onScroll = () => { if (viewport.scrollTop <= 0) reset() }
+    viewport.addEventListener('scroll', onScroll)
+    window.addEventListener('resize', reset)
+    return reset
+  }, [value, activePanel])
+
   useLayoutEffect(() => {
     const tabs = list.current
-    if (tabs && tabs.scrollWidth > tabs.clientWidth) {
-      tabs.querySelector('[aria-selected="true"]')?.scrollIntoView({block: 'nearest', inline: 'nearest'})
-    }
+    if (!tabs || tabs.scrollWidth <= tabs.clientWidth) return
+    const selected = tabs.querySelector('[aria-selected="true"]')?.getBoundingClientRect()
+    if (!selected) return
+    const bounds = tabs.getBoundingClientRect()
+    if (selected.left < bounds.left) tabs.scrollLeft += selected.left - bounds.left
+    else if (selected.right > bounds.right) tabs.scrollLeft += selected.right - bounds.right
   }, [value])
-  return <div ref={list} className="settings-tabs" role="tablist" aria-label={label}>
+  return <div ref={list} className={className} role="tablist" aria-label={label}>
     {items.map((item, index) => <button key={item.id} type="button" role="tab"
-      id={`${id}-${item.id}-tab`} aria-controls={`${id}-${item.id}-panel`} aria-selected={item.id === value}
-      tabIndex={item.id === value ? 0 : -1} onClick={() => onChange(item.id)} onKeyDown={event => {
+      id={`${id}-${item.id}-tab`} aria-controls={panel(item.id)} aria-selected={item.id === value}
+      tabIndex={item.id === value ? 0 : -1} onClick={() => select(item.id)} onKeyDown={event => {
         const destinations = {ArrowLeft: (index - 1 + items.length) % items.length, ArrowRight: (index + 1) % items.length,
           Home: 0, End: items.length - 1}
         const target = destinations[event.key as keyof typeof destinations]
         if (target === undefined) return
         event.preventDefault()
-        onChange(items[target].id)
-        list.current?.querySelectorAll('button')[target]?.focus()
+        select(items[target].id)
+        list.current?.querySelectorAll('button')[target]?.focus({preventScroll: true})
       }}>{item.label}</button>)}
   </div>
 }

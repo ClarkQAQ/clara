@@ -9,6 +9,14 @@
   overscroll-behavior: contain;
 }
 
+.work-dialog:has(> .dialog-content > [role='tablist']) {
+  height: min(560px, calc(var(--visible-height, 100dvh) - 28px));
+}
+
+.dialog-content:has(> [role='tablist']) {
+  scrollbar-gutter: stable both-edges;
+}
+
 .work-dialog.confirmation-dialog {
   width: min(440px, calc(100% - 28px));
 }

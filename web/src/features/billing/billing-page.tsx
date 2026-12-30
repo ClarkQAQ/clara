@@ -62,11 +62,12 @@ export default function BillingPage(props: BillingProps | {close: () => void}) {
     {!direct && <>
       <PageHeading {...props.heading} key={'heading-' + props.section} title={record?.label ?? props.heading.title}
         actions={record && <button type="button" className="chip" onClick={() => props.select('subscription')}><ArrowLeft />{t('billing.back')}</button>} />
-      {status}
-      {page === 'usage' && <SettingsTabPanels label={t('billing.usage')} tabs={usageTabs} active={usage} select={setUsage}>
-        {usage === 'analysis' ? <UsageAnalysis /> : data && <UsageOverview data={data} viewPlans={viewPlans}
-          topup={topup} configure={() => setOptions('topup')} />}
-      </SettingsTabPanels>}
+      {page === 'usage' ? <SettingsTabPanels label={t('billing.usage')} tabs={usageTabs} active={usage} select={setUsage}>
+        {usage === 'analysis' ? <UsageAnalysis /> : <>
+          {status}
+          {data && <UsageOverview data={data} viewPlans={viewPlans} topup={topup} configure={() => setOptions('topup')} />}
+        </>}
+      </SettingsTabPanels> : status}
       {data && page === 'subscription' && <BillingSummary data={data} select={props.select} topup={topup}
         redeem={() => setCheckout({redeem: true})} manage={() => showManage(true)} viewPlans={viewPlans} />}
       {record && <BillingHistory key={record.id} view={record.id} actions={record.id === 'orders' && data?.preferences.providers.includes('debug') &&

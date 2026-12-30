@@ -40,7 +40,7 @@ Keep search, the sidebar toggle, New Chat, and the personal Agent at the top. Pl
 
 Open sidebar customization in the destinations area with round selection controls and one reorder handle per row. Offer an accessible move menu on the handle. Keep library categories in the library.
 
-Give Settings and Administration a dedicated sidebar with a return action, search, and grouped destinations. Keep the active section visible while the navigation scrolls. Put the settings subpage return control at the top leading edge of the main pane. Show its background on pointer hover and keep the keyboard focus outline visible. On narrow screens, keep return and the navigation opener available above the content.
+Give Settings and Administration a dedicated sidebar with a return action, search, and grouped destinations. Keep the active section visible while the navigation scrolls. Put the settings subpage return control at the top leading edge of the main pane. Show its background on pointer hover and keyboard focus. On narrow screens, keep return and the navigation opener available above the content.
 
 The sidebar meets the main area at a straight divider. Give icon buttons a 36px hit area with a 20px glyph.
 

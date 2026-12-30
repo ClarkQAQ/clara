@@ -138,6 +138,7 @@
   margin-block-end: 24px;
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
+  scrollbar-width: none;
 }
 .settings-tabs > button {
   flex: none;
@@ -145,14 +146,11 @@
   padding: 4px 2px 2px;
   border-bottom: 2px solid transparent;
   color: var(--text-secondary);
+  font-weight: 500;
   white-space: nowrap;
 }
 .settings-tabs > button:is(:hover, [aria-selected='true']) { color: var(--foreground); }
-.settings-tabs > button[aria-selected='true'] {
-  border-color: var(--accent);
-  font-weight: 600;
-}
-.settings-tabs > button:focus-visible { outline-offset: -3px; }
+.settings-tabs > button[aria-selected='true'] { border-color: var(--accent); }
 
 .settings-status {
   display: inline-flex;

@@ -10,6 +10,7 @@ import { isFormError } from '../../shared/errors/errors'
 import { webTimeouts } from '../../shared/api/timeouts'
 import { LimitMeasurement } from '../admin/system/admin-settings-inputs'
 import { durationSetting } from '../admin/system/admin-settings-values'
+import { SettingsTabs } from '../../shared/ui/forms/settings-components'
 import { TelegramPairing } from './telegram-pairing'
 
 export const channelPlatforms = [
@@ -81,18 +82,10 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
     return () => controller.abort()
   }, [qr, qrState === 'need_verifycode'])
   return <>
-    <div className="contact-platforms" role="tablist" aria-label={t('settings.channels')}>
-      {channelPlatforms.map(({id,label,icon:Icon}, index) => <button key={id} id={tabsID+id} type="button" role="tab" aria-selected={platform===id} aria-controls={tabsID+'panel'} tabIndex={platform===id?0:-1} onClick={()=>selectPlatform(id)} onKeyDown={event=>{
-        const next = event.key==='ArrowRight' ? (index+1)%channelPlatforms.length : event.key==='ArrowLeft' ? (index+channelPlatforms.length-1)%channelPlatforms.length : event.key==='Home' ? 0 : event.key==='End' ? channelPlatforms.length-1 : -1
-        if (next<0) return
-        event.preventDefault()
-        selectPlatform(channelPlatforms[next].id)
-        document.getElementById(tabsID+channelPlatforms[next].id)?.focus()
-      }}>
-        <span><Icon /></span>{label}
-      </button>)}
-    </div>
-    <div className="contact-binding" id={tabsID+'panel'} role="tabpanel" aria-labelledby={tabsID+platform}>
+    <SettingsTabs className="contact-platforms" label={t('settings.channels')} id={tabsID}
+      panelId={tabsID + '-panel'} value={platform} onChange={selectPlatform}
+      items={channelPlatforms.map(({id, label, icon: Icon}) => ({id, label: <><span><Icon /></span>{label}</>}))} />
+    <div className="contact-binding" id={tabsID + '-panel'} role="tabpanel" aria-labelledby={tabsID + '-' + platform + '-tab'}>
       {channels.filter(channel => channel.platform===platform).map(channel => <div key={channel.id}>
         <div className="setting-row">
           <span>{channelLabel(channel.platform)}<small>{channel.peer}</small></span>
