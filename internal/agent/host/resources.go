@@ -127,3 +127,10 @@ func (s *Models) LanguageModel(ctx context.Context, account, alias, effort strin
 	}
 	return s.Model, nil
 }
+
+func ModelPrompts(language model.LanguageModel) (allRequests, agent string) {
+	if m, ok := language.(interface{ ModelPrompts() (string, string) }); ok {
+		return m.ModelPrompts()
+	}
+	return "", ""
+}

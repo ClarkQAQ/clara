@@ -207,15 +207,19 @@ func TestCodexGatewayWebSocketIncremental(t *testing.T) {
 		connections.Add(1)
 		for {
 			var frame struct {
-				Type     string
-				Previous string `json:"previous_response_id"`
-				Input    []json.RawMessage
-				Parallel bool `json:"parallel_tool_calls"`
+				Instructions string
+				Type         string
+				Previous     string `json:"previous_response_id"`
+				Input        []json.RawMessage
+				Parallel     bool `json:"parallel_tool_calls"`
 			}
 			if wsjson.Read(r.Context(), conn, &frame) != nil {
 				return
 			}
 			turn := requests.Add(1)
+			if frame.Instructions != "all requests" {
+				t.Errorf("turn %d: instructions %q", turn, frame.Instructions)
+			}
 			if frame.Type != "response.create" || len(frame.Input) != 1 || frame.Parallel || (turn == 2) != (frame.Previous == "resp_1") {
 				t.Errorf("turn %d, input %q prev %q", turn, frame.Input, frame.Previous)
 			}
@@ -230,6 +234,14 @@ func TestCodexGatewayWebSocketIncremental(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
+	route, err := s.cachedModel(ctx, "coding")
+	if err != nil {
+		t.Fatal(err)
+	}
+	route.AllRequestsPrompt = "all requests"
+	if _, err := s.PutModel(ctx, audit.Actor{}, route); err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewServer(s)
 	defer server.Close()
 	conn, handshake, err := websocket.Dial(ctx, server.URL+"/v1/responses", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + token}}})

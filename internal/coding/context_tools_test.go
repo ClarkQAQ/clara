@@ -43,12 +43,14 @@ func TestScriptContextChangeDuringTurn(t *testing.T) {
 			step := 0
 			m := compactionRunModel{}
 			m.summarize = func(_ context.Context, call model.Call) (*model.Response, error) {
+				checkModelPrompts(t, jsonText(call.Prompt), 1, 0)
 				if action != "compress" || !strings.Contains(jsonText(call.Prompt), "old request") || strings.Contains(jsonText(call.Prompt), "active request") {
 					return nil, errors.New("wrong summary boundary")
 				}
 				return demoText("test summary"), nil
 			}
 			m.reply = func(call model.Call) (*model.Response, error) {
+				checkModelPrompts(t, jsonText(call.Prompt), 1, 1)
 				step++
 				switch step {
 				case 1:
@@ -69,6 +71,10 @@ func TestScriptContextChangeDuringTurn(t *testing.T) {
 				return demoText("done"), nil
 			}
 			c, _ := testHost(t, t.TempDir(), m)
+			configureModelPrompts(c)
+			if err := c.ChangeModel(t.Context(), "fixture", ""); err != nil {
+				t.Fatal(err)
+			}
 			finish(t, c, prompt.Execute, "old request")
 			finish(t, c, prompt.Execute, "active request")
 			history, state := c.Session.PromptSnapshot()

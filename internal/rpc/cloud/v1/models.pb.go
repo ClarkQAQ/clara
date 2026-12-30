@@ -1384,8 +1384,12 @@ type ManagedModel struct {
 	// Request, title, image and compaction overrides. Zero is explicit for token
 	// counts. Omit a key to inherit or send -1 for a token count to reset it.
 	LimitOverrides map[string]int64 `protobuf:"bytes,18,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Developer instructions prepended to every model request, including public API calls.
+	AllRequestsPrompt string `protobuf:"bytes,19,opt,name=all_requests_prompt,json=allRequestsPrompt,proto3" json:"all_requests_prompt,omitempty"`
+	// Developer instructions added after the Clara base prompt for Agent requests.
+	AgentPrompt   string `protobuf:"bytes,20,opt,name=agent_prompt,json=agentPrompt,proto3" json:"agent_prompt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ManagedModel) Reset() {
@@ -1542,6 +1546,20 @@ func (x *ManagedModel) GetLimitOverrides() map[string]int64 {
 		return x.LimitOverrides
 	}
 	return nil
+}
+
+func (x *ManagedModel) GetAllRequestsPrompt() string {
+	if x != nil {
+		return x.AllRequestsPrompt
+	}
+	return ""
+}
+
+func (x *ManagedModel) GetAgentPrompt() string {
+	if x != nil {
+		return x.AgentPrompt
+	}
+	return ""
 }
 
 // ListModelChannelsRequest lists model channels as an administrator.
@@ -2946,7 +2964,7 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"cache_read\x18\x03 \x01(\tR\tcacheRead\x12\x16\n" +
 	"\x06output\x18\x04 \x01(\tR\x06output\x12K\n" +
 	"\x0fweekly_schedule\x18\x05 \x01(\v2\".cloud.v1.WeeklyModelPriceScheduleR\x0eweeklySchedule\x12\x12\n" +
-	"\x04name\x18\x06 \x01(\tR\x04name\"\xd1\x06\n" +
+	"\x04name\x18\x06 \x01(\tR\x04name\"\xa4\a\n" +
 	"\fManagedModel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1f\n" +
@@ -2971,7 +2989,9 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\ractive_key_id\x18\x0f \x01(\tR\vactiveKeyId\x12<\n" +
 	"\ractive_target\x18\x10 \x01(\v2\x17.cloud.v1.RoutingOptionR\factiveTarget\x12+\n" +
 	"\x11subscription_only\x18\x11 \x01(\bR\x10subscriptionOnly\x12S\n" +
-	"\x0flimit_overrides\x18\x12 \x03(\v2*.cloud.v1.ManagedModel.LimitOverridesEntryR\x0elimitOverrides\x1aA\n" +
+	"\x0flimit_overrides\x18\x12 \x03(\v2*.cloud.v1.ManagedModel.LimitOverridesEntryR\x0elimitOverrides\x12.\n" +
+	"\x13all_requests_prompt\x18\x13 \x01(\tR\x11allRequestsPrompt\x12!\n" +
+	"\fagent_prompt\x18\x14 \x01(\tR\vagentPrompt\x1aA\n" +
 	"\x13LimitOverridesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\x1a\n" +

@@ -66,6 +66,7 @@ func TestBackgroundCompactionAppliesBeforeToolContinuation(t *testing.T) {
 	var steps int
 	m := compactionRunModel{}
 	m.summarize = func(ctx context.Context, call model.Call) (*model.Response, error) {
+		checkModelPrompts(t, jsonText(call.Prompt), 1, 0)
 		if summaries.Add(1) == 1 {
 			close(started)
 		}
@@ -82,6 +83,7 @@ func TestBackgroundCompactionAppliesBeforeToolContinuation(t *testing.T) {
 		}
 	}
 	m.reply = func(call model.Call) (*model.Response, error) {
+		checkModelPrompts(t, jsonText(call.Prompt), 1, 1)
 		steps++
 		switch steps {
 		case 1:
@@ -117,6 +119,7 @@ func TestBackgroundCompactionAppliesBeforeToolContinuation(t *testing.T) {
 		return demoText("Done."), nil
 	}
 	c, _ := testHost(t, t.TempDir(), m)
+	configureModelPrompts(c)
 	profile := c.Host.Config.Models["fixture"]
 	profile.ContextWindow = 100_000
 	profile.Compaction = setting.Compaction{KeepRecentTokens: new(int64(1))}

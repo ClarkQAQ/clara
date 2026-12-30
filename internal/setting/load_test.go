@@ -124,6 +124,33 @@ func TestLayeredConfigurationAndRepeatedOverrides(t *testing.T) {
 	}
 }
 
+func TestModelPromptLayers(t *testing.T) {
+	home, cwd := t.TempDir(), t.TempDir()
+	t.Setenv("CLARA_CODE_HOME", home)
+	configFile(t, filepath.Join(home, "settings.json"), `{"model_provider":"one","model":"same"}`)
+	configFile(t, filepath.Join(home, "models.json"), `{"providers":{
+		"one":{"base_url":"http://localhost/v1","models":{"same":{"all_requests_prompt":"first\nsecond","agent_prompt":"global"}}},
+		"two":{"base_url":"http://localhost/v2","models":{"same":{}}}
+	}}`)
+	configFile(t, filepath.Join(cwd, ".clara", "models.json"), `{"providers":{"one":{"models":{"same":{"agent_prompt":"project"}}}}}`)
+	options := LoadOptions{Cwd: cwd, SkipCloud: true}
+	cfg, err := LoadWith(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := cfg.Models["same"]; m.AllRequestsPrompt != "first\nsecond" || m.AgentPrompt != "project" {
+		t.Fatal("model prompts did not merge independently")
+	}
+	if m := cfg.Providers["two"].Models["same"]; m.AllRequestsPrompt != "" || m.AgentPrompt != "" {
+		t.Fatal("model prompts escaped the selected provider")
+	}
+	options.Overrides = []string{`model_providers.one.models.same.all_requests_prompt=""`}
+	cfg, err = LoadWith(t.Context(), options)
+	if err != nil || cfg.Models["same"].AllRequestsPrompt != "" || cfg.Models["same"].AgentPrompt != "project" {
+		t.Fatal("failed to clear just one model prompt", err)
+	}
+}
+
 func TestPromptSuggestionsConfig(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	t.Setenv("CLARA_CODE_HOME", home)

@@ -16,6 +16,7 @@ import (
 	session "clara/internal/store/code"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
+	"clara/pkg/tool/subagent"
 )
 
 type requestWindow struct {
@@ -23,6 +24,111 @@ type requestWindow struct {
 	Input        []json.RawMessage `json:"input"`
 	Messages     []json.RawMessage `json:"messages"`
 	Tools        json.RawMessage   `json:"tools"`
+}
+
+func (f requestWindow) developer(t *testing.T, protocol string) string {
+	t.Helper()
+	var policy struct {
+		Role    string
+		Content json.RawMessage
+	}
+	if err := json.Unmarshal(f.Input[0], &policy); err != nil || policy.Role != "developer" {
+		t.Fatal("developer policy missing", err)
+	}
+	if protocol == "responses" {
+		var blocks []struct{ Text string }
+		if err := json.Unmarshal(policy.Content, &blocks); err != nil || len(blocks) != 1 {
+			t.Fatal("developer policy not consolidated", err)
+		}
+		return blocks[0].Text
+	}
+	var text string
+	if err := json.Unmarshal(policy.Content, &text); err != nil {
+		t.Fatal("developer policy not a single text", err)
+	}
+	return text
+}
+
+const (
+	allRequestsMarker = "ALL-REQUESTS-MARKER"
+	agentMarker       = "AGENT-ONLY-MARKER"
+)
+
+func configureModelPrompts(c *Conversation) {
+	profile := c.Host.Config.Models["fixture"]
+	profile.AllRequestsPrompt, profile.AgentPrompt = allRequestsMarker, agentMarker
+	c.Host.Config.Models["fixture"] = profile
+}
+
+func checkModelPrompts(t *testing.T, text string, all, agent int) {
+	t.Helper()
+	if a, b := strings.Count(text, allRequestsMarker), strings.Count(text, agentMarker); a != all || b != agent {
+		t.Errorf("all requests and Agent prompt counts = (%d, %d), want (%d, %d)", a, b, all, agent)
+	}
+}
+
+func TestModelInstructionsFollowSelection(t *testing.T) {
+	for _, protocol := range []string{"responses", "completions"} {
+		t.Run(protocol, func(t *testing.T) {
+			requests := make(chan requestWindow, 3)
+			c, _ := remoteProtocolFixture(t, protocol, nil, func(w http.ResponseWriter, r *http.Request) {
+				var frame requestWindow
+				if err := json.NewDecoder(r.Body).Decode(&frame); err != nil {
+					t.Error(err)
+				}
+				if protocol == "responses" {
+					sendResponseText(w)
+				} else {
+					frame.Input = frame.Messages
+					sendTextSSE(w, "Done.", true)
+				}
+				requests <- frame
+			})
+			configureModelPrompts(c)
+			second := c.Host.Config.Models["second"]
+			second.ID = "fixture"
+			c.Host.Config.Models["second"] = second
+			writeTestFile(t, c.Workspace.Cwd, ".clara/SYSTEM.md", "custom base")
+			writeTestFile(t, c.Workspace.Cwd, ".clara/APPEND_SYSTEM.md", "extra base")
+			writeTestFile(t, c.Workspace.Cwd, "AGENTS.md", "project instructions")
+			for i, name := range []string{"fixture", "second", "fixture"} {
+				if err := c.ChangeModel(t.Context(), name, ""); err != nil {
+					t.Fatal(err)
+				}
+				mode := prompt.Execute
+				if i == 2 {
+					mode = prompt.Plan
+				}
+				base, count := "custom base\n\nextra base", 0
+				if name == "fixture" {
+					base, count = allRequestsMarker+"\n\n"+base+"\n\n"+agentMarker, 1
+				}
+				preview, err := c.InspectContext(t.Context(), mode)
+				if err != nil || len(preview.PromptSections) == 0 || preview.PromptSections[0].Text != base {
+					t.Fatal("incorrect model prefix in context preview", name, err)
+				}
+				finish(t, c, mode, "current task")
+				frame := <-requests
+				checkModelPrompts(t, jsonText(frame.Input), count, count)
+				if len(frame.Input) < 3 || !strings.HasPrefix(frame.developer(t, protocol), base+"\n\n<permissions_instructions>") {
+					t.Fatal("incorrect developer prefix order", name)
+				}
+				if !bytes.Contains(frame.Input[1], []byte("project instructions")) || !bytes.Contains(frame.Input[1], []byte(`"role":"user"`)) {
+					t.Fatal("project rules missing from user context")
+				}
+				checkModelPrompts(t, string(c.Session.ContextState())+jsonText(c.Session.Messages()), 0, 0)
+			}
+			child, err := c.buildTask(t.Context(), subagent.Spec{Role: "reviewer", Model: "second"}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, step, err := child.PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkModelPrompts(t, jsonText(step.Messages), 0, 0)
+		})
+	}
 }
 
 func TestRequestWindowPrefixSurvivesTurnsRuleChangesAndResume(t *testing.T) {
@@ -86,23 +192,7 @@ func TestRequestWindowPrefixSurvivesTurnsRuleChangesAndResume(t *testing.T) {
 					t.Fatal("expected model input without top-level instructions")
 				}
 				if index == 0 {
-					var policy struct {
-						Role    string
-						Content json.RawMessage
-					}
-					if err := json.Unmarshal(frame.Input[0], &policy); err != nil || policy.Role != "developer" {
-						t.Fatal("developer policy missing", err)
-					}
-					var text string
-					if protocol == "responses" {
-						var blocks []struct{ Text string }
-						if err := json.Unmarshal(policy.Content, &blocks); err != nil || len(blocks) != 1 {
-							t.Fatal("developer policy not consolidated", err)
-						}
-						text = blocks[0].Text
-					} else if err := json.Unmarshal(policy.Content, &text); err != nil {
-						t.Fatal("developer policy not a single text", err)
-					}
+					text := frame.developer(t, protocol)
 					if !strings.HasPrefix(text, prompt.Default("base")) || strings.Contains(text, "RULE-FULL-CONTENT") || strings.Contains(text, "<environment_context>") {
 						t.Fatal("developer prefix has the wrong base or contains contextual user data")
 					}
@@ -286,6 +376,9 @@ func TestSuggestionRequestPrefixAndNextTurn(t *testing.T) {
 					}
 					return run
 				}
+				if key != "" {
+					configureModelPrompts(c)
+				}
 				if err := c.ChangeModel(t.Context(), "fixture", "high"); err != nil {
 					t.Fatal(err)
 				}
@@ -316,6 +409,9 @@ func TestSuggestionRequestPrefixAndNextTurn(t *testing.T) {
 				}
 				start(c, "Real follow-up.")
 				first, prediction, next := <-requests, <-requests, <-requests
+				if key != "" {
+					checkModelPrompts(t, jsonText(prediction.Input), 1, 1)
+				}
 				if len(first.Tools) == 0 || first.Model != "fixture" || first.Effort != "high" || first.Key != key || prediction.ToolChoice != "none" {
 					t.Fatalf("model %q, effort %q, cache %q, tool choice %q", first.Model, first.Effort, first.Key, prediction.ToolChoice)
 				}

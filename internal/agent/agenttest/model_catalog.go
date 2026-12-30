@@ -33,6 +33,10 @@ type TaskModelFixture struct {
 
 func (m *TaskModelFixture) Model() string { return m.Entry.ID }
 
+func (m *TaskModelFixture) ModelPrompts() (string, string) {
+	return m.Entry.AllRequestsPrompt, m.Entry.AgentPrompt
+}
+
 func (m *TaskModelFixture) ReasoningLevels() []string { return m.Entry.Efforts }
 
 func (m *TaskModelFixture) ImageLimits() runtimesettings.ModelLimits { return m.Entry.Limits }

@@ -15,6 +15,8 @@
           "id": "your-model",
           "display_name": "Coding model",
           "description": "General coding and screenshot analysis.",
+          "all_requests_prompt": "Keep technical identifiers in their original spelling.",
+          "agent_prompt": "Include file paths when describing edits.",
           "priority": 1,
           "visibility": "list",
           "context_window": 1048576,

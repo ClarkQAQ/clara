@@ -186,6 +186,7 @@ func (s *Service) inspectContext(ctx context.Context, account, conversation stri
 			p.Memory = append(p.Memory, *change)
 		}
 	}
+	p.Base = prompting.AgentBase(language, p.Base)
 	request, next, err := p.PrepareWindow(state.History, window)
 	if err != nil {
 		return ContextInspection{}, err

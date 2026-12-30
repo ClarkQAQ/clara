@@ -310,6 +310,10 @@ func (m *overflowSummaryModel) Generate(ctx context.Context, call modelapi.Call)
 func TestSummaryInputOverflowKeepsBaseInstructions(t *testing.T) {
 	model := new(overflowSummaryModel)
 	c, _ := testHost(t, t.TempDir(), model)
+	configureModelPrompts(c)
+	if err := c.ChangeModel(t.Context(), "fixture", ""); err != nil {
+		t.Fatal(err)
+	}
 	finish(t, c, prompt.Execute, "completed task")
 	if err := c.Compact(t.Context()); err != nil {
 		t.Fatal(err)
@@ -317,8 +321,9 @@ func TestSummaryInputOverflowKeepsBaseInstructions(t *testing.T) {
 	if len(model.requests) != 2 || len(model.requests[1].Prompt) >= len(model.requests[0].Prompt) {
 		t.Fatal("input overflow did not remove old history before retrying")
 	}
-	base := prompt.Default("base")
+	base := allRequestsMarker + "\n\n" + prompt.Default("base")
 	for _, request := range model.requests {
+		checkModelPrompts(t, jsonText(request.Prompt), 1, 0)
 		found := 0
 		for _, message := range request.Prompt {
 			if strings.Contains(session.Text(message), base) {
@@ -453,12 +458,19 @@ func writeTestFile(t *testing.T, root, name, text string) {
 
 func TestAutomaticCompactionKeepsVisibleTurns(t *testing.T) {
 	var reported int64
-	model := fixtureModel{reply: func(modelapi.Call) (*modelapi.Response, error) {
+	model := compactionRunModel{}
+	model.summarize = func(ctx context.Context, call modelapi.Call) (*modelapi.Response, error) {
+		checkModelPrompts(t, jsonText(call.Prompt), 1, 0)
+		return model.DemoModel.Generate(ctx, call)
+	}
+	model.reply = func(call modelapi.Call) (*modelapi.Response, error) {
+		checkModelPrompts(t, jsonText(call.Prompt), 1, 1)
 		response := demoText("Short response.")
 		response.Usage = modelapi.Usage{InputTokens: reported, TotalTokens: reported}
 		return response, nil
-	}}
+	}
 	c, _ := testHost(t, t.TempDir(), model)
+	configureModelPrompts(c)
 	prepare := c.Call(prompt.Execute).PrepareStep
 	_, prepared, err := prepare(t.Context(), core.PrepareStepFunctionOptions{})
 	if err != nil {

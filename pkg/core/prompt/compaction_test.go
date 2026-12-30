@@ -21,6 +21,25 @@ func (m recordingSummaryModel) Generate(_ context.Context, call model.Call) (*mo
 	return m.generate(call)
 }
 
+func TestSummarySystemSeparatesRequestBudget(t *testing.T) {
+	history := []model.Message{submission("request")}
+	c := prompt.Compactor{BudgetBytes: 800, SummarySystem: new("common")}
+	stop := errors.New("summary started")
+	m := recordingSummaryModel{generate: func(call model.Call) (*model.Response, error) {
+		if call.Prompt[0].Role != model.MessageRoleDeveloper || windowText(call.Prompt[:1]) != "common\n" {
+			t.Fatal("summary did not receive its own developer prefix")
+		}
+		return nil, stop
+	}}
+	if _, err := c.Fit(t.Context(), m, strings.Repeat("agent", 200), history, nil); !errors.Is(err, stop) {
+		t.Fatal("foreground budget omitted Agent instructions", err)
+	}
+	c.SummarySystem = new(strings.Repeat("common", 200))
+	if _, err := c.Fit(t.Context(), m, "", history, nil); err != nil {
+		t.Fatal("summary prefix counted toward foreground budget", err)
+	}
+}
+
 func TestCompactionActivity(t *testing.T) {
 	var activity []bool
 	c := prompt.Compactor{OnCompaction: func(active bool) { activity = append(activity, active) }}

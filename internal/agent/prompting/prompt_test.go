@@ -1080,7 +1080,9 @@ func TestPromptSuggestionRelayPrefix(t *testing.T) {
 				if key != "" {
 					parameters = new(`{"prompt_cache_key":"channel-key"}`)
 				}
-				agenttest.UseTestModelRelayChannel(t, s, upstream.URL, protocol, relay.Model{Efforts: []string{"high"}}, parameters)
+				agenttest.UseTestModelRelayChannel(t, s, upstream.URL, protocol, relay.Model{
+					Efforts: []string{"high"}, AllRequestsPrompt: "model-all", AgentPrompt: "model-agent",
+				}, parameters)
 				send := func(id, text string) {
 					t.Helper()
 					if _, err := s.Conversations.Submit(ctx, "one", id, chats.SubmitInput{Text: text, Mode: "steer", Selection: &composer.ModelSelection{Alias: "fixture", Effort: "high"}}); err != nil {
@@ -1112,6 +1114,10 @@ func TestPromptSuggestionRelayPrefix(t *testing.T) {
 				}
 				main, prediction, next, baseline, reference := <-frames, <-frames, <-frames, <-frames, <-frames
 				for _, frame := range []request{main, prediction, next, baseline, reference} {
+					input, err := json.Marshal(frame.Input)
+					if err != nil || bytes.Count(input, []byte("model-all")) != 1 || bytes.Count(input, []byte("model-agent")) != 1 {
+						t.Fatal("expected both model prompts exactly once")
+					}
 					if frame.Key != key || frame.Model != "fixture" || frame.Effort != "high" || len(frame.Tools) == 0 ||
 						!bytes.Equal(frame.Tools, main.Tools) || !bytes.Equal(frame.Instructions, main.Instructions) {
 						t.Fatalf("request options changed: key %q, model %q, effort %q", frame.Key, frame.Model, frame.Effort)

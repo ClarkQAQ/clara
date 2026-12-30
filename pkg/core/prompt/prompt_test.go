@@ -11,6 +11,20 @@ import (
 	"clara/pkg/model"
 )
 
+func TestWithModelInstructions(t *testing.T) {
+	for _, tc := range []struct{ base, all, agent, want string }{
+		{"  base\n", "", " \n", "  base\n"},
+		{"base", "all", "", "all\n\nbase"},
+		{"base", "\t", "agent", "base\n\nagent"},
+		{"", "all", "agent", "all\n\nagent"},
+		{"base", " all\nsecond", "agent\t", " all\nsecond\n\nbase\n\nagent\t"},
+	} {
+		if got := prompt.WithModelInstructions(tc.base, tc.all, tc.agent); got != tc.want {
+			t.Errorf("developer prefix %q, want %q", got, tc.want)
+		}
+	}
+}
+
 func TestSystemSelectsOnlyAvailableCapabilities(t *testing.T) {
 	const ask = "clara__question__ask"
 	const instructions = "AGENTS.md"

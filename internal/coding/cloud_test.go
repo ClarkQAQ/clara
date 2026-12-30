@@ -16,6 +16,7 @@ import (
 	"clara/internal/deviceagent"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
+	"clara/pkg/core"
 	"clara/pkg/core/prompt"
 	"clara/pkg/tool/subagent"
 )
@@ -57,8 +58,11 @@ func TestCloudCatalogConversation(t *testing.T) {
 		case "/api/desktop/tools":
 			fmt.Fprint(w, `{}`)
 		case "/api/desktop/models":
-			lists.Add(1)
-			fmt.Fprintf(w, `{"default_alias":%q,"models":[{"alias":%q,"context_window":128000,"max_output_tokens":16000,"compaction":{"reserve_tokens":8000,"background_tokens":0,"keep_recent_tokens":5000},"modalities":["text"],"replay_reasoning":true,"reasoning_levels":[{"level":"high","display_name":"High quality"}]}]}`, alias, alias)
+			all, agent := "", ""
+			if lists.Add(1) == 1 {
+				all, agent = allRequestsMarker, agentMarker
+			}
+			fmt.Fprintf(w, `{"default_alias":%q,"models":[{"alias":%q,"all_requests_prompt":%q,"agent_prompt":%q,"context_window":128000,"max_output_tokens":16000,"compaction":{"reserve_tokens":8000,"background_tokens":0,"keep_recent_tokens":5000},"modalities":["text"],"replay_reasoning":true,"reasoning_levels":[{"level":"high","display_name":"High quality"}]}]}`, alias, alias, all, agent)
 		case "/api/desktop/responses":
 			var body struct {
 				Model     string
@@ -78,10 +82,16 @@ func TestCloudCatalogConversation(t *testing.T) {
 				t.Errorf("model=%q output=%d effort=%q", body.Model, body.Output, body.Reasoning.Effort)
 			}
 			if !body.Stream {
+				checkModelPrompts(t, string(body.Input), 1, 0)
 				summaries.Add(1)
 				w.Header().Set("Content-Type", "application/json")
 				fmt.Fprint(w, `{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Earlier context."}]}]}`)
 				return
+			}
+			if lists.Load() == 1 {
+				checkModelPrompts(t, string(body.Input), 1, 1)
+			} else {
+				checkModelPrompts(t, string(body.Input), 0, 0)
 			}
 			switch request := calls.Add(1); request {
 			case 1:
@@ -128,6 +138,11 @@ func TestCloudCatalogConversation(t *testing.T) {
 	if err != nil || chat.compactor(profileOf(child.Model)).BlockingThreshold() != 120000 {
 		t.Fatalf("child profile: %v", err)
 	}
+	_, prepared, err := child.PrepareStep(t.Context(), core.PrepareStepFunctionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkModelPrompts(t, jsonText(prepared.Messages), 1, 1)
 	finish(t, chat, prompt.Execute, "Find the marker")
 	finish(t, chat, prompt.Execute, "Continue")
 	if calls.Load() != 3 || lists.Load() != 1 {
@@ -152,6 +167,8 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer local-key" {
 			t.Error("local credentials were replaced")
 		}
+		body, _ := io.ReadAll(r.Body)
+		checkModelPrompts(t, string(body), 1, 0)
 		localCalls.Add(1)
 		sendResponseText(w)
 	}))
@@ -166,10 +183,11 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 				return
 			}
 			if r.URL.Path == "/api/desktop/models" {
-				fmt.Fprintf(w, `{"default_alias":%q,"models":[{"alias":%q,"reasoning_levels":[]}]}`, alias, alias)
+				fmt.Fprintf(w, `{"default_alias":%q,"models":[{"alias":%q,"agent_prompt":%q,"reasoning_levels":[]}]}`, alias, alias, agentMarker)
 				return
 			}
 			body, _ := io.ReadAll(r.Body)
+			checkModelPrompts(t, string(body), 0, 1)
 			if !strings.Contains(string(body), `"model":"`+alias+`"`) {
 				t.Errorf("wrong alias for %s", token)
 			}
@@ -183,7 +201,7 @@ func TestCloudInstanceChangeAndReselection(t *testing.T) {
 	second := cloud("next", "second-token")
 	cloudFixtureLogin(t, home, first, "first-token")
 	writeTestFile(t, home, "settings.json", `{"model_provider":"clara-cloud","model":"coding"}`)
-	writeTestFile(t, home, "models.json", fmt.Sprintf(`{"providers":{"clara-cloud":{"base_url":%q,"api_key":"local-key"}}}`, local.URL))
+	writeTestFile(t, home, "models.json", fmt.Sprintf(`{"providers":{"clara-cloud":{"base_url":%q,"api_key":"local-key","models":{"coding":{"all_requests_prompt":%q}}}}}`, local.URL, allRequestsMarker))
 	h, ws := cloudFixtureHost(t, home, project)
 	c, err := h.Open(t.Context(), ws, session.NewDraft(home, session.Meta{Project: ws.Root, Cwd: ws.Cwd}), nil)
 	if err != nil {

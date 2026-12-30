@@ -15,6 +15,7 @@ import (
 	"clara/internal/agent/titles"
 	"clara/internal/agent/usage"
 	"clara/internal/composer"
+	"clara/internal/relay"
 	"clara/internal/requestlog"
 )
 
@@ -64,8 +65,11 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 					fmt.Fprint(w, `{"error":{"message":"Thinking mode does not support this tool_choice","type":"invalid_request_error","code":"invalid_request_error"}}`)
 					return
 				}
-				if len(input.Tools) != 1 || input.Tools[0].Type != "function" ||
-					!strings.Contains(string(input.Input)+string(input.Messages), user) {
+				messages := string(input.Input) + string(input.Messages)
+				if strings.Count(messages, "title-all") != 1 || strings.Contains(messages, "title-agent") {
+					t.Error("title request must include only the all-requests model prompt")
+				}
+				if len(input.Tools) != 1 || input.Tools[0].Type != "function" || !strings.Contains(messages, user) {
 					t.Error("title relay request is missing the function tool or user input")
 					w.WriteHeader(http.StatusBadRequest)
 					return
@@ -93,7 +97,9 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 			if err := s.DB.RequestSetting.UpdateOneID(1).SetRecordBodies(true).Exec(ctx); err != nil {
 				t.Fatal(err)
 			}
-			agenttest.UseTestModelRelay(t, s, upstream.URL, protocol, "high")
+			agenttest.UseTestModelRelayWithModel(t, s, upstream.URL, protocol, relay.Model{
+				Efforts: []string{"high"}, AllRequestsPrompt: "title-all", AgentPrompt: "title-agent",
+			})
 			item, err := s.Titles.NextConversationTitleJob(ctx)
 			if err != nil {
 				t.Fatal(err)

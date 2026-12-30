@@ -136,6 +136,12 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 		if input.Model != target || input.Effort != effort {
 			t.Errorf("request %d used %q/%q, want %q/%q", step, input.Model, input.Effort, target, effort)
 		}
+		for _, suffix := range []string{"-all-prompt", "-agent-prompt"} {
+			messages := string(input.Messages)
+			if strings.Count(messages, suffix) != 1 || !strings.Contains(messages, target+suffix) {
+				t.Errorf("request %d did not isolate the %s model prompt", step, target)
+			}
+		}
 		if step == 2 {
 			w.Header().Set("Retry-After-Ms", "1")
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -162,6 +168,7 @@ func TestCloudSubagentModelThroughRelay(t *testing.T) {
 		{ID: "child", Efforts: []string{"low", "medium"}},
 	} {
 		m.InternalEnabled = true
+		m.AllRequestsPrompt, m.AgentPrompt = m.ID+"-target-all-prompt", m.ID+"-target-agent-prompt"
 		m.Candidates = []relay.Candidate{{ChannelID: channel.ID, Model: m.ID + "-target"}}
 		if _, err := gateway.PutModel(ctx, audit.Actor{}, m); err != nil {
 			t.Fatal(err)

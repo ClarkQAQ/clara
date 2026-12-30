@@ -38,12 +38,18 @@ func seedCompactionHistory(t *testing.T, s *agent.Service) string {
 	return chat.ID
 }
 
+type promptedCompactionModel struct{ agenttest.CompactionModel }
+
+func (*promptedCompactionModel) ModelPrompts() (string, string) {
+	return "background-all", "background-agent"
+}
+
 func TestCloudCompactionOverlapsGeneration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	s := agenttest.New(t)
 	id := seedCompactionHistory(t, s)
-	m := &agenttest.CompactionModel{}
+	m := &promptedCompactionModel{}
 	if err := m.Limits.Apply(map[string]int64{"reserve_tokens": 1000, "background_tokens": 127000, "keep_recent_tokens": 3}); err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +65,10 @@ func TestCloudCompactionOverlapsGeneration(t *testing.T) {
 			return nil, ctx.Err()
 		case <-release:
 		}
+		policy := agenttest.PromptLayerText(call, model.MessageRoleDeveloper)
+		if !strings.HasPrefix(policy, "background-all") || strings.Contains(policy, "background-agent") {
+			return nil, errors.New("wrong model prompt in background summary")
+		}
 		user := agenttest.PromptLayerText(call, model.MessageRoleUser)
 		if !demo.DemoSummaryRequest(call) || !strings.Contains(user, "old request") || strings.Contains(user, "recent request") || strings.Contains(user, "pending request") {
 			return nil, errors.New("incorrect prefix")
@@ -66,6 +76,10 @@ func TestCloudCompactionOverlapsGeneration(t *testing.T) {
 		return demo.DemoText("cloud background handoff"), nil
 	}
 	m.Reply = func(ctx context.Context, call model.Call, n int) (model.StreamResponse, error) {
+		policy := agenttest.PromptLayerText(call, model.MessageRoleDeveloper)
+		if strings.Count(policy, "background-all") != 1 || strings.Count(policy, "background-agent") != 1 {
+			return nil, errors.New("foreground model prompts changed around compaction")
+		}
 		if n == 1 {
 			select {
 			case <-ctx.Done():

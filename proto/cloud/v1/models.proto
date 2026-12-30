@@ -259,6 +259,10 @@ message ManagedModel {
   // Request, title, image and compaction overrides. Zero is explicit for token
   // counts. Omit a key to inherit or send -1 for a token count to reset it.
   map<string, int64> limit_overrides = 18;
+  // Developer instructions prepended to every model request, including public API calls.
+  string all_requests_prompt = 19;
+  // Developer instructions added after the Clara base prompt for Agent requests.
+  string agent_prompt = 20;
 }
 
 // ListModelChannelsRequest lists model channels as an administrator.

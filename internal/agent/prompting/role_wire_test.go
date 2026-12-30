@@ -14,6 +14,7 @@ import (
 	"clara/ent/cloud/accountpreference"
 	"clara/internal/agent/agenttest"
 	"clara/internal/agent/host"
+	"clara/internal/relay"
 )
 
 func TestConversationAndPersonalAgentRelayRequests(t *testing.T) {
@@ -63,6 +64,9 @@ func TestConversationAndPersonalAgentRelayRequests(t *testing.T) {
 				// Check the entire request, including account instructions and returned tool descriptions.
 				payload := string(body)
 				agenttest.RequirePromptText(t, payload, "你好")
+				if strings.Count(payload, "role-all") != 1 || strings.Count(payload, "role-agent") != 1 {
+					t.Errorf("request %d did not include both model prompts exactly once", step)
+				}
 				if step <= 3 {
 					agenttest.RequirePromptText(t, payload, "# Personal Agent", "tools.clara__message__send", "tools.clara__inbox__read")
 					if strings.Contains(payload, "# Conversation Agent") || strings.Contains(payload, "file_send") {
@@ -97,7 +101,7 @@ return ALL_TOOLS.map(t => (docs.includes(t.name) ? "clara:" : "tool:") + t.name)
 				}
 			}))
 			defer upstream.Close()
-			agenttest.UseTestModelRelay(t, s, upstream.URL, protocol)
+			agenttest.UseTestModelRelayWithModel(t, s, upstream.URL, protocol, relay.Model{AllRequestsPrompt: "role-all", AgentPrompt: "role-agent"})
 			agenttest.SubmitTest(t, s, personal, "你好", "steer")
 			if err := s.Execution.Execute(ctx, agenttest.NextJob(t, s, personal), s.Execution.StreamResident, s.Execution.CheckReply); err != nil {
 				t.Fatal(err)

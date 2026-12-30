@@ -103,6 +103,20 @@ func Base(config Config) string {
 	return render("base", config)
 }
 
+// WithModelInstructions builds a request-only developer prefix outside the window journal.
+func WithModelInstructions(base, allRequests, agent string) string {
+	if strings.TrimSpace(allRequests) == "" && strings.TrimSpace(agent) == "" {
+		return base
+	}
+	var parts []string
+	for _, text := range []string{allRequests, base, agent} {
+		if strings.TrimSpace(text) != "" {
+			parts = append(parts, text)
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
 // System renders the base and current policy for a single request.
 func System(config Config) string {
 	var out []string

@@ -102,7 +102,7 @@ func TestSummaryCandidatePreservesAppendedMessagesAndWindow(t *testing.T) {
 }
 
 func TestSummaryCandidateFallsBack(t *testing.T) {
-	for _, reason := range []string{"conversation", "branch", "source", "model", "base", "instructions", "rewrite", "rollback", "projection", "cancel", "incomplete", "overflow", "budget", "already_used"} {
+	for _, reason := range []string{"conversation", "branch", "source", "model", "base", "summary_system", "instructions", "rewrite", "rollback", "projection", "cancel", "incomplete", "overflow", "budget", "already_used"} {
 		t.Run(reason, func(t *testing.T) {
 			ctx := t.Context()
 			m := &trialModel{name: "trial"}
@@ -139,6 +139,8 @@ func TestSummaryCandidateFallsBack(t *testing.T) {
 				m.name = "other"
 			case "base":
 				system = "changed"
+			case "summary_system":
+				c.SummarySystem = new("changed")
 			case "instructions":
 				c.Instructions = "changed"
 			case "rewrite":

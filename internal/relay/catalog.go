@@ -105,6 +105,8 @@ func (l *ReasoningLevel) UnmarshalJSON(raw []byte) error {
 type Model struct {
 	Limits                      runtimesettings.ModelLimits `json:"limit_overrides,omitzero"`
 	ID, DisplayName             string
+	AllRequestsPrompt           string `json:"all_requests_prompt,omitempty"`
+	AgentPrompt                 string `json:"agent_prompt,omitempty"`
 	APIEnabled, InternalEnabled bool
 	SubscriptionOnly            bool `json:"subscription_only,omitempty"`
 	ContextWindow, MaxOutput    int64

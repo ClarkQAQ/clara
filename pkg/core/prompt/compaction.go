@@ -40,9 +40,12 @@ type Compactor struct {
 	// PendingFrom marks the first item of an unsent submission. It stays after the handoff.
 	PendingFrom *int
 	// Transcript restores historical host context for the supplied prefix.
-	Transcript   func([]modelapi.Message) ([]modelapi.Message, error)
-	Instructions string
-	Force        bool
+	Transcript func([]modelapi.Message) ([]modelapi.Message, error)
+	// SummarySystem overrides the developer prefix for summary requests only.
+	// Fit still measures the full system prompt of the foreground request.
+	SummarySystem *string
+	Instructions  string
+	Force         bool
 	// Start is called on the foreground path before a blocking summary or installation.
 	Start func(context.Context) error
 	// OnCompaction brackets actual compaction, including retries and failures.
@@ -67,7 +70,15 @@ func (c Compactor) completedPrefix(history []modelapi.Message) (int, error) {
 	return end, nil
 }
 
-func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system string, history []modelapi.Message, items []core.AgentTool) ([]modelapi.Message, error) {
+func (c Compactor) summarySystem(system string) string {
+	if c.SummarySystem != nil {
+		return *c.SummarySystem
+	}
+	return system
+}
+
+func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, requestSystem string, history []modelapi.Message, items []core.AgentTool) ([]modelapi.Message, error) {
+	system := c.summarySystem(requestSystem)
 	definitions := c.Definitions
 	measure := func(messages []modelapi.Message, anchors []int) (Estimate, error) {
 		if definitions == nil {
@@ -85,7 +96,7 @@ func (c Compactor) Fit(ctx context.Context, model modelapi.LanguageModel, system
 		if c.Project != nil {
 			messages = c.Project(messages)
 		}
-		return Measure(system, append(slices.Clone(c.Context), messages...), definitions)
+		return Measure(requestSystem, append(slices.Clone(c.Context), messages...), definitions)
 	}
 	end, err := c.completedPrefix(history)
 	if err != nil {

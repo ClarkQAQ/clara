@@ -76,6 +76,7 @@ func TestChannelModelProtocolStreamAndFailover(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Model           string
+			Instructions    string
 			Input, Messages json.RawMessage
 			Previous        string `json:"previous_response_id"`
 		}
@@ -85,6 +86,9 @@ func TestChannelModelProtocolStreamAndFailover(t *testing.T) {
 		}
 		switch body.Model {
 		case "primary":
+			if body.Instructions != "all requests" || strings.Contains(string(body.Input), "all requests") {
+				t.Errorf("unexpected Responses prefix: %+v", body)
+			}
 			if r.URL.Path != "/v1/responses" || len(body.Input) == 0 || body.Messages != nil {
 				t.Errorf("invalid primary request: %s %+v", r.URL.Path, body)
 			}
@@ -94,6 +98,9 @@ func TestChannelModelProtocolStreamAndFailover(t *testing.T) {
 			}
 			writeResponsesFixture(w, "primary answer")
 		case "secondary":
+			if strings.Count(string(body.Messages), "all requests") != 1 || strings.Contains(string(body.Messages), "agent only") {
+				t.Errorf("unexpected replay prefix: %s", body.Messages)
+			}
 			if r.URL.Path != "/v1/chat/completions" || body.Previous != "" || body.Input != nil ||
 				!strings.Contains(string(body.Messages), "primary answer") || !strings.Contains(string(body.Messages), "continue") {
 				t.Errorf("invalid replay: %s %s", r.URL.Path, body.Messages)
@@ -113,6 +120,7 @@ func TestChannelModelProtocolStreamAndFailover(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.PutModel(ctx, audit.Actor{}, Model{ID: "alias", APIEnabled: true, Automatic: true,
+		AllRequestsPrompt: "all requests", AgentPrompt: "agent only",
 		Candidates: []Candidate{{ChannelID: channel.ID, Model: "primary"}, {ChannelID: channel.ID, Model: "secondary"}},
 	}); err != nil {
 		t.Fatal(err)

@@ -77,6 +77,7 @@ func (s *Server) desktopModels(w http.ResponseWriter, r *http.Request) {
 				InputImages: effective.InputImages, ImageOutputPixels: int64(effective.ImageOutputPixels), ImageEdge: effective.ImageEdge,
 			},
 			Alias: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow,
+			AllRequestsPrompt: m.AllRequestsPrompt, AgentPrompt: m.AgentPrompt,
 			MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities,
 			Compaction:      new(appwire.CloudCompaction(limits.Compaction(m.Limits))),
 			ReasoningLevels: make([]appwire.ReasoningLevel, 0, len(levels)),

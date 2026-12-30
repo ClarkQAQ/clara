@@ -164,6 +164,8 @@ Send a Clara account API key as `Authorization: Bearer <key>`. Use `GET /api/v1/
 
 Cloud accepts JSON and zstd-encoded JSON. The [model request budget](limits.md) applies to the decoded HTTP body or WebSocket message and to the serialized upstream request after conversion. It defaults to 32 MiB. In a matching protocol, the gateway passes through provider options, applies the channel parameters and model output limit, and returns the managed alias. For a Codex channel, Cloud requests streaming Responses with `store:false`, includes encrypted reasoning and assembles non-streaming results from the terminal response. The upstream uses JSON over WebSocket or zstd-compressed JSON over HTTP with SSE. A transport failure before the first event can switch to HTTP. The gateway does not request a second generation after receiving an upstream Codex event.
 
+When a managed model has an [All requests prompt](configuration.md#model-prompts), the gateway adds it once per upstream request after protocol conversion. For Responses, including WebSocket turns and native compaction, it precedes the existing `instructions`. For Chat Completions it precedes the caller's messages as a `developer` message. The final size check includes this text. The **Agent only** prompt never applies to public API calls.
+
 ### Conversion and errors
 
 Cloud translates text, developer messages, supported media, structured output and function calls when the destination can express them. A request requiring a lossy conversion returns HTTP 400 with `error.code` set to `conversion_error` and the affected field in `error.message`. For example, Chat `n:2` needs a Chat upstream. Known incompatibilities fail before balance reservation and leave the active route unchanged. A rejection of native compaction never triggers a summary model call.
@@ -248,6 +250,8 @@ To add a host, set `create_only` to true in `PutDevice` or `AdminPutDevice`. An 
 `GET /api/desktop/models` returns the [catalog](../../pkg/appwire/cloud.go) available to this account in the WebUI. The first available alias is `default_alias`, or an empty string when `models` is empty. Each model exposes `alias`, `display_name`, `context_window`, `max_output_tokens`, `modalities` and `reasoning_levels` (each with `level` and `display_name`). The two token counts use zero for an unspecified limit. The `compaction` object supplies the effective `reserve_tokens`, `background_tokens` and `keep_recent_tokens` for each model. Explicit [Code settings](../code/configuration.md#context-window-and-compaction) override these values locally. Channel credentials, upstream model IDs and routing configuration stay on the server.
 
 Each model's `limits` object provides the effective `model_request_bytes`, source `image_bytes` and `image_pixels`, per-request `input_images`, and per-image `image_output_pixels` and `image_edge` in pixels. Code uses these values to prepare attachments and check the active history.
+
+The optional fields `all_requests_prompt` and `agent_prompt` carry the managed model's [additional prompts](configuration.md#model-prompts). Clara Code applies them from the current catalog before calling `/api/desktop/responses`. The desktop relay forwards those instructions without adding a second copy.
 
 The optional catalog flag `replay_reasoning: true` tells Code to include the original reasoning in tool continuations for DeepSeek aliases. Send a `reasoning` item before the tool call with `content` parts of type `reasoning_text`. Keep the item ID and encrypted reference when available.
 

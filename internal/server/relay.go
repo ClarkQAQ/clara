@@ -238,6 +238,7 @@ func modelPriceInput(price *v1.ModelPrice) *relay.Price {
 
 func asManaged(m relay.Model, currency string, channels map[string]relay.Channel) *v1.ManagedModel {
 	out := &v1.ManagedModel{LimitOverrides: m.Limits.Entries(), Id: m.ID, DisplayName: m.DisplayName, ApiEnabled: m.APIEnabled, InternalEnabled: m.InternalEnabled, SubscriptionOnly: m.SubscriptionOnly, ContextWindow: m.ContextWindow,
+		AllRequestsPrompt: m.AllRequestsPrompt, AgentPrompt: m.AgentPrompt,
 		MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities, ReasoningEfforts: m.Efforts, Automatic: m.Automatic, Active: int32(m.Active), ActiveKeyId: m.ActiveKeyID,
 		Revision: m.Revision, Price: asModelPrice(m.Price, currency)}
 	for _, c := range m.Candidates {
@@ -279,6 +280,7 @@ func (s *Server) PutManagedModel(ctx context.Context, req *connect.Request[v1.Pu
 		return nil, s.rpcError(ctx, relay.ErrRoute)
 	}
 	value := relay.Model{ID: m.Id, DisplayName: m.DisplayName, APIEnabled: m.ApiEnabled, InternalEnabled: m.InternalEnabled, SubscriptionOnly: m.SubscriptionOnly, ContextWindow: m.ContextWindow,
+		AllRequestsPrompt: m.AllRequestsPrompt, AgentPrompt: m.AgentPrompt,
 		MaxOutput: m.MaxOutputTokens, Modalities: m.Modalities, Efforts: m.ReasoningEfforts, Automatic: m.Automatic, Active: int(m.Active), ActiveKeyID: m.ActiveKeyId,
 		Revision: m.Revision, Price: modelPriceInput(m.Price)}
 	if err := value.Limits.Apply(m.LimitOverrides); err != nil {

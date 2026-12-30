@@ -269,6 +269,57 @@ type inspectionSelectedModel struct {
 
 func (m inspectionSelectedModel) Model() string { return m.alias }
 
+func TestModelPromptsFollowSelectionWithoutEnteringHistory(t *testing.T) {
+	ctx := t.Context()
+	s := agenttest.New(t)
+	chat := agenttest.OrdinaryTest(t, s)
+	models := agenttest.CaptureTaskModels(t, s,
+		relay.Model{ID: "a", InternalEnabled: true, AllRequestsPrompt: "A-ALL", AgentPrompt: "A-AGENT"},
+		relay.Model{ID: "b", InternalEnabled: true},
+	)
+	base := prompt.Base(prompt.Config{Identity: "Clara"})
+	for _, alias := range []string{"a", "b", "a"} {
+		choice := &composer.ModelSelection{Alias: alias}
+		preview, err := s.Inspection.Context(ctx, "one", chat.ID, choice, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := base
+		if alias == "a" {
+			want = "A-ALL\n\n" + base + "\n\nA-AGENT"
+		}
+		if len(preview.PromptSections) == 0 || preview.PromptSections[0].Text != want {
+			t.Fatalf("model %q preview has the wrong base", alias)
+		}
+		if _, err := s.Conversations.Submit(ctx, "one", chat.ID, chats.SubmitInput{Text: "Hello", Selection: choice}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
+			t.Fatal(err)
+		}
+		calls := models[alias].Calls
+		if len(calls) == 0 {
+			t.Fatalf("no call for model %q", alias)
+		}
+		call := calls[len(calls)-1]
+		developer := agenttest.PromptLayerText(call, model.MessageRoleDeveloper)
+		if !strings.HasPrefix(developer, want+"\n\n<agent_role>") {
+			t.Fatalf("model %q request differs from its preview", alias)
+		}
+		request := agenttest.PromptHistoryJSON(t, call.Prompt)
+		working, err := chatlog.WorkingContext(ctx, s.DB.Client, chat.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, marker := range []string{"A-ALL", "A-AGENT"} {
+			if strings.Count(request, marker) != strings.Count(want, marker) ||
+				strings.Contains(string(working.History), marker) || strings.Contains(string(working.PromptWindow), marker) {
+				t.Fatalf("model %q repeated or persisted %q", alias, marker)
+			}
+		}
+	}
+}
+
 func TestContextInspectionUsesComposerModelUntilRunIsQueued(t *testing.T) {
 	ctx := t.Context()
 	s := agenttest.New(t)

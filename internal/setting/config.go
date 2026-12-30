@@ -24,6 +24,8 @@ type Model struct {
 	ID                        string                  `json:"id"`
 	DisplayName               string                  `json:"display_name"`
 	Description               string                  `json:"description"`
+	AllRequestsPrompt         string                  `json:"all_requests_prompt,omitempty"`
+	AgentPrompt               string                  `json:"agent_prompt,omitempty"`
 	Priority                  int                     `json:"priority"`
 	Visibility                string                  `json:"visibility"`
 	ContextWindow             int64                   `json:"context_window"`

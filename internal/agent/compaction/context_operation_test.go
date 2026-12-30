@@ -104,8 +104,11 @@ func TestManualClaraCompressionUsesRelayOutputLimit(t *testing.T) {
 				} else if string(limit) != strconv.FormatInt(tc.maxOutput, 10) {
 					t.Errorf("%s = %q, want %d", limitKey, limit, tc.maxOutput)
 				}
-				if request := string(input[promptKey]); !strings.Contains(request, "old answer") ||
-					!strings.Contains(request, instruction) {
+				request := string(input[promptKey])
+				if strings.Count(request, "summary-all") != 1 || strings.Contains(request, "summary-agent") {
+					t.Error("manual summary must include only the all-requests model prompt")
+				}
+				if !strings.Contains(request, "old answer") || !strings.Contains(request, instruction) {
 					t.Errorf("summary omitted native history or instructions: %s", request)
 				}
 				if tc.protocol == "responses" {
@@ -118,7 +121,9 @@ func TestManualClaraCompressionUsesRelayOutputLimit(t *testing.T) {
 				}
 			}))
 			t.Cleanup(upstream.Close)
-			agenttest.UseTestModelRelayWithModel(t, s, upstream.URL, tc.protocol, relay.Model{MaxOutput: tc.maxOutput})
+			agenttest.UseTestModelRelayWithModel(t, s, upstream.URL, tc.protocol, relay.Model{
+				MaxOutput: tc.maxOutput, AllRequestsPrompt: "summary-all", AgentPrompt: "summary-agent",
+			})
 			if err := s.Context.Compress(ctx, "one", c.ID); err != nil {
 				t.Fatal(err)
 			}

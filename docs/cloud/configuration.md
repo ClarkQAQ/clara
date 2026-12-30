@@ -64,6 +64,19 @@ For DeepSeek aliases and upstream model IDs, Cloud and connected Code clients re
 
 Removing a channel removes all of its candidates. Removing a model ID or credential removes candidates tied to that ID or explicit credential. Candidates using **All enabled credentials** survive a single credential removal. If the selected candidate disappears, the first remaining one takes over. A model with none keeps its pricing and loses both access switches.
 
+### Model prompts
+
+In **Manage models**, edit a model and fill in **Additional prompts**. Both fields are optional and apply to everyone using that managed model, including connected Clara Code clients. Clear either field and save to remove it. Switching upstream candidates keeps the same prompts.
+
+| Field | Where Clara uses it |
+| --- | --- |
+| **All requests** | Before the base instructions on every model call, including conversation titles, compaction summaries and [public API requests](api.md#model-gateway). |
+| **Agent only** | After the Clara base instructions and before role, tool and mode rules in conversations, the personal Agent and subtasks. |
+
+Clara sends both as developer instructions. Project `AGENTS.md` files keep their user role. Each subtask uses its own model. Switching models changes the instructions for the next request and preserves previous messages. Next-message suggestions reuse the completed turn's request, including both prompts.
+
+Clara Code receives the prompts when it refreshes the Cloud model catalog. Users with access to a model can see its prompts in the local catalog. [Direct models](../code/configuration.md#model-prompts) use their own configuration, even when their names match a Cloud model.
+
 ### Codex OAuth channels
 
 An administrator authorizes each upstream account for Cloud. Built-in agents and connected Clara Code clients use their Clara login. Public Responses and Chat Completions clients use the managed model ID and their Clara API key. Clara's access switches, subscription tiers, pricing, usage accounting and request logs still apply. The upstream Codex subscription is separate from a Clara billing plan.

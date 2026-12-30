@@ -63,6 +63,11 @@ type Request struct {
 	messageReferences        func(context.Context, []model.Message) (chatlog.ModelMessageReferences, error)
 }
 
+func AgentBase(language model.LanguageModel, base string) string {
+	allRequests, agent := host.ModelPrompts(language)
+	return prompt.WithModelInstructions(base, allRequests, agent)
+}
+
 func ModelCompactor(language model.LanguageModel, settings *runtimesettings.Store) prompt.Compactor {
 	limits := imagelimits.ForModel(language)
 	policy := settings.Limits().Compaction(limits.ModelLimits)
@@ -70,8 +75,10 @@ func ModelCompactor(language model.LanguageModel, settings *runtimesettings.Stor
 	if window <= 0 {
 		window = prompt.DefaultContextWindow
 	}
+	allRequests, _ := host.ModelPrompts(language)
 	compact := prompt.Compactor{BudgetTokens: window, MaxOutputTokens: limits.Output, Policy: &policy,
-		BudgetBytes: settings.Limits().ModelRequestBytes / 2, MaxRetries: new(retry.Limit)}
+		BudgetBytes: settings.Limits().ModelRequestBytes / 2, MaxRetries: new(retry.Limit),
+		SummarySystem: new(prompt.WithModelInstructions("", allRequests, ""))}
 	if projection, ok := language.(interface {
 		Project([]model.Message) []model.Message
 	}); ok {
@@ -575,6 +582,7 @@ func projectRuntimeReminders(messages []model.Message) []model.Message {
 }
 
 func (p Request) Prepare(ctx context.Context, language model.LanguageModel, history []model.Message, window prompt.Window, forceCompact bool) (core.PrepareStepResult, error) {
+	p.Base = AgentBase(language, p.Base)
 	request, next, err := p.PrepareWindow(history, window)
 	if err != nil {
 		return core.PrepareStepResult{}, err

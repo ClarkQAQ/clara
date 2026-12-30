@@ -69,7 +69,7 @@ func (e *Editor) Tools(language model.LanguageModel) []tool.Tool {
 		} else {
 			compact := prompting.ModelCompactor(language, nil)
 			compact.Force = true
-			rewrite.History, err = compact.Fit(relay.WithModelCall(ctx), language, "", e.observed, nil)
+			rewrite.History, err = compact.Fit(relay.WithModelCall(ctx), language, prompting.AgentBase(language, ""), e.observed, nil)
 		}
 		if err != nil {
 			return tool.ErrorResult(err.Error()), nil

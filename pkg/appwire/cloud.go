@@ -23,15 +23,17 @@ type CloudModelLimits struct {
 }
 
 type CloudModel struct {
-	Limits          *CloudModelLimits `json:"limits,omitempty"`
-	Alias           string            `json:"alias"`
-	DisplayName     string            `json:"display_name"`
-	ContextWindow   int64             `json:"context_window"`
-	MaxOutputTokens int64             `json:"max_output_tokens"`
-	Compaction      *CloudCompaction  `json:"compaction,omitempty"`
-	Modalities      []string          `json:"modalities"`
-	ReasoningLevels []ReasoningLevel  `json:"reasoning_levels"`
-	ReplayReasoning bool              `json:"replay_reasoning,omitempty"`
+	Limits            *CloudModelLimits `json:"limits,omitempty"`
+	Alias             string            `json:"alias"`
+	DisplayName       string            `json:"display_name"`
+	AllRequestsPrompt string            `json:"all_requests_prompt,omitempty"`
+	AgentPrompt       string            `json:"agent_prompt,omitempty"`
+	ContextWindow     int64             `json:"context_window"`
+	MaxOutputTokens   int64             `json:"max_output_tokens"`
+	Compaction        *CloudCompaction  `json:"compaction,omitempty"`
+	Modalities        []string          `json:"modalities"`
+	ReasoningLevels   []ReasoningLevel  `json:"reasoning_levels"`
+	ReplayReasoning   bool              `json:"replay_reasoning,omitempty"`
 }
 
 type ReasoningLevel struct {

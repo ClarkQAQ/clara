@@ -74,6 +74,8 @@ Define the service in `models.json`. Replace the example URL and capabilities wi
       "stream_idle_timeout_ms": 120000,
       "models": {
         "coding": {
+          "all_requests_prompt": "Keep technical identifiers in their original spelling.",
+          "agent_prompt": "Include file paths when describing edits.",
           "context_window": 1048576,
           "input_modalities": ["text", "image"],
           "default_reasoning_level": "high",
@@ -90,6 +92,15 @@ Add the matching entry in the global `auth.json`.
 ```json
 {"providers": {"gateway": {"api_key": "REPLACE_ME"}}}
 ```
+
+### Model prompts
+
+Set either or both fields on a model in `models.json`. Each provider and alias has its own prompts, even when two aliases share an upstream `id`.
+
+- `all_requests_prompt` applies to every language model request, including compaction summaries.
+- `agent_prompt` applies to Agent, Plan and Clara subagents, including reviewers. Each subagent uses its selected model. Next-message suggestions reuse the original request prefix, including both prompts.
+
+Project configuration can override either field independently. Set a field to `""` to clear an inherited prompt. Clara skips whitespace-only values. Reopen the session to load edited local files. Switching to another configured model changes the [request prefix](prompts.md#request-composition) on the next turn.
 
 ### Requests and retries
 
@@ -150,7 +161,7 @@ Use [Cloud sign-in](usage.md#using-clara-cloud) to obtain a catalog. A saved def
 
 Code keeps the login in `cloud.json` and the generated catalog in `cloud/models-store.json`. Cloud locks and generated catalogs share the `cloud/` directory. Signing out retains the installation ID and instance. The virtual provider uses `clara-cloud`, prepending `@` until the name is unique if a local provider already owns it. Use the full alias and provider ID shown by `/model`.
 
-The catalog includes models enabled for in-app access under the same tier and billing rules as the WebUI. It supplies modalities, token budgets and reasoning levels. Code refreshes it at login, on opening a Cloud conversation and in `/model`. One turn reuses its catalog.
+The catalog includes models enabled for in-app access under the same tier and billing rules as the WebUI. It supplies modalities, token budgets, reasoning levels and both [model prompts](#model-prompts) set by the Cloud administrator. Local `models.json` entries apply only to direct providers. Code refreshes the catalog at login, on opening a Cloud conversation and in `/model`. One turn reuses its catalog.
 
 Switching instances looks up the saved alias on the new server. Choose another model if it is missing. Unsupported effort falls back to the model default with a notice and leaves the user file intact. Choose **Inherit Agent** to restore shared effort after a Plan fallback.
 
@@ -300,7 +311,7 @@ Both thresholds use strict greater-than comparisons and stop at zero. Summary re
 
 Clara reads global `AGENTS.md` from the data directory first. It then visits every directory from the filesystem root through the selected working directory in order. Within each directory, `AGENTS.override.md` takes precedence over `AGENTS.md`. Duplicate files are included once. Each submitted input captures its own instruction revisions.
 
-A `SYSTEM.md` replaces the built-in system prompt. An `APPEND_SYSTEM.md` adds to the selected prompt. Code looks for each file independently in the current directory's `.clara/` first, then the global data directory.
+A `SYSTEM.md` replaces the built-in base prompt. An `APPEND_SYSTEM.md` adds to the selected base. Both [model prompts](#model-prompts) still apply. Code looks for each file independently in the current directory's `.clara/` first, then the global data directory.
 
 Keep personal skills in `~/.clara/skills/<name>/SKILL.md` and project skills in `.clara/skills/<name>/SKILL.md` in the current working directory. Declare each skill's `name` and `description` in YAML or TOML front matter. A project definition wins by name. The agent opens the catalogued file and its resources with `read`. [Manage skills in the terminal](usage.md#skills).
 

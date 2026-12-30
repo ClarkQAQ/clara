@@ -602,7 +602,10 @@ type preparation struct {
 }
 
 func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelapi.LanguageModel, registered []modelapi.AgentTool, plan *plantool.Memory, foreground bool, options preparation) core.PrepareStepFunction {
-	base, baseErr := options.workdir(c).systemPrompt(c.Host.Config.Home, prompt.Config{Subagent: !foreground, Role: role})
+	profile := profileOf(model)
+	system, baseErr := options.workdir(c).systemPrompt(c.Host.Config.Home, prompt.Config{Subagent: !foreground, Role: role})
+	summaryBase := prompt.WithModelInstructions(system, profile.AllRequestsPrompt, "")
+	base := prompt.WithModelInstructions(summaryBase, "", profile.AgentPrompt)
 	var background prompt.BackgroundSummary
 	var edits contextEdits
 	return func(ctx context.Context, step core.PrepareStepFunctionOptions) (context.Context, core.PrepareStepResult, error) {
@@ -639,7 +642,6 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 			window = rewrite.window
 			step.Messages = history
 		}
-		profile := profileOf(model)
 		workspace := options.workdir(c)
 		items := c.requestTools(ctx, registered, foreground, readOnly, profile, options)
 		policy := c.requestPolicy(mode, role, items, foreground, readOnly, options)
@@ -708,6 +710,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 		}
 		fragments = options.withApprovedPlan(history, fragments)
 		compactor := c.compactor(profile)
+		compactor.SummarySystem = &summaryBase
 		request, nextWindow, err := window.PrepareInputs(history, fragments, base, inputs)
 		if err != nil {
 			return ctx, core.PrepareStepResult{}, err
@@ -836,6 +839,7 @@ func (c *Conversation) prepare(inputMode prompt.Mode, role string, model modelap
 				observed = compacted
 			}
 			budget := c.compactor(profile)
+			budget.SummarySystem = &summaryBase
 			budget.Definitions = definitions
 			budget.OnCompaction = compactor.OnCompaction
 			budget.OnRetry = compactor.OnRetry

@@ -115,6 +115,7 @@ func (c Config) loadCloud(ctx context.Context, fetch bool) (Config, error) {
 	for i, item := range catalog.Models {
 		m := Model{
 			ID: item.Alias, DisplayName: item.DisplayName, Priority: i,
+			AllRequestsPrompt: item.AllRequestsPrompt, AgentPrompt: item.AgentPrompt,
 			ReplayReasoning: item.ReplayReasoning,
 			ContextWindow:   item.ContextWindow, MaxOutputTokens: item.MaxOutputTokens,
 			cloudCompaction: item.Compaction, CloudLimits: item.Limits, InputModalities: append([]string{}, item.Modalities...),

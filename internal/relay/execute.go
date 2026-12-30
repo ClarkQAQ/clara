@@ -23,6 +23,7 @@ import (
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
 	"clara/pkg/appwire"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	corerelay "clara/pkg/model/relay"
 )
@@ -34,6 +35,7 @@ type destination struct {
 	candidate                             Candidate
 	channelName, keyName                  string
 	codexAccount, account, alias, session string
+	publicPrompt                          string
 	upstream                              corerelay.Upstream
 	params                                map[string]json.RawMessage
 }
@@ -669,6 +671,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		tap.reportError = recordError
 		dest.timeouts = outputTimeouts(limits, dest.limits, value.Limits)
 		dest.maxBytes = limits.ModelRequestBytes
+		if !internal {
+			dest.publicPrompt = value.AllRequestsPrompt
+		}
 		result := s.try(r, body, value, dest, native, skipDefaultInstructions, tap)
 		privateResponse = privateResponse || tap.privateResponse
 		if titleRequest && ctx.Err() != nil {
@@ -1007,6 +1012,28 @@ func (c *attemptClient) checkSize(raw []byte) error {
 	return nil
 }
 
+// Apply the prefix to the final wire request, outside replay and failover history.
+func (d destination) prependPublicPrompt(input map[string]json.RawMessage) {
+	if strings.TrimSpace(d.publicPrompt) == "" {
+		return
+	}
+	field := "messages"
+	if d.upstream.Protocol == corerelay.ProtocolResponses {
+		field = "instructions"
+		var instructions string
+		if raw := input[field]; raw == nil || json.Unmarshal(raw, &instructions) == nil {
+			input[field], _ = json.Marshal(prompt.WithModelInstructions(instructions, d.publicPrompt, ""))
+			return
+		}
+	}
+	var messages []json.RawMessage
+	if json.Unmarshal(input[field], &messages) != nil {
+		return
+	}
+	prefix, _ := json.Marshal(map[string]string{"role": "developer", "content": d.publicPrompt})
+	input[field], _ = json.Marshal(slices.Insert(messages, 0, prefix))
+}
+
 func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 	raw, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, int64(c.dest.maxBytes)))
 	r.Body.Close()
@@ -1029,6 +1056,7 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 		}
 		input[key] = value
 	}
+	c.dest.prependPublicPrompt(input)
 	if model.IsSuggestion(r.Context()) && (input["tools"] != nil || input["tool_choice"] != nil) {
 		input["tool_choice"] = json.RawMessage(`"none"`)
 	}

@@ -128,6 +128,7 @@ func TestDesktopModelCatalogAndBilling(t *testing.T) {
 		save(relay.Model{ID: "api-only", APIEnabled: true})
 		save(relay.Model{ID: "plus", InternalEnabled: true, SubscriptionOnly: true})
 		managed := relay.Model{ID: alias, DisplayName: "Team", InternalEnabled: true, ContextWindow: 65536, MaxOutput: 1024,
+			AllRequestsPrompt: "Shared\npreferences", AgentPrompt: "Agent instructions",
 			Modalities: []string{"text"}, ReasoningLevels: []relay.ReasoningLevel{{Level: "none"}, {Level: "high", DisplayName: "Deep"}},
 			Price: &relay.Price{Input: "1", Output: "2"}}
 		if err := json.Unmarshal([]byte(`{"reserve_tokens":4096,"background_tokens":0,"image_output_pixels":5000000,"input_images":9,"image_edge":4096}`), &managed.Limits); err != nil {
@@ -139,10 +140,23 @@ func TestDesktopModelCatalogAndBilling(t *testing.T) {
 			ModelRequestBytes: limits.ModelRequestBytes, ImageBytes: limits.ImageBytes, ImagePixels: int64(limits.ImagePixels),
 			InputImages: 9, ImageOutputPixels: 5000000, ImageEdge: 4096,
 		}, Alias: alias, DisplayName: "Team", ReplayReasoning: true, ContextWindow: 65536, MaxOutputTokens: 1024,
+			AllRequestsPrompt: managed.AllRequestsPrompt, AgentPrompt: managed.AgentPrompt,
 			Compaction: &appwire.CloudCompaction{ReserveTokens: 4096, BackgroundTokens: 0, KeepRecentTokens: 20000},
 			Modalities: []string{"text"}, ReasoningLevels: []appwire.ReasoningLevel{{Level: "none"}, {Level: "high", DisplayName: "Deep"}}}
 		if got := catalog(); got.DefaultAlias != alias || !reflect.DeepEqual(got.Models, []appwire.CloudModel{want}) {
 			t.Fatalf("catalog = %+v", got)
+		}
+		edit := asManaged(managed, "CNY", map[string]relay.Channel{channel.ID: channel})
+		edit.AllRequestsPrompt = "Updated instructions"
+		edit.AgentPrompt = ""
+		updated, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: edit}, browser))
+		if err != nil {
+			t.Fatal(err)
+		}
+		managed.Revision = updated.Msg.Model.Revision
+		managed.AllRequestsPrompt, managed.AgentPrompt = edit.AllRequestsPrompt, edit.AgentPrompt
+		if got := catalog(); len(got.Models) != 1 || got.Models[0].AllRequestsPrompt != edit.AllRequestsPrompt || got.Models[0].AgentPrompt != "" {
+			t.Fatalf("model prompts not refreshed: %+v", got)
 		}
 		send(`{"model":"api-only"}`, 404, "model_not_found")
 		send(`{"model":"plus"}`, 404, "model_not_found")

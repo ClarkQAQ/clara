@@ -199,6 +199,7 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 	}
 	return &agentModel{
 		LanguageModel: language, settings: s.Auth.Settings, window: value.ContextWindow, maxOutput: value.MaxOutput,
+		allRequestsPrompt: value.AllRequestsPrompt, agentPrompt: value.AgentPrompt,
 		replayReasoning: value.ReplayReasoning(),
 		modalities:      slices.Clone(value.Modalities), efforts: value.Efforts, limits: value.Limits,
 	}, nil
@@ -207,6 +208,8 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 type agentModel struct {
 	model.LanguageModel
 	settings          *runtimesettings.Store
+	allRequestsPrompt string
+	agentPrompt       string
 	replayReasoning   bool
 	window, maxOutput int64
 	modalities        []string
@@ -215,6 +218,10 @@ type agentModel struct {
 }
 
 func (m *agentModel) ReasoningLevels() []string { return slices.Clone(m.efforts) }
+
+func (m *agentModel) ModelPrompts() (string, string) {
+	return m.allRequestsPrompt, m.agentPrompt
+}
 
 func (m *agentModel) ModelLimits() (int64, int64, []string) {
 	return m.window, m.maxOutput, m.modalities

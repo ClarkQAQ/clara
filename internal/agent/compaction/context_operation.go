@@ -221,7 +221,7 @@ func (s *Service) CompactWindow(ctx context.Context, selected *ent.Conversation,
 		request, next, err = (prompting.Request{}).PrepareCompactedWindow(candidate, anchors, window)
 		return refs.Project(request), err
 	}
-	history, err := compactor.Fit(relay.WithModelCall(ctx), language, "", source, nil)
+	history, err := compactor.Fit(relay.WithModelCall(ctx), language, prompting.AgentBase(language, ""), source, nil)
 	if err != nil || len(history) == 0 {
 		return nil, next, host.ErrInvalid
 	}

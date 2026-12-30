@@ -150,6 +150,7 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := source.Relay.PutModel(ctx, actor, relay.Model{ID: "model", APIEnabled: true, Limits: runtimesettings.ModelLimits{ImageEdge: 2200},
+			AllRequestsPrompt: "All requests", AgentPrompt: "Agent\nonly",
 			Candidates: []relay.Candidate{{ChannelID: channel.ID, Model: "base"}}, ActiveKeyID: "key-1",
 			Price: &relay.Price{Input: "1", Output: "2"}}); err != nil {
 			t.Fatal(err)
@@ -318,6 +319,9 @@ func TestAdminBackupRoundTrip(t *testing.T) {
 		models, err := target.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, targetToken))
 		if err != nil || len(models.Msg.Models) != 1 || models.Msg.Models[0].LimitOverrides["image_edge"] != 2200 {
 			t.Fatalf("model image settings not restored: %v, %v", models, err)
+		}
+		if model := models.Msg.Models[0]; model.AllRequestsPrompt != "All requests" || model.AgentPrompt != "Agent\nonly" {
+			t.Fatalf("model prompts not restored: %v", model)
 		}
 		mapsChannel, route, err := tools.ResolveMCP(ctx, member.ID, maps.Msg.Channel.Id, "route")
 		if err != nil || mapsChannel.Secret != `{"X-Token":"backup-mcp-key"}` || mapsChannel.MCPTransport != "sse" || mapsChannel.Endpoint != maps.Msg.Channel.Endpoint || route.Price != "0" || !route.ReadOnly {

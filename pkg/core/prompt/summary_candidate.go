@@ -130,7 +130,7 @@ func (c Compactor) summarySnapshot(m model.LanguageModel, system string, history
 // StartSummary snapshots an already completed prefix outside the session lock.
 // Pending messages and input snapshots stay with the foreground host.
 func (c Compactor) StartSummary(ctx context.Context, m model.LanguageModel, system string, history []model.Message) (*SummaryCandidate, error) {
-	return c.startSummary(ctx, m, system, history, nil)
+	return c.startSummary(ctx, m, c.summarySystem(system), history, nil)
 }
 
 func (c Compactor) startSummary(ctx context.Context, m model.LanguageModel, system string, history []model.Message, owner *BackgroundSummary) (*SummaryCandidate, error) {

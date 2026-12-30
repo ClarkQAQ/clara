@@ -5,7 +5,7 @@ import type { ManagedModel, ModelCandidate } from '../../../rpc/cloud/v1/models_
 import { api } from '../../../shared/api/api'
 import { DisplayError } from '../../../shared/errors/errors'
 import { AsyncSelect } from '../../../shared/ui/dropdown'
-import { ChipSelect, Switch } from '../../../shared/ui/form-controls'
+import { ChipSelect, RoundedTextarea, Switch } from '../../../shared/ui/form-controls'
 import { EditDialog } from '../../../shared/ui/forms/edit-dialog'
 import { PanelStatus, usePanel } from '../../../shared/ui/forms/panels'
 import { field } from '../../../shared/ui/forms/form-data'
@@ -58,6 +58,8 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
     await api.putManagedModel({model:{
       id:field(data,'id'),displayName:field(data,'displayName'),apiEnabled:data.has('api'),internalEnabled:data.has('internal'),subscriptionOnly:data.has('subscriptionOnly'),
       contextWindow:BigInt(field(data,'context')||'0'),maxOutputTokens:BigInt(field(data,'outputLimit')||'0'),
+      allRequestsPrompt: String(data.get('allRequestsPrompt') ?? ''),
+      agentPrompt: String(data.get('agentPrompt') ?? ''),
       modalities,reasoningLevels:reasoning?levels.map(({level,displayName})=>({level,displayName})):[],
       automatic:field(data,'mode')==='automatic',active,activeKeyId:same?value?.activeKeyId:target?.keyId,revision:value?.revision??0n,
       candidates:candidates.map(({channelId,upstreamModel,keyId})=>({channelId,upstreamModel,keyId})),
@@ -79,6 +81,14 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
         <Switch label={t('admin.model.subscriptionRequired')} name="subscriptionOnly" defaultChecked={value?.subscriptionOnly??false} />
       </div>
       <ChipSelect label={t('admin.model.modalities')} options={modalityOptions()} value={modalities} change={setModalities} />
+    </SettingsGroup>
+    <SettingsGroup className="config-section admin-form-group" title={t('admin.model.prompts')} headingLevel="h3">
+      <label>{t('admin.model.allRequestsPrompt')}
+        <RoundedTextarea name="allRequestsPrompt" rows={3} defaultValue={value?.allRequestsPrompt} />
+      </label>
+      <label>{t('admin.model.agentPrompt')}
+        <RoundedTextarea name="agentPrompt" rows={3} defaultValue={value?.agentPrompt} />
+      </label>
     </SettingsGroup>
     {providers.data
       ? <ProcessingLimits scope="model" defaults={{

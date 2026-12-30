@@ -12,7 +12,9 @@ For example, a user changes from Plan to Agent halfway through a conversation. T
 
 ## Request composition
 
-The first developer message combines a short base, the current role, capabilities and applicable workflows. Ordinary Cloud conversations and Clara Code share the base with different product names. The resident assistant has its own channel and delivery rules. A delegate or verifier gets a short assignment contract and its specific role. A structured reply can be the delegate’s only tool.
+The first developer message combines the selected model's [all-requests prompt](configuration.md#model-prompts), Clara's base, the model's Agent prompt, then the current role, capabilities and applicable workflows. In Code, `SYSTEM.md` replaces the base and `APPEND_SYSTEM.md` extends it. Both model prompts stay outside that base. Ordinary Cloud conversations and Clara Code share the base with different product names. The resident assistant has its own channel and delivery rules. A delegate or verifier gets a short assignment contract and its specific role. A structured reply can be the delegate’s only tool.
+
+Each Agent uses the prompts for its own model. The context preview and budget include the effective prefix. Clara keeps the model prompts out of the transcript and window journal, so switching models replaces these instructions without changing earlier replies. Compaction summaries use only the all-requests prompt alongside the existing summary instructions. [Next-message suggestions](#next-message-suggestions) reuse both prompts from the original request.
 
 The host computes the effective catalog before building the prompt. Code omits shell execution and terminal mutations from read-only explorer and reviewer requests during execution. Plan keeps permitted diagnostics and omits editing guidance. The host continues to check calls against the active mode.
 

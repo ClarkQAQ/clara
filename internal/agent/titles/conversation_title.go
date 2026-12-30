@@ -24,6 +24,7 @@ import (
 	"clara/internal/relay"
 	store "clara/internal/store/cloud"
 	"clara/pkg/core"
+	"clara/pkg/core/prompt"
 	"clara/pkg/model"
 	entsql "entgo.io/ent/dialect/sql"
 )
@@ -55,8 +56,10 @@ func GenerateConversationTitle(ctx context.Context, language model.LanguageModel
 	if effort != "" {
 		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(effort))
 	}
+	allRequests, _ := host.ModelPrompts(language)
+	instructions := prompt.WithModelInstructions(conversationTitlePrompt, allRequests, "")
 	call := model.Call{
-		Prompt: []model.Message{model.NewDeveloperMessage(conversationTitlePrompt), model.NewUserMessage(string(input))},
+		Prompt: []model.Message{model.NewDeveloperMessage(instructions), model.NewUserMessage(string(input))},
 		Tools: []model.Tool{model.FunctionTool{
 			Name:        ConversationTitleTool,
 			Description: "Return the short conversation title.",
