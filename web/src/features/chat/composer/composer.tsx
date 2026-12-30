@@ -235,6 +235,7 @@ export function Composer(props: ComposerProps) {
   {!!queue?.messages.length && <ComposerQueue queue={queue} report={report} busy={draftLocked} withdrawalBlocked={uploading} schedulingBlocked={queueSchedulingBlocked} action={queueAction} />}
   {conversationId && <span className="composer-stop-status" role="status">{stopping ? buttonLabel : ''}</span>}
   <form ref={composer} className="composer" data-compact={compact && !dictating} data-folded={folded || undefined} data-dictating={dictating || undefined}
+    data-tip={!actionSearch && !wakeOnSend && !docked || undefined}
     data-actions-open={addMenu} data-file-drag={draggingFiles && canAddAttachments}
     onKeyDownCapture={event => {
       if (event.key !== 'Escape' || event.defaultPrevented || event.repeat || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return

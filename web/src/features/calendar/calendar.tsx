@@ -20,6 +20,7 @@ import { useReminderActions } from './use-reminder-actions'
 import { useReminderDrafts } from './use-reminder-drafts'
 
 const views = { day: 'calendar.view.day', week: 'calendar.view.week', month: 'calendar.view.month', year: 'calendar.view.year' } as const
+const viewKeys = Object.keys(views) as CalendarView[]
 
 type DialogDraft = { draft: CalendarDraft; trigger: HTMLButtonElement | null }
 
@@ -86,7 +87,6 @@ export function CalendarPage({ date: selection, select, view, setView, section, 
   const listProps = { timezone, open }
   const showAgenda = !reminders && !query && view !== 'year'
   const agendaEntries = showAgenda ? calendarEntriesByDay(entries, [date], timezone).get(date.toString()) ?? [] : []
-  const viewText = calendarViewLabel(date, view)
   const emptyMessage = query ? t('calendar.noMatch') : t('calendar.empty')
   const inlineRows = Array.from(inline.drafts, ([key, state]) => {
     const active = inline.active === key
@@ -105,8 +105,8 @@ export function CalendarPage({ date: selection, select, view, setView, section, 
 
   return <section className="workspace-page calendar-workspace" data-section={section} aria-label={t('calendar.title')}>
     <WorkspacePageHeader heading={<h1>{t('calendar.title')}</h1>} actions={<>
-      {!reminders && <TooltipButton type="button" className="icon" label={t('calendar.settings')} disabled={!settings}
-        onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></TooltipButton>}
+      <TooltipButton type="button" className="icon calendar-settings" label={t('calendar.settings')} disabled={!settings}
+        onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></TooltipButton>
       <form className="workspace-page-search-form" onSubmit={submitSearch}>
         <WorkspacePageSearch aria-label={searchLabel} value={searchInput} disabled={unsupportedTimezone} onChange={event => {
           const input = event.target.value
@@ -126,7 +126,8 @@ export function CalendarPage({ date: selection, select, view, setView, section, 
       <button type="button" aria-pressed={!reminders} onClick={() => choose('calendar')}>{t('calendar.view.calendar')}</button>
     </div>
     {!unsupportedTimezone && !reminders && !query && <div className="calendar-navigation">
-      <div className="calendar-step"><strong>{viewText}</strong>
+      <div className="calendar-step">
+        <strong>{viewKeys.map(key => <span key={key} aria-hidden={view !== key}>{calendarViewLabel(date, key)}</span>)}</strong>
         <TooltipButton type="button" className="icon" label={t('calendar.previous', { view: t(views[view]).toLowerCase() })} onClick={() => selectDay(calendarShift(date, view, -1))}>
           <ChevronLeft aria-hidden="true" />
         </TooltipButton>
@@ -136,7 +137,7 @@ export function CalendarPage({ date: selection, select, view, setView, section, 
         </TooltipButton>
       </div>
       <div className="calendar-segment" role="group" aria-label={t('calendar.view.select')}>
-        {(Object.keys(views) as CalendarView[]).map(key => <button type="button" aria-pressed={view === key} key={key}
+        {viewKeys.map(key => <button type="button" aria-pressed={view === key} key={key}
           onClick={() => setView(key)}>{t(views[key])}</button>)}
       </div>
     </div>}

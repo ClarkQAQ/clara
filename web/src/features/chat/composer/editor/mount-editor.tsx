@@ -84,16 +84,21 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
       const suffix = suggestedSuffix(state, suggestion)
       if (!suffix) return null
       const widget = Decoration.widget(state.doc.content.size, () => {
-        const button = document.createElement('span')
-        button.setAttribute('role', 'button')
+        const preview = document.createElement('span')
+        preview.className = 'composer-suggestion'
+        preview.dataset.text = suffix
+        preview.onmousedown = event => {
+          event.preventDefault()
+          if (event.target === preview) view.focus()
+        }
+        const button = document.createElement('button')
+        button.type = 'button'
         button.tabIndex = -1
-        button.className = 'composer-suggestion'
-        button.dataset.text = suffix
         button.setAttribute('aria-label', t('chat.composer.acceptSuggestion', {text: suffix}))
         button.setAttribute('aria-keyshortcuts', 'Tab')
-        button.onmousedown = event => event.preventDefault()
         button.onclick = acceptSuggestion
-        return button
+        preview.append(button)
+        return preview
       }, {key: suffix, stopEvent: () => true, ignoreSelection: true})
       return DecorationSet.create(state.doc, [widget])
     },

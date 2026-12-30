@@ -39,7 +39,7 @@ For tool behavior, child model selection and what survives a restart, see [How C
 
 Each time you open a chat, the empty composer shows a tip about a command, shortcut or feature available there. For example, `/context` shows what goes into the next turn and `/fork` branches an ordinary chat. Narrow composers use shorter tips. The tip stays the same until you leave and cannot be inserted or sent. The personal Agent shows tips and never requests predictions.
 
-In ordinary and temporary chats, the empty composer shows *Predicting…* while Clara prepares a suggestion. You can start typing immediately. If the suggestion matches the beginning of your draft, the rest appears in gray. Press **Tab** or tap the suggestion to add it to your draft. Press **Esc** to dismiss a pending or visible suggestion. You can edit or undo the insertion before sending.
+In ordinary and temporary chats, the empty composer shows *Predicting…* while Clara prepares a suggestion. You can start typing immediately. If the suggestion matches the beginning of your draft, the rest appears in gray. Press **Tab** or tap the **Tab** button at the end of the suggestion to add it to your draft. Press **Esc** to dismiss a pending or visible suggestion. You can edit or undo the insertion before sending.
 
 **Settings → Personalization → Composer → Prompt suggestions** controls predictions across your Cloud account. Predictions are on by default. After a successful user turn with a visible reply, Cloud can make one additional model request even if you leave the page. This uses your model allowance. Pending decisions and queued follow-ups take priority. The browser matches your draft locally. Disabling predictions clears saved suggestions and keeps the tips.
 

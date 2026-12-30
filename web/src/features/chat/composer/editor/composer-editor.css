@@ -18,6 +18,11 @@
   display: none;
 }
 @media (forced-colors: none) {
+  .composer[data-tip] .composer-field[data-empty]::before,
+  .composer-field[data-predicting][data-empty]::before,
+  .composer-suggestion::before {
+    opacity: .76;
+  }
   [data-reduced-motion='false'] .composer-field[data-predicting][data-empty]::before {
     box-sizing: border-box;
     width: fit-content;
@@ -33,7 +38,6 @@
 }
 .composer-field .composer-suggestion {
   color: var(--muted);
-  cursor: pointer;
   user-select: none;
 }
 .composer-suggestion::before {
@@ -42,19 +46,20 @@
 .composer-field[data-composing] .composer-suggestion {
   display: none;
 }
-@media (pointer: fine) {
-  .composer-suggestion::after {
-    content: 'Tab';
-    display: inline-block;
-    margin-inline-start: 8px;
-    padding: 0 4px;
-    border: 1px solid var(--edge);
-    border-radius: 4px;
-    font-size: 0.75em;
-    line-height: 1.4;
-    vertical-align: 1px;
-  }
-  .composer-field .composer-suggestion:hover {
-    color: var(--text-secondary);
-  }
+.composer-suggestion > button {
+  margin-inline-start: 8px;
+  padding: 0 4px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  font-size: 0.75em;
+  line-height: 1.4;
+  vertical-align: 1px;
+}
+.composer-suggestion > button::before { content: 'Tab'; }
+.composer-suggestion > button:hover {
+  color: var(--text-secondary);
+  background: var(--hover);
+}
+@media (pointer: coarse) {
+  .composer-suggestion > button { min-height: 24px; padding-inline: 8px; }
 }

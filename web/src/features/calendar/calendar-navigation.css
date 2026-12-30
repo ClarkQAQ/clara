@@ -12,6 +12,7 @@
 }
 
 .calendar-workspace > .workspace-page-header { margin-block-end: 14px; }
+.calendar-workspace[data-section="reminders"] .calendar-settings { visibility: hidden; }
 
 .calendar-navigation, .calendar-step {
   display: flex;
@@ -19,6 +20,9 @@
 }
 
 .calendar-step { max-width: 100%; gap: 4px; }
+.calendar-step strong { display: grid; min-width: 0; margin-inline-end: 8px; font-weight: 500; }
+.calendar-step strong > span { grid-area: 1 / 1; align-self: center; word-break: keep-all; overflow-wrap: anywhere; }
+.calendar-step strong > [aria-hidden="true"] { visibility: hidden; }
 .calendar-workspace .icon svg, .calendar-dialog .icon svg { width: 18px; height: 18px; }
 
 .calendar-navigation {
