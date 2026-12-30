@@ -199,6 +199,8 @@ export default {
   'error.reason.device_status_restricted': ['设备限制了系统查询', 'The device restricts system queries.'],
   'error.reason.device_status_timeout': ['采集超时', 'Sampling timed out.'],
   'error.reason.device_status_unreachable': ['无法连接 SSH 主机', 'Could not reach the SSH host.'],
+  'error.reason.terminal_ssh_access': ['无法登录 SSH 主机，请检查用户名和密钥', 'Could not sign in to the SSH host. Check the username and key.'],
+  'error.reason.terminal_target_changed': ['无法确认原终端所在的 SSH 主机或登录用户', 'The original SSH host or login for this terminal could not be verified.'],
   'error.reason.device_offline': ['此设备当前离线', 'This device is offline.'],
   'error.reason.desktop_name_invalid': ['设备名称须为 1 至 80 个字符', 'The device name must be 1 to 80 characters long.'],
   'error.reason.desktop_unavailable': ['暂时无法访问此设备', 'This device is temporarily unavailable.'],

@@ -29,8 +29,11 @@ func (t Terminals) ValidateOpen(cwd string) error {
 	if target.Scheme == "local" {
 		return shell.ErrLocalShell
 	}
-	if t.Devices == nil || target.Scheme != "device" && target.Scheme != "container" && !t.Devices.SSHEnabled() {
+	if t.Devices == nil {
 		return agentfs.ErrWorkspaceUnavailable
+	}
+	if target.Scheme != "device" && target.Scheme != "container" && !t.Devices.SSHEnabled() {
+		return errors.Join(device.ErrSSHDisabled, agentfs.ErrWorkspaceUnavailable)
 	}
 	return nil
 }
@@ -67,8 +70,12 @@ func (t Terminals) Exchange(ctx context.Context, req terminal.Request) (terminal
 		frame, err = t.Devices.SSHTerminal(ctx, t.Account, target.Alias, req)
 	}
 	frame.Cwd = target.String()
-	if errors.Is(err, device.ErrSSHDisabled) {
-		return frame, errs.Wrap(errs.CodeForbidden, "SSH terminals disabled", agentfs.ErrWorkspaceUnavailable)
+	if req.AllowPendingClose && ctx.Err() == nil && device.TerminalClosePending(target.Scheme, err) {
+		frame.PendingClose = true
+		return frame, nil
+	}
+	if errors.Is(err, device.ErrSSHDisabled) && !req.Passive {
+		return frame, errs.Wrap(errs.CodeForbidden, "SSH terminals disabled", errors.Join(err, agentfs.ErrWorkspaceUnavailable))
 	}
 	return frame, err
 }

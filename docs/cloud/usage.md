@@ -219,7 +219,9 @@ Windows start with a numbered name such as **Terminal 1** in the interface langu
 
 Open **Settings → Connections → Managed terminals** to find a [shared terminal window](../code/terminals.md) by its host and chat. Choose **Close** to stop the shell and its running program. Unlock a locked chat first. Under **Accounts → Manage connections**, administrators can stop a window by its number and ID suffix.
 
-Archiving, deleting or discarding the chat removes the terminal history and requests shutdown of its windows. If a host is unavailable, **Pending close** remains visible. Reconnect the original computer or SSH connection, then choose **Retry** to request shutdown immediately. Restoring an archived chat starts with no terminal windows.
+If a host disconnects, existing output remains visible and input pauses. Canceling a close or hiding the panel keeps the window. Confirming a close removes just that window from the chat, even after a restart. Programs can continue running on the host until shutdown succeeds. Archiving, deleting or discarding the chat removes its terminal history and requests shutdown of all its windows.
+
+Under **Managed terminals**, **Pending close** means Cloud will retry automatically when the original device is reachable. Choose **Retry** to try immediately. A changed SSH login or an older window with no verifiable host identity can remain pending. **Remove record** stops future retries. A request already sent may still take effect, and a remote program may keep running.
 
 ## Sharing and document collaboration
 

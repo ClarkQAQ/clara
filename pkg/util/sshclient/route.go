@@ -137,9 +137,11 @@ func (host Endpoint) HostKeyCallback(ctx context.Context) ssh.HostKeyCallback {
 	}
 }
 
+var ErrFingerprintMismatch = errors.New("SSH host key does not match the trusted fingerprint")
+
 func CheckFingerprint(expected, observed string) error {
 	if expected != observed {
-		return errors.New("SSH host key does not match the trusted fingerprint")
+		return ErrFingerprintMismatch
 	}
 	return nil
 }

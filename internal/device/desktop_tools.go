@@ -60,6 +60,7 @@ func (s *Service) DesktopTerminal(ctx context.Context, account, id string, req t
 	if req.Op == "detach" {
 		return reply, nil
 	}
+	ctx = terminalContext(ctx, id, req)
 	link, err := s.desktop(ctx, account, id)
 	if err != nil {
 		return reply, err

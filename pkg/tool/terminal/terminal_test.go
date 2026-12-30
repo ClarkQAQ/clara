@@ -595,3 +595,98 @@ func TestTerminalViewerReadsExcludeBackgroundPolling(t *testing.T) {
 		t.Fatalf("viewer reads %d, background reads %d", active, background)
 	}
 }
+
+func TestHostedCloseCheckpointAndReplay(t *testing.T) {
+	target := terminal.SSHTarget{Fingerprint: "original-key", Username: "owner"}
+	var saved []byte
+	var fail bool
+	var attempts, queued int
+	backend := func(_ context.Context, r terminal.Request) (terminal.Frame, error) {
+		switch r.Op {
+		case "open":
+			return terminal.Frame{SSHTarget: target, Running: true}, nil
+		case "read":
+			if !r.Passive || r.AllowPendingClose {
+				t.Fatalf("unexpected check: %+v", r)
+			}
+			return terminal.Frame{}, errors.New("offline")
+		case "close":
+			if !r.AllowPendingClose || r.SSHTarget != target {
+				t.Fatalf("missing original target: %+v", r)
+			}
+			attempts++
+			return terminal.Frame{PendingClose: true}, nil
+		}
+		t.Fatalf("unexpected operation %s", r.Op)
+		return terminal.Frame{}, nil
+	}
+	saveErr := errors.New("save failed")
+	save := func(state []byte, windows map[string]terminal.Listing) error {
+		for _, w := range windows {
+			if w.Status == "closing" {
+				if fail {
+					return saveErr
+				}
+				queued++
+			} else if w.Status != "opening" && w.SSHTarget != target {
+				t.Fatalf("lost SSH identity: %+v", w)
+			}
+		}
+		saved = state
+		return nil
+	}
+	m := terminal.NewHostedManager(backend, save)
+	window := terminalAction(t, m, "user", `{"op":"open","cwd":"ssh://build/work","wait":"none"}`)
+	checked, err := m.Action(t.Context(), "user", false, []byte(`{"op":"close","window":1,"ifIdle":true,"requestId":"probe"}`))
+	if err != nil || !strings.Contains(string(checked), `"busy":true`) || attempts != 0 {
+		t.Fatalf("unchecked close: %s %v", checked, err)
+	}
+	closeWindow := func() ([]byte, error) {
+		return m.Action(t.Context(), "user", false, []byte(`{"op":"close","window":1,"requestId":"confirm"}`))
+	}
+	fail = true
+	stale := []byte(`{"op":"close","window":1,"requestId":"other"}`)
+	if _, err = m.Action(t.Context(), "user", false, stale); !errors.Is(err, saveErr) {
+		t.Fatal(err)
+	}
+	if _, err = closeWindow(); !errors.Is(err, saveErr) || m.RunningWindows() != 1 || queued != 0 {
+		t.Fatalf("failed close lost window: %v", err)
+	}
+	fail = false
+	reply, err := closeWindow()
+	if err != nil || !strings.Contains(string(reply), `"pendingClose":true`) || !strings.Contains(string(reply), window.Terminal) || queued != 1 || m.RunningWindows() != 0 {
+		t.Fatalf("missing pending close: %s %v", reply, err)
+	}
+	m = terminal.NewHostedManager(backend, save)
+	if err := m.Restore(saved); err != nil {
+		t.Fatal(err)
+	}
+	replacement := terminalAction(t, m, "user", `{"op":"open","cwd":"ssh://build/work","wait":"none"}`)
+	if _, err := m.Action(t.Context(), "user", false, stale); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("failed request followed a reused window number: %v", err)
+	}
+	if after, err := closeWindow(); err != nil || string(after) != string(reply) || attempts != 3 || queued != 1 || replacement.Terminal == window.Terminal || m.RunningWindows() != 1 {
+		t.Fatalf("replayed close affected replacement: %s %v", after, err)
+	}
+}
+
+func TestHostedCloseDoesNotQueueRestartOrDestroy(t *testing.T) {
+	offline := errors.New("offline")
+	backend := func(_ context.Context, r terminal.Request) (terminal.Frame, error) {
+		if r.AllowPendingClose {
+			t.Fatalf("internal close would be retried: %s", r.Op)
+		}
+		if r.Op == "close" {
+			return terminal.Frame{}, offline
+		}
+		return terminal.Frame{}, nil
+	}
+	m := terminal.NewHostedManager(backend, func([]byte, map[string]terminal.Listing) error { return nil })
+	terminalAction(t, m, "user", `{"op":"open","wait":"none"}`)
+	if _, err := m.Action(t.Context(), "user", false, []byte(`{"op":"restart","window":1}`)); !errors.Is(err, offline) {
+		t.Fatal(err)
+	}
+	if err := m.Destroy(t.Context()); !errors.Is(err, offline) {
+		t.Fatal(err)
+	}
+}

@@ -1,11 +1,15 @@
 package server
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"os"
 	"testing"
 
+	ent "clara/ent/cloud"
 	"clara/internal/agent"
 	v1 "clara/internal/rpc/cloud/v1"
 	store "clara/internal/store/cloud"
@@ -102,6 +106,102 @@ func TestHostedTerminalSettings(t *testing.T) {
 		}
 		if got := f.adminDevices(t, "two").Terminals; len(got) > 0 {
 			t.Fatalf("closed windows still listed: %v", got)
+		}
+	})
+}
+
+func TestHostedTerminalOfflineRPC(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		ctx := t.Context()
+		f := adminDeviceFixture(t, db)
+		app, admin, owner := f.app, f.token["one"], f.token["two"]
+		app.Agents = agent.New(db, app.Blobs, app.Devices, nil, 1, app.Log)
+		chat, err := app.Agents.Conversations.Create(ctx, "two", "private chat", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const state = `{"Windows":{"offline":{"terminal":"offline","window":1,"name":"build","cwd":"device://host/home","running":true,"status":"running","cols":80,"rows":24}}}`
+		db.TerminalSession.Create().SetID(chat.ID).SetConversationID(chat.ID).SetState([]byte(state)).ExecX(ctx)
+		db.HostedTerminal.Create().SetID("offline").SetAccountID("two").SetConversationID(chat.ID).
+			SetScheme("device").SetAlias("host").SetNumber(1).SetName("build").SetStatus("running").ExecX(ctx)
+		remove := &v1.RemovePendingTerminalCloseRequest{Id: "offline"}
+		removeAdmin := &v1.AdminRemovePendingTerminalCloseRequest{Id: "offline", AccountId: "two"}
+		if _, err := app.RemovePendingTerminalClose(ctx, preferenceRequest(remove, owner)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("removed an attached terminal: %v", err)
+		}
+		if _, err := app.AdminRemovePendingTerminalClose(ctx, preferenceRequest(removeAdmin, owner)); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Fatalf("admin required: %v", err)
+		}
+		action := func(input string) string {
+			t.Helper()
+			r, err := app.TerminalAction(ctx, preferenceRequest(&v1.TerminalActionRequest{Id: chat.ID, Actor: "web", ActionJson: input}, owner))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return r.Msg.ResultJson
+		}
+		check := action(`{"op":"close","window":1,"ifIdle":true,"requestId":"check"}`)
+		var reply struct {
+			Busy, PendingClose bool
+			Terminal           string
+		}
+		if json.Unmarshal([]byte(check), &reply) != nil || !reply.Busy || reply.PendingClose || db.HostedTerminal.GetX(ctx, "offline").ConversationID != chat.ID {
+			t.Fatalf("missing confirmation: %s", check)
+		}
+		// Fail the checkpoint after unlinking the hosted window in the same transaction.
+		inject := true
+		db.TerminalSession.Use(func(next ent.Mutator) ent.Mutator {
+			return ent.MutateFunc(func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
+				state, _ := mutation.(*ent.TerminalSessionMutation).State()
+				if inject && bytes.Contains(state, []byte(`"pendingClose":true`)) {
+					inject = false
+					return nil, errors.New("injected terminal checkpoint failure")
+				}
+				return next.Mutate(ctx, mutation)
+			})
+		})
+		failed := &v1.TerminalActionRequest{Id: chat.ID, Actor: "web", ActionJson: `{"op":"close","window":1,"requestId":"rollback"}`}
+		if _, err := app.TerminalAction(ctx, preferenceRequest(failed, owner)); inject || connect.CodeOf(err) != connect.CodeInternal {
+			t.Fatalf("checkpoint failure: %v", err)
+		}
+		if w := db.HostedTerminal.GetX(ctx, "offline"); w.ConversationID != chat.ID || w.Status == "closing" || w.Name != "build" {
+			t.Fatalf("partial close survived rollback: %v", w)
+		}
+		const confirm = `{"op":"close","window":1,"requestId":"confirm"}`
+		result := action(confirm)
+		if json.Unmarshal([]byte(result), &reply) != nil || !reply.PendingClose || reply.Terminal != "offline" {
+			t.Fatalf("missing pending result: %s", result)
+		}
+		app.Agents.Terminals.Shutdown()
+		if replay := action(confirm); replay != result {
+			t.Fatalf("lost close receipt: %s", replay)
+		}
+		w := db.HostedTerminal.GetX(ctx, "offline")
+		if w.Name != "" || w.ConversationID != "" || w.Status != "closing" {
+			t.Fatalf("pending close: %+v", w)
+		}
+		retry, err := app.CloseHostedTerminal(ctx, preferenceRequest(&v1.CloseHostedTerminalRequest{Id: w.ID}, owner))
+		if err != nil || !retry.Msg.PendingClose {
+			t.Fatalf("owner retry: %v %v", retry, err)
+		}
+		retry, err = app.AdminCloseHostedTerminal(ctx, preferenceRequest(&v1.AdminCloseHostedTerminalRequest{Id: w.ID, AccountId: "two"}, admin))
+		if err != nil || !retry.Msg.PendingClose {
+			t.Fatalf("admin retry: %v %v", retry, err)
+		}
+		if _, err := app.RemovePendingTerminalClose(ctx, preferenceRequest(remove, admin)); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.adminDevices(t, "two").Terminals; len(got) != 1 || got[0].Id != w.ID || got[0].Status != "closing" {
+			t.Fatalf("cross-account removal: %v", got)
+		}
+		if _, err := app.AdminRemovePendingTerminalClose(ctx, preferenceRequest(removeAdmin, admin)); err != nil {
+			t.Fatal(err)
+		}
+		if db.HostedTerminal.Query().ExistX(ctx) {
+			t.Fatal("pending close not removed")
+		}
+		if _, err := app.RemovePendingTerminalClose(ctx, preferenceRequest(remove, owner)); err != nil {
+			t.Fatalf("repeated removal: %v", err)
 		}
 	})
 }

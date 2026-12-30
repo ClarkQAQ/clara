@@ -43,7 +43,7 @@ ACP reads running logs by byte range. For saved output it verifies the full file
 | `clara__terminal__read` | `window`, optional `offset` | Returns new output, or the range starting at an explicit byte position. |
 | `clara__terminal__capture` | `window`, optional `scrollback` line count | Returns the current screen. |
 | `clara__terminal__list` | None | Returns the conversation's windows and their status. |
-| `clara__terminal__close` | `window` | Terminates the shell and removes the window and its hosted log. |
+| `clara__terminal__close` | `window` | Removes the window and requests shutdown of its shell and foreground job. On Cloud, `pendingClose: true` means shutdown is still unconfirmed. |
 
 A window can be addressed by name, number or terminal ID. For open, send and read, set `wait` to `none`, `quiet` or `exit`, or use a multiline JavaScript regular expression in `match` and optionally set `ignoreCase`. Quiet means 500 milliseconds without new output. Open and send wait for quiet by default. Read returns immediately by default. The optional `timeout` is in seconds. The default wait budget is 5 seconds for send and 10 seconds for open and read. A wait timeout leaves the shell running. The optional `waited` field reports `match`, `quiet`, `exit`, `timeout`, `closed` when another participant removes the window, or `interrupted` for an interrupted window.
 
@@ -60,6 +60,10 @@ Clients use JSON operations `open`, `send`, `read`, `list`, `capture`, `resize`,
 For an unnamed window, display the localized label `Terminal N` using the numeric `window` field. Keep `name` empty so a language change updates the label. To rename a window, send `{"op":"rename","window":1,"name":"build"}`. An empty or blank name restores the default. The operation saves the name without restarting the shell, consuming output or changing the active viewer.
 
 Use **Interrupt command** to send Ctrl+C without closing the shell. The Web panel sends `ifIdle: true` with `close`. The server checks the current foreground job before terminating a shell. If a job is running or its status is unknown, the reply includes `busy: true` and the panel asks for confirmation. Confirming sends an unconditional close.
+
+If the computer or SSH host is unreachable or the close reply is lost, Cloud removes the confirmed window from the conversation and returns its `window` and `terminal` with `pendingClose: true`. The program may still be running. Cloud retains a [pending close](../cloud/usage.md#manage-terminal-windows) across restarts and retries the shutdown on the original host. This never repeats terminal input. Hiding the panel or dismissing the confirmation leaves the window available for reconnection.
+
+Cloud identifies the original computer by its account and installation ID. An SSH window uses the original host fingerprint and login. Changing the destination of an alias cannot redirect a pending close. Older SSH records without a verified target remain pending. Removing a pending record stops future retries. A request already sent may still take effect.
 
 New windows start at 120 columns by 40 rows unless the client specifies both dimensions. The cross-platform PTY protocol uses positive signed 16-bit dimensions (up to 32,767 columns and rows, matching Windows ConPTY).
 

@@ -38,7 +38,7 @@ func IsTool(name string) bool {
 	return false
 }
 
-func terminalOutputSchema(op string) json.RawMessage {
+func terminalOutputSchema(op string, hosted bool) json.RawMessage {
 	field := func(kind, description string) map[string]any {
 		return map[string]any{"type": kind, "description": description}
 	}
@@ -72,6 +72,9 @@ func terminalOutputSchema(op string) json.RawMessage {
 		props = map[string]any{"windows": map[string]any{"type": "array", "items": object(props, required)}}
 		required = "windows"
 	case "close":
+		if hosted {
+			props["pendingClose"] = field("boolean", "The window was removed but the remote shell may still be running. Shutdown will be retried on the original host.")
+		}
 	default:
 		props["output"] = field("string", "New plain text or the visible screen. Supply offset to read beyond a preview.")
 		props["screen"] = field("boolean", "Whether output is the current screen.")
@@ -88,6 +91,9 @@ func terminalOutputSchema(op string) json.RawMessage {
 }
 
 func (m *Manager) Tools() []tool.Tool {
+	m.mu.Lock()
+	hosted := m.saveHosted != nil
+	m.mu.Unlock()
 	fields := map[string]any{
 		"window":     map[string]any{"anyOf": []any{map[string]any{"type": "string", "pattern": `^[^\n\r]+$`}, map[string]any{"type": "integer", "minimum": 1}}, "description": "Window name, terminal ID, or window number."},
 		"name":       map[string]any{"type": "string", "pattern": `^[^\n\r]+$`, "description": "Optional unique window name."},
@@ -108,7 +114,10 @@ func (m *Manager) Tools() []tool.Tool {
 			props[name] = fields[name]
 		}
 		schema, _ := json.Marshal(map[string]any{"type": "object", "properties": props, "required": strings.Fields(d.required), "additionalProperties": false})
-		def := tool.Definition{Name: terminalPrefix + d.op, Description: d.description, Effects: []tool.Effect{d.effect}, InputSchema: schema, OutputSchema: terminalOutputSchema(d.op)}
+		if d.op == "close" && hosted {
+			d.description = "Remove a window and request shutdown of its shell and foreground job. pendingClose means remote shutdown is still unconfirmed."
+		}
+		def := tool.Definition{Name: terminalPrefix + d.op, Description: d.description, Effects: []tool.Effect{d.effect}, InputSchema: schema, OutputSchema: terminalOutputSchema(d.op, hosted)}
 		item := tool.FuncWithCall(def, func(ctx context.Context, a terminalAction, call model.ToolCall) (tool.Result, error) {
 			a.Op, a.RequestID = d.op, core.ScriptRequestID(ctx, call.ID)
 			output, err := m.action(ctx, "", a)

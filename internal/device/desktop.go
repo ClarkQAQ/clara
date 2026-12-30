@@ -33,6 +33,7 @@ var (
 )
 
 type desktopKey struct{ account, id string }
+type finishFrameKey struct{}
 
 type desktopHub struct {
 	// Serialize registration and changes to the persisted enabled state.
@@ -407,7 +408,13 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 			// Write failure cannot prove that no frame reached the connector.
 			attempted = true
 			markDesktopAttempt(ctx)
-			failure = l.send(writeCtx, frame)
+			if ctx.Value(finishFrameKey{}) != nil {
+				// Canceling a request must not abort a write on the shared socket.
+				// Finish this frame and send a request-scoped cancel below.
+				failure = l.sendControl(frame)
+			} else {
+				failure = l.send(writeCtx, frame)
+			}
 			if failure == nil && upload != nil && len(frame.Data) > 0 {
 				upload.Progress()
 			}

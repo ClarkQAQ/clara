@@ -120,19 +120,36 @@ func (s *Service) SSHTerminal(ctx context.Context, account, alias string, req te
 	if req.Op == "detach" {
 		return frame, nil
 	}
-	runner, err := s.Runner(ctx, account, alias)
+	if req.Op == "close" && (req.SSHTarget.Fingerprint == "" || req.SSHTarget.Username == "") {
+		return frame, errTerminalTargetChanged
+	}
+	_, runner, err := s.runner(ctx, account, alias)
 	if err != nil {
 		return frame, err
 	}
-	route := runner.(deviceRunner)
-	ctx, release, err := beginSSH(ctx, route.access)
-	if err != nil {
-		return frame, err
+	host := &runner.route[len(runner.route)-1]
+	target := terminal.SSHTarget{Username: host.Username, Fingerprint: host.Fingerprint}
+	if req.SSHTarget != (terminal.SSHTarget{}) && req.SSHTarget != target {
+		return frame, errTerminalTargetChanged
 	}
-	defer release()
-	ssh, err := route.ssh(ctx)
-	if err != nil {
-		return frame, err
+	// A first-use fingerprint is only known once the handshake succeeds.
+	if req.Op == "open" && host.Fingerprint == "" {
+		remember := host.RememberHost
+		host.RememberHost = func(ctx context.Context, fingerprint string) error {
+			if err := remember(ctx, fingerprint); err != nil {
+				return err
+			}
+			target.Fingerprint = fingerprint
+			return nil
+		}
 	}
-	return terminal.Remote(ctx, ssh, req)
+	if req.Passive {
+		ctx = withoutToolWorkspace(ctx)
+	}
+	frame, err = terminal.Remote(ctx, runner, req)
+	frame.SSHTarget = target
+	if err != nil {
+		return frame, sshTerminalFailure(err)
+	}
+	return frame, err
 }

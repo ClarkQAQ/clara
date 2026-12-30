@@ -35,8 +35,17 @@ func (s *Server) AdminCloseHostedTerminal(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	err = s.Agents.Terminals.Close(ctx, req.Msg.AccountId, req.Msg.Id)
-	return response(&v1.CloseHostedTerminalResponse{}, s.rpcError(ctx, err))
+	pending, err := s.Agents.Terminals.Close(ctx, req.Msg.AccountId, req.Msg.Id)
+	return response(&v1.CloseHostedTerminalResponse{PendingClose: pending}, s.terminalError(ctx, err))
+}
+
+func (s *Server) AdminRemovePendingTerminalClose(ctx context.Context, req *connect.Request[v1.AdminRemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error) {
+	ctx, err := s.deviceAdmin(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.Terminals.RemovePendingClose(ctx, req.Msg.AccountId, req.Msg.Id)
+	return response(&v1.RemovePendingTerminalCloseResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) AdminPutDevice(ctx context.Context, req *connect.Request[v1.AdminPutDeviceRequest]) (*connect.Response[v1.PutDeviceResponse], error) {

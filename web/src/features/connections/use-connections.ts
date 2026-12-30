@@ -3,13 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DesktopDevice, Device, ListDevicesResponse } from '../../rpc/cloud/v1/workspace_pb'
 import { api } from '../../shared/api/api'
 
-type ConnectionClient = Pick<typeof api, 'listDevices' | 'closeHostedTerminal' | 'putDevice' | 'setDeviceEnabled' | 'deleteDevice'
+type ConnectionClient = Pick<typeof api, 'listDevices' | 'closeHostedTerminal' | 'removePendingTerminalClose' | 'putDevice' | 'setDeviceEnabled' | 'deleteDevice'
   | 'probeDevice' | 'createSSHKey' | 'deleteSSHKey' | 'renameDesktopDevice' | 'setDesktopDeviceEnabled' | 'revokeSession'>
 
 function connectionClient(accountId?: string): ConnectionClient {
   if (accountId === undefined) return api
   return {
     listDevices: (_, options) => api.adminListDevices({accountId}, options),
+    removePendingTerminalClose: ({id}) => api.adminRemovePendingTerminalClose({accountId, id}),
     closeHostedTerminal: ({id}) => api.adminCloseHostedTerminal({accountId, id}),
     putDevice: ({device, createOnly}) => api.adminPutDevice({accountId, device, createOnly}),
     setDeviceEnabled: ({alias, enabled}) => api.adminSetDeviceEnabled({accountId, alias, enabled}),

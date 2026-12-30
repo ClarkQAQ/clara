@@ -207,13 +207,20 @@ func (s *Server) TerminalAction(ctx context.Context, req *connect.Request[v1.Ter
 		return nil, err
 	}
 	raw, err := s.Agents.Terminals.Action(ctx, account.ID, req.Msg.Id, req.Msg.Actor, []byte(req.Msg.ActionJson))
+	return response(&v1.TerminalActionResponse{ResultJson: string(raw)}, s.terminalError(ctx, err))
+}
+
+func (s *Server) terminalError(ctx context.Context, err error) error {
 	switch {
 	case errs.IsCode(err, errs.CodeUnsupported):
-		return nil, connectError(connect.CodeFailedPrecondition, err)
+		return connectError(connect.CodeFailedPrecondition, err)
 	case errors.Is(err, terminal.ErrNameExists):
-		return nil, connectError(connect.CodeAlreadyExists, err)
-	case errors.Is(err, errs.ErrNotFound):
-		return nil, connectError(connect.CodeNotFound, err)
+		return connectError(connect.CodeAlreadyExists, err)
+	case errs.IsCode(err, errs.CodeNotFound):
+		return connectError(connect.CodeNotFound, err)
+	case errs.IsCode(err, errs.CodeForbidden), errs.IsCode(err, errs.CodeUnauthorized):
+		return connectError(connect.CodePermissionDenied, err)
+	default:
+		return s.rpcError(ctx, err)
 	}
-	return response(&v1.TerminalActionResponse{ResultJson: string(raw)}, s.rpcError(ctx, err))
 }

@@ -94,8 +94,17 @@ func (s *Server) CloseHostedTerminal(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
-	err = s.Agents.Terminals.Close(ctx, account.ID, req.Msg.Id)
-	return response(&v1.CloseHostedTerminalResponse{}, s.rpcError(ctx, err))
+	pending, err := s.Agents.Terminals.Close(ctx, account.ID, req.Msg.Id)
+	return response(&v1.CloseHostedTerminalResponse{PendingClose: pending}, s.terminalError(ctx, err))
+}
+
+func (s *Server) RemovePendingTerminalClose(ctx context.Context, req *connect.Request[v1.RemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error) {
+	account, err := s.account(ctx, req.Header())
+	if err != nil {
+		return nil, err
+	}
+	err = s.Agents.Terminals.RemovePendingClose(ctx, account.ID, req.Msg.Id)
+	return response(&v1.RemovePendingTerminalCloseResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) sshAccount(ctx context.Context, header http.Header) (string, error) {

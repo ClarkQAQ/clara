@@ -18,13 +18,15 @@ import (
 	terminaltools "clara/internal/agent/tools/terminal"
 	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
+	"clara/internal/device"
 	"clara/pkg/tool/terminal"
 )
 
 type registry struct {
-	mu      sync.Mutex
-	cleanup sync.Mutex
-	items   map[string]*conversationTerminals
+	mu       sync.Mutex
+	cleanup  sync.Mutex
+	closures sync.Map
+	items    map[string]*conversationTerminals
 }
 
 type conversationTerminals struct {
@@ -60,6 +62,14 @@ func (s *Service) ForConversation(ctx context.Context, j turnstate.Job, cwd func
 	}
 	var indexed map[string]terminal.Listing
 	entry.manager = terminal.NewHostedManager(backend.Exchange, func(data []byte, windows map[string]terminal.Listing) error {
+		var pending string
+		for id, w := range windows {
+			if w.Status == "closing" {
+				pending = id
+				delete(windows, id)
+				break
+			}
+		}
 		write := context.Background()
 		err := s.DB.Write(write, func(tx *ent.Tx) error {
 			chat, err := s.DB.LockConversation(write, tx, j.Conversation)
@@ -68,6 +78,17 @@ func (s *Service) ForConversation(ctx context.Context, j turnstate.Job, cwd func
 			}
 			if chat.Archived {
 				return host.ErrArchived
+			}
+			if pending != "" {
+				n, err := tx.HostedTerminal.Update().Where(hostedterminal.AccountIDEQ(j.Account),
+					hostedterminal.ConversationIDEQ(j.Conversation), hostedterminal.IDEQ(pending)).
+					ClearConversationID().SetName("").SetStatus("closing").Save(write)
+				if err != nil {
+					return err
+				}
+				if n != 1 {
+					return host.ErrInvalid
+				}
 			}
 			if indexed == nil || !maps.Equal(indexed, windows) {
 				if err := indexWindows(write, tx, j, entry.cwd.Load().(func() string)(), windows); err != nil {
@@ -161,6 +182,7 @@ func indexWindows(ctx context.Context, tx *ent.Tx, j turnstate.Job, cwd string, 
 			target.Scheme = "ssh"
 		}
 		err = tx.HostedTerminal.Create().SetID(w.ID).SetConversationID(j.Conversation).SetAccountID(j.Account).
+			SetSSHFingerprint(w.SSHTarget.Fingerprint).SetSSHUsername(w.SSHTarget.Username).
 			SetScheme(target.Scheme).SetAlias(target.Alias).SetName(w.Name).SetNumber(w.Number).SetStatus(w.Status).Exec(ctx)
 		if err != nil {
 			return err
@@ -186,21 +208,90 @@ func (s *Service) List(ctx context.Context, account string) ([]*ent.HostedTermin
 		Order(hostedterminal.ByScheme(), hostedterminal.ByAlias(), hostedterminal.ByConversationID(), hostedterminal.ByNumber(), hostedterminal.ByID()).All(ctx)
 }
 
-func (s *Service) Close(ctx context.Context, account, id string) error {
+func (s *Service) Close(ctx context.Context, account, id string) (bool, error) {
 	w, err := s.DB.HostedTerminal.Query().Where(hostedterminal.AccountIDEQ(account), hostedterminal.IDEQ(id)).Only(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if w.ConversationID == "" {
-		return s.finishWindow(ctx, w)
+		return s.pendingClose(ctx, account, id, false)
 	}
 	action, _ := json.Marshal(map[string]string{"op": "close", "window": w.ID})
-	_, err = s.Action(ctx, account, w.ConversationID, "settings", action)
+	data, err := s.Action(ctx, account, w.ConversationID, "settings", action)
+	if err != nil {
+		return false, err
+	}
+	var result struct{ PendingClose bool }
+	err = json.Unmarshal(data, &result)
+	return result.PendingClose, err
+}
+
+func (s *Service) RemovePendingClose(ctx context.Context, account, id string) error {
+	_, err := s.pendingClose(ctx, account, id, true)
 	return err
 }
 
+type closure struct {
+	done   chan struct{}
+	cancel context.CancelFunc
+}
+
+// A scan may have read this ID before a manual retry or removal. Serialize
+// only its own work and check the persisted request again before dispatch.
+func (s *Service) pendingClose(ctx context.Context, account, id string, remove bool) (bool, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	key := struct{ account, id string }{account, id}
+	next := &closure{done: make(chan struct{})}
+	if !remove {
+		next.cancel = cancel
+	}
+	for {
+		active, loaded := s.terminals.closures.LoadOrStore(key, next)
+		if !loaded {
+			break
+		}
+		current := active.(*closure)
+		if remove && current.cancel != nil {
+			current.cancel()
+		}
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-current.done:
+		}
+	}
+	defer func() {
+		s.terminals.closures.Delete(key)
+		close(next.done)
+	}()
+	w, err := s.DB.HostedTerminal.Query().Where(hostedterminal.AccountIDEQ(account), hostedterminal.IDEQ(id)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if w.ConversationID != "" || w.Status != "closing" {
+		return false, host.ErrInvalid
+	}
+	if !remove {
+		if err := s.finishWindow(ctx, w); err != nil {
+			if ctx.Err() == nil && device.TerminalClosePending(w.Scheme, err) {
+				return true, nil
+			}
+			return false, err
+		}
+	}
+	return false, s.DB.Write(ctx, func(tx *ent.Tx) error {
+		_, err := tx.HostedTerminal.Delete().Where(hostedterminal.AccountIDEQ(account), hostedterminal.IDEQ(id),
+			hostedterminal.ConversationIDIsNil(), hostedterminal.StatusEQ("closing")).Exec(ctx)
+		return err
+	})
+}
+
 func (s *Service) finishWindow(ctx context.Context, w *ent.HostedTerminal) error {
-	req := terminal.Request{Op: "close", ID: w.ID}
+	req := terminal.Request{Op: "close", ID: w.ID, Passive: true}
 	var err error
 	switch w.Scheme {
 	case "container":
@@ -210,19 +301,14 @@ func (s *Service) finishWindow(ctx context.Context, w *ent.HostedTerminal) error
 	case "device":
 		_, err = s.Devices.DesktopTerminal(ctx, w.AccountID, w.Alias, req)
 	case "ssh":
+		req.SSHTarget = terminal.SSHTarget{Fingerprint: w.SSHFingerprint, Username: w.SSHUsername}
 		_, err = s.Devices.SSHTerminal(ctx, w.AccountID, w.Alias, req)
 	case "local":
 		// Legacy local windows have no backing process.
 	default:
 		return host.ErrInvalid
 	}
-	if err != nil {
-		return err
-	}
-	return s.DB.Write(ctx, func(tx *ent.Tx) error {
-		_, err := tx.HostedTerminal.Delete().Where(hostedterminal.IDEQ(w.ID), hostedterminal.ConversationIDIsNil()).Exec(ctx)
-		return err
-	})
+	return err
 }
 
 func (s *Service) CleanupTerminals(ctx context.Context, account string) {
@@ -230,7 +316,8 @@ func (s *Service) CleanupTerminals(ctx context.Context, account string) {
 		return
 	}
 	defer s.terminals.cleanup.Unlock()
-	query := s.DB.HostedTerminal.Query().Where(hostedterminal.ConversationIDIsNil())
+	query := s.DB.HostedTerminal.Query().Where(hostedterminal.ConversationIDIsNil(), hostedterminal.StatusEQ("closing")).
+		Select(hostedterminal.FieldAccountID, hostedterminal.FieldID)
 	if account != "" {
 		query.Where(hostedterminal.AccountIDEQ(account))
 	}
@@ -242,7 +329,7 @@ func (s *Service) CleanupTerminals(ctx context.Context, account string) {
 		if ctx.Err() != nil {
 			return
 		}
-		if err := s.finishWindow(ctx, w); err != nil && ctx.Err() == nil {
+		if _, err := s.pendingClose(ctx, w.AccountID, w.ID, false); err != nil && ctx.Err() == nil {
 			s.Log.DebugContext(ctx, "terminal close pending", "terminal", w.ID, "error", err)
 		}
 	}

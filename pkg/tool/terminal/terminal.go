@@ -26,19 +26,29 @@ import (
 // creates a shell. All later operations attach by terminal ID, even after restart.
 type Backend func(context.Context, Request) (Frame, error)
 
+// SSHTarget identifies the original login independently of a mutable SSH alias.
+type SSHTarget struct {
+	Fingerprint, Username string
+}
+
 type Request struct {
-	actor            string
-	follow           bool
-	Op, ID, Cwd, Key string
-	Background       bool   `json:",omitempty"`
-	Input            string `json:",omitempty"`
-	Pauses           []int  `json:",omitempty"`
-	Cols, Rows       int
-	Offset           int64
-	State            json.RawMessage `json:",omitempty"`
+	actor             string
+	follow            bool
+	Passive           bool      `json:"-"`
+	AllowPendingClose bool      `json:"-"`
+	SSHTarget         SSHTarget `json:"-"`
+	Op, ID, Cwd, Key  string
+	Background        bool   `json:",omitempty"`
+	Input             string `json:",omitempty"`
+	Pauses            []int  `json:",omitempty"`
+	Cols, Rows        int
+	Offset            int64
+	State             json.RawMessage `json:",omitempty"`
 }
 
 type Frame struct {
+	SSHTarget                            SSHTarget       `json:"-"`
+	PendingClose                         bool            `json:"-"`
 	Cwd                                  string          `json:",omitempty"`
 	Output                               []byte          `json:",omitempty"`
 	State                                json.RawMessage `json:",omitempty"`
@@ -117,15 +127,16 @@ type terminalAnswer struct {
 
 type terminalWindow struct {
 	terminalSummary
-	History  []byte
-	Shell    json.RawMessage `json:",omitempty"`
-	Cursor   int64
-	Busy     bool
-	Driver   string
-	seen     map[string]int64
-	io       sync.Mutex
-	screen   terminalScreen
-	watching bool
+	SSHTarget SSHTarget `json:",omitzero"`
+	History   []byte
+	Shell     json.RawMessage `json:",omitempty"`
+	Cursor    int64
+	Busy      bool
+	Driver    string
+	seen      map[string]int64
+	io        sync.Mutex
+	screen    terminalScreen
+	watching  bool
 }
 
 type terminalReceipt struct {
@@ -152,6 +163,7 @@ type Manager struct {
 	validateOpen     func(string) error
 	currentDirectory func() string
 	save             func([]byte) error
+	saveHosted       func([]byte, map[string]Listing) error
 	ctx              context.Context
 	cancel           context.CancelFunc
 	pending          map[string]chan struct{}
@@ -182,19 +194,15 @@ func (m *Manager) SetCurrentDirectory(current func() string) {
 type Listing struct {
 	ID, Cwd, Name, Status string
 	Number                int
+	SSHTarget             SSHTarget
 }
 
 // NewHostedManager checkpoints a separate directory of hosted processes
-// in the same transaction as their session state.
+// in the same transaction as their session state. A "closing" listing requests
+// that the host unlink that ID and retry shutdown outside the session.
 func NewHostedManager(backend Backend, save func([]byte, map[string]Listing) error) *Manager {
 	m := NewManager(backend, nil)
-	m.save = func(data []byte) error {
-		list := make(map[string]Listing, len(m.Windows))
-		for id, w := range m.Windows {
-			list[id] = Listing{ID: id, Cwd: w.Cwd, Name: w.Name, Status: w.Status, Number: w.Number}
-		}
-		return save(data, list)
-	}
+	m.saveHosted = save
 	return m
 }
 
@@ -231,14 +239,28 @@ func (m *Manager) Restore(data []byte) error {
 }
 
 func (m *Manager) checkpoint() error {
-	if m.save == nil {
+	return m.checkpointClose("")
+}
+
+func (m *Manager) checkpointClose(pendingID string) error {
+	if m.save == nil && m.saveHosted == nil {
 		return nil
 	}
 	data, err := json.Marshal(m.terminalState)
 	if err != nil {
 		return err
 	}
-	return m.save(data)
+	if m.saveHosted == nil {
+		return m.save(data)
+	}
+	list := make(map[string]Listing, len(m.Windows))
+	for id, w := range m.Windows {
+		list[id] = Listing{ID: id, Cwd: w.Cwd, Name: w.Name, Status: w.Status, Number: w.Number, SSHTarget: w.SSHTarget}
+	}
+	if pendingID != "" {
+		list[pendingID] = Listing{ID: pendingID, Status: "closing"}
+	}
+	return m.saveHosted(data, list)
 }
 
 // Close releases the host's connection. Hosted processes survive a client close.
@@ -259,6 +281,7 @@ func (m *Manager) Close() error {
 func (m *Manager) Forget() error {
 	m.mu.Lock()
 	m.save = nil
+	m.saveHosted = nil
 	m.mu.Unlock()
 	return m.Close()
 }
@@ -355,10 +378,10 @@ func (m *Manager) renameLocked(w *terminalWindow, a terminalAction, actor, key s
 func (m *Manager) exchange(ctx context.Context, w *terminalWindow, r Request) error {
 	w.io.Lock()
 	defer w.io.Unlock()
-	return m.exchangeLocked(ctx, w, r)
+	return m.exchangeLocked(ctx, w, r, nil)
 }
 
-func (m *Manager) exchangeLocked(ctx context.Context, w *terminalWindow, r Request) error {
+func (m *Manager) exchangeLocked(ctx context.Context, w *terminalWindow, r Request, closeReceipt *terminalReceipt) error {
 	m.mu.Lock()
 	if m.Windows[w.ID] != w {
 		m.mu.Unlock()
@@ -384,6 +407,8 @@ func (m *Manager) exchangeLocked(ctx context.Context, w *terminalWindow, r Reque
 		return nil
 	}
 	r.ID, r.Cwd, r.Offset, r.State = w.ID, w.Cwd, w.Size, w.Shell
+	r.SSHTarget = w.SSHTarget
+	r.AllowPendingClose = closeReceipt != nil && m.saveHosted != nil
 	r.Background = r.Op == "read" && r.actor == ""
 	if r.Cols == 0 {
 		r.Cols, r.Rows = w.Cols, w.Rows
@@ -391,6 +416,9 @@ func (m *Manager) exchangeLocked(ctx context.Context, w *terminalWindow, r Reque
 	m.mu.Unlock()
 	frame, err := m.backend(ctx, r)
 	m.mu.Lock()
+	if r.Op == "open" {
+		w.SSHTarget = frame.SSHTarget
+	}
 	if frame.Cwd != "" {
 		w.Cwd = frame.Cwd
 		if r.Op == "open" {
@@ -417,12 +445,26 @@ func (m *Manager) exchangeLocked(ctx context.Context, w *terminalWindow, r Reque
 		return err
 	}
 	if r.Op == "close" {
-		w.Status, w.Running, w.Foreground, w.ForegroundUnknown = "closed", false, "", false
-		delete(m.Windows, w.ID)
-		if receipt := m.Calls[r.Key]; receipt != nil {
-			receipt.Result = closedTerminal(w)
+		pendingID := ""
+		if frame.PendingClose {
+			pendingID = w.ID
 		}
-		err = m.checkpoint()
+		delete(m.Windows, w.ID)
+		if closeReceipt != nil {
+			closeReceipt.Result = closedTerminal(w, frame.PendingClose)
+		}
+		if err = m.checkpointClose(pendingID); err != nil {
+			m.Windows[w.ID] = w
+			// Keep the saved intent bound to this ID. A later retry by window
+			// number must never resolve to another shell after number reuse.
+			if r.Key != "" {
+				intent := *closeReceipt
+				intent.Result = nil
+				m.Calls[r.Key] = &intent
+			}
+		} else {
+			w.Status, w.Running, w.Foreground, w.ForegroundUnknown = "closed", false, "", false
+		}
 		m.mu.Unlock()
 		return err
 	}
@@ -476,7 +518,7 @@ func (m *Manager) watch(w *terminalWindow) {
 			return
 		case <-tick.C:
 		}
-		err := m.exchange(m.ctx, w, Request{Op: "read"})
+		err := m.exchange(m.ctx, w, Request{Op: "read", Passive: true})
 		m.mu.Lock()
 		if err != nil || !w.Busy {
 			w.watching = false
@@ -510,7 +552,7 @@ func (m *Manager) list(ctx context.Context, actor string) ([]byte, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if err := m.exchange(ctx, w, Request{Op: "read"}); err != nil && !errors.Is(err, errs.ErrNotFound) {
+		if err := m.exchange(ctx, w, Request{Op: "read", Passive: true}); err != nil && !errors.Is(err, errs.ErrNotFound) {
 			return nil, err
 		}
 		m.mu.Lock()
@@ -719,8 +761,12 @@ func (m *Manager) action(ctx context.Context, actor string, a terminalAction) ([
 	return result, err
 }
 
-func closedTerminal(w *terminalWindow) json.RawMessage {
-	data, _ := json.Marshal(map[string]any{"window": w.Number, "terminal": w.ID})
+func closedTerminal(w *terminalWindow, pending bool) json.RawMessage {
+	result := map[string]any{"window": w.Number, "terminal": w.ID}
+	if pending {
+		result["pendingClose"] = true
+	}
+	data, _ := json.Marshal(result)
 	return data
 }
 
@@ -730,7 +776,7 @@ func (m *Manager) perform(ctx context.Context, actor string, w *terminalWindow, 
 		w.io.Lock()
 		defer w.io.Unlock()
 		if a.IfIdle {
-			if err := m.exchangeLocked(ctx, w, Request{Op: "read"}); err != nil {
+			if err := m.exchangeLocked(ctx, w, Request{Op: "read", Passive: true}, nil); err != nil {
 				return nil, err
 			}
 			m.mu.Lock()
@@ -748,10 +794,10 @@ func (m *Manager) perform(ctx context.Context, actor string, w *terminalWindow, 
 			}
 			m.mu.Unlock()
 		}
-		if err := m.exchangeLocked(ctx, w, r); err != nil {
+		if err := m.exchangeLocked(ctx, w, r, receipt); err != nil {
 			return nil, err
 		}
-		return closedTerminal(w), nil
+		return slices.Clone(receipt.Result), nil
 	}
 	start := receipt.Start
 	lastChange := time.Now()

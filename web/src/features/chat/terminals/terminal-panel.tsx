@@ -60,15 +60,22 @@ export default function TerminalPanel({id, target, close, report}: Props) {
   const activeRow = useRef<HTMLDivElement>(null)
   const [offline, setOffline] = useState(false)
   const active = windows?.find(item => item.terminal === selected) ?? windows?.[0]
+  const [lost, setLost] = useState('')
+  const reconnecting = offline || active?.status === 'reconnecting' || lost === active?.terminal
   const version = useRef(0)
   const request = useCallback<Action>(async (body, signal) => {
     const actionJson = JSON.stringify({wait: 'none', ...body})
-    const reply = await api.terminalAction({id, actor, actionJson}, {signal})
+    const exchange = body.op === 'read' || body.op === 'send' || body.op === 'resize'
+    const reply = await api.terminalAction({id, actor, actionJson}, {signal}).catch(error => {
+      if (exchange && !signal?.aborted) setLost(String(body.window))
+      throw error
+    })
     const frame = JSON.parse(reply.resultJson) as Frame
-    if (!signal?.aborted && (body.op === 'read' || body.op === 'send')) {
+    if (!signal?.aborted && exchange) {
+      setLost(current => current === frame.terminal ? '' : current)
       setWindows(current => {
         const old = current?.find(item => item.terminal === frame.terminal)
-        if (!old || (old.status === frame.status && old.foreground === frame.foreground && old.cwd === frame.cwd)) return current
+        if (!old || (old.status === frame.status && old.running === frame.running && old.foreground === frame.foreground && old.cwd === frame.cwd)) return current
         return current?.map(item => item === old ? {...frame, name: old.name} : item)
       })
     }
@@ -157,9 +164,9 @@ export default function TerminalPanel({id, target, close, report}: Props) {
       <IconButton label={t('chat.terminal.new')} disabled={pending || !windows} onClick={newTerminal}><PlusIcon /></IconButton>
       <span className="terminal-spacer" />
       {active && remote(active.cwd) && (active.running
-        ? <IconButton label={t('chat.terminal.interrupt')} shortcut="Ctrl+C" disabled={pending}
+        ? <IconButton label={t('chat.terminal.interrupt')} shortcut="Ctrl+C" disabled={pending || reconnecting}
           onClick={() => interrupt.current()}><CircleStop /></IconButton>
-        : <IconButton label={t('chat.terminal.restart')} disabled={pending}
+        : <IconButton label={t('chat.terminal.restart')} disabled={pending || reconnecting}
           onClick={() => void change('restart', {window: active.terminal}).catch(report)}><RotateCcw /></IconButton>)}
       <IconButton label={t('app.more')} aria-haspopup="menu" aria-expanded={!!menu} disabled={pending || !windows}
         onClick={event => setMenu(menu ? undefined : event.currentTarget)}><DotsIcon /></IconButton>
@@ -173,7 +180,7 @@ export default function TerminalPanel({id, target, close, report}: Props) {
     </div>
     <div className="terminal-body">
       <div className="terminal-session">
-        {active ? <TerminalView key={active.terminal} shell={active} request={request} report={report} interrupt={interrupt} />
+        {active ? <TerminalView key={active.terminal} shell={active} reconnecting={reconnecting} request={request} report={report} interrupt={interrupt} />
           : !offline && !pending && windows ? <div className="terminal-target">
             <TerminalTarget choose={cwd => void change('open', {cwd}).catch(report)} />
           </div> : <small role="status">{offline ? t('chat.terminal.reconnecting') : (pending || !windows) && t('chat.terminal.opening')}</small>}
@@ -188,10 +195,10 @@ export default function TerminalPanel({id, target, close, report}: Props) {
         </div>)}
       </div>}
     </div>
-    {active && <div className="terminal-path" title={active.cwd}>
-      {active.opener === 'agent' && 'Agent · '}{active.cwd.replace(/^local:\/\//, '')}
-      {active.foreground && ' · ' + active.foreground}
-      {active.running && ' · ' + t('common.state.running')}
+    {active && <div className="terminal-path" data-device={/^(device|sftp|ssh):/.test(active.cwd) || undefined}>
+      {active.opener === 'agent' && 'Agent · '}<TerminalPath cwd={active.cwd} />
+      {!reconnecting && active.foreground && ' · ' + active.foreground}
+      {!reconnecting && active.running && ' · ' + t('common.state.running')}
     </div>}
     {dialog === 'cwd' ? <EditDialog title={t('chat.terminal.newIn')} close={() => setDialog(undefined)} submit={t('common.open')}
       save={data => change('open', {cwd: field(data, 'cwd')})}>
@@ -209,7 +216,7 @@ export default function TerminalPanel({id, target, close, report}: Props) {
     </EditDialog>}
     {confirm && <ConfirmAction close={() => setConfirm(undefined)} action={{
       title: t('connections.terminalClose', {name: windowName(confirm)}), label: t('chat.terminal.end'), danger: true,
-      description: confirm.foreground
+      description: confirm.status === 'reconnecting' ? t('connections.offlineClose') : confirm.foreground
         ? t('chat.terminal.stopProgram', {program: confirm.foreground})
         : t('chat.terminal.unknownProgram'),
       run: () => change('close', {window: confirm.terminal}),
