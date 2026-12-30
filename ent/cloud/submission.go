@@ -6,7 +6,7 @@ import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/submission"
 	"clara/internal/composer"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
@@ -72,7 +72,7 @@ type Submission struct {
 	// QuestionQuote holds the value of the "question_quote" field.
 	QuestionQuote string `json:"question_quote,omitempty"`
 	// QuestionReplies holds the value of the "question_replies" field.
-	QuestionReplies tool.QuestionReplies `json:"question_replies,omitempty"`
+	QuestionReplies question.Replies `json:"question_replies,omitempty"`
 	// QuestionTurnID holds the value of the "question_turn_id" field.
 	QuestionTurnID string `json:"question_turn_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.

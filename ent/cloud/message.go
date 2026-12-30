@@ -9,7 +9,7 @@ import (
 	"clara/ent/cloud/message"
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"
@@ -77,7 +77,7 @@ type Message struct {
 	// QuestionQuote holds the value of the "question_quote" field.
 	QuestionQuote string `json:"question_quote,omitempty"`
 	// QuestionReplies holds the value of the "question_replies" field.
-	QuestionReplies tool.QuestionReplies `json:"question_replies,omitempty"`
+	QuestionReplies question.Replies `json:"question_replies,omitempty"`
 	// Feedback holds the value of the "feedback" field.
 	Feedback int64 `json:"feedback,omitempty"`
 	// FeedbackRevision holds the value of the "feedback_revision" field.

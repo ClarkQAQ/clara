@@ -6,7 +6,7 @@ import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/submission"
 	"clara/internal/composer"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -288,7 +288,7 @@ func (_c *SubmissionCreate) SetNillableQuestionQuote(v *string) *SubmissionCreat
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (_c *SubmissionCreate) SetQuestionReplies(v tool.QuestionReplies) *SubmissionCreate {
+func (_c *SubmissionCreate) SetQuestionReplies(v question.Replies) *SubmissionCreate {
 	_c.mutation.SetQuestionReplies(v)
 	return _c
 }
@@ -1046,7 +1046,7 @@ func (u *SubmissionUpsert) UpdateQuestionQuote() *SubmissionUpsert {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (u *SubmissionUpsert) SetQuestionReplies(v tool.QuestionReplies) *SubmissionUpsert {
+func (u *SubmissionUpsert) SetQuestionReplies(v question.Replies) *SubmissionUpsert {
 	u.Set(submission.FieldQuestionReplies, v)
 	return u
 }
@@ -1502,7 +1502,7 @@ func (u *SubmissionUpsertOne) UpdateQuestionQuote() *SubmissionUpsertOne {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (u *SubmissionUpsertOne) SetQuestionReplies(v tool.QuestionReplies) *SubmissionUpsertOne {
+func (u *SubmissionUpsertOne) SetQuestionReplies(v question.Replies) *SubmissionUpsertOne {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.SetQuestionReplies(v)
 	})
@@ -2129,7 +2129,7 @@ func (u *SubmissionUpsertBulk) UpdateQuestionQuote() *SubmissionUpsertBulk {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (u *SubmissionUpsertBulk) SetQuestionReplies(v tool.QuestionReplies) *SubmissionUpsertBulk {
+func (u *SubmissionUpsertBulk) SetQuestionReplies(v question.Replies) *SubmissionUpsertBulk {
 	return u.Update(func(s *SubmissionUpsert) {
 		s.SetQuestionReplies(v)
 	})

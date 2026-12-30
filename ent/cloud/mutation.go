@@ -103,7 +103,7 @@ import (
 	"clara/ent/cloud/usagemonth"
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -54279,8 +54279,8 @@ type MessageMutation struct {
 	source_name                    *string
 	callback                       *string
 	question_quote                 *string
-	question_replies               *tool.QuestionReplies
-	appendquestion_replies         tool.QuestionReplies
+	question_replies               *question.Replies
+	appendquestion_replies         question.Replies
 	feedback                       *int64
 	addfeedback                    *int64
 	feedback_revision              *int64
@@ -55560,13 +55560,13 @@ func (m *MessageMutation) ResetQuestionQuote() {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (m *MessageMutation) SetQuestionReplies(tr tool.QuestionReplies) {
-	m.question_replies = &tr
+func (m *MessageMutation) SetQuestionReplies(q question.Replies) {
+	m.question_replies = &q
 	m.appendquestion_replies = nil
 }
 
 // QuestionReplies returns the value of the "question_replies" field in the mutation.
-func (m *MessageMutation) QuestionReplies() (r tool.QuestionReplies, exists bool) {
+func (m *MessageMutation) QuestionReplies() (r question.Replies, exists bool) {
 	v := m.question_replies
 	if v == nil {
 		return
@@ -55577,7 +55577,7 @@ func (m *MessageMutation) QuestionReplies() (r tool.QuestionReplies, exists bool
 // OldQuestionReplies returns the old "question_replies" field's value of the Message entity.
 // If the Message object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MessageMutation) OldQuestionReplies(ctx context.Context) (v tool.QuestionReplies, err error) {
+func (m *MessageMutation) OldQuestionReplies(ctx context.Context) (v question.Replies, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldQuestionReplies is only allowed on UpdateOne operations")
 	}
@@ -55591,13 +55591,13 @@ func (m *MessageMutation) OldQuestionReplies(ctx context.Context) (v tool.Questi
 	return oldValue.QuestionReplies, nil
 }
 
-// AppendQuestionReplies adds tr to the "question_replies" field.
-func (m *MessageMutation) AppendQuestionReplies(tr tool.QuestionReplies) {
-	m.appendquestion_replies = append(m.appendquestion_replies, tr...)
+// AppendQuestionReplies adds q to the "question_replies" field.
+func (m *MessageMutation) AppendQuestionReplies(q question.Replies) {
+	m.appendquestion_replies = append(m.appendquestion_replies, q...)
 }
 
 // AppendedQuestionReplies returns the list of values that were appended to the "question_replies" field in this mutation.
-func (m *MessageMutation) AppendedQuestionReplies() (tool.QuestionReplies, bool) {
+func (m *MessageMutation) AppendedQuestionReplies() (question.Replies, bool) {
 	if len(m.appendquestion_replies) == 0 {
 		return nil, false
 	}
@@ -56396,7 +56396,7 @@ func (m *MessageMutation) SetField(name string, value ent.Value) error {
 		m.SetQuestionQuote(v)
 		return nil
 	case message.FieldQuestionReplies:
-		v, ok := value.(tool.QuestionReplies)
+		v, ok := value.(question.Replies)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -81406,8 +81406,8 @@ type SubmissionMutation struct {
 	source_agent_id            *string
 	source_name                *string
 	question_quote             *string
-	question_replies           *tool.QuestionReplies
-	appendquestion_replies     tool.QuestionReplies
+	question_replies           *question.Replies
+	appendquestion_replies     question.Replies
 	question_turn_id           *string
 	clearedFields              map[string]struct{}
 	conversation               *string
@@ -82543,13 +82543,13 @@ func (m *SubmissionMutation) ResetQuestionQuote() {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (m *SubmissionMutation) SetQuestionReplies(tr tool.QuestionReplies) {
-	m.question_replies = &tr
+func (m *SubmissionMutation) SetQuestionReplies(q question.Replies) {
+	m.question_replies = &q
 	m.appendquestion_replies = nil
 }
 
 // QuestionReplies returns the value of the "question_replies" field in the mutation.
-func (m *SubmissionMutation) QuestionReplies() (r tool.QuestionReplies, exists bool) {
+func (m *SubmissionMutation) QuestionReplies() (r question.Replies, exists bool) {
 	v := m.question_replies
 	if v == nil {
 		return
@@ -82560,7 +82560,7 @@ func (m *SubmissionMutation) QuestionReplies() (r tool.QuestionReplies, exists b
 // OldQuestionReplies returns the old "question_replies" field's value of the Submission entity.
 // If the Submission object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SubmissionMutation) OldQuestionReplies(ctx context.Context) (v tool.QuestionReplies, err error) {
+func (m *SubmissionMutation) OldQuestionReplies(ctx context.Context) (v question.Replies, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldQuestionReplies is only allowed on UpdateOne operations")
 	}
@@ -82574,13 +82574,13 @@ func (m *SubmissionMutation) OldQuestionReplies(ctx context.Context) (v tool.Que
 	return oldValue.QuestionReplies, nil
 }
 
-// AppendQuestionReplies adds tr to the "question_replies" field.
-func (m *SubmissionMutation) AppendQuestionReplies(tr tool.QuestionReplies) {
-	m.appendquestion_replies = append(m.appendquestion_replies, tr...)
+// AppendQuestionReplies adds q to the "question_replies" field.
+func (m *SubmissionMutation) AppendQuestionReplies(q question.Replies) {
+	m.appendquestion_replies = append(m.appendquestion_replies, q...)
 }
 
 // AppendedQuestionReplies returns the list of values that were appended to the "question_replies" field in this mutation.
-func (m *SubmissionMutation) AppendedQuestionReplies() (tool.QuestionReplies, bool) {
+func (m *SubmissionMutation) AppendedQuestionReplies() (question.Replies, bool) {
 	if len(m.appendquestion_replies) == 0 {
 		return nil, false
 	}
@@ -83096,7 +83096,7 @@ func (m *SubmissionMutation) SetField(name string, value ent.Value) error {
 		m.SetQuestionQuote(v)
 		return nil
 	case submission.FieldQuestionReplies:
-		v, ok := value.(tool.QuestionReplies)
+		v, ok := value.(question.Replies)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}

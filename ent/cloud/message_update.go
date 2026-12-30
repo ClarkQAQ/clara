@@ -12,7 +12,7 @@ import (
 	"clara/ent/cloud/turninput"
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -430,13 +430,13 @@ func (_u *MessageUpdate) SetNillableQuestionQuote(v *string) *MessageUpdate {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (_u *MessageUpdate) SetQuestionReplies(v tool.QuestionReplies) *MessageUpdate {
+func (_u *MessageUpdate) SetQuestionReplies(v question.Replies) *MessageUpdate {
 	_u.mutation.SetQuestionReplies(v)
 	return _u
 }
 
 // AppendQuestionReplies appends value to the "question_replies" field.
-func (_u *MessageUpdate) AppendQuestionReplies(v tool.QuestionReplies) *MessageUpdate {
+func (_u *MessageUpdate) AppendQuestionReplies(v question.Replies) *MessageUpdate {
 	_u.mutation.AppendQuestionReplies(v)
 	return _u
 }
@@ -1424,13 +1424,13 @@ func (_u *MessageUpdateOne) SetNillableQuestionQuote(v *string) *MessageUpdateOn
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (_u *MessageUpdateOne) SetQuestionReplies(v tool.QuestionReplies) *MessageUpdateOne {
+func (_u *MessageUpdateOne) SetQuestionReplies(v question.Replies) *MessageUpdateOne {
 	_u.mutation.SetQuestionReplies(v)
 	return _u
 }
 
 // AppendQuestionReplies appends value to the "question_replies" field.
-func (_u *MessageUpdateOne) AppendQuestionReplies(v tool.QuestionReplies) *MessageUpdateOne {
+func (_u *MessageUpdateOne) AppendQuestionReplies(v question.Replies) *MessageUpdateOne {
 	_u.mutation.AppendQuestionReplies(v)
 	return _u
 }

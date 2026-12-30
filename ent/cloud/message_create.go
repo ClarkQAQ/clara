@@ -11,7 +11,7 @@ import (
 	"clara/ent/cloud/turninput"
 	"clara/internal/channel/wire"
 	"clara/internal/composer"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -283,7 +283,7 @@ func (_c *MessageCreate) SetNillableQuestionQuote(v *string) *MessageCreate {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (_c *MessageCreate) SetQuestionReplies(v tool.QuestionReplies) *MessageCreate {
+func (_c *MessageCreate) SetQuestionReplies(v question.Replies) *MessageCreate {
 	_c.mutation.SetQuestionReplies(v)
 	return _c
 }
@@ -1205,7 +1205,7 @@ func (u *MessageUpsert) UpdateQuestionQuote() *MessageUpsert {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (u *MessageUpsert) SetQuestionReplies(v tool.QuestionReplies) *MessageUpsert {
+func (u *MessageUpsert) SetQuestionReplies(v question.Replies) *MessageUpsert {
 	u.Set(message.FieldQuestionReplies, v)
 	return u
 }
@@ -1741,7 +1741,7 @@ func (u *MessageUpsertOne) UpdateQuestionQuote() *MessageUpsertOne {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (u *MessageUpsertOne) SetQuestionReplies(v tool.QuestionReplies) *MessageUpsertOne {
+func (u *MessageUpsertOne) SetQuestionReplies(v question.Replies) *MessageUpsertOne {
 	return u.Update(func(s *MessageUpsert) {
 		s.SetQuestionReplies(v)
 	})
@@ -2452,7 +2452,7 @@ func (u *MessageUpsertBulk) UpdateQuestionQuote() *MessageUpsertBulk {
 }
 
 // SetQuestionReplies sets the "question_replies" field.
-func (u *MessageUpsertBulk) SetQuestionReplies(v tool.QuestionReplies) *MessageUpsertBulk {
+func (u *MessageUpsertBulk) SetQuestionReplies(v question.Replies) *MessageUpsertBulk {
 	return u.Update(func(s *MessageUpsert) {
 		s.SetQuestionReplies(v)
 	})

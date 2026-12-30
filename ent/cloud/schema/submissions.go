@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 
 	"clara/internal/composer"
-	"clara/pkg/tool"
+	"clara/pkg/tool/question"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
@@ -50,7 +50,7 @@ func (Submission) Fields() []ent.Field {
 		field.String("source_agent_id").Default(""),
 		field.String("source_name").Default(""),
 		field.String("question_quote").Default(""),
-		field.JSON("question_replies", tool.QuestionReplies{}).Optional(),
+		field.JSON("question_replies", question.Replies{}).Optional(),
 		field.String("question_turn_id").Default(""),
 	}
 }
