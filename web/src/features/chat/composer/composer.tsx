@@ -1,4 +1,4 @@
-import { t, type PlainTag } from '../../../shared/i18n'
+import { t } from '../../../shared/i18n'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { List, Brain, Mic, Play, X, Reply, Lightbulb, LoaderCircle } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -28,6 +28,7 @@ import { ComposerQueue } from './queue/composer-queue'
 import type { DraftActions } from '../messages/reply-controls'
 import { IconButton } from '../../../shared/ui/icon-button'
 import { ComposerEnvironment } from './composer-environment'
+import { pickComposerTip } from './composer-tips'
 import type { ComposerSubmission } from './composer-submission'
 import { useComposerInput } from './editor/use-composer-input'
 import { useComposerQueue } from './queue/use-composer-queue'
@@ -35,19 +36,6 @@ import { type ComposerUploadRequest, useComposerUploads } from './attachments/us
 import { useComposerSpeech } from './dictation/use-composer-speech'
 import { ComposerAttachmentList } from './attachments/composer-attachment-list'
 import type { ComposerPlanMode, ComposerProps } from './composer-props'
-
-function pickComposerTip(compact: boolean, temporary: boolean) {
-  const tips: PlainTag[] = [
-    'chat.composer.tip.commands', 'chat.composer.tip.skills', 'chat.composer.tip.pages', 'chat.composer.tip.files',
-  ]
-  if (!temporary) tips.push('chat.composer.tip.chats')
-  if (!compact) {
-    tips.push('chat.composer.tip.model', 'chat.composer.tip.resume', 'chat.composer.tip.attach')
-    if (window.matchMedia('(pointer: coarse)').matches) tips.push('chat.composer.tip.touchNewline')
-    else tips.push('chat.composer.tip.newline', 'chat.composer.tip.drop', 'chat.composer.tip.paste')
-  }
-  return tips[Math.floor(Math.random() * tips.length)]
-}
 
 function planModeCommand(plan: ComposerPlanMode & {enabled: boolean}): ComposerCommand {
   return {
@@ -83,7 +71,8 @@ export function Composer(props: ComposerProps) {
   const uploadRequest = useRef<ComposerUploadRequest | null>(null)
   const [draggingFiles, setDraggingFiles] = useState(false)
   const environment = React.useContext(ComposerEnvironment)
-  const [tip] = useState(() => pickComposerTip(!!props.compact, environment.temporary))
+  const showUsage = preferencesReady && composerPreference.showContextUsage !== false
+  const [tip] = useState(() => pickComposerTip(props, environment, showUsage, appearance.smartPunctuation))
   const dictationActive = environment.asr && environment.visible && pageActive && !suspended
   const previewedAttachment = attachmentPreviewPath && pageActive
     ? attachments.find(file => file.path === attachmentPreviewPath) : undefined
@@ -315,7 +304,7 @@ export function Composer(props: ComposerProps) {
       }} />
       <span className="composer-spacer" />
       <div className="composer-model-tools">
-        {preferencesReady && composerPreference.showContextUsage !== false && pageActive && visible && !suspended &&
+        {showUsage && pageActive && visible && !suspended &&
           <ComposerContextUsage conversation={conversationId} choice={choice} revision={contextUsageRevision}
             homeLimit={conversationId ? undefined : catalog?.models.find(item => item.alias === (choice.alias || catalog.defaultAlias))?.contextWindow}
             onPin={() => {modelPicker.current?.close();dismissActions()}} />}
