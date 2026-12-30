@@ -54,7 +54,12 @@ for (const [messages, reason] of [
   [errors['error.legacy.operationStarted'], 'operation_outcome_unknown'],
   [errors['error.legacy.operationUnknown'], 'operation_outcome_unknown'],
   [errors['error.legacy.operationConfirm'], 'operation_outcome_unknown'],
-  [errors['error.legacy.replyNotSent'], 'resident_reply_not_sent'],
+  [[
+    '回复未通过 message_send 发出，请重试或检查模型是否支持工具调用。',
+    'The reply wasn’t sent through message_send. Try again or check whether the model supports tool calls.',
+    '回答未通过 message_send 发出。请重试或检查模型的工具调用支持。',
+    'The answer wasn’t sent through message_send. Try again or check whether the model supports tool calls.',
+  ], 'resident_reply_not_sent'],
   [errors['error.legacy.queueCleared'], 'delegation_queue_cleared'],
   [errors['error.legacy.queueCanceled'], 'delegation_queue_cancelled'],
 ] as const) {

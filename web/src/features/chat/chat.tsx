@@ -223,9 +223,9 @@ export function Chat(props: ChatProps) {
   const progressEvent = currentEvents.findLast(event => ['tool','tool.call','step','resume','task','plan'].includes(event.kind))
   const residentRetry = conversation.clara && running?.state === 'running' ? modelRetryLabels(currentEvents, 'main').get('') : undefined
   const toolStatus: Record<string,string> = {
-    message_send:t('chat.activity.writing'), channel_list:t('chat.activity.channels'), inbox_read:t('chat.activity.inbox'), message_search:t('chat.activity.history'), conversation_search:t('chat.activity.chats'),
-    compress_context:t('chat.activity.memory'), fold_context:t('chat.activity.memory'), shell:t('chat.activity.tasks'), bash:t('chat.activity.tasks'), codemode:t('chat.activity.tasks'),
-    read:t('chat.activity.reference'), list:t('chat.activity.files'), grep:t('chat.activity.searchResources'), glob:t('chat.activity.searchFiles'),
+    clara__message__send:t('chat.activity.writing'), clara__channel__list:t('chat.activity.channels'), clara__inbox__read:t('chat.activity.inbox'), clara__context__list:t('chat.activity.history'), clara__session__list:t('chat.activity.chats'),
+    clara__context__compress:t('chat.activity.memory'), clara__context__fold:t('chat.activity.memory'), shell:t('chat.activity.tasks'), bash:t('chat.activity.tasks'), codemode:t('chat.activity.tasks'),
+    read:t('chat.activity.reference'), clara__library__list:t('chat.activity.files'), clara__library__search:t('chat.activity.searchResources'), clara__source__list:t('chat.activity.searchFiles'),
   }
   const faceState = conversation.clara
     ? conversationFaceState({online, paused: conversation.paused, heartbeatRunning, organizing: forceQueue, running, turns, events, queued: !!queue?.messages.length})

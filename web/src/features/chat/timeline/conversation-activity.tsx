@@ -1,3 +1,4 @@
+import { webTimeouts } from '../../../shared/api/timeouts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { equals } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
@@ -212,7 +213,7 @@ export function useConversationWorkspace() {
         const activity = latest.current.activities.get(id)
         if (!activity || activity.latestReplySequence !== sequence || sequence <= activity.readSequence) return
         try {
-          const result = await api.markConversationRead({id, throughMessageSequence: sequence}, {signal, timeoutMs: 8000})
+          const result = await api.markConversationRead({id, throughMessageSequence: sequence}, {signal, timeoutMs: webTimeouts.http_timeout})
           if (signal.aborted) return
           const previous = latest.current
           const item = previous.activities.get(id)

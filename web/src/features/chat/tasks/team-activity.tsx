@@ -28,8 +28,7 @@ const labels: Record<string,string> = {
   get result() { return t('chat.context.result') },
   get error() { return t('chat.team.error') },
 }
-const controls = new Set(['spawn_agent','subagent_task','wait_agent','send_message','followup_task','list_agents','interrupt_agent','close_agent'])
-export function teamControl(name?:string) {return !!name && controls.has(name)}
+export function teamControl(name?:string) {return name?.startsWith('clara__subagent__') ?? false}
 
 function decode<T>(text:string): T | undefined {
   try {return JSON.parse(text)} catch {return undefined}

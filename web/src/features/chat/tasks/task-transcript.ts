@@ -36,13 +36,12 @@ function toolInfo(entry: TaskEntry) {
   const name = entry.tool || t('chat.role.tool')
   const terminal = isTerminalTool(name)
   const category = name === 'codemode' ? 'script' : terminal || ['bash','exec_command','write_stdin','shell'].includes(name) ? 'shell'
-    : name === 'document_ocr' ? 'document'
-    : name === 'pdf_read' ? 'pdf'
-    : name === 'speech_recognize' ? 'asr'
-    : name === 'speech_generate' ? 'speech'
-    : ['read','list','stat','view','pdf_info','pdf_page'].includes(name) ? 'read'
-    : ['grep','glob','search'].includes(name) ? 'search'
-    : name.startsWith('web_') ? 'web' : 'tool'
+    : name === 'clara__document__ocr' ? 'document'
+    : name === 'clara__speech__recognize' ? 'asr'
+    : name === 'clara__speech__generate' ? 'speech'
+    : ['read','clara__library__list','clara__library__stat','view','clara__context__read'].includes(name) ? 'read'
+    : ['clara__library__search','clara__context__list','clara__session__list'].includes(name) ? 'search'
+    : name.startsWith('clara__web__') ? 'web' : 'tool'
   const named = !!actionName(name)
   let label = named ? '' : name
   try {

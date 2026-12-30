@@ -43,13 +43,11 @@ export function executionStatus(events: ModelEvent[], tools: Iterable<ExecutionT
   let activity: string | undefined
   for (const tool of tools) {
     if (tool.status !== 'running' && tool.status !== 'in_progress' && tool.status !== 'pending') continue
-    if (tool.name === 'wait_agent' || tool.name === 'subagent_task') return {label: t('chat.action.waiting')}
-    if (tool.name === 'mcp_search') activity = t('chat.action.findMcp')
+    if (tool.name === 'clara__subagent__wait') return {label: t('chat.action.waiting')}
     if (tool.name.startsWith('mcp__')) activity = t('chat.action.runMcp')
-    if (tool.name === 'document_ocr') activity = t('chat.action.readDocument')
-    if (tool.name === 'pdf_read') activity = t('chat.action.readPdf')
-    if (tool.name === 'speech_recognize') activity = t('chat.dictation.recognizing')
-    if (tool.name === 'speech_generate') activity = t('chat.action.speech')
+    if (tool.name === 'clara__document__ocr') activity = t('chat.action.readDocument')
+    if (tool.name === 'clara__speech__recognize') activity = t('chat.dictation.recognizing')
+    if (tool.name === 'clara__speech__generate') activity = t('chat.action.speech')
     executing = true
   }
   if (executing) return {label: activity ?? t('chat.action.running')}
