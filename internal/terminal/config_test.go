@@ -220,6 +220,22 @@ func TestConfigPagerKeepsLiveSizeOnConflictOrInvalidProject(t *testing.T) {
 	}
 }
 
+func TestConfigTitleKeepsColumnsWhenSwitchingScope(t *testing.T) {
+	a := testApp(t)
+	a.submit("/config")
+	global := a.picker
+	a.handle(tui.Key{Code: "tab"})
+	project := a.picker
+	threshold := tui.Width(global.configTitle(80))
+	withoutBrackets := strings.NewReplacer("[", " ", "]", " ")
+	for _, width := range []int{threshold - 1, threshold} {
+		before, after := global.configTitle(width), project.configTitle(width)
+		if withoutBrackets.Replace(before) != withoutBrackets.Replace(after) {
+			t.Errorf("scope switch moved columns at width %d: %q -> %q", width, before, after)
+		}
+	}
+}
+
 func TestConfigPickerSwitchesScopeWithoutSavingPendingChoice(t *testing.T) {
 	a := testApp(t)
 	a.view.Width, a.view.Height = 30, 9

@@ -108,7 +108,7 @@ func (p *picker) configTitle(width int) string {
 	if p.config.editor.Project {
 		tabs = " Global   [Project]"
 	} else if p.config.editor.HasProject {
-		tabs += "   Project"
+		tabs += "   Project "
 	}
 	if p.kind == "config" {
 		tabs += fmt.Sprintf("   %d/%d", p.selected+1, len(p.items))
