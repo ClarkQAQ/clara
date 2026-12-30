@@ -4,6 +4,8 @@ Clara Cloud gives Clara a place to keep in touch and work with you. In a [person
 
 One Go process serves the web app, files and background jobs. Start with [Docker Compose](#deploy-with-docker-compose) or [build from source](#local-setup). You can connect a model and enable personal chat after the service is running.
 
+Cloud can also run [Podkit workspaces](containers.md) on a built-in node or a pool of connected nodes. All subscription tiers start with zero containers.
+
 ## Deploy with Docker Compose
 
 Use Docker with the Compose plugin on a machine that runs `linux/amd64` containers. The [GitHub image](https://github.com/ClarkQAQ/clara/pkgs/container/clara-cloud) includes the web app. An ARM host needs x86-64 emulation to run this image.
@@ -34,7 +36,7 @@ Use `docker compose down` to stop and remove the containers. Run `docker compose
 
 ### Container images
 
-The [GitHub workflow](../../.github/workflows/release.yml) publishes `ghcr.io/clarkqaq/clara-cloud`. [Forgejo](../../.forgejo/README.md) publishes `forgejo.gulugulu.moe/gulugulu/clara-cloud`. Both include the same web app for `linux/amd64`. The Compose example uses `latest` from `master`. To pin a build, replace `latest` with the version tag of the corresponding Clara Code release.
+The [GitHub workflow](../../.github/workflows/release.yml) publishes `ghcr.io/clarkqaq/clara-cloud`. [Forgejo](../../.forgejo/README.md) publishes `forgejo.gulugulu.moe/gulugulu/clara-cloud`. Both include the same web app for `linux/amd64`. The [independent node](containers.md#connect-an-independent-node) is available from both registries as a separate `clara-container` image for the same platform. The Compose example uses `latest` from `master`. To pin a build, replace `latest` with the version tag of the corresponding Clara Code release.
 
 ## Connect your first model
 
@@ -61,6 +63,8 @@ To change who can register, open **Administration → System → Runtime setting
 3. [Connect Telegram or WeChat](usage.md#chat-channels) to continue the conversation elsewhere. Clara can [check in on her own](usage.md#heartbeat). For a specific time, use a [scheduled automation](usage.md#automations).
 
 ## Local setup
+
+Cloud and the [independent container service](containers.md#connect-an-independent-node) use the [Podkit](https://github.com/ClarkQAQ/podkit) module pinned in [go.mod](../../go.mod).
 
 Install the Go version required by [go.mod](../../go.mod) or newer, Bun and Node.js. From the repository root, prepare the dependencies and the embedded web app.
 

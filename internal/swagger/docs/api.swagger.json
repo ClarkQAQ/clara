@@ -1567,6 +1567,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/ContainerAction": {
+      "post": {
+        "summary": "ContainerAction manages containers, pools and remote workspaces.",
+        "operationId": "CloudService_ContainerAction",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1ContainerActionResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "ContainerActionRequest selects a workspace or management operation.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1ContainerActionRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/ContinueTurn": {
       "post": {
         "summary": "ContinueTurn resumes an eligible failed turn from its saved checkpoint.",
@@ -3041,7 +3069,7 @@
     },
     "/cloud.v1.CloudService/GetClientLimits": {
       "post": {
-        "summary": "GetClientLimits reads effective input and preview settings for the signed-in client.",
+        "summary": "GetClientLimits reads signed-in client limits or only public browser timeouts.",
         "operationId": "CloudService_GetClientLimits",
         "responses": {
           "200": {
@@ -8602,6 +8630,10 @@
               "$ref": "#/definitions/v1AccountReference"
             }
           ]
+        },
+        "containersJson": {
+          "type": "string",
+          "description": "Container count and per-container resources at checkout."
         }
       }
     },
@@ -8628,6 +8660,10 @@
               "$ref": "#/definitions/v1BillingSubscription"
             }
           ]
+        },
+        "containersJson": {
+          "type": "string",
+          "description": "Effective container count and per-container resources."
         }
       }
     },
@@ -8793,6 +8829,9 @@
             "type": "string"
           },
           "description": "Effective service names in user-facing responses."
+        },
+        "image": {
+          "$ref": "#/definitions/v1ToolRight"
         }
       },
       "description": "A zero storage limit indicates unlimited capacity when storage is enabled."
@@ -9066,6 +9105,11 @@
         "enabled": {
           "type": "boolean",
           "description": "Whether messaging is enabled for this binding."
+        },
+        "transferTimeoutNs": {
+          "type": "string",
+          "format": "int64",
+          "description": "File inactivity override in nanoseconds. Omit to leave unchanged, zero to inherit."
         }
       },
       "description": "Channel describes a binding between the current account and an external messaging platform."
@@ -9621,6 +9665,36 @@
     "v1ConfirmInterruptedTurnResponse": {
       "type": "object",
       "description": "Confirms that the interrupted turn was acknowledged."
+    },
+    "v1ContainerActionRequest": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "bodyJson": {
+          "type": "string"
+        },
+        "admin": {
+          "type": "boolean"
+        },
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "description": "ContainerActionRequest selects a workspace or management operation."
+    },
+    "v1ContainerActionResponse": {
+      "type": "object",
+      "properties": {
+        "resultJson": {
+          "type": "string"
+        }
+      },
+      "description": "ContainerActionResponse carries the operation result. Artifacts use the streaming transfer endpoint."
     },
     "v1ContextOperation": {
       "type": "object",
@@ -12143,7 +12217,13 @@
       "description": "A page of personal Agent messages and current timeline state."
     },
     "v1GetClientLimitsRequest": {
-      "type": "object"
+      "type": "object",
+      "properties": {
+        "webTimeoutsOnly": {
+          "type": "boolean",
+          "description": "Public bootstrap for the sign-in page. Excludes account and channel data."
+        }
+      }
     },
     "v1GetClientLimitsResponse": {
       "type": "object",
@@ -13688,6 +13768,14 @@
             "$ref": "#/definitions/v1ModelChannel"
           },
           "description": "Channel configurations and saved credential states."
+        },
+        "defaultLimits": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Deployment defaults for the channel editor, in nanoseconds."
         }
       },
       "description": "ListModelChannelsResponse returns the current model channel configurations."
@@ -14115,7 +14203,7 @@
             "type": "string",
             "format": "int64"
           },
-          "description": "Built-in defaults for all tool kinds, keyed like ToolChannel.limit_overrides."
+          "description": "Deployment defaults for all tool kinds, keyed like ToolChannel.limit_overrides."
         }
       }
     },
@@ -14422,7 +14510,7 @@
             "type": "string",
             "format": "int64"
           },
-          "description": "Agent image and context compaction overrides. Zero is explicit for token\ncounts. Omit a key to inherit or send -1 for a token count to reset it."
+          "description": "Request, title, image and compaction overrides. Zero is explicit for token\ncounts. Omit a key to inherit or send -1 for a token count to reset it."
         }
       },
       "description": "ManagedModel describes an administrator-configured model, routing candidates, and pricing."
@@ -14602,6 +14690,14 @@
         "kind": {
           "type": "string",
           "description": "Empty for a standard API channel or openai-codex for a Codex subscription."
+        },
+        "limitOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Processing limits in nanoseconds. Omit a key to inherit the deployment setting."
         }
       },
       "description": "ModelChannel configures an upstream channel available for model requests."
@@ -17618,6 +17714,14 @@
         "method": {
           "type": "string",
           "description": "Authorization method: browser or device_code."
+        },
+        "limitOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "format": "int64"
+          },
+          "description": "Channel timeouts for this authorization, including unsaved edits."
         }
       },
       "description": "StartCodexLoginRequest begins a new authorization before saving a channel."
@@ -18002,6 +18106,10 @@
             "type": "object",
             "$ref": "#/definitions/v1SubscriptionBenefit"
           }
+        },
+        "containersJson": {
+          "type": "string",
+          "description": "Container entitlement and, for administrators, the distribution policy."
         }
       },
       "description": "SubscriptionTier describes a subscription tier available for account activation."

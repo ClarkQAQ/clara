@@ -12,6 +12,7 @@ import "cloud/v1/billing.proto";
 import "cloud/v1/resident.proto";
 import "cloud/v1/preferences.proto";
 import "cloud/v1/conversations.proto";
+import "cloud/v1/containers.proto";
 import "cloud/v1/feedback.proto";
 import "cloud/v1/integrations.proto";
 import "cloud/v1/models.proto";
@@ -21,6 +22,8 @@ import "cloud/v1/workspace.proto";
 
 // CloudService provides account, conversation, workspace, integration, and administration APIs.
 service CloudService {
+  // ContainerAction manages containers, pools and remote workspaces.
+  rpc ContainerAction(ContainerActionRequest) returns (ContainerActionResponse);
   // TerminalAction controls a shared terminal or reads its output at a byte offset.
   rpc TerminalAction(TerminalActionRequest) returns (TerminalActionResponse);
   // GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
@@ -414,7 +417,7 @@ service CloudService {
   rpc AdminPreviewBlobDeletion(AdminPreviewBlobDeletionRequest) returns (AdminPreviewBlobDeletionResponse);
   // AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
   rpc AdminDeleteBlobs(AdminDeleteBlobsRequest) returns (AdminDeleteBlobsResponse);
-  // GetClientLimits reads effective input and preview settings for the signed-in client.
+  // GetClientLimits reads signed-in client limits or only public browser timeouts.
   rpc GetClientLimits(GetClientLimitsRequest) returns (GetClientLimitsResponse);
   // GetRuntimeSettings reads current runtime settings and their revision.
   //

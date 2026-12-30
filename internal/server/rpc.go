@@ -23,6 +23,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/calendar"
 	"clara/internal/channel"
+	"clara/internal/container"
 	"clara/internal/device"
 	"clara/internal/knowledge"
 	"clara/internal/relay"
@@ -36,6 +37,7 @@ import (
 )
 
 type Server struct {
+	Containers     *container.Service
 	Billing        *billing.Service
 	requestExports exportTickets
 	pagePresence   pagePresenceHub

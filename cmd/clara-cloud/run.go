@@ -30,6 +30,7 @@ import (
 	"clara/internal/calendar"
 	"clara/internal/channel"
 	"clara/internal/config"
+	"clara/internal/container"
 	"clara/internal/device"
 	"clara/internal/knowledge"
 	"clara/internal/logging"
@@ -227,7 +228,13 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if err != nil {
 		return err
 	}
+	containers, err := container.New(ctx, database, objects, filepath.Join(cfg.DataRoot, "containers"))
+	if err != nil {
+		return err
+	}
+	defer containers.Close()
 	devices.Settings = settings
+	devices.Containers = containers
 	devices.SetSSHEnabled(settings.Account().SSHEnabled)
 	defer devices.SetSSHEnabled(false)
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
@@ -299,7 +306,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		Billing: &accountBilling,
 		Relay:   relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
 		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Calendar: personalCalendar,
-		Devices: devices, Knowledge: pages, Log: logger,
+		Containers: containers, Devices: devices, Knowledge: pages, Log: logger,
 	}
 	handler := app.Handler(cfg)
 	listener, err := net.Listen("tcp", cfg.Listen)

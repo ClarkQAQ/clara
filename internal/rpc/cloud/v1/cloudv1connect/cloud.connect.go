@@ -33,6 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// CloudServiceContainerActionProcedure is the fully-qualified name of the CloudService's
+	// ContainerAction RPC.
+	CloudServiceContainerActionProcedure = "/cloud.v1.CloudService/ContainerAction"
 	// CloudServiceTerminalActionProcedure is the fully-qualified name of the CloudService's
 	// TerminalAction RPC.
 	CloudServiceTerminalActionProcedure = "/cloud.v1.CloudService/TerminalAction"
@@ -685,6 +688,8 @@ const (
 
 // CloudServiceClient is a client for the cloud.v1.CloudService service.
 type CloudServiceClient interface {
+	// ContainerAction manages containers, pools and remote workspaces.
+	ContainerAction(context.Context, *connect.Request[v1.ContainerActionRequest]) (*connect.Response[v1.ContainerActionResponse], error)
 	// TerminalAction controls a shared terminal or reads its output at a byte offset.
 	TerminalAction(context.Context, *connect.Request[v1.TerminalActionRequest]) (*connect.Response[v1.TerminalActionResponse], error)
 	// GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
@@ -1078,7 +1083,7 @@ type CloudServiceClient interface {
 	AdminPreviewBlobDeletion(context.Context, *connect.Request[v1.AdminPreviewBlobDeletionRequest]) (*connect.Response[v1.AdminPreviewBlobDeletionResponse], error)
 	// AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
 	AdminDeleteBlobs(context.Context, *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error)
-	// GetClientLimits reads effective input and preview settings for the signed-in client.
+	// GetClientLimits reads signed-in client limits or only public browser timeouts.
 	GetClientLimits(context.Context, *connect.Request[v1.GetClientLimitsRequest]) (*connect.Response[v1.GetClientLimitsResponse], error)
 	// GetRuntimeSettings reads current runtime settings and their revision.
 	//
@@ -1268,6 +1273,12 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	cloudServiceMethods := v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService").Methods()
 	return &cloudServiceClient{
+		containerAction: connect.NewClient[v1.ContainerActionRequest, v1.ContainerActionResponse](
+			httpClient,
+			baseURL+CloudServiceContainerActionProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("ContainerAction")),
+			connect.WithClientOptions(opts...),
+		),
 		terminalAction: connect.NewClient[v1.TerminalActionRequest, v1.TerminalActionResponse](
 			httpClient,
 			baseURL+CloudServiceTerminalActionProcedure,
@@ -2617,6 +2628,7 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // cloudServiceClient implements CloudServiceClient.
 type cloudServiceClient struct {
+	containerAction                      *connect.Client[v1.ContainerActionRequest, v1.ContainerActionResponse]
 	terminalAction                       *connect.Client[v1.TerminalActionRequest, v1.TerminalActionResponse]
 	getClara                             *connect.Client[v1.GetClaraRequest, v1.GetClaraResponse]
 	sendClaraMessage                     *connect.Client[v1.SendClaraMessageRequest, v1.SendClaraMessageResponse]
@@ -2841,6 +2853,11 @@ type cloudServiceClient struct {
 	exportRequestLogs                    *connect.Client[v1.ExportRequestLogsRequest, v1.ExportRequestLogsResponse]
 	exportAudit                          *connect.Client[v1.ExportAuditRequest, v1.ExportAuditResponse]
 	getConversationContext               *connect.Client[v1.GetConversationContextRequest, v1.GetConversationContextResponse]
+}
+
+// ContainerAction calls cloud.v1.CloudService.ContainerAction.
+func (c *cloudServiceClient) ContainerAction(ctx context.Context, req *connect.Request[v1.ContainerActionRequest]) (*connect.Response[v1.ContainerActionResponse], error) {
+	return c.containerAction.CallUnary(ctx, req)
 }
 
 // TerminalAction calls cloud.v1.CloudService.TerminalAction.
@@ -3966,6 +3983,8 @@ func (c *cloudServiceClient) GetConversationContext(ctx context.Context, req *co
 
 // CloudServiceHandler is an implementation of the cloud.v1.CloudService service.
 type CloudServiceHandler interface {
+	// ContainerAction manages containers, pools and remote workspaces.
+	ContainerAction(context.Context, *connect.Request[v1.ContainerActionRequest]) (*connect.Response[v1.ContainerActionResponse], error)
 	// TerminalAction controls a shared terminal or reads its output at a byte offset.
 	TerminalAction(context.Context, *connect.Request[v1.TerminalActionRequest]) (*connect.Response[v1.TerminalActionResponse], error)
 	// GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
@@ -4359,7 +4378,7 @@ type CloudServiceHandler interface {
 	AdminPreviewBlobDeletion(context.Context, *connect.Request[v1.AdminPreviewBlobDeletionRequest]) (*connect.Response[v1.AdminPreviewBlobDeletionResponse], error)
 	// AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
 	AdminDeleteBlobs(context.Context, *connect.Request[v1.AdminDeleteBlobsRequest]) (*connect.Response[v1.AdminDeleteBlobsResponse], error)
-	// GetClientLimits reads effective input and preview settings for the signed-in client.
+	// GetClientLimits reads signed-in client limits or only public browser timeouts.
 	GetClientLimits(context.Context, *connect.Request[v1.GetClientLimitsRequest]) (*connect.Response[v1.GetClientLimitsResponse], error)
 	// GetRuntimeSettings reads current runtime settings and their revision.
 	//
@@ -4545,6 +4564,12 @@ type CloudServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	cloudServiceMethods := v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService").Methods()
+	cloudServiceContainerActionHandler := connect.NewUnaryHandler(
+		CloudServiceContainerActionProcedure,
+		svc.ContainerAction,
+		connect.WithSchema(cloudServiceMethods.ByName("ContainerAction")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceTerminalActionHandler := connect.NewUnaryHandler(
 		CloudServiceTerminalActionProcedure,
 		svc.TerminalAction,
@@ -5891,6 +5916,8 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 	)
 	return "/cloud.v1.CloudService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case CloudServiceContainerActionProcedure:
+			cloudServiceContainerActionHandler.ServeHTTP(w, r)
 		case CloudServiceTerminalActionProcedure:
 			cloudServiceTerminalActionHandler.ServeHTTP(w, r)
 		case CloudServiceGetClaraProcedure:
@@ -6347,6 +6374,10 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedCloudServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedCloudServiceHandler struct{}
+
+func (UnimplementedCloudServiceHandler) ContainerAction(context.Context, *connect.Request[v1.ContainerActionRequest]) (*connect.Response[v1.ContainerActionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ContainerAction is not implemented"))
+}
 
 func (UnimplementedCloudServiceHandler) TerminalAction(context.Context, *connect.Request[v1.TerminalActionRequest]) (*connect.Response[v1.TerminalActionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.TerminalAction is not implemented"))

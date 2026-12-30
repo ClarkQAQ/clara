@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+// ContainerActionRequest selects a workspace or management operation.
+message ContainerActionRequest {
+  string action = 1;
+  string id = 2;
+  string body_json = 3;
+  bool admin = 4;
+  string request_id = 5;
+}
+
+// ContainerActionResponse carries the operation result. Artifacts use the streaming transfer endpoint.
+message ContainerActionResponse {
+  string result_json = 1;
+}

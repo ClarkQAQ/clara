@@ -74,6 +74,10 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api.POST("/desktop/authorize", echo.WrapHandler(http.HandlerFunc(s.DesktopAuthorize)))
 	api.POST("/desktop/token", echo.WrapHandler(http.HandlerFunc(s.DesktopToken)))
 	api.POST("/desktop/logout", echo.WrapHandler(http.HandlerFunc(s.DesktopLogout)))
+	if s.Containers != nil {
+		api.GET("/containers/connect", echo.WrapHandler(http.HandlerFunc(s.Containers.Connect)))
+		api.Match([]string{"GET", "POST"}, "/containers/transfer", echo.WrapHandler(withWebOrigin(withSecurityAudit(s.libraryAuth(s.containerTransfer)))))
+	}
 	api.GET("/desktop/connect", echo.WrapHandler(http.HandlerFunc(s.connectDesktop)))
 	api.Match([]string{http.MethodGet, http.MethodPost}, "/desktop/tools", echo.WrapHandler(http.HandlerFunc(s.desktopTools)))
 	api.GET("/desktop/models", echo.WrapHandler(http.HandlerFunc(s.desktopModels)))

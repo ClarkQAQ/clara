@@ -406,6 +406,28 @@ Authorization: Bearer {{token}}
 
 # CloudService provides account, conversation, workspace, integration, and administration APIs.
 
+### ContainerAction
+# ContainerAction manages containers, pools and remote workspaces.
+# action (string)
+# id (string)
+# bodyJson (string)
+# admin (bool)
+# requestId (string)
+# @name ContainerAction
+POST {{host}}/cloud.v1.CloudService/ContainerAction
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "action": "<action>",
+  "id": "<id>",
+  "bodyJson": "<bodyJson>",
+  "admin": false,
+  "requestId": "<requestId>"
+}
+
 ### TerminalAction
 # TerminalAction controls a shared terminal or reads its output at a byte offset.
 # id (string) — Conversation ID.
@@ -3384,7 +3406,8 @@ Authorization: Bearer {{token}}
 }
 
 ### GetClientLimits
-# GetClientLimits reads effective input and preview settings for the signed-in client.
+# GetClientLimits reads signed-in client limits or only public browser timeouts.
+# webTimeoutsOnly (bool) — Public bootstrap for the sign-in page. Excludes account and channel data.
 # @name GetClientLimits
 POST {{host}}/cloud.v1.CloudService/GetClientLimits
 Content-Type: application/json
@@ -3392,7 +3415,9 @@ Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
-{}
+{
+  "webTimeoutsOnly": false
+}
 
 ### GetRuntimeSettings
 # GetRuntimeSettings reads current runtime settings and their revision.
@@ -3704,6 +3729,7 @@ Connect-Protocol-Version: 1
 # StartCodexLogin begins an administrator's Codex channel authorization.
 # Requires administrator privileges.
 # method (string) — Authorization method: browser or device_code.
+# limitOverrides (repeated cloud.v1.StartCodexLoginRequest.LimitOverridesEntry) — Channel timeouts for this authorization, including unsaved edits.
 # @name StartCodexLogin
 POST {{host}}/cloud.v1.CloudService/StartCodexLogin
 Content-Type: application/json
@@ -3712,7 +3738,8 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "method": "<method>"
+  "method": "<method>",
+  "limitOverrides": {}
 }
 
 ### FinishCodexLogin
@@ -3852,7 +3879,8 @@ Authorization: Bearer {{token}}
     "modelProtocols": {
       "overrides": {}
     },
-    "kind": "<kind>"
+    "kind": "<kind>",
+    "limitOverrides": {}
   },
   "limit": 0
 }
@@ -4033,7 +4061,8 @@ Authorization: Bearer {{token}}
     "modelProtocols": {
       "overrides": {}
     },
-    "kind": "<kind>"
+    "kind": "<kind>",
+    "limitOverrides": {}
   }
 }
 
