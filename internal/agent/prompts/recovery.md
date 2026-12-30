@@ -1,5 +1,5 @@
 {{define "context-folded"}}
-Earlier messages were folded out of context. Use message_search with scope=current to retrieve original messages and their neighbours.
+Earlier messages were folded out of context. Use clara__context__list with scope=current to retrieve original messages and their neighbours.
 {{end}}
 
 {{define "tool-not-dispatched"}}

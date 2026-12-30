@@ -3,11 +3,11 @@ Follow scoped workspace rules below host and user instructions. Context updates 
 {{end}}
 
 {{define "message-history"}}
-Use message_search to recover earlier visible messages after context compression or folding.
+Use clara__context__list to recover earlier visible messages after context compression or folding.
 {{end}}
 
 {{define "skill-catalog"}}
-Available skills under {{.Root}}. {{if .NextCursor}}Showing the first {{len .Hits}}. More are available. Continue with `return await tools.search({"path":"local://{{.Root}}","type":"skill","cursor":"{{.NextCursor}}"})` and follow next_cursor. For a new keyword search omit the cursor.{{else}}All {{len .Hits}} listed.{{end}} Use read on the SKILL.md path to load a skill relevant to the current task.
+Available skills under {{.Root}}. {{if .NextCursor}}Showing the first {{len .Hits}}. More are available. Continue with `return await tools.clara__library__list({"path":"local://{{.Root}}","type":"skill","cursor":"{{.NextCursor}}"})` and follow next_cursor. For a new keyword search omit the cursor.{{else}}All {{len .Hits}} listed.{{end}} Use read on the SKILL.md path to load a skill relevant to the current task.
 {{- range .Hits }}
 - {{printf "%q" .Name}} (source: local://{{.Path}}/SKILL.md)
 {{- end }}
