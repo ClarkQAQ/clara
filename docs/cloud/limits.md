@@ -1,14 +1,16 @@
 # Configure processing limits
 
-Use the narrowest setting that covers the operation you want to change. [Standalone Code sessions](../code/configuration.md) use their own settings.
+Use the narrowest setting that covers the operation you want to change. [Standalone Code sessions](../code/configuration.md) use their own settings. For reproducible boundary checks, see [Verify processing limits](limits-verification.md).
 
 | To change | Open in Administration |
 | --- | --- |
-| General file size, initially 128 MiB | **System → Runtime settings → Files and storage** |
-| A specific file type, command deadline or archive budget | **System → Processing limits** (`/admin/limits`) |
-| Requests to a particular provider instance | **Manage tools →** the channel's **Processing limits** |
+| HTTP and management requests, tool execution, idle Responses sockets | **System → Processing limits** (`/admin/limits`) |
+| General file size, six file types, model request size, archive budgets and concurrency | **System → Processing limits** |
+| Tool deadline or provider-specific input limits | **Manage tools →** the channel's **Processing limits** |
+| Model wait and output idle defaults | **Model providers →** the provider's **Processing limits** |
+| File transfer idle interval for a messaging account | **Chat channels →** the Telegram or WeChat binding |
 | Context compaction for all built-in Agents | **System → Processing limits → Context compaction** |
-| Image inputs or compaction for a managed model | **Manage models →** the model's **Processing limits** |
+| Upstream timeouts, image inputs or compaction for one model | **Manage models →** the model's **Processing limits** |
 
 A blank field inherits the value shown as a placeholder. Enter a value to override it, even if it equals the parent today. Clear it to follow the parent again. Focus a setting name for its scope. Save each page separately. The two System pages share a revision. On conflict, reload the saved revision and reapply the change. Returning focus refreshes client settings. Running tools keep their original deadlines.
 
@@ -18,6 +20,7 @@ Cloud counts file sizes and UTF-8 text in bytes. KiB and MiB use powers of two. 
 
 | Keys | Initial value | Scope |
 | --- | --- | --- |
+| `storage.max_file_bytes` | 128 MiB | General file size and the complete JSON backup on import or export |
 | `pdf_bytes`, `image_bytes`, `office_bytes`, `text_bytes`, `audio_bytes`, `video_bytes` | Inherit `storage.max_file_bytes` | Each file, including uploads, Agent sources and previews |
 | `zip_bytes` | Unlimited | Compressed bytes per archive extraction, import or export |
 | `tree_bytes` | Unlimited | Sum of uncompressed file bytes per archive |
@@ -25,17 +28,69 @@ Cloud counts file sizes and UTF-8 text in bytes. KiB and MiB use powers of two. 
 | `message_bytes`, `answer_bytes` | 512 KiB, 32 KiB | Message body and draft individually, or one answer |
 | `quote_chars`, `history_bytes` | 8,192 characters, 4 MiB | Quote summary and recent history supplied to the model |
 | `search_bytes` | 8 KiB | Search query text |
+| `http_timeout` | 1 min | Each ordinary HTTP request. Also the idle interval for standalone files. |
+| `model_request_bytes` | 32 MiB | Each incoming decoded and outgoing serialized model request, including history, tools and encoded images |
+| `responses_socket_timeout` | 1 h | Idle time between requests on a Responses WebSocket |
 | `reserve_tokens` | 16,384 tokens | Headroom for a model response. When the remaining window drops below this count, compaction blocks the next request. |
 | `background_tokens` | 32,768 tokens | Start a background summary this many tokens ahead of the blocking threshold. Zero disables background work. |
 | `keep_recent_tokens` | 20,000 tokens | Target amount of recent history to carry forward verbatim, preserving complete tool calls and results. |
-| `tool_timeout`, `task_wait` | 10 min each | Ordinary tool deadline and one wait for a delegated task |
+| `tool_timeout` | 10 min | Each tool call, including commands and individual waits for a delegated task |
+| `agent.max_concurrent_turns`, `agent.quota_concurrent_turns` | 8, 4 | Active turns across the deployment and per account |
 | `task_concurrency`, `parallel_tools` | 500, 5 | Concurrent child tasks per turn and parallel read-only tools |
 | `output_bytes` | 512 KiB | Tool output page budget |
-| `command_timeout` | 30 min | Common command execution deadline |
-| `ssh_command_timeout`, `desktop_command_timeout` | Inherit `command_timeout` | Command execution on the selected host |
 | `image_pixels` | 32,000,000 pixels | Source decoding for model inputs, thumbnails and BlurHash generation at ingestion |
 | `mail_bytes`, `inbox_bytes` | 1 MiB, 512 KiB | Mail processing and HTTP inbox payload |
 | `tick_timeout`, `tick_retention`, `temporary_ttl` | 30 min, 7 days, 24 hours | Heartbeat execution, retained activity and temporary chat inactivity |
+
+### Model requests
+
+Model API calls, Agent turns, automatic titles and Code requests through Cloud use the selected route's timeouts. The provider sets the initial wait (`upstream_header_timeout`, 10 minutes by default) and optionally the output idle interval (`upstream_idle_timeout`). An omitted provider idle interval follows its wait. Each model can override either field. For a provider with a five-minute wait and one-minute idle interval, the four combinations resolve as follows.
+
+| Model wait | Model idle | Effective wait | Effective idle |
+| --- | --- | --- | --- |
+| Blank | Blank | 5 min | 1 min |
+| 10 min | Blank | 10 min | 10 min |
+| Blank | 2 min | 5 min | 2 min |
+| 10 min | 2 min | 10 min | 2 min |
+
+The wait covers dialing, proxy CONNECT, TLS and first output. Sending request data renews the upload wait. Once sent, the request gets a full interval for the first output. Only actual text, reasoning, tool arguments or audio starts and refreshes the output idle timer. HTTP headers, heartbeats, empty events and incomplete frames do not count. A productive generation can outlast both intervals. The Responses socket idle timer stops while a request is active and starts again after completion.
+
+A local wait expiry appears in **Request logs** as `502 upstream_timeout`. Check the attempt's phase, duration and source. A fallback before output uses the next provider's current values. After output starts an interrupted response is never silently replayed. Caller cancellation and upstream errors can still interrupt the request. Oversize requests fail with `request_too_large` at the stage that exceeds the configured byte budget. See [model requests](api.md).
+
+### Tool requests
+
+One execution deadline covers setup, transfers, retries, processing and result reads. Each channel can override `tool_timeout` with its own `web_timeout`, `ocr_timeout`, `asr_timeout`, `speech_timeout`, `image_timeout` or `mcp_timeout`. A longer override extends the entire operation. This includes speech discovery and WebSocket setup inside synthesis. Connection tests and manual discovery use `http_timeout` instead. A tool timeout ends the operation. Check any returned progress before retrying a write.
+
+Commands use the tool deadline on local hosts, SSH, foreground devices and containers. A shorter explicit command timeout can return partial output. A shorter delegated wait returns the original task identifier and leaves the task running for a later wait. Connected Code sessions resolve the current Cloud channel before reading a local tool attachment. See [Code deadlines](../code/configuration.md#tool-deadlines) and [local channels](../code/channels.md).
+
+### HTTP, storage and messaging
+
+The HTTP interval applies per ordinary request, including model lists, authorization requests, payment calls, tool probes, pairing, quote lookup and message publication. A separate attachment transfer uses its own [progress timer](#uploads-and-attachments). A receipt wait ending does not cancel delivery. Metadata queries and file transfers have independent budgets.
+
+| Key | Initial value | Scope |
+| --- | --- | --- |
+| `persist_timeout` | 5 s | Save a checkpoint, tool boundary, task state, usage record or delivery progress. A failed write can interrupt a turn or leave work pending for recovery. |
+| `sqlite_busy_timeout` | 5 s | Wait for a database lock. SQLite returns busy on expiry. New and reused connections adopt the value on checkout. PostgreSQL is unaffected. |
+| `channel_receipt_timeout` | 5 s | Wait for an Agent reply's delivery status. Returning a pending or sending status leaves the background delivery running. |
+| `wechat_poll_timeout` | 45 s | Wait for one long poll before reconnecting or retrying. |
+
+### Remote devices, mail and identity
+
+Device connection checks use the HTTP interval. In-flight operations pass their own deadline through SSH setup, WebSocket control frames and container streams. Shared connections can carry several independent operations. A remote disconnect still affects the connection.
+
+| Keys | Initial value | Scope |
+| --- | --- | --- |
+| `imap_dial_timeout`, `imap_idle_timeout` | 5 s, 20 s | Connect to the mailbox and wait between transfers. Incoming or outgoing bytes restart the idle timer. The automation records `imap_timeout` and retries. |
+| `smtp_timeout` | 10 s | Send one verification email. Delivery failure is reported to the caller. |
+| `passkey_timeout` | 2 min | Complete a new passkey challenge for registration, sign-in or reauthentication. Both the server expiry and WebAuthn request use the configured whole milliseconds (1–4,294,967,295). A browser or authenticator can stop sooner. On expiry start a new challenge. |
+
+### Browser requests
+
+The WebUI refreshes client settings on sign-in and focus. Server health probes and account, document, cursor, inbox, share and conversation requests with a deadline use `http_timeout`. A timed-out write may already have reached the server. Remote Nostr signing and signer authorization keep their interaction windows of 25 and 45 seconds (`web_signer_timeout` and `web_signer_auth_timeout`). The HTTP, signer and SQLite timers use whole milliseconds from 1 to 2,147,483,647 to fit their signed 32-bit millisecond interfaces.
+
+### Upgrading saved settings
+
+The former system-wide model, tool-category, command, browser, connection and transfer timers are ignored on load and omitted from new backups. Upgrading preserves explicit tool channel, provider and model overrides. The old speech editor's automatically stored ten-minute value is treated as inherited. An explicit ten-minute entry in `limit_overrides` is retained. Importing selected sections leaves other sections unchanged. Clear an override to follow future changes to its parent.
 
 ### Context compaction
 
@@ -53,21 +108,21 @@ ZIP64 supports large offsets and counts. Each entry's versioned user metadata oc
 
 ## Channel and model limits
 
-The account's assigned channel determines the provider limits. Two channels using the same provider can differ. Each child task uses the limits of its own model. Entries start with built-in defaults except for [context compaction](#context-compaction), which inherits system values.
+Each account uses its assigned channels. Each child task resolves the limits of its own model. [Model requests](#model-requests) use provider defaults, [tool requests](#tool-requests) use the system tool timeout, and [context compaction](#context-compaction) uses the deployment token settings.
 
 | Editor | Keys | Initial value | Scope |
 | --- | --- | --- | --- |
 | Web search | `web_query_runes`, `web_results` | 1,024 characters, 50 results | Query and requested results per search. The character limit also applies to personal Agent watch keywords when a search channel is available. |
-| Document recognition | `ocr_pages`, `ocr_timeout` | 5 pages, 10 min | Pages returned per batch and recognition deadline. The first request processes the entire document. |
+| Document recognition | `ocr_pages`, `ocr_timeout` | 5 pages, inherited timeout | Pages returned per batch and recognition deadline. The first request processes the entire document. |
 | Speech synthesis | `speech_bytes` | 16,000 bytes | UTF-8 text per segment. The same section controls the request timeout and maximum audio size per synthesis request. |
 | Speech recognition | `asr_bytes`, `asr_seconds` | 32 MiB, 600 seconds | Dictation and file transcription segment before provider constraints |
-| Model | `input_images` | 32 images | Attachments, image views and rendered PDF pages share the image count per Agent request. |
-| Model | `image_output_pixels`, `image_edge` | 4,000,000 pixels, 3,072 pixels | Image area and longest edge after resizing. The edge also bounds PDF render width. |
+| Model | `input_images` | 32 images | Image attachments and image views share the image count per Agent request. |
+| Model | `image_output_pixels`, `image_edge` | 4,000,000 pixels, 3,072 pixels | Image area and longest edge after resizing. |
 
-- **MCP** uses the system settings. Each connection test, complete manual catalog fetch and tool call uses `tool_timeout`. An established SSE session can span calls within a run. Page through results with `read_output` under `output_bytes` without repeating remote actions.
+- **MCP** uses the channel’s effective `mcp_timeout`. Page through results with `read` under `output_bytes` without repeating remote actions.
 - **Recognition** uses whichever byte or duration budget is reached first. Live audio.cpp counts raw mono PCM16 at 16 kHz (32,000 bytes per second). File conversion includes a 44-byte WAV header. DeepSeek adds its own 8 MiB and 120-second constraints. Billing rounds each successful segment up to whole seconds, using the submitted sample count when duration is missing.
 - **Synthesis** on audio.cpp counts decoded PCM before stereo mixing. Zero removes that channel size limit. An overrun stops playback or file generation. The complete WAV still has to fit the deployment audio limit. Telegram converts rates unsupported by Opus to 48 kHz for native voice.
-- **Imports** restore the exported common file size. Existing channel and model overrides move to their owners on upgrade. Current backups keep overrides with their owners. [Convert older files](upgrades.md) before importing them.
+- **Imports** restore the exported common file size. Current backups keep overrides with their owners. [Convert older files](upgrades.md) before importing them.
 
 ## How work continues
 
@@ -75,19 +130,25 @@ The account's assigned channel determines the provider limits. Two channels usin
 
 The planner initially knows only the declared size and checks the largest eligible file size. Before publication Cloud checks the actual content against current limits, identifying OOXML from the archive directory. Unknown types inherit the common value. Renaming preserves the type. A lower limit leaves existing objects stored. Pages, memories and skill manifests count the complete file.
 
-Retry direct confirmation while its session is valid. Unconfirmed staging objects expire after the signed upload and confirmation window. No attachment count applies to pending or accepted uploads. Question groups and choices also have no count cap.
+**Independent transfers** use the HTTP request timeout as an idle interval for each file. Each increase in bytes sent or received resets that interval. For example, a four-minute upload can finish with a one-minute setting if it keeps moving. A cancellation or an earlier parent deadline still stops it. File access inside a tool shares that tool's deadline. Browser-managed downloads and storage redirects leave Clara's control once handed off.
 
-A model may run out of context before reaching its image count. Retain paths for file, image or PDF reads and track what was actually inspected. A path alone cannot establish coverage. For a large skill export, a signed token exceeding 8,192 bytes uses a server-side selection manifest with the link's expiry.
+**Message attachments** inherit the HTTP interval unless the [chat binding](usage.md#chat-channels) overrides it. Telegram counts newly confirmed parts across all upload workers. Retrying the same part, waiting for a heartbeat or transferring another file gives no extra time. The shared bot applies the effective setting to the next operation on each binding. A quote lookup, attachment download and final publication have separate clocks. WeChat long polling ends before its media transfers begin.
+
+**File size** is measured on the original payload. Telegram checks both the declared length and downloaded bytes. WeChat permits encryption padding on the wire and checks the decrypted size before storage. Both channels use the same file-type and image decode limits as Cloud. Telegram's native media formats still require a photo no larger than 10 MiB or a static WebP sticker no larger than 512 KiB. Send an ordinary file to preserve larger original bytes.
+
+**Direct S3 uploads** separate the [signed PUT lifetime](configuration.md#connect-an-s3-bucket) from confirmation. New progress extends the time available to confirm the original upload. If a completion response is lost, [query the upload ID](api.md#library-transfers) before trying again. No attachment count applies to pending or accepted uploads. Question groups and choices also have no count cap.
+
+A model may run out of context before reaching its image count. Retain paths for files, images and OCR sources and track what was actually inspected. A path alone cannot establish coverage. For a large skill export, a signed token exceeding 8,192 bytes uses a server-side selection manifest with the link's expiry.
 
 ### Continuing a partial result
 
 | Operation | How to get the rest |
 | --- | --- |
 | Search | Follow each cursor or offset until the requested range is complete. |
-| Commands and tool output | Pass the saved reference and UTF-8 byte offset to `read_output`. References survive restart and last until conversation deletion. Rerunning a command can repeat its effects. Older desktop connectors may require an update. |
-| PDF or OCR | Keep the existing task ID for PDF work. Evicted pages can render again with no cumulative page cap. For recognition, follow [the next page and channel constraints](usage.md#read-a-recording-or-document). |
+| Commands and tool output | Pass the saved reference and UTF-8 byte offset to `read`. References survive restart and last until conversation deletion. Rerunning a command can repeat its effects. Older desktop connectors may require an update. |
+| OCR | Follow [the next page and channel constraints](usage.md#read-a-recording-or-document). |
 | Text | Resume with the returned line `offset`, or `byte_offset` for a long line. Editing uses the current file within the configured file-type limit. |
-| Model request | The relay accepts an encoded body of up to 32 MiB, including image framing. Tools in a batch share the configured output page and return references for full results. |
+| Model request | The relay applies `model_request_bytes` to the complete request, including image framing. Tools in a batch share the configured output page and return references for full results. |
 
 Cloud stores the prompt window and turn checkpoint separately from the model request. Their size depends on database capacity. Stopping a large turn preserves the window and tool exchange, including any unknown outcome.
 

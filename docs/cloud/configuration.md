@@ -132,7 +132,7 @@ Members can select a tier, preview a code or top up by preset or custom amount i
 
 ### Payment providers
 
-Choose [Alipay Vibe Pay](payments.md) under **Billing → Payment providers** for manual CNY payments. Each order retains its original application. `PAYMENT_HTTP_TIMEOUT` controls one outgoing request and defaults to 30 seconds. Zero delegates the deadline to the calling context. Timeouts leave an unconfirmed result for later reconciliation.
+Choose [Alipay Vibe Pay](payments.md) under **Billing → Payment providers** for manual CNY payments. Each order retains its original application. Each outgoing request uses the [HTTP request timeout](limits.md#http-storage-and-messaging). Timeouts leave an unconfirmed result for later reconciliation.
 
 ### Debug simulator
 
@@ -205,7 +205,7 @@ Enable `ACCOUNT_NOSTR=true` for NIP-07, NIP-46 `bunker://` and local `nsec` or h
 
 - API clients send `POST /api/nostr/login` with `Authorization: Nostr <base64 event>`. Sign a kind `27235` event with `u` set to the full public request URL and `method` set to `POST`. To set the initial time zone, send JSON such as `{"timezone":"Asia/Shanghai"}` and put the hex SHA-256 of the exact body in the `payload` tag. Each event can sign in once within the timestamp window. The response contains `token` and `account`. Use the token as Bearer authorization for subsequent requests.
 - To check Nostr admission, create a service credential in gulugulu-auth and set `NOSTR_AUTHZEN_TOKEN`. When upgrading, set `NOSTR_AUTHZEN_TOKEN` to the existing service credential. Set `NOSTR_AUTHZEN_PDP_URL` to the gateway origin for discovery, or set `NOSTR_AUTHZEN_EVALUATION_URL` to its full evaluation endpoint. Both HTTP and HTTPS are supported, including `http://gulugulu-auth:8080` on an internal network. Grant `is_custodied` for the hosted-public-key requirement or `is_custodied_and_phone_verified` for the hosted-public-key and verified-phone requirement. Grant both actions if administrators may switch between them.
-- Select the requirement in **Administration → System → Runtime settings → Account**. Checks are off by default. When a requirement is active, Clara checks admission during Nostr sign-in and whenever authenticating a session issued through Nostr. Clara caches allow and deny decisions for `NOSTR_AUTHZEN_CACHE_TTL` (default `10m`) within the current settings revision. Set it to `0s` to evaluate every check with the gateway. The total gateway timeout is `NOSTR_AUTHZEN_TIMEOUT` (default `2s`).
+- Select the requirement in **Administration → System → Runtime settings → Account**. Checks are off by default. When a requirement is active, Clara checks admission during Nostr sign-in and whenever authenticating a session issued through Nostr. Clara caches allow and deny decisions for `NOSTR_AUTHZEN_CACHE_TTL` (default `10m`) within the current settings revision. Set it to `0s` to evaluate every check with the gateway. Each gateway request uses the [HTTP request timeout](limits.md#http-storage-and-messaging).
 
 ## Blob storage
 
@@ -250,4 +250,4 @@ Request logs capture text by default. The retention policy can disable capture o
 
 ## Service logs
 
-Runtime logs go to stderr with color on interactive terminals. `STD_LOG_LEVEL` defaults to `info`. Use `DEBUG=true` for local debugging or `LOG_FILE` for an additional JSON log rotated by the deployment. Set `GLUGLOG_ENDPOINT` for batched remote logs. The tenant defaults to `default` via `GLUGLOG_TENANT_ID` and `GLUGLOG_LEVEL` independently defaults to `info`.
+Runtime logs go to stderr with color on interactive terminals. `STD_LOG_LEVEL` defaults to `info`. Use `DEBUG=true` for local debugging or `LOG_FILE` for an additional JSON log rotated by the deployment. Set `GLUGLOG_ENDPOINT` for batched remote logs. Each batch uses the HTTP timeout in effect when the collector accepts the record. Changing the timeout drains the previous batch first. The tenant defaults to `default` via `GLUGLOG_TENANT_ID` and `GLUGLOG_LEVEL` independently defaults to `info`.
