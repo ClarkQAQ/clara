@@ -46,6 +46,7 @@ type Header struct {
 }
 
 type Channel struct {
+	Limits                 runtimesettings.ChannelLimits `json:"limit_overrides,omitzero"`
 	ID, Name, Endpoint     string
 	Kind                   string `json:"kind,omitempty"`
 	Protocols, Models      []string
@@ -313,6 +314,9 @@ func (s *Service) PutChannel(ctx context.Context, actor audit.Actor, value Chann
 }
 
 func normalizeChannel(value *Channel) error {
+	if err := value.Limits.Apply(value.Limits.Entries()); err != nil {
+		return err
+	}
 	value.Name = strings.TrimSpace(value.Name)
 	switch value.Kind {
 	case ChannelKindCodex:

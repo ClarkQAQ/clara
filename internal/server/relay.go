@@ -6,11 +6,12 @@ import (
 
 	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/runtimesettings"
 	"connectrpc.com/connect"
 )
 
 func asModelChannel(c relay.Channel) *v1.ModelChannel {
-	out := &v1.ModelChannel{Id: c.ID, Kind: c.Kind, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, HasParameters: c.HasParameters}
+	out := &v1.ModelChannel{LimitOverrides: c.Limits.Entries(), Id: c.ID, Kind: c.Kind, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, HasParameters: c.HasParameters}
 	if len(c.ModelProtocols) > 0 {
 		out.ModelProtocols = &v1.ModelChannelProtocols{Overrides: c.ModelProtocols}
 	}
@@ -31,16 +32,16 @@ func (s *Server) ListModelChannels(ctx context.Context, req *connect.Request[v1.
 		return nil, err
 	}
 	values, err := s.Relay.Channels(ctx)
-	msg := &v1.ListModelChannelsResponse{}
+	msg := &v1.ListModelChannelsResponse{DefaultLimits: s.Auth.Settings.Limits().ChannelDefaults().Entries()}
 	for _, value := range values {
 		msg.Channels = append(msg.Channels, asModelChannel(value))
 	}
 	return response(msg, s.rpcError(ctx, err))
 }
 
-func modelChannelInput(c *v1.ModelChannel) relay.Channel {
+func modelChannelInput(c *v1.ModelChannel) (relay.Channel, error) {
 	if c == nil {
-		return relay.Channel{}
+		return relay.Channel{}, relay.ErrRoute
 	}
 	value := relay.Channel{ID: c.Id, Kind: c.Kind, Name: c.Name, Endpoint: c.Endpoint, Protocols: c.Protocols, Models: c.Models, Enabled: c.Enabled, Parameters: c.ParametersJson}
 	if c.ModelProtocols != nil {
@@ -55,7 +56,8 @@ func modelChannelInput(c *v1.ModelChannel) relay.Channel {
 	for _, h := range c.Headers {
 		value.Headers = append(value.Headers, relay.Header{Name: h.GetName(), Value: h.Value})
 	}
-	return value
+	err := value.Limits.Apply(c.LimitOverrides)
+	return value, err
 }
 
 func codexLoginResponse(login relay.CodexLogin, err error) (*connect.Response[v1.CodexLogin], error) {
@@ -70,7 +72,11 @@ func (s *Server) StartCodexLogin(ctx context.Context, req *connect.Request[v1.St
 	if err != nil {
 		return nil, err
 	}
-	login, err := s.Relay.StartCodexLogin(ctx, account.ID, req.Msg.Method)
+	var overrides runtimesettings.ChannelLimits
+	if err := overrides.Apply(req.Msg.LimitOverrides); err != nil {
+		return nil, connectError(connect.CodeInvalidArgument, err)
+	}
+	login, err := s.Relay.StartCodexLoginWithLimits(ctx, account.ID, req.Msg.Method, overrides)
 	return codexLoginResponse(login, s.rpcError(ctx, err))
 }
 
@@ -97,7 +103,11 @@ func (s *Server) DiscoverChannelModels(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	models, err := s.Relay.DiscoverModels(ctx, modelChannelInput(req.Msg.Channel))
+	channel, err := modelChannelInput(req.Msg.Channel)
+	if err != nil {
+		return nil, connectError(connect.CodeInvalidArgument, err)
+	}
+	models, err := s.Relay.DiscoverModels(ctx, channel)
 	if errors.Is(err, relay.ErrDiscovery) {
 		return nil, connectError(connect.CodeUnavailable, err)
 	}
@@ -156,9 +166,9 @@ func (s *Server) PutModelChannel(ctx context.Context, req *connect.Request[v1.Pu
 	if err != nil {
 		return nil, err
 	}
-	value := modelChannelInput(req.Msg.Channel)
-	if req.Msg.Channel == nil {
-		return nil, s.rpcError(ctx, relay.ErrRoute)
+	value, err := modelChannelInput(req.Msg.Channel)
+	if err != nil {
+		return nil, connectError(connect.CodeInvalidArgument, err)
 	}
 
 	channel, err := s.Relay.PutChannel(ctx, actor, value)

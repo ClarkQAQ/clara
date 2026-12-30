@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -15,7 +17,6 @@ import (
 	ent "clara/ent/cloud"
 	"clara/internal/auth"
 	"clara/internal/billing"
-	"clara/internal/cache"
 	"clara/internal/config"
 	"clara/internal/requestlog"
 	"clara/internal/runtimesettings"
@@ -23,6 +24,8 @@ import (
 	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 	"clara/pkg/model/provider"
+	"clara/pkg/util/cache"
+	"clara/pkg/util/httputil"
 	"github.com/coder/websocket"
 )
 
@@ -37,9 +40,6 @@ type Service struct {
 	ModelDemo     bool // Set before serving to limit the Agent catalog to the demo model.
 	key           *secret.Box
 	logs          requestlog.Store
-	client        *http.Client
-	titleClient   *http.Client
-	upstreamIdle  time.Duration
 	chains        continuationStore
 	codex         codexState
 	sockets       codexSockets
@@ -59,15 +59,15 @@ func New(database *store.Store, authentication auth.Service, cfg config.Env, log
 	}
 	return &Service{
 		DB: database, Auth: authentication, Config: cfg, Log: logger, key: key,
-		logs: requestlog.New(database), client: newHTTPClient(45 * time.Second), titleClient: newHTTPClient(0), upstreamIdle: 2 * time.Minute,
+		logs:   requestlog.New(database),
 		chains: continuationStore{entries: map[chainKey]continuation{}}, routing: newRoutingCache(),
 	}, nil
 }
 
-func newHTTPClient(headerTimeout time.Duration) *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.ResponseHeaderTimeout = headerTimeout
-	return &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+func modelClient() *http.Client {
+	client := httputil.Client(0)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client
 }
 
 func (m Model) enabledFor(internal bool) bool {
@@ -198,7 +198,7 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 		return nil, err
 	}
 	return &agentModel{
-		LanguageModel: language, window: value.ContextWindow, maxOutput: value.MaxOutput,
+		LanguageModel: language, settings: s.Auth.Settings, window: value.ContextWindow, maxOutput: value.MaxOutput,
 		replayReasoning: value.ReplayReasoning(),
 		modalities:      slices.Clone(value.Modalities), efforts: value.Efforts, limits: value.Limits,
 	}, nil
@@ -206,6 +206,7 @@ func (s *Service) AgentModel(ctx context.Context, account, alias, _ string) (mod
 
 type agentModel struct {
 	model.LanguageModel
+	settings          *runtimesettings.Store
 	replayReasoning   bool
 	window, maxOutput int64
 	modalities        []string
@@ -218,6 +219,8 @@ func (m *agentModel) ReasoningLevels() []string { return slices.Clone(m.efforts)
 func (m *agentModel) ModelLimits() (int64, int64, []string) {
 	return m.window, m.maxOutput, m.modalities
 }
+
+func (m *agentModel) ModelRequestBytes() int { return m.settings.Limits().ModelRequestBytes }
 
 func (m *agentModel) ImageLimits() runtimesettings.ModelLimits { return m.limits }
 
@@ -363,19 +366,26 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header
 		return
 	}
 	defer conn.CloseNow()
-	conn.SetReadLimit(MaxRequestBodyBytes)
+	// Read the current limit after receiving each frame header. A reused
+	// connection must not retain the limit from its handshake.
+	conn.SetReadLimit(-1)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	expiry := time.AfterFunc(time.Hour, func() {
-		_ = sendSocketError(ctx, conn, 400, "websocket_connection_limit_reached", "Reconnect to continue this session")
-		cancel()
-	})
-	defer expiry.Stop()
 	frames := make(chan []byte, 1)
 	go func() {
 		defer cancel()
 		for {
-			_, raw, err := conn.Read(ctx)
+			_, reader, err := conn.Reader(ctx)
+			if err != nil {
+				return
+			}
+			limit := s.Auth.Settings.Limits().ModelRequestBytes
+			raw, err := io.ReadAll(http.MaxBytesReader(nil, io.NopCloser(reader), int64(limit)))
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				_ = sendSocketError(ctx, conn, http.StatusRequestEntityTooLarge, "request_too_large", fmt.Sprintf("The model request exceeds %d bytes", limit))
+				return
+			}
 			if err != nil {
 				return
 			}
@@ -392,6 +402,9 @@ func (s *Service) socket(w http.ResponseWriter, r *http.Request, account, header
 		var raw []byte
 		select {
 		case raw = <-frames:
+		case <-time.After(s.Auth.Settings.Limits().ResponsesSocketTimeout):
+			_ = sendSocketError(ctx, conn, 400, "websocket_connection_limit_reached", "Reconnect to continue this session")
+			return
 		case <-ctx.Done():
 			return
 		}

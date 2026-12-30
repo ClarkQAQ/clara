@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -38,6 +39,7 @@ func TestModelDiscoveryUsesDraftAndSavedCredentials(t *testing.T) {
 			w.WriteHeader(401)
 			return
 		}
+		_, _ = io.WriteString(w, strings.Repeat(" ", 2<<20))
 		_, _ = io.WriteString(w, `{"data":[{"id":"beta"},{"id":"alpha"},{"id":"beta"},{"id":""}]}`)
 	}))
 	defer upstream.Close()

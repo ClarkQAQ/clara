@@ -130,11 +130,15 @@ func TestDesktopModelCatalogAndBilling(t *testing.T) {
 		managed := relay.Model{ID: alias, DisplayName: "Team", InternalEnabled: true, ContextWindow: 65536, MaxOutput: 1024,
 			Modalities: []string{"text"}, ReasoningLevels: []relay.ReasoningLevel{{Level: "none"}, {Level: "high", DisplayName: "Deep"}},
 			Price: &relay.Price{Input: "1", Output: "2"}}
-		if err := json.Unmarshal([]byte(`{"reserve_tokens":4096,"background_tokens":0}`), &managed.Limits); err != nil {
+		if err := json.Unmarshal([]byte(`{"reserve_tokens":4096,"background_tokens":0,"image_output_pixels":5000000,"input_images":9,"image_edge":4096}`), &managed.Limits); err != nil {
 			t.Fatal(err)
 		}
 		managed = save(managed)
-		want := appwire.CloudModel{Alias: alias, DisplayName: "Team", ReplayReasoning: true, ContextWindow: 65536, MaxOutputTokens: 1024,
+		limits := app.Auth.Settings.Limits()
+		want := appwire.CloudModel{Limits: &appwire.CloudModelLimits{
+			ModelRequestBytes: limits.ModelRequestBytes, ImageBytes: limits.ImageBytes, ImagePixels: int64(limits.ImagePixels),
+			InputImages: 9, ImageOutputPixels: 5000000, ImageEdge: 4096,
+		}, Alias: alias, DisplayName: "Team", ReplayReasoning: true, ContextWindow: 65536, MaxOutputTokens: 1024,
 			Compaction: &appwire.CloudCompaction{ReserveTokens: 4096, BackgroundTokens: 0, KeepRecentTokens: 20000},
 			Modalities: []string{"text"}, ReasoningLevels: []appwire.ReasoningLevel{{Level: "none"}, {Level: "high", DisplayName: "Deep"}}}
 		if got := catalog(); got.DefaultAlias != alias || !reflect.DeepEqual(got.Models, []appwire.CloudModel{want}) {

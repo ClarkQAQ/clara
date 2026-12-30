@@ -18,6 +18,7 @@ import (
 	"clara/internal/config"
 	"clara/internal/requestlog"
 	"clara/internal/testutil"
+	"clara/pkg/model"
 	"github.com/coder/websocket"
 )
 
@@ -35,8 +36,8 @@ func assertRequestBody(t *testing.T, logs requestlog.Store, seq int64, direction
 func completedResponseLog(t *testing.T, wire []byte) string {
 	t.Helper()
 	buffer := bytes.NewBuffer(wire)
-	for raw := nextEvent(buffer); raw != nil; raw = nextEvent(buffer) {
-		data, _ := eventData(raw)
+	for raw := model.NextEvent(buffer); raw != nil; raw = model.NextEvent(buffer) {
+		data, _ := model.EventData(raw)
 		var event struct {
 			Type     string
 			Response json.RawMessage

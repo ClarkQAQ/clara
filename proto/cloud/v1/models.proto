@@ -89,12 +89,16 @@ message ModelChannel {
   ModelChannelProtocols model_protocols = 11;
   // Empty for a standard API channel or openai-codex for a Codex subscription.
   string kind = 12;
+  // Processing limits in nanoseconds. Omit a key to inherit the deployment setting.
+  map<string, int64> limit_overrides = 13;
 }
 
 // StartCodexLoginRequest begins a new authorization before saving a channel.
 message StartCodexLoginRequest {
   // Authorization method: browser or device_code.
   string method = 1;
+  // Channel timeouts for this authorization, including unsaved edits.
+  map<string, int64> limit_overrides = 2;
 }
 
 // FinishCodexLoginRequest polls an authorization or supplies the browser redirect.
@@ -252,7 +256,7 @@ message ManagedModel {
   RoutingOption active_target = 16;
   // Require an active subscription or a default tier. Tier model restrictions still apply.
   bool subscription_only = 17;
-  // Agent image and context compaction overrides. Zero is explicit for token
+  // Request, title, image and compaction overrides. Zero is explicit for token
   // counts. Omit a key to inherit or send -1 for a token count to reset it.
   map<string, int64> limit_overrides = 18;
 }
@@ -264,6 +268,8 @@ message ListModelChannelsRequest {}
 message ListModelChannelsResponse {
   // Channel configurations and saved credential states.
   repeated ModelChannel channels = 1;
+  // Deployment defaults for the channel editor, in nanoseconds.
+  map<string, int64> default_limits = 2;
 }
 
 // PutModelChannelRequest submits a model channel configuration.

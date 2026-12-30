@@ -70,7 +70,12 @@ func (s *Server) desktopModels(w http.ResponseWriter, r *http.Request) {
 	limits := s.Auth.Settings.Limits()
 	for _, m := range models {
 		levels := m.Levels()
+		effective := m.Limits.Effective()
 		item := appwire.CloudModel{
+			Limits: &appwire.CloudModelLimits{
+				ModelRequestBytes: limits.ModelRequestBytes, ImageBytes: limits.ImageBytes, ImagePixels: int64(limits.ImagePixels),
+				InputImages: effective.InputImages, ImageOutputPixels: int64(effective.ImageOutputPixels), ImageEdge: effective.ImageEdge,
+			},
 			Alias: m.ID, DisplayName: m.DisplayName, ContextWindow: m.ContextWindow,
 			MaxOutputTokens: m.MaxOutput, Modalities: m.Modalities,
 			Compaction:      new(appwire.CloudCompaction(limits.Compaction(m.Limits))),

@@ -21,14 +21,16 @@ import (
 	"clara/internal/billing"
 	"clara/internal/logging"
 	"clara/internal/requestlog"
+	"clara/internal/runtimesettings"
 	"clara/pkg/appwire"
 	"clara/pkg/model"
 	corerelay "clara/pkg/model/relay"
 )
 
-const MaxRequestBodyBytes = corerelay.MaxRequestBodyBytes
-
 type destination struct {
+	limits                                runtimesettings.ChannelLimits
+	timeouts                              model.OutputTimeouts
+	maxBytes                              int
 	candidate                             Candidate
 	channelName, keyName                  string
 	codexAccount, account, alias, session string
@@ -54,6 +56,7 @@ func (s *Service) destination(ctx context.Context, candidate Candidate, family s
 		return out, err
 	}
 	channel := snapshot.config
+	out.limits = channel.Limits
 	secrets, err := s.decryptChannelCredentials(candidate.ChannelID, snapshot.ciphertext)
 	if err != nil {
 		return out, err
@@ -166,12 +169,13 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	if requestFailure == nil {
 		requestFailure = &failureRequest{}
 	}
-	_, hasDeadline := ctx.Deadline()
-	titleRequest := internal && hasDeadline && ctx.Value(conversationTitleRequest{}) != nil
+	titleRequest := internal && ctx.Value(conversationTitleRequest{}) != nil
 	started := time.Now()
 	startedAt := started.UnixMilli()
 	retryStartedAt, priorFailedMs, finishRequest := beginModelRequest(ctx, startedAt)
-	raw, readErr := corerelay.ReadRequestBody(w, r)
+	limits := s.Auth.Settings.Limits()
+	raw, readErr := corerelay.ReadRequestBodyLimit(w, r, limits.ModelRequestBytes)
+	limitMessage := fmt.Sprintf("The model request exceeds the configured limit of %d bytes", limits.ModelRequestBytes)
 	var err error
 	var payload map[string]json.RawMessage
 	var alias string
@@ -271,7 +275,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	case omitBodies:
 		input.State = requestlog.StateOmitted
 	case socketOut != nil:
-		input = jsonLogBody(socketOut.input, MaxRequestBodyBytes)
+		input = jsonLogBody(socketOut.input, limits.ModelRequestBytes)
 	case readErr != nil:
 		input.State = requestlog.StateIncomplete
 		var tooLarge *http.MaxBytesError
@@ -281,7 +285,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	case valid && utf8.Valid(raw):
 		input = requestlog.Body{State: requestlog.StateSaved, Format: requestlog.JSONFormat, Data: raw}
 	default:
-		input = jsonLogBody(raw, MaxRequestBodyBytes)
+		input = jsonLogBody(raw, limits.ModelRequestBytes)
 	}
 	entry := requestlog.Entry{
 		Account: account, AccountName: accountName, Alias: recordAlias, Protocol: protocol, InboundProtocol: family,
@@ -376,6 +380,10 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		if state == "failed" && status >= 500 {
 			level = slog.LevelWarn
 		}
+		if timeout := requestFailure.timeout; state == "failed" && timeout != nil {
+			failureCode = "upstream_timeout"
+			logger = logger.With("timeout_stage", timeout.Stage, "timeout_source", timeout.Source, "timeout", timeout.Duration)
+		}
 		logger.Log(ctx, level, "model relay finished", "status", status, "state", state,
 			"failure_code", failureCode, "candidate_attempts", candidateAttempts, "duration", finished.Sub(started))
 		if logID == 0 {
@@ -415,7 +423,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			}
 		}
 		finalize := func() error {
-			done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			done, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.Auth.Settings.Limits().PersistTimeout)
 			defer cancel()
 			return s.logs.FinishPriced(done, logID, finishedAt, state, status, attempts, usage, successful, tps, output, recordAlias, amount, wallet)
 		}
@@ -454,8 +462,13 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 	}
 	if !valid {
 		var tooLarge *http.MaxBytesError
-		if desktop && errors.As(readErr, &tooLarge) {
-			fail(http.StatusRequestEntityTooLarge, "request_too_large", "The model request exceeds 32 MiB")
+		var timeout net.Error
+		if errors.As(readErr, &timeout) && timeout.Timeout() {
+			fail(http.StatusRequestTimeout, "request_timeout", "Timed out reading the request body")
+			return
+		}
+		if errors.As(readErr, &tooLarge) {
+			fail(http.StatusRequestEntityTooLarge, "request_too_large", limitMessage)
 			return
 		}
 		fail(400, "invalid_request", "A valid model and JSON request body are required")
@@ -539,7 +552,7 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		attempt := requestlog.Attempt{Channel: candidate.ChannelID, ChannelName: dest.channelName, Model: candidate.Model, KeyID: candidate.KeyID, KeyName: dest.keyName, Protocol: string(dest.upstream.Protocol)}
 		recordError := func(code int, kind, message string) {
 			requestFailure.record(code, kind)
-			if omitBodies {
+			if omitBodies && requestFailure.timeout == nil {
 				kind, message = "upstream_error", "Model request failed"
 			}
 			at := time.Now()
@@ -654,7 +667,9 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			markChunk(now)
 		}
 		tap.reportError = recordError
-		result := s.try(r, body, value, dest, native, titleRequest, skipDefaultInstructions, tap)
+		dest.timeouts = outputTimeouts(limits, dest.limits, value.Limits)
+		dest.maxBytes = limits.ModelRequestBytes
+		result := s.try(r, body, value, dest, native, skipDefaultInstructions, tap)
 		privateResponse = privateResponse || tap.privateResponse
 		if titleRequest && ctx.Err() != nil {
 			result.state, result.retry = "canceled", false
@@ -680,15 +695,19 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 			attempt.OutputMs = new(finished.Sub(firstChunk).Milliseconds())
 		}
 		attempt.Status, attempt.Result = status, result.state
-		tooLarge := desktop && rejection.Code == "" && status == http.StatusRequestEntityTooLarge && !tap.committed
+		tooLarge := (desktop || tap.localTooLarge) && rejection.Code == "" && status == http.StatusRequestEntityTooLarge && !tap.committed
+		sizeMessage := "The model request exceeds the upstream size limit"
+		if tap.localTooLarge {
+			sizeMessage = limitMessage
+		}
 		if tooLarge {
-			recordError(status, "request_too_large", "The model request exceeds the upstream size limit")
+			recordError(status, "request_too_large", sizeMessage)
 		} else if result.state == "failed" && len(attempt.Errors) == 0 {
 			recordError(status, "upstream_error", "Model request failed")
 		}
 		attempts = append(attempts, attempt)
 		if tooLarge {
-			fail(status, "request_too_large", "The model request exceeds the upstream size limit")
+			fail(status, "request_too_large", sizeMessage)
 			return
 		}
 		if result.state == "succeeded" {
@@ -717,6 +736,10 @@ func (s *Service) execute(w http.ResponseWriter, r *http.Request, account string
 		}
 		if result.state == "failed" && tap.committed && !tap.failed && tap.stream() {
 			tap.emitFailure()
+		}
+		if !tap.committed && requestFailure.timeout != nil {
+			fail(status, "upstream_timeout", requestFailure.timeout.Error())
+			return
 		}
 		if rejection.Code != "" && !tap.committed {
 			fail(rejection.HTTPStatus, rejection.Code, rejection.Message)
@@ -813,22 +836,36 @@ type attemptResult struct {
 	retry  bool
 }
 
+func outputTimeouts(system runtimesettings.Limits, channel runtimesettings.ChannelLimits, overrides runtimesettings.ModelLimits) model.OutputTimeouts {
+	limits := channel.Resolve(system, overrides)
+	waitSource := "provider default"
+	if overrides.UpstreamHeaderTimeout > 0 {
+		waitSource = "model wait"
+	} else if channel.UpstreamHeaderTimeout > 0 {
+		waitSource = "provider wait"
+	}
+	idleSource := waitSource
+	if overrides.UpstreamIdleTimeout > 0 {
+		idleSource = "model output idle"
+	} else if overrides.UpstreamHeaderTimeout == 0 && channel.UpstreamIdleTimeout > 0 {
+		idleSource = "provider output idle"
+	}
+	return model.OutputTimeouts{Wait: limits.UpstreamHeaderTimeout, Idle: limits.UpstreamIdleTimeout, WaitSource: waitSource, IdleSource: idleSource}
+}
+
 func retryable(status int) bool {
 	return status == 401 || status == 403 || status == 429 || status >= 500
 }
 
-func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Model, dest destination, native, titleRequest, skipDefaultInstructions bool, out *attemptWriter) attemptResult {
+func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Model, dest destination, native, skipDefaultInstructions bool, out *attemptWriter) attemptResult {
 	upstream := dest.upstream
 	requestFailure := out.requestFailure
-	doer := &attemptClient{service: s, client: s.client, upstreamIdle: s.upstreamIdle, dest: dest, cap: value.MaxOutput,
+	doer := &attemptClient{service: s, client: modelClient(), dest: dest, cap: value.MaxOutput,
 		skipDefaultInstructions: skipDefaultInstructions, reportError: out.reportError, requestFailure: requestFailure}
-	if titleRequest {
-		doer.client, doer.upstreamIdle = s.titleClient, 0
-	}
 	upstream.HTTPClient = doer
 	raw, _ := json.Marshal(body)
-	desktop := r.Context().Value(desktopRequest{}) == true
-	if desktop && len(raw) > MaxRequestBodyBytes {
+	if len(raw) > dest.maxBytes {
+		out.localTooLarge = true
 		return attemptResult{http.StatusRequestEntityTooLarge, "failed", false}
 	}
 	r = newRequest(r, raw)
@@ -847,6 +884,10 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Mo
 			request.Header.Set("Authorization", "Bearer "+upstream.APIKey)
 		}
 		response, err := doer.Do(request)
+		if doer.tooLarge {
+			out.localTooLarge = true
+			return attemptResult{http.StatusRequestEntityTooLarge, "failed", false}
+		}
 		if err != nil {
 			return doer.interrupted()
 		}
@@ -872,8 +913,8 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Mo
 				}
 			} else {
 				out.Header().Set("Content-Type", "application/json")
-				data, err := io.ReadAll(io.LimitReader(response.Body, (32<<20)+1))
-				if err != nil || len(data) > 32<<20 || !json.Valid(data) {
+				data, err := io.ReadAll(response.Body)
+				if err != nil || !json.Valid(data) {
 					doer.failed = true
 					if err == nil && out.reportError != nil {
 						out.reportError(502, "invalid_upstream_response", "The upstream did not return a valid JSON body")
@@ -884,8 +925,9 @@ func (s *Service) try(r *http.Request, body map[string]json.RawMessage, value Mo
 			}
 		}
 	} else {
-		corerelay.Converter{}.ServeHTTP(out, r, out.alias, upstream)
-		if desktop && doer.tooLarge {
+		corerelay.Converter{MaxRequestBodyBytes: dest.maxBytes}.ServeHTTP(out, r, out.alias, upstream)
+		if doer.tooLarge {
+			out.localTooLarge = true
 			return attemptResult{http.StatusRequestEntityTooLarge, "failed", false}
 		}
 	}
@@ -940,7 +982,7 @@ type attemptClient struct {
 	service                 *Service
 	started                 bool
 	client                  *http.Client
-	upstreamIdle            time.Duration
+	watch                   *model.OutputWatch
 	dest                    destination
 	cap                     int64
 	skipDefaultInstructions bool
@@ -952,17 +994,28 @@ type attemptClient struct {
 	requestFailure          *failureRequest
 }
 
+func (c *attemptClient) reportTimeout(timeout *model.OutputTimeoutError) {
+	c.requestFailure.timeout = timeout
+	c.reportError(http.StatusBadGateway, "upstream_timeout", timeout.Error())
+}
+
+func (c *attemptClient) checkSize(raw []byte) error {
+	if len(raw) > c.dest.maxBytes {
+		c.tooLarge = true
+		return &http.MaxBytesError{Limit: int64(c.dest.maxBytes)}
+	}
+	return nil
+}
+
 func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, MaxRequestBodyBytes+1))
+	raw, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, int64(c.dest.maxBytes)))
 	r.Body.Close()
 	if err != nil {
+		var tooLarge *http.MaxBytesError
+		c.tooLarge = errors.As(err, &tooLarge)
 		return nil, err
 	}
 	var input map[string]json.RawMessage
-	if len(raw) > MaxRequestBodyBytes {
-		c.tooLarge = true
-		return nil, errors.New("upstream request exceeds 32 MiB")
-	}
 	if json.Unmarshal(raw, &input) != nil || input == nil {
 		return nil, errors.New("invalid upstream request")
 	}
@@ -995,26 +1048,32 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := c.checkSize(raw); err != nil {
+		return nil, err
+	}
 	request := newRequest(r, raw)
 	request.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(raw)), nil }
 	request.Header.Del("Content-Length")
 	applyHeaders(request, c.dest.upstream.Headers)
-	ctx, cancel := context.WithCancel(request.Context())
+	c.watch = c.dest.timeouts.Start(request.Context())
 	var response *http.Response
 	codex := c.dest.codexAccount != ""
 	aggregate := codex && !strings.HasSuffix(request.URL.Path, "/compact") && string(input["stream"]) != "true"
 	if codex {
-		response, err = c.doCodex(request.WithContext(ctx), input)
+		response, err = c.doCodex(request.WithContext(c.watch.Context()), input)
 	} else {
-		response, err = c.client.Do(request.WithContext(ctx))
+		response, err = c.client.Do(c.watch.Request(request))
 	}
 	c.failed = err != nil
 	if err != nil {
-		cancel()
-		if c.reportError != nil && r.Context().Err() == nil {
-			var timeout net.Error
-			if errors.As(err, &timeout) && timeout.Timeout() {
-				c.reportError(502, "upstream_timeout", "Connecting to the upstream timed out")
+		defer c.watch.Close()
+		if cause := c.watch.Err(); cause != nil {
+			err = cause
+		}
+		if c.reportError != nil && r.Context().Err() == nil && !c.tooLarge {
+			var timeout *model.OutputTimeoutError
+			if errors.As(err, &timeout) {
+				c.reportTimeout(timeout)
 			} else {
 				c.reportError(502, "upstream_connection_error", "Could not connect to the upstream")
 			}
@@ -1026,9 +1085,8 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 		c.requestFailure.setHeaders(response.Header)
 	}
 	if response.StatusCode >= 400 && c.reportError != nil {
-		diagnostic := time.AfterFunc(350*time.Millisecond, cancel)
 		prefix, err := io.ReadAll(io.LimitReader(response.Body, 64<<10))
-		if !diagnostic.Stop() || err != nil {
+		if err != nil {
 			_ = response.Body.Close()
 			response.Body = io.NopCloser(bytes.NewReader(prefix))
 		} else {
@@ -1041,19 +1099,18 @@ func (c *attemptClient) Do(r *http.Request) (*http.Response, error) {
 		c.reportError(response.StatusCode, failure.code(), boundedError(failure.Message))
 	}
 	body := &watchedBody{
-		ReadCloser: response.Body, client: c, cancel: cancel, parent: r.Context(),
+		client: c, parent: r.Context(),
 		sse: strings.Contains(response.Header.Get("Content-Type"), "text/event-stream"),
 	}
-	if c.upstreamIdle > 0 {
-		body.timer = time.AfterFunc(c.upstreamIdle, cancel)
-	}
+	body.ReadCloser = c.watch.Body(response, body.observe)
 	response.Body = body
 	if aggregate && response.StatusCode == http.StatusOK {
 		data, err := corerelay.AggregateResponses(body)
 		_ = body.Close()
 		if err != nil {
+			report := !c.failed
 			c.failed = true
-			if c.reportError != nil {
+			if report && c.reportError != nil {
 				if failure := c.streamFailure; failure.status != 0 {
 					c.reportError(failure.status, failure.code, describeFailure(failure.status, failure.code).Message)
 				} else {
@@ -1120,50 +1177,23 @@ func boundedError(value string) string {
 type watchedBody struct {
 	io.ReadCloser
 	client   *attemptClient
-	cancel   context.CancelFunc
 	parent   context.Context
-	timer    *time.Timer
 	sse      bool
-	buffer   bytes.Buffer
 	finished bool
 	terminal bool
 }
 
 func (b *watchedBody) Read(p []byte) (int, error) {
 	n, err := b.ReadCloser.Read(p)
-	if n > 0 {
-		if b.timer != nil {
-			b.timer.Reset(b.client.upstreamIdle)
-		}
-		if b.sse {
-			_, _ = b.buffer.Write(p[:n])
-			for {
-				event := nextEvent(&b.buffer)
-				if event == nil {
-					break
-				}
-				if raw, ok := eventData(event); ok {
-					b.observe(raw)
-				}
-			}
-			if b.buffer.Len() > 32<<20 {
-				b.buffer.Reset()
-			}
-		}
-	}
 	if err == io.EOF {
-		if raw, ok := eventData(b.buffer.Bytes()); ok {
-			b.observe(raw)
-		}
-		b.buffer.Reset()
 		b.recordIncompleteCompletion()
 	}
 	if err != nil && err != io.EOF && !b.client.failed && b.client.status < 400 {
 		b.client.failed = true
 		if b.client.reportError != nil && b.parent.Err() == nil {
-			var timeout net.Error
-			if errors.Is(err, context.Canceled) || (errors.As(err, &timeout) && timeout.Timeout()) {
-				b.client.reportError(502, "upstream_timeout", "Reading the upstream response timed out")
+			var timeout *model.OutputTimeoutError
+			if errors.As(err, &timeout) {
+				b.client.reportTimeout(timeout)
 			} else {
 				b.client.reportError(502, "upstream_stream_read_error", "Reading the upstream response was interrupted")
 			}
@@ -1256,14 +1286,6 @@ func (b *watchedBody) recordIncompleteCompletion() {
 		request != nil && request.upstream.code == "" && b.parent.Err() == nil {
 		request.upstream.code = "upstream_stream_interrupted"
 	}
-}
-
-func (b *watchedBody) Close() error {
-	if b.timer != nil {
-		b.timer.Stop()
-	}
-	b.cancel()
-	return b.ReadCloser.Close()
 }
 
 func capField(input map[string]json.RawMessage, key string, cap int64, add bool) {

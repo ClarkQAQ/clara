@@ -146,9 +146,6 @@ func TestAgentModelFailureDiagnostics(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.name == "timeout" {
-				service.upstreamIdle = 25 * time.Millisecond
-			}
 			protocol := tc.protocol
 			if protocol == "" {
 				protocol = "responses"
@@ -164,6 +161,9 @@ func TestAgentModelFailureDiagnostics(t *testing.T) {
 				candidates = append(candidates, Candidate{ChannelID: channel.ID, Model: "upstream"})
 			}
 			configuration := Model{ID: "fixture", InternalEnabled: true, Candidates: candidates, Automatic: true}
+			if tc.name == "timeout" {
+				configuration.Limits.UpstreamIdleTimeout = 25 * time.Millisecond
+			}
 			_, err = service.PutModel(ctx, audit.Actor{}, configuration)
 			if err != nil {
 				t.Fatal(err)

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"clara/internal/apperror"
 )
@@ -61,7 +60,7 @@ func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, s.Auth.Settings.Limits().HTTPTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL(channel.Endpoint)+"/models", nil)
 	if err != nil {
@@ -73,7 +72,7 @@ func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
 	applyHeaders(req, headers)
-	resp, err := s.client.Do(req)
+	resp, err := modelClient().Do(req)
 	if err != nil {
 		return nil, ErrDiscovery
 	}
@@ -81,12 +80,11 @@ func (s *Service) DiscoverModels(ctx context.Context, channel Channel) ([]string
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("%w (HTTP %d)", ErrDiscovery, resp.StatusCode)
 	}
-	const limit = 2 << 20
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	decoder := json.NewDecoder(resp.Body)
 	var catalog struct {
 		Data []struct{ ID string } `json:"data"`
 	}
-	if err != nil || len(raw) > limit || json.Unmarshal(raw, &catalog) != nil || catalog.Data == nil {
+	if decoder.Decode(&catalog) != nil || catalog.Data == nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
 		return nil, apperror.Wrap(ErrDiscovery, "model_discovery_response_invalid", "The response did not contain a valid list of models", nil)
 	}
 	ids := make(map[string]struct{}, len(catalog.Data))

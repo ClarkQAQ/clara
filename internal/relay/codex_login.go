@@ -17,6 +17,7 @@ import (
 
 	"clara/internal/apperror"
 	"clara/internal/auth"
+	"clara/internal/runtimesettings"
 	"golang.org/x/oauth2"
 )
 
@@ -58,6 +59,7 @@ func (s *Service) codexIssuer() string {
 }
 
 type codexDraft struct {
+	limits                                               runtimesettings.ChannelLimits
 	owner, state, verifier, deviceID, redirect, callback string
 	login                                                CodexLogin
 	authorization                                        CodexAuthorization
@@ -70,7 +72,11 @@ type codexDraft struct {
 }
 
 func (s *Service) StartCodexLogin(ctx context.Context, owner, method string) (CodexLogin, error) {
-	draft := &codexDraft{owner: owner, login: CodexLogin{DraftID: rand.Text(), Status: "pending"}}
+	return s.StartCodexLoginWithLimits(ctx, owner, method, runtimesettings.ChannelLimits{})
+}
+
+func (s *Service) StartCodexLoginWithLimits(ctx context.Context, owner, method string, limits runtimesettings.ChannelLimits) (CodexLogin, error) {
+	draft := &codexDraft{limits: limits, owner: owner, login: CodexLogin{DraftID: rand.Text(), Status: "pending"}}
 	switch method {
 	case "browser":
 		draft.verifier, draft.state = oauth2.GenerateVerifier(), rand.Text()
@@ -90,7 +96,7 @@ func (s *Service) StartCodexLogin(ctx context.Context, owner, method string) (Co
 			Interval  json.Number `json:"interval"`
 			ExpiresIn json.Number `json:"expires_in"`
 		}
-		if err := s.codexDeviceRequest(ctx, "usercode", map[string]string{"client_id": codexClientID}, &device); err != nil {
+		if err := s.codexDeviceRequest(ctx, limits, "usercode", map[string]string{"client_id": codexClientID}, &device); err != nil {
 			return CodexLogin{}, err
 		}
 		if device.DeviceID == "" || device.UserCode == "" {
@@ -269,7 +275,7 @@ func (s *Service) completeCodexLogin(ctx context.Context, d *codexDraft, callbac
 			Code     string `json:"authorization_code"`
 			Verifier string `json:"code_verifier"`
 		}
-		if err := s.codexDeviceRequest(ctx, "token", map[string]string{
+		if err := s.codexDeviceRequest(ctx, d.limits, "token", map[string]string{
 			"device_auth_id": d.deviceID, "user_code": d.login.UserCode,
 		}, &result); err != nil {
 			return CodexAuthorization{}, err
@@ -279,7 +285,7 @@ func (s *Service) completeCodexLogin(ctx context.Context, d *codexDraft, callbac
 		}
 		code, verifier, redirect = result.Code, result.Verifier, s.codexIssuer()+"/deviceauth/callback"
 	}
-	return s.codexToken(ctx, url.Values{
+	return s.codexToken(ctx, d.limits, url.Values{
 		"grant_type": {"authorization_code"}, "code": {code}, "code_verifier": {verifier}, "redirect_uri": {redirect},
 	})
 }

@@ -92,7 +92,7 @@ func TestCodexBrowserOAuthAndChannelDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	response, err := s.client.Do(req)
+	response, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

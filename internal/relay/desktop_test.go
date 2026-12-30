@@ -13,6 +13,7 @@ import (
 
 	"clara/internal/apperror"
 	"clara/internal/audit"
+	"clara/internal/runtimesettings"
 	"clara/internal/testutil"
 	"clara/pkg/model"
 	"clara/pkg/model/provider"
@@ -190,15 +191,23 @@ func TestDesktopResponsesRequestSize(t *testing.T) {
 		_, _ = io.WriteString(w, `{"status":"completed","output":[]}`)
 	})
 	const body = `{"model":"fixture","input":"hello"}`
-	padded := body + strings.Repeat(" ", MaxRequestBodyBytes+1-len(body))
-	for _, size := range []int{MaxRequestBodyBytes - 1, MaxRequestBodyBytes, MaxRequestBodyBytes + 1} {
+	limit := s.Auth.Settings.Limits().ModelRequestBytes + 128
+	_, err := s.Auth.Settings.Update(t.Context(), audit.Actor{}, s.Auth.Settings.Current().Revision, func(next *runtimesettings.Values) error {
+		next.Overrides.ModelRequestBytes = limit
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	padded := body + strings.Repeat(" ", limit+1-len(body))
+	for _, size := range []int{limit - 1, limit, limit + 1} {
 		// Ingress counts trailing whitespace. In the serialized upstream
 		// body each '<' expands to six bytes due to JSON escaping.
 		n := size - len(body) + len("hello")
 		expanded := strings.Replace(body, "hello", strings.Repeat("<", n/6)+strings.Repeat("x", n%6), 1)
 		for _, raw := range []string{padded[:size], expanded} {
 			out := desktopResponses(t.Context(), s, raw)
-			if size <= MaxRequestBodyBytes {
+			if size <= limit {
 				if out.Code != 200 {
 					t.Fatalf("%d bytes: %d %s", size, out.Code, out.Body)
 				}

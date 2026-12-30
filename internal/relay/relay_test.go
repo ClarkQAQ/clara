@@ -30,6 +30,69 @@ import (
 	"github.com/coder/websocket/wsjson"
 )
 
+func TestUpstreamTimeoutInheritance(t *testing.T) {
+	const short = 40 * time.Millisecond
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	service, _ := newTitleRelayTest(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		for range 2 {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(3 * short):
+				w.(http.Flusher).Flush()
+			}
+		}
+		_, _ = io.WriteString(w, `{"id":"resp_ok","object":"response","status":"completed","output":[]}`)
+	})
+	setRelayTimeouts(t, service, short, short)
+	value, err := service.cachedModel(ctx, "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	override := func(header, idle time.Duration) {
+		t.Helper()
+		value.Limits.UpstreamHeaderTimeout, value.Limits.UpstreamIdleTimeout = header, idle
+		value, err = service.PutModel(ctx, audit.Actor{}, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sequence int64
+	check := func(want string) {
+		t.Helper()
+		out := httptest.NewRecorder()
+		r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"fixture","input":"hi"}`))
+		service.execute(out, r, "fixture", true, nil)
+		entry := nextTitleRelayTestLog(t, service, sequence)
+		sequence = entry.Sequence
+		if want == "" {
+			if out.Code != http.StatusOK || entry.State != "succeeded" || !strings.Contains(out.Body.String(), "resp_ok") {
+				t.Fatalf("request failed: %d %s, attempts %s", out.Code, out.Body, entry.Attempts)
+			}
+			return
+		}
+		assertTitleRelayTestFailure(t, entry, http.StatusBadGateway, "upstream_timeout")
+		if !strings.Contains(string(entry.Attempts), want) {
+			t.Fatalf("expected %q in attempts %s", want, entry.Attempts)
+		}
+	}
+	check("first output timed out after 40ms")
+	override(time.Second, 0)
+	check("")
+	override(time.Second, time.Second)
+	check("")
+	override(0, time.Second)
+	check("first output timed out after 40ms")
+	setRelayTimeouts(t, service, time.Second, short)
+	check("")
+	override(0, 0)
+	check("")
+	setRelayTimeouts(t, service, 0, 0)
+	check("")
+}
+
 func TestDirectRoutesUseCustomHeadersAndParameters(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()

@@ -28,7 +28,8 @@ func TestRequestLogBodyMissingReasons(t *testing.T) {
 		}
 	})
 	ctx := t.Context()
-	if err := service.DB.RequestSetting.UpdateOneID(1).SetBodyLimitBytes(MaxRequestBodyBytes + 16).Exec(ctx); err != nil {
+	limit := service.Auth.Settings.Limits().ModelRequestBytes
+	if err := service.DB.RequestSetting.UpdateOneID(1).SetBodyLimitBytes(int64(limit) + 16).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
 	var last int64
@@ -48,11 +49,15 @@ func TestRequestLogBodyMissingReasons(t *testing.T) {
 		{"empty", requestlog.StateEmpty, strings.NewReader(" \r\n")},
 		{"invalid JSON", requestlog.StateInvalidJSON, strings.NewReader(`{"model":`)},
 		{"incomplete read", requestlog.StateIncomplete, io.MultiReader(strings.NewReader(`{"model":`), iotest.ErrReader(io.ErrUnexpectedEOF))},
-		{"transport size limit", requestlog.StateTooLarge, strings.NewReader(strings.Repeat("x", MaxRequestBodyBytes+1))},
+		{"transport size limit", requestlog.StateTooLarge, strings.NewReader(strings.Repeat("x", limit+1))},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			out, seq := execute(t, tt.input)
-			if out.Code != http.StatusBadRequest || !json.Valid(out.Body.Bytes()) {
+			want := http.StatusBadRequest
+			if tt.state == requestlog.StateTooLarge {
+				want = http.StatusRequestEntityTooLarge
+			}
+			if out.Code != want || !json.Valid(out.Body.Bytes()) {
 				t.Fatalf("HTTP response = %d %q, want a JSON validation error", out.Code, out.Body.Bytes())
 			}
 			assertRequestBody(t, service.logs, seq, "input", tt.state, "")

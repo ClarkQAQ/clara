@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -28,7 +27,7 @@ type attemptWriter struct {
 	committed, failed, retryStream, terminal bool
 	writeErr                                 error
 	responseID, previousID                   string
-	chat, invalid                            bool
+	chat, invalid, localTooLarge             bool
 	choices                                  int
 	finishes                                 map[int]bool
 	events                                   corerelay.ResponseEvents
@@ -89,14 +88,10 @@ func (w *attemptWriter) Write(p []byte) (int, error) {
 	if w.writeErr != nil {
 		return 0, w.writeErr
 	}
-	if w.buffer.Len()+len(p) > 32<<20 {
-		w.failed, w.retryStream = true, true
-		return 0, errors.New("model response exceeds the relay buffer")
-	}
 	_, _ = w.buffer.Write(p)
 	if w.stream() {
 		for {
-			raw := nextEvent(&w.buffer)
+			raw := model.NextEvent(&w.buffer)
 			if raw == nil {
 				break
 			}
@@ -144,15 +139,23 @@ func (w *attemptWriter) chatFinished() bool {
 	return true
 }
 
+func emptyModelEvent(raw []byte) bool {
+	raw = bytes.TrimSpace(raw)
+	return len(raw) == 0 || bytes.Equal(raw, []byte("{}")) || bytes.Equal(raw, []byte("null"))
+}
+
 func (w *attemptWriter) event(raw []byte) {
 	if w.terminal || w.failed || w.invalid {
 		return
 	}
-	data, hasData := eventData(raw)
+	data, hasData := model.EventData(raw)
 	if !hasData {
 		if w.committed {
 			w.emit(raw)
 		}
+		return
+	}
+	if emptyModelEvent(data) {
 		return
 	}
 	if bytes.Equal(data, []byte("[DONE]")) {
@@ -165,7 +168,18 @@ func (w *attemptWriter) event(raw []byte) {
 		return
 	}
 	var frame map[string]json.RawMessage
-	if json.Unmarshal(data, &frame) != nil || frame == nil || !w.validateEvent(frame) {
+	if json.Unmarshal(data, &frame) != nil || frame == nil {
+		w.invalid = true
+		return
+	}
+	switch string(frame["type"]) {
+	case `"ping"`, `"heartbeat"`, `"keep_alive"`:
+		return
+	}
+	if bytes.HasSuffix(frame["type"], []byte(`.delta"`)) && string(frame["delta"]) == `""` {
+		return
+	}
+	if !w.validateEvent(frame) {
 		w.invalid = true
 		return
 	}
@@ -196,7 +210,7 @@ func (w *attemptWriter) event(raw []byte) {
 	if w.reasoning != nil && w.committed && emit && w.writeErr == nil && !w.failed {
 		w.reasoning.observe(kind, frame)
 	}
-	if w.chunk != nil && w.committed && emit && w.writeErr == nil && !w.failed && contentChunk(frame) {
+	if w.chunk != nil && w.committed && emit && w.writeErr == nil && !w.failed && model.OutputChunk(frame) {
 		w.chunk()
 	}
 }
@@ -222,33 +236,6 @@ func (w *attemptWriter) validateEvent(frame map[string]json.RawMessage) bool {
 		w.finishes[choice.Index] = w.finishes[choice.Index] || choice.Finish != ""
 	}
 	return true
-}
-
-func nextEvent(buffer *bytes.Buffer) []byte {
-	data := buffer.Bytes()
-	i, size := bytes.Index(data, []byte("\n\n")), 2
-	if j := bytes.Index(data, []byte("\r\n\r\n")); j >= 0 && (i < 0 || j < i) {
-		i, size = j, 4
-	}
-	if i < 0 {
-		return nil
-	}
-	return buffer.Next(i + size)
-}
-
-func eventData(raw []byte) ([]byte, bool) {
-	var data []byte
-	found := false
-	for _, line := range bytes.Split(raw, []byte("\n")) {
-		if chunk, ok := bytes.CutPrefix(line, []byte("data:")); ok {
-			if found {
-				data = append(data, '\n')
-			}
-			found = true
-			data = append(data, bytes.TrimSpace(chunk)...)
-		}
-	}
-	return data, found
 }
 
 func classifyStreamFailure(status int, e upstreamErrorBody) upstreamFailure {
@@ -462,7 +449,12 @@ func (w *attemptWriter) publicRejection() Failure {
 
 func (w *attemptWriter) emitFailure() {
 	frame := map[string]any{"error": map[string]string{"type": "upstream_error", "code": "upstream_error", "message": "The upstream response stream was interrupted"}}
-	if rejection := w.publicRejection(); rejection.Code != "" {
+	if w.requestFailure != nil && w.requestFailure.timeout != nil {
+		frame["error"] = map[string]string{"type": "upstream_error", "code": "upstream_timeout", "message": w.requestFailure.timeout.Error()}
+		if !w.chat {
+			frame["type"] = "error"
+		}
+	} else if rejection := w.publicRejection(); rejection.Code != "" {
 		if w.chat {
 			frame["error"] = map[string]string{"type": "invalid_request_error", "code": rejection.Code, "message": rejection.Message}
 		} else {
@@ -478,10 +470,6 @@ func (w *attemptWriter) emitFailure() {
 func (w *attemptWriter) push(raw []byte, commit bool) {
 	if w.committed {
 		w.emit(raw)
-		return
-	}
-	if w.pending.Len()+len(raw) > 32<<20 {
-		w.failed, w.retryStream = true, true
 		return
 	}
 	_, _ = w.pending.Write(raw)
@@ -634,10 +622,6 @@ func makeContinuation(body map[string]json.RawMessage, prior continuation, bindi
 		}
 		value.bytes += len(item)
 	}
-	if value.bytes > MaxRequestBodyBytes {
-		value.bytes = 0
-		return value
-	}
 	value.replayable, value.items = true, items
 	return value
 }
@@ -648,7 +632,7 @@ func replay(body map[string]json.RawMessage, prior continuation) bool {
 		return false
 	}
 	raw, err := json.Marshal(append(append([]json.RawMessage{}, prior.items...), items...))
-	if err != nil || len(raw) > MaxRequestBodyBytes {
+	if err != nil {
 		return false
 	}
 	body["input"] = raw
@@ -689,7 +673,7 @@ func (w *socketWriter) Write(p []byte) (int, error) {
 			if i < 0 {
 				break
 			}
-			if data, ok := eventData(w.buffer.Next(i + 2)); ok && json.Valid(data) {
+			if data, ok := model.EventData(w.buffer.Next(i + 2)); ok && json.Valid(data) {
 				w.err = w.send(data)
 				if w.err != nil {
 					return 0, w.err

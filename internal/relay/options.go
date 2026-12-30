@@ -10,7 +10,8 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/modelchannel"
 	"clara/internal/apperror"
-	"clara/internal/cache"
+	cachepolicy "clara/internal/cache"
+	"clara/pkg/util/cache"
 	"clara/pkg/util/id"
 )
 
@@ -24,7 +25,7 @@ type discoveredCatalog struct {
 func (s *Service) RememberDiscovery(owner string, models []string) string {
 	discoveries := s.discoveries.Load()
 	if discoveries == nil {
-		discoveries = cache.New[string, discoveredCatalog](cache.Discovery)
+		discoveries = cache.New[string, discoveredCatalog](cachepolicy.Discovery)
 		if !s.discoveries.CompareAndSwap(nil, discoveries) {
 			discoveries.Close()
 			discoveries = s.discoveries.Load()

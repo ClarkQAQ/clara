@@ -24,6 +24,7 @@ type failureRequest struct {
 	atomic.Pointer[recordedFailure]
 	// The request handler owns these fields. The model receives a snapshot.
 	upstream upstreamFailure
+	timeout  *model.OutputTimeoutError
 	headers  map[string]string
 }
 
@@ -39,6 +40,7 @@ type recordedFailure struct {
 
 func (r *failureRequest) reset() {
 	r.upstream = upstreamFailure{}
+	r.timeout = nil
 	r.headers = nil
 	r.Store(nil)
 }
@@ -193,6 +195,8 @@ func describeFailure(status int, code string) Failure {
 		return failure(code, "The model provider requires reasoning from the previous tool call.")
 	}
 	switch code {
+	case "request_too_large":
+		return failure(code, "The model request exceeds its size limit.")
 	case "insufficient_credit":
 		return failure("insufficient_credit", "Insufficient quota and balance.")
 	case "billing_unavailable":

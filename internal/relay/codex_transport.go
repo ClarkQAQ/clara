@@ -84,7 +84,7 @@ func (e *codexSocket) close() {
 func (p *codexSockets) put(key codexSession, entry *codexSocket, idle time.Duration) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.closed || key.session == "" || idle <= 0 || p.idle[key] != nil {
+	if p.closed || key.session == "" || p.idle[key] != nil {
 		entry.close()
 		return
 	}
@@ -245,6 +245,9 @@ func (c *attemptClient) codexHTTP(r *http.Request, headers http.Header, body map
 	if err != nil {
 		return nil, err
 	}
+	if err := c.checkSize(raw); err != nil {
+		return nil, err
+	}
 	headers.Set("Content-Type", "application/json")
 	headers.Set("Accept", "application/json")
 	headers.Set("OpenAI-Beta", "responses=experimental")
@@ -262,7 +265,7 @@ func (c *attemptClient) codexHTTP(r *http.Request, headers http.Header, body map
 		return nil, err
 	}
 	req.Header, req.Host = headers, r.Host
-	return c.client.Do(req)
+	return c.client.Do(c.watch.Request(req))
 }
 
 func (e *codexSocket) create(body map[string]json.RawMessage) ([]byte, bool) {
@@ -297,7 +300,7 @@ func (c *attemptClient) codexWebSocket(r *http.Request, headers http.Header, inp
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		pool.put(key, &codexSocket{}, c.service.upstreamIdle)
+		pool.put(key, &codexSocket{}, c.service.Auth.Settings.Limits().ResponsesSocketTimeout)
 		return nil, nil
 	}
 	if entry != nil && entry.conn == nil {
@@ -314,7 +317,7 @@ func (c *attemptClient) codexWebSocket(r *http.Request, headers http.Header, inp
 	}
 	for retry := false; ; retry = true {
 		if entry == nil {
-			conn, res, err := websocket.Dial(ctx, r.URL.String(), &websocket.DialOptions{HTTPClient: c.client, HTTPHeader: headers})
+			conn, res, err := websocket.Dial(c.watch.HTTPContext(), r.URL.String(), &websocket.DialOptions{HTTPClient: c.client, HTTPHeader: headers})
 			if err != nil {
 				if res != nil && res.StatusCode >= 400 && !slices.Contains([]int{404, 405, 426, 501, 502, 503, 504}, res.StatusCode) {
 					return res, nil
@@ -325,18 +328,15 @@ func (c *attemptClient) codexWebSocket(r *http.Request, headers http.Header, inp
 			entry = &codexSocket{conn: conn}
 		}
 		frame, delta := entry.create(input)
-		first := ctx
-		var cancel context.CancelFunc
-		if c.upstreamIdle > 0 {
-			first, cancel = context.WithTimeout(ctx, c.upstreamIdle)
+		if err := c.checkSize(frame); err != nil {
+			entry.close()
+			return nil, err
 		}
-		err := entry.conn.Write(first, websocket.MessageText, frame)
+		err := c.writeCodexFrame(ctx, entry.conn, frame)
 		var raw []byte
 		if err == nil {
-			_, raw, err = entry.conn.Read(first)
-		}
-		if cancel != nil {
-			cancel()
+			c.watch.Sent()
+			_, raw, err = entry.conn.Read(ctx)
 		}
 		if err != nil {
 			entry.close()
@@ -366,18 +366,37 @@ func (c *attemptClient) codexWebSocket(r *http.Request, headers http.Header, inp
 			}
 		}
 		c.started = true
-		reader := &codexStream{ctx: ctx, entry: entry, pool: pool, idle: c.service.upstreamIdle, key: key, input: input}
+		reader := &codexStream{service: c.service, ctx: ctx, entry: entry, pool: pool, key: key, input: input}
 		reader.push(raw)
 		return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"text/event-stream"}}, Body: reader}, nil
 	}
 }
 
+func (c *attemptClient) writeCodexFrame(ctx context.Context, conn *websocket.Conn, frame []byte) error {
+	w, err := conn.Writer(ctx, websocket.MessageText)
+	if err != nil {
+		return err
+	}
+	for len(frame) > 0 {
+		n, err := w.Write(frame[:min(len(frame), 32<<10)])
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+		frame = frame[n:]
+		c.watch.Uploaded()
+	}
+	return w.Close()
+}
+
 type codexStream struct {
+	service *Service
 	ctx     context.Context
 	entry   *codexSocket
 	pool    *codexSockets
 	key     codexSession
-	idle    time.Duration
 	input   map[string]json.RawMessage
 	events  corerelay.ResponseEvents
 	pending bytes.Buffer
@@ -385,6 +404,9 @@ type codexStream struct {
 }
 
 func (s *codexStream) push(raw []byte) {
+	if emptyModelEvent(raw) {
+		return
+	}
 	var frame map[string]json.RawMessage
 	if json.Unmarshal(raw, &frame) != nil || s.events.Observe(frame) != nil {
 		s.done = true
@@ -411,7 +433,7 @@ func (s *codexStream) push(raw []byte) {
 }
 
 func (s *codexStream) Read(p []byte) (int, error) {
-	if s.pending.Len() == 0 && !s.done {
+	for s.pending.Len() == 0 && !s.done {
 		_, raw, err := s.entry.conn.Read(s.ctx)
 		if err != nil {
 			return 0, err
@@ -423,7 +445,7 @@ func (s *codexStream) Read(p []byte) (int, error) {
 
 func (s *codexStream) Close() error {
 	if s.done && s.entry.responseID != "" && s.pending.Len() == 0 {
-		s.pool.put(s.key, s.entry, s.idle)
+		s.pool.put(s.key, s.entry, s.service.Auth.Settings.Limits().ResponsesSocketTimeout)
 	} else {
 		s.entry.close()
 	}

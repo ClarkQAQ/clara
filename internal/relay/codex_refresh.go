@@ -122,7 +122,7 @@ func (s *Service) refreshCodex(ctx context.Context, candidate Candidate, old Cod
 		return CodexAuthorization{}, ErrUpstreamUnavailable
 	}
 
-	next, err := s.codexToken(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {old.Refresh}})
+	next, err := s.codexToken(ctx, channel.Limits, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {old.Refresh}})
 	if err != nil && !errors.Is(err, ErrCodexReauthRequired) {
 		return CodexAuthorization{}, err
 	}

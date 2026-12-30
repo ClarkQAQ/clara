@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"clara/internal/runtimesettings"
 )
 
 var (
@@ -19,15 +21,17 @@ var (
 	errCodexSlowDown = errors.New("device authorization slow down")
 )
 
-func (s *Service) codexDeviceRequest(ctx context.Context, action string, input map[string]string, output any) error {
+func (s *Service) codexDeviceRequest(ctx context.Context, limits runtimesettings.ChannelLimits, action string, input map[string]string, output any) error {
 	body, err := json.Marshal(input)
 	if err != nil {
 		return err
 	}
-	return s.codexPost(ctx, "/api/accounts/deviceauth/"+action, "application/json", bytes.NewReader(body), output)
+	return s.codexPost(ctx, limits, "/api/accounts/deviceauth/"+action, "application/json", bytes.NewReader(body), output)
 }
 
-func (s *Service) codexPost(ctx context.Context, path, mime string, body io.Reader, output any) error {
+func (s *Service) codexPost(ctx context.Context, _ runtimesettings.ChannelLimits, path, mime string, body io.Reader, output any) error {
+	ctx, cancel := context.WithTimeout(ctx, s.Auth.Settings.Limits().HTTPTimeout)
+	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, s.codexIssuer()+path, body)
 	if err != nil {
 		return ErrCodexLoginFailed
@@ -35,7 +39,7 @@ func (s *Service) codexPost(ctx context.Context, path, mime string, body io.Read
 	request.Header.Set("Content-Type", mime)
 	request.Header.Set("Accept", "*/*")
 	request.Header.Set("User-Agent", "Bun/"+codexBunVersion)
-	response, err := s.client.Do(request)
+	response, err := modelClient().Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -81,14 +85,14 @@ func (s *Service) codexPost(ctx context.Context, path, mime string, body io.Read
 	return ErrCodexLoginFailed
 }
 
-func (s *Service) codexToken(ctx context.Context, form url.Values) (CodexAuthorization, error) {
+func (s *Service) codexToken(ctx context.Context, limits runtimesettings.ChannelLimits, form url.Values) (CodexAuthorization, error) {
 	form.Set("client_id", codexClientID)
 	var result struct {
 		Access    string `json:"access_token"`
 		Refresh   string `json:"refresh_token"`
 		ExpiresIn int64  `json:"expires_in"`
 	}
-	if err := s.codexPost(ctx, "/oauth/token", "application/x-www-form-urlencoded", strings.NewReader(form.Encode()), &result); err != nil {
+	if err := s.codexPost(ctx, limits, "/oauth/token", "application/x-www-form-urlencoded", strings.NewReader(form.Encode()), &result); err != nil {
 		return CodexAuthorization{}, err
 	}
 	account := codexAccount(result.Access)

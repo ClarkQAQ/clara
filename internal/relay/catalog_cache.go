@@ -6,7 +6,8 @@ import (
 	"sync"
 
 	ent "clara/ent/cloud"
-	"clara/internal/cache"
+	cachepolicy "clara/internal/cache"
+	"clara/pkg/util/cache"
 )
 
 type catalogAudience uint8
@@ -26,9 +27,9 @@ type routingCache struct {
 
 func newRoutingCache() routingCache {
 	return routingCache{
-		catalog:  cache.New[catalogAudience, []Model](cache.ModelCatalog),
-		models:   cache.New[string, Model](cache.Model),
-		channels: cache.New[string, *channelSnapshot](cache.Channel),
+		catalog:  cache.New[catalogAudience, []Model](cachepolicy.ModelCatalog),
+		models:   cache.New[string, Model](cachepolicy.Model),
+		channels: cache.New[string, *channelSnapshot](cachepolicy.Channel),
 	}
 }
 

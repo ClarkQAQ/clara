@@ -2,6 +2,7 @@ package server
 
 import (
 	"testing"
+	"time"
 
 	"clara/internal/auth"
 	"clara/internal/config"
@@ -27,7 +28,8 @@ func TestModelChannelEditor(t *testing.T) {
 			return response.Msg.Channel
 		}
 		channel := put(&v1.ModelChannel{
-			Name: "mixed", Endpoint: "https://example.com/v1", Enabled: true,
+			LimitOverrides: map[string]int64{"upstream_header_timeout": int64(90 * time.Second)},
+			Name:           "mixed", Endpoint: "https://example.com/v1", Enabled: true,
 			Protocols: []string{"responses", "completions"}, Models: []string{"first", "second"},
 			ModelProtocols: &v1.ModelChannelProtocols{Overrides: map[string]string{"first": "completions"}},
 			Keys:           []*v1.ModelChannelKey{{Name: "primary", Enabled: true, Secret: new("test-key")}},
@@ -38,8 +40,19 @@ func TestModelChannelEditor(t *testing.T) {
 			channel.Keys[0].Secret != nil || channel.Headers[0].Value != nil || channel.ModelProtocols.GetOverrides()["first"] != "completions" {
 			t.Fatalf("unexpected channel metadata: %v", err)
 		}
+		if list.Msg.DefaultLimits["model_discovery_timeout"] != 0 || channel.LimitOverrides["upstream_header_timeout"] != int64(90*time.Second) {
+			t.Fatal("missing channel timing settings")
+		}
+		channel.LimitOverrides = map[string]int64{"tool_timeout": 42}
+		if _, err := app.PutModelChannel(ctx, preferenceRequest(&v1.PutModelChannelRequest{Channel: channel}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("wrong override scope: %v", err)
+		}
+		channel.LimitOverrides = map[string]int64{"upstream_header_timeout": 0}
 		channel.ModelProtocols = nil
 		channel = put(channel)
+		if len(channel.LimitOverrides) != 0 {
+			t.Fatalf("clearing channel timeouts: %v", channel.LimitOverrides)
+		}
 		if channel.ModelProtocols.GetOverrides()["first"] != "completions" {
 			t.Fatal("legacy update removed the protocol override")
 		}

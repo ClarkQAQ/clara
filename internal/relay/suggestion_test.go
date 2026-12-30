@@ -45,10 +45,7 @@ func desktopSuggestionModel(t *testing.T, s *Service) model.LanguageModel {
 	t.Cleanup(cloud.Close)
 	home := t.TempDir()
 	state, _ := json.Marshal(deviceagent.Session{Account: "fixture", Device: "local", Token: "token", Instance: cloud.URL})
-	if err := os.Mkdir(filepath.Join(home, "cloud"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, "cloud", "state.json"), state, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "cloud.json"), state, 0600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := (setting.Config{Home: home}).RefreshCloud(ctx)

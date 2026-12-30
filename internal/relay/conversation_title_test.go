@@ -16,6 +16,7 @@ import (
 	"clara/internal/auth"
 	"clara/internal/config"
 	"clara/internal/requestlog"
+	"clara/internal/runtimesettings"
 	"clara/internal/testutil"
 	"clara/pkg/model"
 )
@@ -33,7 +34,11 @@ func newTitleRelayTest(t *testing.T, handler http.HandlerFunc) (*Service, model.
 	if err := testutil.Account(ctx, database, "fixture", "fixture@test.local"); err != nil {
 		t.Fatal(err)
 	}
-	relay, err := New(database, auth.Service{DB: database}, config.Env{}, slog.Default())
+	settings, err := runtimesettings.Open(ctx, database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay, err := New(database, auth.Service{DB: database, Settings: settings}, config.Env{}, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,6 +57,20 @@ func newTitleRelayTest(t *testing.T, handler http.HandlerFunc) (*Service, model.
 		t.Fatal(err)
 	}
 	return relay, language
+}
+
+func setRelayTimeouts(t *testing.T, service *Service, header, idle time.Duration) {
+	t.Helper()
+	channels, err := service.Channels(t.Context())
+	if err != nil || len(channels) != 1 {
+		t.Fatalf("channels: %v", err)
+	}
+	channel := channels[0]
+	channel.Limits.UpstreamHeaderTimeout = header
+	channel.Limits.UpstreamIdleTimeout = idle
+	if _, err := service.PutChannel(t.Context(), audit.Actor{}, channel); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func nextTitleRelayTestLog(t *testing.T, service *Service, after int64) requestlog.Entry {
@@ -80,7 +99,7 @@ func assertTitleRelayTestFailure(t *testing.T, entry requestlog.Entry, status in
 	t.Fatalf("request attempts = %s, missing %q", entry.Attempts, code)
 }
 
-func TestConversationTitleRequestUsesItsDeadline(t *testing.T) {
+func TestConversationTitleRequestUsesProviderDeadline(t *testing.T) {
 	const ordinaryTimeout = 60 * time.Millisecond
 	call := model.Call{Prompt: []model.Message{model.NewUserMessage("\u9996\u6761\u6d88\u606f")}}
 	for _, phase := range []string{"headers", "body"} {
@@ -104,11 +123,7 @@ func TestConversationTitleRequestUsesItsDeadline(t *testing.T) {
 				}
 				_, _ = io.WriteString(w, "{\"id\":\"resp_title\",\"object\":\"response\",\"status\":\"completed\",\"output\":[{\"id\":\"msg_title\",\"type\":\"message\",\"status\":\"completed\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"\u751f\u6210\u7684\u6807\u9898\"}]}]}")
 			})
-			if phase == "headers" {
-				service.client.Transport.(*http.Transport).ResponseHeaderTimeout = ordinaryTimeout
-			} else {
-				service.upstreamIdle = ordinaryTimeout
-			}
+			setRelayTimeouts(t, service, ordinaryTimeout, ordinaryTimeout)
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			defer cancel()
 
@@ -127,6 +142,7 @@ func TestConversationTitleRequestUsesItsDeadline(t *testing.T) {
 			previous := nextTitleRelayTestLog(t, service, 0)
 			assertTitleRelayTestFailure(t, previous, http.StatusBadGateway, "upstream_timeout")
 
+			setRelayTimeouts(t, service, time.Second, ordinaryTimeout)
 			title := make(chan error, 1)
 			go func() {
 				response, err := language.Generate(WithConversationTitleRequest(ctx), call)

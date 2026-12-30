@@ -15,17 +15,18 @@ import (
 )
 
 type BackupChannel struct {
-	ID             string            `json:"id"`
-	Kind           string            `json:"kind,omitempty"`
-	Name           string            `json:"name"`
-	Endpoint       string            `json:"endpoint"`
-	Protocols      []string          `json:"protocols"`
-	Models         []string          `json:"models"`
-	ModelProtocols map[string]string `json:"model_protocols,omitempty"`
-	Enabled        bool              `json:"enabled"`
-	Keys           []BackupKey       `json:"keys,omitempty"`
-	Headers        []BackupHeader    `json:"headers,omitempty"`
-	Parameters     json.RawMessage   `json:"parameters,omitempty"`
+	Limits         runtimesettings.ChannelLimits `json:"limit_overrides,omitzero"`
+	ID             string                        `json:"id"`
+	Kind           string                        `json:"kind,omitempty"`
+	Name           string                        `json:"name"`
+	Endpoint       string                        `json:"endpoint"`
+	Protocols      []string                      `json:"protocols"`
+	Models         []string                      `json:"models"`
+	ModelProtocols map[string]string             `json:"model_protocols,omitempty"`
+	Enabled        bool                          `json:"enabled"`
+	Keys           []BackupKey                   `json:"keys,omitempty"`
+	Headers        []BackupHeader                `json:"headers,omitempty"`
+	Parameters     json.RawMessage               `json:"parameters,omitempty"`
 }
 
 type BackupKey struct {
@@ -135,7 +136,7 @@ func (s *Service) ExportBackupRouting(ctx context.Context, tx *ent.Tx, channels,
 			}
 			backup := BackupChannel{
 				ID: row.ID, Kind: value.Kind, Name: value.Name, Endpoint: value.Endpoint, Protocols: value.Protocols,
-				Models: value.Models, ModelProtocols: value.ModelProtocols, Enabled: value.Enabled,
+				Limits: value.Limits, Models: value.Models, ModelProtocols: value.ModelProtocols, Enabled: value.Enabled,
 			}
 			for _, key := range value.Keys {
 				entry := BackupKey{ID: key.ID, Name: key.Name, Enabled: key.Enabled, Secret: secrets.Keys[key.ID]}
@@ -315,7 +316,7 @@ func prepareBackupChannel(backup BackupChannel) (Channel, credentials, error) {
 	}
 	channel := Channel{
 		ID: backup.ID, Kind: backup.Kind, Name: backup.Name, Endpoint: backup.Endpoint, Protocols: backup.Protocols,
-		Models: backup.Models, ModelProtocols: backup.ModelProtocols, Enabled: backup.Enabled,
+		Limits: backup.Limits, Models: backup.Models, ModelProtocols: backup.ModelProtocols, Enabled: backup.Enabled,
 	}
 	for _, key := range backup.Keys {
 		if key.ID == "" {

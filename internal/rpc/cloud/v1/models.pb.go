@@ -412,9 +412,11 @@ type ModelChannel struct {
 	// Omit on update to keep valid overrides. Send an empty message to clear them.
 	ModelProtocols *ModelChannelProtocols `protobuf:"bytes,11,opt,name=model_protocols,json=modelProtocols,proto3" json:"model_protocols,omitempty"`
 	// Empty for a standard API channel or openai-codex for a Codex subscription.
-	Kind          string `protobuf:"bytes,12,opt,name=kind,proto3" json:"kind,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Kind string `protobuf:"bytes,12,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Processing limits in nanoseconds. Omit a key to inherit the deployment setting.
+	LimitOverrides map[string]int64 `protobuf:"bytes,13,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ModelChannel) Reset() {
@@ -531,13 +533,22 @@ func (x *ModelChannel) GetKind() string {
 	return ""
 }
 
+func (x *ModelChannel) GetLimitOverrides() map[string]int64 {
+	if x != nil {
+		return x.LimitOverrides
+	}
+	return nil
+}
+
 // StartCodexLoginRequest begins a new authorization before saving a channel.
 type StartCodexLoginRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Authorization method: browser or device_code.
-	Method        string `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Method string `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
+	// Channel timeouts for this authorization, including unsaved edits.
+	LimitOverrides map[string]int64 `protobuf:"bytes,2,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *StartCodexLoginRequest) Reset() {
@@ -575,6 +586,13 @@ func (x *StartCodexLoginRequest) GetMethod() string {
 		return x.Method
 	}
 	return ""
+}
+
+func (x *StartCodexLoginRequest) GetLimitOverrides() map[string]int64 {
+	if x != nil {
+		return x.LimitOverrides
+	}
+	return nil
 }
 
 // FinishCodexLoginRequest polls an authorization or supplies the browser redirect.
@@ -1363,7 +1381,7 @@ type ManagedModel struct {
 	ActiveTarget *RoutingOption `protobuf:"bytes,16,opt,name=active_target,json=activeTarget,proto3" json:"active_target,omitempty"`
 	// Require an active subscription or a default tier. Tier model restrictions still apply.
 	SubscriptionOnly bool `protobuf:"varint,17,opt,name=subscription_only,json=subscriptionOnly,proto3" json:"subscription_only,omitempty"`
-	// Agent image and context compaction overrides. Zero is explicit for token
+	// Request, title, image and compaction overrides. Zero is explicit for token
 	// counts. Omit a key to inherit or send -1 for a token count to reset it.
 	LimitOverrides map[string]int64 `protobuf:"bytes,18,rep,name=limit_overrides,json=limitOverrides,proto3" json:"limit_overrides,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields  protoimpl.UnknownFields
@@ -1567,7 +1585,9 @@ func (*ListModelChannelsRequest) Descriptor() ([]byte, []int) {
 type ListModelChannelsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Channel configurations and saved credential states.
-	Channels      []*ModelChannel `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	Channels []*ModelChannel `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	// Deployment defaults for the channel editor, in nanoseconds.
+	DefaultLimits map[string]int64 `protobuf:"bytes,2,rep,name=default_limits,json=defaultLimits,proto3" json:"default_limits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1605,6 +1625,13 @@ func (*ListModelChannelsResponse) Descriptor() ([]byte, []int) {
 func (x *ListModelChannelsResponse) GetChannels() []*ModelChannel {
 	if x != nil {
 		return x.Channels
+	}
+	return nil
+}
+
+func (x *ListModelChannelsResponse) GetDefaultLimits() map[string]int64 {
+	if x != nil {
+		return x.DefaultLimits
 	}
 	return nil
 }
@@ -2832,7 +2859,7 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\x12ModelChannelHeader\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\x05value\x18\x02 \x01(\tH\x00R\x05value\x88\x01\x01B\b\n" +
-	"\x06_value\"\xcc\x03\n" +
+	"\x06_value\"\xe4\x04\n" +
 	"\fModelChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2846,10 +2873,18 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\x0ehas_parameters\x18\n" +
 	" \x01(\bR\rhasParameters\x12H\n" +
 	"\x0fmodel_protocols\x18\v \x01(\v2\x1f.cloud.v1.ModelChannelProtocolsR\x0emodelProtocols\x12\x12\n" +
-	"\x04kind\x18\f \x01(\tR\x04kindB\x12\n" +
-	"\x10_parameters_json\"0\n" +
+	"\x04kind\x18\f \x01(\tR\x04kind\x12S\n" +
+	"\x0flimit_overrides\x18\r \x03(\v2*.cloud.v1.ModelChannel.LimitOverridesEntryR\x0elimitOverrides\x1aA\n" +
+	"\x13LimitOverridesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01B\x12\n" +
+	"\x10_parameters_json\"\xd2\x01\n" +
 	"\x16StartCodexLoginRequest\x12\x16\n" +
-	"\x06method\x18\x01 \x01(\tR\x06method\"W\n" +
+	"\x06method\x18\x01 \x01(\tR\x06method\x12]\n" +
+	"\x0flimit_overrides\x18\x02 \x03(\v24.cloud.v1.StartCodexLoginRequest.LimitOverridesEntryR\x0elimitOverrides\x1aA\n" +
+	"\x13LimitOverridesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"W\n" +
 	"\x17FinishCodexLoginRequest\x12\x19\n" +
 	"\bdraft_id\x18\x01 \x01(\tR\adraftId\x12!\n" +
 	"\fcallback_url\x18\x02 \x01(\tR\vcallbackUrl\"\x8e\x02\n" +
@@ -2940,9 +2975,13 @@ const file_cloud_v1_models_proto_rawDesc = "" +
 	"\x13LimitOverridesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\x1a\n" +
-	"\x18ListModelChannelsRequest\"O\n" +
+	"\x18ListModelChannelsRequest\"\xf0\x01\n" +
 	"\x19ListModelChannelsResponse\x122\n" +
-	"\bchannels\x18\x01 \x03(\v2\x16.cloud.v1.ModelChannelR\bchannels\"J\n" +
+	"\bchannels\x18\x01 \x03(\v2\x16.cloud.v1.ModelChannelR\bchannels\x12]\n" +
+	"\x0edefault_limits\x18\x02 \x03(\v26.cloud.v1.ListModelChannelsResponse.DefaultLimitsEntryR\rdefaultLimits\x1a@\n" +
+	"\x12DefaultLimitsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"J\n" +
 	"\x16PutModelChannelRequest\x120\n" +
 	"\achannel\x18\x01 \x01(\v2\x16.cloud.v1.ModelChannelR\achannel\"K\n" +
 	"\x17PutModelChannelResponse\x120\n" +
@@ -3035,7 +3074,7 @@ func file_cloud_v1_models_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_models_proto_rawDescData
 }
 
-var file_cloud_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_cloud_v1_models_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_cloud_v1_models_proto_goTypes = []any{
 	(*ModelOption)(nil),                        // 0: cloud.v1.ModelOption
 	(*ListModelsRequest)(nil),                  // 1: cloud.v1.ListModelsRequest
@@ -3079,11 +3118,14 @@ var file_cloud_v1_models_proto_goTypes = []any{
 	(*RevealModelChannelValuesResponse)(nil),   // 39: cloud.v1.RevealModelChannelValuesResponse
 	(*SwitchManagedModelUpstreamRequest)(nil),  // 40: cloud.v1.SwitchManagedModelUpstreamRequest
 	(*SwitchManagedModelUpstreamResponse)(nil), // 41: cloud.v1.SwitchManagedModelUpstreamResponse
-	nil, // 42: cloud.v1.ModelChannelProtocols.OverridesEntry
-	nil, // 43: cloud.v1.ManagedModel.LimitOverridesEntry
-	nil, // 44: cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
-	nil, // 45: cloud.v1.RevealModelChannelValuesResponse.KeysEntry
-	nil, // 46: cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
+	nil, // 42: cloud.v1.ModelChannel.LimitOverridesEntry
+	nil, // 43: cloud.v1.StartCodexLoginRequest.LimitOverridesEntry
+	nil, // 44: cloud.v1.ModelChannelProtocols.OverridesEntry
+	nil, // 45: cloud.v1.ManagedModel.LimitOverridesEntry
+	nil, // 46: cloud.v1.ListModelChannelsResponse.DefaultLimitsEntry
+	nil, // 47: cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
+	nil, // 48: cloud.v1.RevealModelChannelValuesResponse.KeysEntry
+	nil, // 49: cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
 }
 var file_cloud_v1_models_proto_depIdxs = []int32{
 	13, // 0: cloud.v1.ModelOption.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
@@ -3091,32 +3133,35 @@ var file_cloud_v1_models_proto_depIdxs = []int32{
 	3,  // 2: cloud.v1.ModelChannel.keys:type_name -> cloud.v1.ModelChannelKey
 	4,  // 3: cloud.v1.ModelChannel.headers:type_name -> cloud.v1.ModelChannelHeader
 	11, // 4: cloud.v1.ModelChannel.model_protocols:type_name -> cloud.v1.ModelChannelProtocols
-	42, // 5: cloud.v1.ModelChannelProtocols.overrides:type_name -> cloud.v1.ModelChannelProtocols.OverridesEntry
-	14, // 6: cloud.v1.WeeklyModelPriceRule.time_ranges:type_name -> cloud.v1.WeeklyModelPriceTimeRange
-	15, // 7: cloud.v1.WeeklyModelPriceSchedule.rules:type_name -> cloud.v1.WeeklyModelPriceRule
-	16, // 8: cloud.v1.ModelPrice.weekly_schedule:type_name -> cloud.v1.WeeklyModelPriceSchedule
-	12, // 9: cloud.v1.ManagedModel.candidates:type_name -> cloud.v1.ModelCandidate
-	17, // 10: cloud.v1.ManagedModel.price:type_name -> cloud.v1.ModelPrice
-	13, // 11: cloud.v1.ManagedModel.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
-	33, // 12: cloud.v1.ManagedModel.active_target:type_name -> cloud.v1.RoutingOption
-	43, // 13: cloud.v1.ManagedModel.limit_overrides:type_name -> cloud.v1.ManagedModel.LimitOverridesEntry
-	5,  // 14: cloud.v1.ListModelChannelsResponse.channels:type_name -> cloud.v1.ModelChannel
-	5,  // 15: cloud.v1.PutModelChannelRequest.channel:type_name -> cloud.v1.ModelChannel
-	5,  // 16: cloud.v1.PutModelChannelResponse.channel:type_name -> cloud.v1.ModelChannel
-	18, // 17: cloud.v1.ListManagedModelsResponse.models:type_name -> cloud.v1.ManagedModel
-	44, // 18: cloud.v1.ListManagedModelsResponse.default_limits:type_name -> cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
-	18, // 19: cloud.v1.PutManagedModelRequest.model:type_name -> cloud.v1.ManagedModel
-	18, // 20: cloud.v1.PutManagedModelResponse.model:type_name -> cloud.v1.ManagedModel
-	5,  // 21: cloud.v1.DiscoverChannelModelsRequest.channel:type_name -> cloud.v1.ModelChannel
-	33, // 22: cloud.v1.ListRoutingOptionsResponse.options:type_name -> cloud.v1.RoutingOption
-	45, // 23: cloud.v1.RevealModelChannelValuesResponse.keys:type_name -> cloud.v1.RevealModelChannelValuesResponse.KeysEntry
-	46, // 24: cloud.v1.RevealModelChannelValuesResponse.headers:type_name -> cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
-	18, // 25: cloud.v1.SwitchManagedModelUpstreamResponse.model:type_name -> cloud.v1.ManagedModel
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	42, // 5: cloud.v1.ModelChannel.limit_overrides:type_name -> cloud.v1.ModelChannel.LimitOverridesEntry
+	43, // 6: cloud.v1.StartCodexLoginRequest.limit_overrides:type_name -> cloud.v1.StartCodexLoginRequest.LimitOverridesEntry
+	44, // 7: cloud.v1.ModelChannelProtocols.overrides:type_name -> cloud.v1.ModelChannelProtocols.OverridesEntry
+	14, // 8: cloud.v1.WeeklyModelPriceRule.time_ranges:type_name -> cloud.v1.WeeklyModelPriceTimeRange
+	15, // 9: cloud.v1.WeeklyModelPriceSchedule.rules:type_name -> cloud.v1.WeeklyModelPriceRule
+	16, // 10: cloud.v1.ModelPrice.weekly_schedule:type_name -> cloud.v1.WeeklyModelPriceSchedule
+	12, // 11: cloud.v1.ManagedModel.candidates:type_name -> cloud.v1.ModelCandidate
+	17, // 12: cloud.v1.ManagedModel.price:type_name -> cloud.v1.ModelPrice
+	13, // 13: cloud.v1.ManagedModel.reasoning_levels:type_name -> cloud.v1.ReasoningLevel
+	33, // 14: cloud.v1.ManagedModel.active_target:type_name -> cloud.v1.RoutingOption
+	45, // 15: cloud.v1.ManagedModel.limit_overrides:type_name -> cloud.v1.ManagedModel.LimitOverridesEntry
+	5,  // 16: cloud.v1.ListModelChannelsResponse.channels:type_name -> cloud.v1.ModelChannel
+	46, // 17: cloud.v1.ListModelChannelsResponse.default_limits:type_name -> cloud.v1.ListModelChannelsResponse.DefaultLimitsEntry
+	5,  // 18: cloud.v1.PutModelChannelRequest.channel:type_name -> cloud.v1.ModelChannel
+	5,  // 19: cloud.v1.PutModelChannelResponse.channel:type_name -> cloud.v1.ModelChannel
+	18, // 20: cloud.v1.ListManagedModelsResponse.models:type_name -> cloud.v1.ManagedModel
+	47, // 21: cloud.v1.ListManagedModelsResponse.default_limits:type_name -> cloud.v1.ListManagedModelsResponse.DefaultLimitsEntry
+	18, // 22: cloud.v1.PutManagedModelRequest.model:type_name -> cloud.v1.ManagedModel
+	18, // 23: cloud.v1.PutManagedModelResponse.model:type_name -> cloud.v1.ManagedModel
+	5,  // 24: cloud.v1.DiscoverChannelModelsRequest.channel:type_name -> cloud.v1.ModelChannel
+	33, // 25: cloud.v1.ListRoutingOptionsResponse.options:type_name -> cloud.v1.RoutingOption
+	48, // 26: cloud.v1.RevealModelChannelValuesResponse.keys:type_name -> cloud.v1.RevealModelChannelValuesResponse.KeysEntry
+	49, // 27: cloud.v1.RevealModelChannelValuesResponse.headers:type_name -> cloud.v1.RevealModelChannelValuesResponse.HeadersEntry
+	18, // 28: cloud.v1.SwitchManagedModelUpstreamResponse.model:type_name -> cloud.v1.ManagedModel
+	29, // [29:29] is the sub-list for method output_type
+	29, // [29:29] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_models_proto_init() }
@@ -3138,7 +3183,7 @@ func file_cloud_v1_models_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_models_proto_rawDesc), len(file_cloud_v1_models_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   47,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
