@@ -538,9 +538,11 @@ func (x *RuntimeSettings) GetNostrAuthzenConfigured() bool {
 }
 
 type GetClientLimitsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Public bootstrap for the sign-in page. Excludes account and channel data.
+	WebTimeoutsOnly bool `protobuf:"varint,1,opt,name=web_timeouts_only,json=webTimeoutsOnly,proto3" json:"web_timeouts_only,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetClientLimitsRequest) Reset() {
@@ -571,6 +573,13 @@ func (x *GetClientLimitsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetClientLimitsRequest.ProtoReflect.Descriptor instead.
 func (*GetClientLimitsRequest) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_runtime_settings_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetClientLimitsRequest) GetWebTimeoutsOnly() bool {
+	if x != nil {
+		return x.WebTimeoutsOnly
+	}
+	return false
 }
 
 type GetClientLimitsResponse struct {
@@ -1606,7 +1615,7 @@ type ListToolChannelsResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Channels        []*ToolChannel         `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
 	BillingCurrency string                 `protobuf:"bytes,2,opt,name=billing_currency,json=billingCurrency,proto3" json:"billing_currency,omitempty"`
-	// Built-in defaults for all tool kinds, keyed like ToolChannel.limit_overrides.
+	// Deployment defaults for all tool kinds, keyed like ToolChannel.limit_overrides.
 	DefaultLimits map[string]int64 `protobuf:"bytes,3,rep,name=default_limits,json=defaultLimits,proto3" json:"default_limits,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1895,8 +1904,9 @@ const file_cloud_v1_runtime_settings_proto_rawDesc = "" +
 	"\x12DefaultLimitsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\t\x10\n" +
-	"J\x04\b\a\x10\bR\x06speechR\x11speech_configuredR\x05toolsR\abilling\"\x18\n" +
-	"\x16GetClientLimitsRequest\"\xc2\x01\n" +
+	"J\x04\b\a\x10\bR\x06speechR\x11speech_configuredR\x05toolsR\abilling\"D\n" +
+	"\x16GetClientLimitsRequest\x12*\n" +
+	"\x11web_timeouts_only\x18\x01 \x01(\bR\x0fwebTimeoutsOnly\"\xc2\x01\n" +
 	"\x17GetClientLimitsResponse\x12E\n" +
 	"\x06limits\x18\x01 \x03(\v2-.cloud.v1.GetClientLimitsResponse.LimitsEntryR\x06limits\x12%\n" +
 	"\x0elive_dictation\x18\x02 \x01(\bR\rliveDictation\x1a9\n" +

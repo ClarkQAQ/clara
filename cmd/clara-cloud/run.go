@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"log/slog"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -103,6 +105,42 @@ func databaseConfig(cfg config.Env) store.Config {
 	return store.Config{DataRoot: cfg.DataRoot, DatabaseURL: cfg.DatabaseURL}
 }
 
+type idleBody struct {
+	io.ReadCloser
+	control *http.ResponseController
+	timeout time.Duration
+}
+
+func (b *idleBody) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return b.ReadCloser.Read(p)
+	}
+	if b.control.SetReadDeadline(time.Now().Add(b.timeout)) == nil {
+		defer b.control.SetReadDeadline(time.Time{})
+	}
+	// Empty reads must not renew the interval. Processing a received block is
+	// outside the read budget.
+	for {
+		n, err := b.ReadCloser.Read(p)
+		if n != 0 || err != nil {
+			return n, err
+		}
+	}
+}
+
+func withBodyTimeout(next http.Handler, settings *runtimesettings.Store) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		// These handlers choose the model or channel budget independently.
+		owned := path == "/api/desktop/tools" || path == "/api/desktop/responses" ||
+			strings.HasPrefix(path, "/api/v1/") || strings.HasSuffix(path, "/RecognizeSpeech")
+		if !owned && r.Body != nil && r.Body != http.NoBody {
+			r.Body = &idleBody{r.Body, http.NewResponseController(w), settings.Limits().HTTPTimeout}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	credentials, err := secret.New(cfg.SecretsConfigKey)
 	if err != nil {
@@ -127,7 +165,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		return errors.New("another workspace server owns this data directory")
 	}
 	defer lock.Close()
-	logger, flush, err := logging.New(cfg)
+	var liveSettings atomic.Pointer[runtimesettings.Store]
+	logger, flush, err := logging.NewWithHTTPTimeout(cfg, func() time.Duration { return liveSettings.Load().Limits().HTTPTimeout })
 	if err != nil {
 		return err
 	}
@@ -168,7 +207,6 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	defer database.Close()
 	accountBilling := billing.Service{
 		DB: database, Secrets: credentials, Currency: cfg.BillingCurrency, Debug: cfg.PaymentDebugEnabled,
-		HTTPClient: &http.Client{Timeout: cfg.PaymentHTTPTimeout},
 	}
 	if err := accountBilling.EnsureCurrency(ctx); err != nil {
 		return err
@@ -177,6 +215,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if err != nil {
 		return err
 	}
+	liveSettings.Store(settings)
+	accountBilling.Settings = settings
 	objects, err := do.Invoke[*blob.Store](injector)
 	if err != nil {
 		return err
@@ -208,7 +248,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	agents.ChannelTyping = channels.TrackTyping
 	agents.AwaitChannelDelivery = channels.AwaitDelivery
-	admission, err := authzen.New(ctx, cfg)
+	admission, err := authzen.New(ctx, cfg, settings)
 	if err != nil {
 		return err
 	}
@@ -350,13 +390,12 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		}
 	})
 	httpServer := &http.Server{
-		Addr:              cfg.Listen,
-		Handler:           handler,
-		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
-		BaseContext:       func(net.Listener) context.Context { return runCtx },
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       60 * time.Second,
-		IdleTimeout:       90 * time.Second,
+		Addr:        cfg.Listen,
+		Handler:     withBodyTimeout(handler, settings),
+		ErrorLog:    slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		BaseContext: func(net.Listener) context.Context { return runCtx },
+
+		IdleTimeout: 90 * time.Second,
 	}
 	shutdownDone := make(chan struct{})
 	context.AfterFunc(runCtx, func() {

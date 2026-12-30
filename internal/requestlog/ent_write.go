@@ -12,12 +12,19 @@ import (
 	"clara/ent/cloud/requestchange"
 	"clara/ent/cloud/requestlog"
 	"clara/internal/billing"
+	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
 	entsql "entgo.io/ent/dialect/sql"
 )
 
 type Store struct {
-	DB *store.Store
+	DB       *store.Store
+	settings *runtimesettings.Store
+}
+
+func (s Store) WithSettings(settings *runtimesettings.Store) Store {
+	s.settings = settings
+	return s
 }
 
 func New(database *store.Store) Store {

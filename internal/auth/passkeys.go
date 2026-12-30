@@ -21,7 +21,7 @@ import (
 	"clara/internal/config"
 	"clara/internal/secret"
 	store "clara/internal/store/cloud"
-	"clara/internal/weborigin"
+	"clara/pkg/util/weborigin"
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"golang.org/x/net/publicsuffix"
@@ -38,7 +38,6 @@ var (
 )
 
 const (
-	passkeyTimeout      = 2 * time.Minute
 	passkeyLimit        = 32
 	passkeyAttemptLimit = 1024
 	passkeyResponseSize = 64 << 10
@@ -101,7 +100,8 @@ func (p *Passkeys) ForOrigin(origin string) *PasskeyOrigin {
 	if rpID == "" {
 		return nil
 	}
-	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: passkeyTimeout}
+	duration := p.auth.Settings.Limits().PasskeyTimeout
+	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: duration, TimeoutUVD: duration}
 	web, err := webauthn.New(&webauthn.Config{
 		RPID:                  rpID,
 		RPOrigins:             []string{origin},

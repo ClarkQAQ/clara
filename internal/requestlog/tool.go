@@ -122,7 +122,7 @@ func (c *ToolCharge) Finish(ctx context.Context, quantity int64, callErr error) 
 	usage := &Usage{Unit: c.unit, Quantity: &quantity}
 	charge := billing.ChargeUsage{Kind: c.kind, Quantity: quantity, ModelAlias: c.alias}
 	finalize := func() error {
-		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		done, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.store.settings.Limits().PersistTimeout)
 		defer cancel()
 		return c.store.finishPriced(done, c.id, 0, state, status, []Attempt{attempt}, usage, &c.upstream, nil, nil, charge, amount, c.wallet)
 	}

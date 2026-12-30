@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"clara/internal/config"
+	"clara/pkg/util/httputil"
 	ggclient "gluglog/client"
 
 	"github.com/lmittmann/tint"
@@ -22,6 +23,10 @@ import (
 )
 
 func New(cfg config.Env) (*slog.Logger, func(), error) {
+	return NewWithHTTPTimeout(cfg, func() time.Duration { return httputil.DefaultTimeout })
+}
+
+func NewWithHTTPTimeout(cfg config.Env, requestTimeout func() time.Duration) (*slog.Logger, func(), error) {
 	var endpoint *url.URL
 	if address := strings.TrimSpace(cfg.GluglogEndpoint); address != "" {
 		parsed, err := url.Parse(address)
@@ -58,7 +63,7 @@ func New(cfg config.Env) (*slog.Logger, func(), error) {
 	var closeRemote func()
 	if endpoint != nil {
 		var remote slog.Handler
-		remote, closeRemote = newRemoteSink(cfg, endpoint, local)
+		remote, closeRemote = newRemoteSink(cfg, endpoint, local, requestTimeout)
 		handlers = append(handlers, remote)
 	}
 
@@ -92,7 +97,7 @@ func (w *fileWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func newRemoteSink(cfg config.Env, endpoint *url.URL, local *slog.Logger) (slog.Handler, func()) {
+func newRemoteSink(cfg config.Env, endpoint *url.URL, local *slog.Logger, requestTimeout func() time.Duration) (slog.Handler, func()) {
 	tenant := cfg.GluglogTenantID
 	if tenant == "" {
 		tenant = "default"
@@ -105,25 +110,27 @@ func newRemoteSink(cfg config.Env, endpoint *url.URL, local *slog.Logger) (slog.
 	if cfg.Debug {
 		environment = "development"
 	}
-	collector := ggclient.New(
-		ggclient.WithEndpoint(endpoint),
-		ggclient.WithTenantID(tenant),
-		ggclient.WithStreamFields("_host", "_environment"),
-		ggclient.WithMsgField("_msg"),
-		ggclient.WithFlushInterval(500*time.Millisecond),
-		ggclient.WithMaxBatchSize(500),
-		ggclient.WithMaxPending(5000),
-		ggclient.WithTimeout(30*time.Second),
-		ggclient.WithRetryMax(3),
-		ggclient.WithGzip(),
-		ggclient.WithAddSource(),
-		ggclient.WithLevel(cfg.GluglogLevel),
-		ggclient.WithOnSendFailed(func(batchSize int, err error) {
-			local.Warn("Gluglog batch failed", "records", batchSize, "error_type", fmt.Sprintf("%T", err))
-		}),
-	)
-	handler := collector.WithAttrs([]slog.Attr{slog.String("_host", host), slog.String("_environment", environment)})
-	sink := &remoteOutput{queue: make(chan remoteRecord, 256), done: make(chan struct{})}
+	newCollector := func(timeout time.Duration) *ggclient.Handler {
+		return ggclient.New(
+			ggclient.WithEndpoint(endpoint),
+			ggclient.WithTenantID(tenant),
+			ggclient.WithStreamFields("_host", "_environment"),
+			ggclient.WithMsgField("_msg"),
+			ggclient.WithFlushInterval(500*time.Millisecond),
+			ggclient.WithMaxBatchSize(500),
+			ggclient.WithMaxPending(5000),
+			ggclient.WithTimeout(timeout),
+			ggclient.WithRetryMax(3),
+			ggclient.WithGzip(),
+			ggclient.WithAddSource(),
+			ggclient.WithLevel(cfg.GluglogLevel),
+			ggclient.WithOnSendFailed(func(batchSize int, err error) {
+				local.Warn("Gluglog batch failed", "records", batchSize, "error_type", fmt.Sprintf("%T", err))
+			}),
+		)
+	}
+	labels := []slog.Attr{slog.String("_host", host), slog.String("_environment", environment)}
+	sink := &remoteOutput{queue: make(chan slog.Record, 256), done: make(chan struct{})}
 	go func() {
 		defer close(sink.done)
 		ctx := context.Background()
@@ -134,19 +141,33 @@ func newRemoteSink(cfg config.Env, endpoint *url.URL, local *slog.Logger) (slog.
 				local.Warn("Gluglog queue full", "dropped_records", count)
 			}
 		}
-		defer func() {
-			reportDropped()
-			if err := collector.Close(); err != nil {
-				local.Warn("closing Gluglog failed", "error_type", fmt.Sprintf("%T", err))
+		var collector *ggclient.Handler
+		var handler slog.Handler
+		var timeout time.Duration
+		flush := func() {
+			if collector != nil {
+				if err := collector.Close(); err != nil {
+					local.Warn("closing Gluglog failed", "error_type", fmt.Sprintf("%T", err))
+				}
 			}
-		}()
+		}
+		defer reportDropped()
+		defer flush()
 		for {
 			select {
 			case item, open := <-sink.queue:
 				if !open {
 					return
 				}
-				if err := item.handler.Handle(ctx, item.record); err != nil {
+				// Gluglog fixes the HTTP timeout when a collector is created.
+				// Drain the preceding batch before using a different value.
+				if next := requestTimeout(); collector == nil || timeout != next {
+					flush()
+					timeout = next
+					collector = newCollector(next)
+					handler = collector.WithAttrs(labels)
+				}
+				if err := handler.Handle(ctx, item); err != nil {
 					local.Warn("Gluglog record failed", "error_type", fmt.Sprintf("%T", err))
 				}
 			case <-ticker.C:
@@ -154,7 +175,7 @@ func newRemoteSink(cfg config.Env, endpoint *url.URL, local *slog.Logger) (slog.
 			}
 		}
 	}()
-	return remoteHandler{Handler: handler, sink: sink}, func() {
+	return remoteHandler{level: cfg.GluglogLevel, sink: sink}, func() {
 		sink.mu.Lock()
 		sink.closed = true
 		close(sink.queue)
@@ -163,23 +184,20 @@ func newRemoteSink(cfg config.Env, endpoint *url.URL, local *slog.Logger) (slog.
 	}
 }
 
-type remoteRecord struct {
-	handler slog.Handler
-	record  slog.Record
-}
-
 type remoteOutput struct {
 	mu      sync.RWMutex
-	queue   chan remoteRecord
+	queue   chan slog.Record
 	done    chan struct{}
 	closed  bool
 	dropped atomic.Uint64
 }
 
 type remoteHandler struct {
-	slog.Handler
-	sink *remoteOutput
+	level slog.Level
+	sink  *remoteOutput
 }
+
+func (h remoteHandler) Enabled(_ context.Context, level slog.Level) bool { return level >= h.level }
 
 func (h remoteHandler) Handle(_ context.Context, r slog.Record) error {
 	h.sink.mu.RLock()
@@ -188,7 +206,7 @@ func (h remoteHandler) Handle(_ context.Context, r slog.Record) error {
 		return nil
 	}
 	select {
-	case h.sink.queue <- remoteRecord{h.Handler, r.Clone()}:
+	case h.sink.queue <- r.Clone():
 	default:
 		h.sink.dropped.Add(1)
 	}
@@ -196,9 +214,9 @@ func (h remoteHandler) Handle(_ context.Context, r slog.Record) error {
 }
 
 func (h remoteHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return remoteHandler{Handler: h.Handler.WithAttrs(attrs), sink: h.sink}
+	return attributeHandler{Handler: h}.WithAttrs(attrs)
 }
 
 func (h remoteHandler) WithGroup(name string) slog.Handler {
-	return remoteHandler{Handler: h.Handler.WithGroup(name), sink: h.sink}
+	return attributeHandler{Handler: h}.WithGroup(name)
 }

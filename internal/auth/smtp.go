@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"clara/internal/config"
+	"clara/internal/runtimesettings"
 )
 
 type smtpSender struct {
+	settings *runtimesettings.Store
 	address  string
 	from     string
 	auth     smtp.Auth
@@ -61,7 +63,7 @@ func newSMTPSender(cfg config.Env) (*smtpSender, error) {
 }
 
 func (s *smtpSender) send(ctx context.Context, recipient, subject, body string) error {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, s.settings.Limits().SMTPTimeout)
 	defer cancel()
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "tcp", s.address)

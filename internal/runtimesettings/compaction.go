@@ -39,11 +39,3 @@ func (l Limits) Compaction(model ModelLimits) prompt.CompactionPolicy {
 		KeepRecentTokens: cmp.Or(model.KeepRecentTokens, l.KeepRecentTokens, tokens(defaults.KeepRecentTokens)).value,
 	}
 }
-
-func (l Limits) ModelDefaults() ModelLimits {
-	return ModelLimits{
-		ReserveTokens:    l.ReserveTokens,
-		BackgroundTokens: l.BackgroundTokens,
-		KeepRecentTokens: l.KeepRecentTokens,
-	}.Effective()
-}

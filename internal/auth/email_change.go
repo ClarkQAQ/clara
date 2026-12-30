@@ -62,6 +62,7 @@ func NewEmailChanges(auth Service, cfg config.Env) (*EmailChanges, error) {
 	if err != nil || len(key) != 32 {
 		return nil, errors.New("email change requires a valid SECRETS_CONFIG_KEY")
 	}
+	transport.settings = auth.Settings
 	return &EmailChanges{auth: auth, key: key, send: transport.send, now: time.Now}, nil
 }
 

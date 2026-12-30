@@ -3,12 +3,11 @@ package runtimesettings
 import (
 	"fmt"
 	"math"
-	"regexp"
 	"strings"
 	"time"
-	"unicode"
 
 	"clara/internal/apperror"
+	"clara/pkg/tool/audio"
 )
 
 var (
@@ -50,23 +49,7 @@ type Storage struct {
 	TrashRetention time.Duration `json:"trash_retention_ns"`
 }
 
-type Speech struct {
-	SampleRate     uint32        `json:"sample_rate,omitempty"`
-	Channels       uint32        `json:"channels,omitempty"`
-	Voices         []Voice       `json:"voices"`
-	DefaultVoice   string        `json:"default_voice"`
-	Instruction    string        `json:"instruction"`
-	CFGScale       float64       `json:"cfg_scale"`
-	Seed           int           `json:"seed"`
-	RequestTimeout time.Duration `json:"request_timeout_ns"`
-	MaxAudioBytes  int64         `json:"max_audio_bytes"`
-}
-
-type Voice struct {
-	Builtin bool   `json:"builtin,omitempty"`
-	Alias   string `json:"alias"`
-	ID      string `json:"id"`
-}
+type Speech audio.VoiceConfig
 
 const defaultSpeechInstruction = "Speak clearly and naturally."
 
@@ -88,11 +71,10 @@ func Defaults() Values {
 
 func DefaultSpeech() Speech {
 	return Speech{
-		Instruction:    defaultSpeechInstruction,
-		CFGScale:       1,
-		Seed:           42,
-		RequestTimeout: 10 * time.Minute,
-		MaxAudioBytes:  256 << 20,
+		Instruction:   defaultSpeechInstruction,
+		CFGScale:      1,
+		Seed:          42,
+		MaxAudioBytes: 256 << 20,
 	}
 }
 
@@ -123,13 +105,6 @@ func (s *Speech) Normalize() error {
 	return s.NormalizeFor("")
 }
 
-func (v Voice) ValidFor(provider string) bool {
-	if provider == "audiocpp" {
-		return !v.Builtin || v.ID != ""
-	}
-	return !v.Builtin && ValidVoiceID(v.ID)
-}
-
 func (s *Speech) NormalizeFor(provider string) error {
 	if provider == "audiocpp" {
 		if (s.SampleRate == 0) != (s.Channels == 0) || s.Channels > 2 || s.SampleRate > math.MaxInt32 {
@@ -144,7 +119,7 @@ func (s *Speech) NormalizeFor(provider string) error {
 		message string
 	}{
 		{math.IsNaN(s.CFGScale) || math.IsInf(s.CFGScale, 0) || s.CFGScale < 0, "settings_speech_guidance_invalid", "Speech guidance scale must be a finite nonnegative number"},
-		{s.RequestTimeout <= 0, "settings_speech_timeout_invalid", "Speech request timeout must be greater than zero"},
+		{s.RequestTimeout < 0, "settings_speech_timeout_invalid", "Speech request timeout cannot be negative"},
 		{s.MaxAudioBytes < 0, "settings_max_audio_size_invalid", "Maximum speech audio size cannot be negative"},
 	} {
 		if rule.invalid {
@@ -164,7 +139,7 @@ func (s *Speech) NormalizeFor(provider string) error {
 		voice := &s.Voices[index]
 		voice.Alias = strings.TrimSpace(voice.Alias)
 		voice.ID = strings.TrimSpace(voice.ID)
-		if !ValidVoiceAlias(voice.Alias) || !voice.ValidFor(provider) {
+		if !audio.ValidVoiceAlias(voice.Alias) || !voice.ValidFor(provider) {
 			return apperror.Wrap(ErrInvalid, "settings_voice_invalid", fmt.Sprintf("Voice %d has an invalid alias or ID", index+1), nil)
 		}
 		if _, exists := aliases[voice.Alias]; exists {
@@ -181,28 +156,4 @@ func (s *Speech) NormalizeFor(provider string) error {
 		}
 	}
 	return nil
-}
-
-var voiceID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-
-func ValidVoiceID(id string) bool {
-	return voiceID.MatchString(id)
-}
-
-func ValidVoiceAlias(alias string) bool {
-	count := 0
-	for _, character := range alias {
-		if !unicode.IsLetter(character) &&
-			!unicode.IsNumber(character) &&
-			!unicode.IsMark(character) &&
-			character != '_' &&
-			character != '-' {
-			return false
-		}
-		count++
-		if count > 64 {
-			return false
-		}
-	}
-	return count > 0
 }

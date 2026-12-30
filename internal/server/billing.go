@@ -41,7 +41,7 @@ func (s *Server) billingService() billing.Service {
 	if s.Billing != nil {
 		return *s.Billing
 	}
-	return billing.Service{DB: s.Auth.DB, Debug: s.Auth.Config.PaymentDebugEnabled, Currency: strings.ToUpper(strings.TrimSpace(s.Auth.Config.BillingCurrency))}
+	return billing.Service{DB: s.Auth.DB, Settings: s.Auth.Settings, Debug: s.Auth.Config.PaymentDebugEnabled, Currency: strings.ToUpper(strings.TrimSpace(s.Auth.Config.BillingCurrency))}
 }
 
 func (s *Server) GetMyBillingOverview(ctx context.Context, req *connect.Request[v1.GetMyBillingOverviewRequest]) (*connect.Response[v1.GetMyBillingOverviewResponse], error) {

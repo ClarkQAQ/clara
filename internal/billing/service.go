@@ -16,6 +16,7 @@ import (
 	"clara/ent/cloud/billingsubscription"
 	"clara/internal/apperror"
 	"clara/internal/audit"
+	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	store "clara/internal/store/cloud"
 )
@@ -25,6 +26,7 @@ const installationID = "clara"
 type Service struct {
 	Secrets    *secret.Box
 	Origin     string
+	Settings   *runtimesettings.Store
 	HTTPClient *http.Client
 	Debug      bool
 	DB         *store.Store

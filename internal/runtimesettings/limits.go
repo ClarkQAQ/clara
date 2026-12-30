@@ -2,50 +2,95 @@ package runtimesettings
 
 import (
 	"cmp"
+	"math"
 	"reflect"
 	"strings"
 	"time"
 
 	"clara/internal/apperror"
+	"clara/internal/mediaconfig"
+	store "clara/internal/store/cloud"
+	"clara/pkg/util/httputil"
 )
 
 // Keep overrides comparable so snapshots and transactions stay isolated.
 // Token counts distinguish an explicit zero from an inherited value.
 type Limits struct {
-	PDFBytes              int64         `json:"pdf_bytes,omitzero"`
-	ImageBytes            int64         `json:"image_bytes,omitzero"`
-	OfficeBytes           int64         `json:"office_bytes,omitzero"`
-	TextBytes             int64         `json:"text_bytes,omitzero"`
-	AudioBytes            int64         `json:"audio_bytes,omitzero"`
-	VideoBytes            int64         `json:"video_bytes,omitzero"`
-	ZipBytes              int64         `json:"zip_bytes,omitzero"`
-	TreeBytes             int           `json:"tree_bytes,omitzero"`
-	TreeEntries           int           `json:"tree_entries,omitzero"`
-	MessageBytes          int           `json:"message_bytes,omitzero"`
-	AnswerBytes           int           `json:"answer_bytes,omitzero"`
-	QuoteChars            int           `json:"quote_chars,omitzero"`
-	HistoryBytes          int           `json:"history_bytes,omitzero"`
-	ReserveTokens         tokenLimit    `json:"reserve_tokens,omitzero"`
-	BackgroundTokens      tokenLimit    `json:"background_tokens,omitzero"`
-	KeepRecentTokens      tokenLimit    `json:"keep_recent_tokens,omitzero"`
-	SearchBytes           int           `json:"search_bytes,omitzero"`
-	ToolTimeout           time.Duration `json:"tool_timeout,omitzero"`
-	TaskWait              time.Duration `json:"task_wait,omitzero"`
-	TaskConcurrency       int           `json:"task_concurrency,omitzero"`
-	ParallelTools         int           `json:"parallel_tools,omitzero"`
-	OutputBytes           int           `json:"output_bytes,omitzero"`
-	CommandTimeout        time.Duration `json:"command_timeout,omitzero"`
-	SSHCommandTimeout     time.Duration `json:"ssh_command_timeout,omitzero"`
-	DesktopCommandTimeout time.Duration `json:"desktop_command_timeout,omitzero"`
-	ImagePixels           int           `json:"image_pixels,omitzero"`
-	MailBytes             int           `json:"mail_bytes,omitzero"`
-	InboxBytes            int           `json:"inbox_bytes,omitzero"`
-	TickTimeout           time.Duration `json:"tick_timeout,omitzero"`
-	TickRetention         time.Duration `json:"tick_retention,omitzero"`
-	TemporaryTTL          time.Duration `json:"temporary_ttl,omitzero"`
+	HTTPTimeout            time.Duration `json:"http_timeout,omitzero"`
+	ModelRequestBytes      int           `json:"model_request_bytes,omitzero"`
+	PersistTimeout         time.Duration `json:"persist_timeout,omitzero"`
+	SQLiteBusyTimeout      time.Duration `json:"sqlite_busy_timeout,omitzero"`
+	ResponsesSocketTimeout time.Duration `json:"responses_socket_timeout,omitzero"`
+	ChannelReceiptTimeout  time.Duration `json:"channel_receipt_timeout,omitzero"`
+	WeChatPollTimeout      time.Duration `json:"wechat_poll_timeout,omitzero"`
+	IMAPIdleTimeout        time.Duration `json:"imap_idle_timeout,omitzero"`
+	IMAPDialTimeout        time.Duration `json:"imap_dial_timeout,omitzero"`
+	SMTPTimeout            time.Duration `json:"smtp_timeout,omitzero"`
+	PasskeyTimeout         time.Duration `json:"passkey_timeout,omitzero"`
+	WebSignerTimeout       time.Duration `json:"web_signer_timeout,omitzero"`
+	WebSignerAuthTimeout   time.Duration `json:"web_signer_auth_timeout,omitzero"`
+
+	PDFBytes         int64         `json:"pdf_bytes,omitzero"`
+	ImageBytes       int64         `json:"image_bytes,omitzero"`
+	OfficeBytes      int64         `json:"office_bytes,omitzero"`
+	TextBytes        int64         `json:"text_bytes,omitzero"`
+	AudioBytes       int64         `json:"audio_bytes,omitzero"`
+	VideoBytes       int64         `json:"video_bytes,omitzero"`
+	ZipBytes         int64         `json:"zip_bytes,omitzero"`
+	TreeBytes        int           `json:"tree_bytes,omitzero"`
+	TreeEntries      int           `json:"tree_entries,omitzero"`
+	MessageBytes     int           `json:"message_bytes,omitzero"`
+	AnswerBytes      int           `json:"answer_bytes,omitzero"`
+	QuoteChars       int           `json:"quote_chars,omitzero"`
+	HistoryBytes     int           `json:"history_bytes,omitzero"`
+	ReserveTokens    tokenLimit    `json:"reserve_tokens,omitzero"`
+	BackgroundTokens tokenLimit    `json:"background_tokens,omitzero"`
+	KeepRecentTokens tokenLimit    `json:"keep_recent_tokens,omitzero"`
+	SearchBytes      int           `json:"search_bytes,omitzero"`
+	ToolTimeout      time.Duration `json:"tool_timeout,omitzero"`
+	TaskConcurrency  int           `json:"task_concurrency,omitzero"`
+	ParallelTools    int           `json:"parallel_tools,omitzero"`
+	OutputBytes      int           `json:"output_bytes,omitzero"`
+	ImagePixels      int           `json:"image_pixels,omitzero"`
+	MailBytes        int           `json:"mail_bytes,omitzero"`
+	InboxBytes       int           `json:"inbox_bytes,omitzero"`
+	TickTimeout      time.Duration `json:"tick_timeout,omitzero"`
+	TickRetention    time.Duration `json:"tick_retention,omitzero"`
+	TemporaryTTL     time.Duration `json:"temporary_ttl,omitzero"`
+}
+
+const defaultModelWait = 10 * time.Minute
+
+type ChannelLimits struct {
+	UpstreamHeaderTimeout time.Duration `json:"upstream_header_timeout,omitzero"`
+	UpstreamIdleTimeout   time.Duration `json:"upstream_idle_timeout,omitzero"`
+}
+
+func (l Limits) ChannelDefaults() ChannelLimits {
+	return ChannelLimits{UpstreamHeaderTimeout: defaultModelWait, UpstreamIdleTimeout: defaultModelWait}
+}
+
+func (c ChannelLimits) Entries() map[string]int64             { return entries(c) }
+func (c *ChannelLimits) Apply(changes map[string]int64) error { return applyLimits(c, changes) }
+
+func (c ChannelLimits) Resolve(system Limits, model ModelLimits) ChannelLimits {
+	wait := cmp.Or(model.UpstreamHeaderTimeout, c.UpstreamHeaderTimeout, defaultModelWait)
+	idle := model.UpstreamIdleTimeout
+	if idle == 0 && model.UpstreamHeaderTimeout == 0 {
+		idle = c.UpstreamIdleTimeout
+	}
+	return ChannelLimits{
+		UpstreamHeaderTimeout: wait, UpstreamIdleTimeout: cmp.Or(idle, wait),
+	}
 }
 
 type ToolLimits struct {
+	WebTimeout    time.Duration `json:"web_timeout,omitzero"`
+	ASRTimeout    time.Duration `json:"asr_timeout,omitzero"`
+	SpeechTimeout time.Duration `json:"speech_timeout,omitzero"`
+	ImageTimeout  time.Duration `json:"image_timeout,omitzero"`
+	MCPTimeout    time.Duration `json:"mcp_timeout,omitzero"`
+
 	WebQueryRunes int           `json:"web_query_runes,omitzero"`
 	WebResults    int           `json:"web_results,omitzero"`
 	OCRPages      int           `json:"ocr_pages,omitzero"`
@@ -55,15 +100,32 @@ type ToolLimits struct {
 	ASRSeconds    int           `json:"asr_seconds,omitzero"`
 }
 
-func (l ToolLimits) Effective() ToolLimits {
+func (l Limits) ToolDefaults() ToolLimits {
+	return ToolLimits{}.Effective(l)
+}
+
+func (l ToolLimits) Effective(limits ...Limits) ToolLimits {
+	var system Limits
+	if len(limits) > 0 {
+		system = limits[0]
+	} else {
+		system = DefaultLimits()
+	}
 	return ToolLimits{
+		WebTimeout:    cmp.Or(l.WebTimeout, system.ToolTimeout),
+		OCRTimeout:    cmp.Or(l.OCRTimeout, system.ToolTimeout),
+		ASRTimeout:    cmp.Or(l.ASRTimeout, system.ToolTimeout),
+		SpeechTimeout: cmp.Or(l.SpeechTimeout, system.ToolTimeout),
+		ImageTimeout:  cmp.Or(l.ImageTimeout, system.ToolTimeout),
+		MCPTimeout:    cmp.Or(l.MCPTimeout, system.ToolTimeout),
+
 		WebQueryRunes: cmp.Or(l.WebQueryRunes, 1024),
 		WebResults:    cmp.Or(l.WebResults, 50),
-		OCRPages:      cmp.Or(l.OCRPages, 5),
-		OCRTimeout:    cmp.Or(l.OCRTimeout, 10*time.Minute),
-		SpeechBytes:   cmp.Or(l.SpeechBytes, 16000),
-		ASRBytes:      cmp.Or(l.ASRBytes, 32<<20),
-		ASRSeconds:    cmp.Or(l.ASRSeconds, 600),
+		OCRPages:      cmp.Or(l.OCRPages, mediaconfig.OCRPages),
+
+		SpeechBytes: cmp.Or(l.SpeechBytes, mediaconfig.SpeechBytes),
+		ASRBytes:    cmp.Or(l.ASRBytes, mediaconfig.ASRBytes),
+		ASRSeconds:  cmp.Or(l.ASRSeconds, mediaconfig.ASRSeconds),
 	}
 }
 
@@ -71,12 +133,24 @@ func (l ToolLimits) Entries() map[string]int64             { return entries(l) }
 func (l *ToolLimits) Apply(changes map[string]int64) error { return applyLimits(l, changes) }
 
 type ModelLimits struct {
-	ReserveTokens     tokenLimit `json:"reserve_tokens,omitzero"`
-	BackgroundTokens  tokenLimit `json:"background_tokens,omitzero"`
-	KeepRecentTokens  tokenLimit `json:"keep_recent_tokens,omitzero"`
-	InputImages       int        `json:"input_images,omitzero"`
-	ImageOutputPixels int        `json:"image_output_pixels,omitzero"`
-	ImageEdge         int        `json:"image_edge,omitzero"`
+	UpstreamHeaderTimeout time.Duration `json:"upstream_header_timeout,omitzero"`
+	UpstreamIdleTimeout   time.Duration `json:"upstream_idle_timeout,omitzero"`
+	ReserveTokens         tokenLimit    `json:"reserve_tokens,omitzero"`
+	BackgroundTokens      tokenLimit    `json:"background_tokens,omitzero"`
+	KeepRecentTokens      tokenLimit    `json:"keep_recent_tokens,omitzero"`
+	InputImages           int           `json:"input_images,omitzero"`
+	ImageOutputPixels     int           `json:"image_output_pixels,omitzero"`
+	ImageEdge             int           `json:"image_edge,omitzero"`
+}
+
+func (l Limits) ModelDefaults() ModelLimits {
+	return ModelLimits{
+		UpstreamHeaderTimeout: defaultModelWait,
+		UpstreamIdleTimeout:   defaultModelWait,
+		ReserveTokens:         l.ReserveTokens,
+		BackgroundTokens:      l.BackgroundTokens,
+		KeepRecentTokens:      l.KeepRecentTokens,
+	}.Effective()
 }
 
 func (l ModelLimits) Effective() ModelLimits {
@@ -91,14 +165,18 @@ func (l *ModelLimits) Apply(changes map[string]int64) error { return applyLimits
 
 func (l ToolLimits) ForKind(kind string) ToolLimits {
 	switch kind {
+	case "image":
+		return ToolLimits{ImageTimeout: l.ImageTimeout}
+	case "mcp":
+		return ToolLimits{MCPTimeout: l.MCPTimeout}
 	case "search":
-		return ToolLimits{WebQueryRunes: l.WebQueryRunes, WebResults: l.WebResults}
+		return ToolLimits{WebTimeout: l.WebTimeout, WebQueryRunes: l.WebQueryRunes, WebResults: l.WebResults}
 	case "document":
 		return ToolLimits{OCRPages: l.OCRPages, OCRTimeout: l.OCRTimeout}
 	case "speech":
-		return ToolLimits{SpeechBytes: l.SpeechBytes}
+		return ToolLimits{SpeechTimeout: l.SpeechTimeout, SpeechBytes: l.SpeechBytes}
 	case "asr":
-		return ToolLimits{ASRBytes: l.ASRBytes, ASRSeconds: l.ASRSeconds}
+		return ToolLimits{ASRTimeout: l.ASRTimeout, ASRBytes: l.ASRBytes, ASRSeconds: l.ASRSeconds}
 	}
 	return ToolLimits{}
 }
@@ -115,39 +193,49 @@ func (s *Store) Limits() Limits {
 func (v Values) Limits() Limits {
 	l := v.Overrides
 	policy := l.Compaction(ModelLimits{})
-	command := cmp.Or(l.CommandTimeout, 30*time.Minute)
+	httpTimeout := cmp.Or(l.HTTPTimeout, httputil.DefaultTimeout)
+	tool := cmp.Or(l.ToolTimeout, 10*time.Minute)
+
 	return Limits{
-		PDFBytes:              cmp.Or(l.PDFBytes, v.Storage.MaxFileBytes),
-		ImageBytes:            cmp.Or(l.ImageBytes, v.Storage.MaxFileBytes),
-		OfficeBytes:           cmp.Or(l.OfficeBytes, v.Storage.MaxFileBytes),
-		TextBytes:             cmp.Or(l.TextBytes, v.Storage.MaxFileBytes),
-		AudioBytes:            cmp.Or(l.AudioBytes, v.Storage.MaxFileBytes),
-		VideoBytes:            cmp.Or(l.VideoBytes, v.Storage.MaxFileBytes),
-		ZipBytes:              l.ZipBytes,
-		TreeBytes:             l.TreeBytes,
-		TreeEntries:           l.TreeEntries,
-		MessageBytes:          cmp.Or(l.MessageBytes, 512<<10),
-		AnswerBytes:           cmp.Or(l.AnswerBytes, 32<<10),
-		QuoteChars:            cmp.Or(l.QuoteChars, 8192),
-		HistoryBytes:          cmp.Or(l.HistoryBytes, 4<<20),
-		ReserveTokens:         tokens(policy.ReserveTokens),
-		BackgroundTokens:      tokens(policy.BackgroundTokens),
-		KeepRecentTokens:      tokens(policy.KeepRecentTokens),
-		SearchBytes:           cmp.Or(l.SearchBytes, 8192),
-		ToolTimeout:           cmp.Or(l.ToolTimeout, 10*time.Minute),
-		TaskWait:              cmp.Or(l.TaskWait, 10*time.Minute),
-		TaskConcurrency:       cmp.Or(l.TaskConcurrency, 500),
-		ParallelTools:         cmp.Or(l.ParallelTools, 5),
-		OutputBytes:           cmp.Or(l.OutputBytes, 512<<10),
-		CommandTimeout:        command,
-		SSHCommandTimeout:     cmp.Or(l.SSHCommandTimeout, command),
-		DesktopCommandTimeout: cmp.Or(l.DesktopCommandTimeout, command),
-		ImagePixels:           cmp.Or(l.ImagePixels, 32000000),
-		MailBytes:             cmp.Or(l.MailBytes, 1<<20),
-		InboxBytes:            cmp.Or(l.InboxBytes, 512<<10),
-		TickTimeout:           cmp.Or(l.TickTimeout, 30*time.Minute),
-		TickRetention:         cmp.Or(l.TickRetention, 7*24*time.Hour),
-		TemporaryTTL:          cmp.Or(l.TemporaryTTL, 24*time.Hour),
+		HTTPTimeout: httpTimeout, ModelRequestBytes: cmp.Or(l.ModelRequestBytes, 32<<20),
+		PersistTimeout:         cmp.Or(l.PersistTimeout, 5*time.Second),
+		SQLiteBusyTimeout:      cmp.Or(l.SQLiteBusyTimeout, store.DefaultSQLiteBusyTimeout),
+		ResponsesSocketTimeout: cmp.Or(l.ResponsesSocketTimeout, time.Hour),
+		ChannelReceiptTimeout:  cmp.Or(l.ChannelReceiptTimeout, 5*time.Second),
+		WeChatPollTimeout:      cmp.Or(l.WeChatPollTimeout, 45*time.Second),
+		IMAPIdleTimeout:        cmp.Or(l.IMAPIdleTimeout, 20*time.Second),
+		IMAPDialTimeout:        cmp.Or(l.IMAPDialTimeout, 5*time.Second),
+		SMTPTimeout:            cmp.Or(l.SMTPTimeout, 10*time.Second),
+		PasskeyTimeout:         cmp.Or(l.PasskeyTimeout, 2*time.Minute),
+		WebSignerTimeout:       cmp.Or(l.WebSignerTimeout, 25*time.Second),
+		WebSignerAuthTimeout:   cmp.Or(l.WebSignerAuthTimeout, 45*time.Second),
+		PDFBytes:               cmp.Or(l.PDFBytes, v.Storage.MaxFileBytes),
+		ImageBytes:             cmp.Or(l.ImageBytes, v.Storage.MaxFileBytes),
+		OfficeBytes:            cmp.Or(l.OfficeBytes, v.Storage.MaxFileBytes),
+		TextBytes:              cmp.Or(l.TextBytes, v.Storage.MaxFileBytes),
+		AudioBytes:             cmp.Or(l.AudioBytes, v.Storage.MaxFileBytes),
+		VideoBytes:             cmp.Or(l.VideoBytes, v.Storage.MaxFileBytes),
+		ZipBytes:               l.ZipBytes,
+		TreeBytes:              l.TreeBytes,
+		TreeEntries:            l.TreeEntries,
+		MessageBytes:           cmp.Or(l.MessageBytes, 512<<10),
+		AnswerBytes:            cmp.Or(l.AnswerBytes, 32<<10),
+		QuoteChars:             cmp.Or(l.QuoteChars, 8192),
+		HistoryBytes:           cmp.Or(l.HistoryBytes, 4<<20),
+		ReserveTokens:          tokens(policy.ReserveTokens),
+		BackgroundTokens:       tokens(policy.BackgroundTokens),
+		KeepRecentTokens:       tokens(policy.KeepRecentTokens),
+		SearchBytes:            cmp.Or(l.SearchBytes, 8192),
+		ToolTimeout:            tool,
+		TaskConcurrency:        cmp.Or(l.TaskConcurrency, 500),
+		ParallelTools:          cmp.Or(l.ParallelTools, 5),
+		OutputBytes:            cmp.Or(l.OutputBytes, 512<<10),
+		ImagePixels:            cmp.Or(l.ImagePixels, 32000000),
+		MailBytes:              cmp.Or(l.MailBytes, 1<<20),
+		InboxBytes:             cmp.Or(l.InboxBytes, 512<<10),
+		TickTimeout:            cmp.Or(l.TickTimeout, 30*time.Minute),
+		TickRetention:          cmp.Or(l.TickRetention, 7*24*time.Hour),
+		TemporaryTTL:           cmp.Or(l.TemporaryTTL, 24*time.Hour),
 	}
 }
 
@@ -156,7 +244,7 @@ func (v Values) Limits() Limits {
 func (l Limits) Entries() map[string]int64 { return entries(l) }
 
 type limitSet interface {
-	Limits | ToolLimits | ModelLimits
+	Limits | ToolLimits | ModelLimits | ChannelLimits
 }
 
 func entries[T limitSet](l T) map[string]int64 {
@@ -201,7 +289,9 @@ func applyLimits[T limitSet](l *T, changes map[string]int64) error {
 			continue
 		}
 		expiresInMS := key == "tick_retention" || key == "temporary_ttl"
-		if value < 0 || fields.Field(i).OverflowInt(value) || expiresInMS && value > 0 && value < int64(time.Millisecond) {
+		maxMS := maxMilliseconds(key)
+		invalidMillis := maxMS > 0 && (value%int64(time.Millisecond) != 0 || value > maxMS*int64(time.Millisecond))
+		if value < 0 || fields.Field(i).OverflowInt(value) || invalidMillis || expiresInMS && value > 0 && value < int64(time.Millisecond) {
 			return apperror.Wrap(ErrInvalid, "settings_limit_invalid", "Invalid limit", map[string]string{"field": key})
 		}
 		fields.Field(i).SetInt(value)
@@ -214,8 +304,27 @@ func applyLimits[T limitSet](l *T, changes map[string]int64) error {
 	return nil
 }
 
-func (l Limits) ClientValues() map[string]int64 {
+func maxMilliseconds(key string) int64 {
+	switch {
+	case key == "passkey_timeout":
+		return math.MaxUint32 // WebAuthn PublicKeyCredential options.
+	case key == "sqlite_busy_timeout", key == "web_signer_timeout", key == "web_signer_auth_timeout", key == "http_timeout":
+		return math.MaxInt32 // SQLite busy handler and browser timers.
+	}
+	return 0
+}
+
+func (l Limits) WebTimeouts() map[string]int64 {
 	return map[string]int64{
+		"http_timeout":            l.HTTPTimeout.Milliseconds(),
+		"web_signer_timeout":      l.WebSignerTimeout.Milliseconds(),
+		"web_signer_auth_timeout": l.WebSignerAuthTimeout.Milliseconds(),
+	}
+}
+
+func (l Limits) ClientValues() map[string]int64 {
+	values := l.WebTimeouts()
+	for key, value := range map[string]int64{
 		"pdf_bytes":      int64(l.PDFBytes),
 		"image_bytes":    int64(l.ImageBytes),
 		"office_bytes":   int64(l.OfficeBytes),
@@ -229,7 +338,10 @@ func (l Limits) ClientValues() map[string]int64 {
 		"image_pixels":   int64(l.ImagePixels),
 		"temporary_ttl":  l.TemporaryTTL.Milliseconds(),
 		"tick_retention": l.TickRetention.Milliseconds(),
+	} {
+		values[key] = value
 	}
+	return values
 }
 
 func (l Limits) FileLimit(kind string) int64 {

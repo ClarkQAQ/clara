@@ -56,6 +56,7 @@ func OpenWithDefaults(ctx context.Context, db *store.Store, initial Values) (*St
 	if err != nil {
 		return nil, fmt.Errorf("load runtime settings: %w", err)
 	}
+	db.SetSQLiteBusyTimeout(values.Revision, values.Limits().SQLiteBusyTimeout)
 	store.values.Store(&values)
 	return store, nil
 }
@@ -176,6 +177,7 @@ func (s *Store) RestoreInTx(ctx context.Context, tx *ent.Tx, before, candidate V
 func (s *Store) PublishCommitted(value Values) {
 	for current := s.values.Load(); current.Revision < value.Revision; current = s.values.Load() {
 		if s.values.CompareAndSwap(current, &value) {
+			s.db.SetSQLiteBusyTimeout(value.Revision, value.Limits().SQLiteBusyTimeout)
 			return
 		}
 	}

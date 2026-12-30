@@ -15,11 +15,11 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"time"
 
 	"clara/internal/apperror"
 	"clara/internal/config"
 	"clara/internal/runtimesettings"
+	"clara/pkg/util/httputil"
 	"github.com/maypok86/otter/v2"
 	"golang.org/x/net/idna"
 )
@@ -37,7 +37,7 @@ var (
 type Client struct {
 	ctx          context.Context
 	cancel       context.CancelFunc
-	http         *http.Client
+	settings     *runtimesettings.Store
 	token        string
 	origin       string
 	endpoint     atomic.Pointer[string]
@@ -51,7 +51,7 @@ type decisionKey struct {
 	revision int64
 }
 
-func New(ctx context.Context, cfg config.Env) (*Client, error) {
+func New(ctx context.Context, cfg config.Env, stores ...*runtimesettings.Store) (*Client, error) {
 	ttl := cfg.NostrAuthZENCacheTTL
 	if ttl < 0 {
 		return nil, errors.New("NOSTR_AUTHZEN_CACHE_TTL must be zero or positive")
@@ -67,12 +67,9 @@ func New(ctx context.Context, cfg config.Env) (*Client, error) {
 	if cfg.NostrAuthZENToken == "" || strings.IndexFunc(cfg.NostrAuthZENToken, func(r rune) bool { return r <= ' ' || r >= 0x7f }) != -1 {
 		return nil, errors.New("invalid NOSTR_AUTHZEN_TOKEN")
 	}
-	timeout := cfg.NostrAuthZENTimeout
-	if timeout < 0 {
-		return nil, errors.New("NOSTR_AUTHZEN_TIMEOUT must be positive")
-	}
-	if timeout == 0 {
-		timeout = 2 * time.Second
+	var settings *runtimesettings.Store
+	if len(stores) > 0 {
+		settings = stores[0]
 	}
 	address := cfg.NostrAuthZENEvaluationURL
 	if discover {
@@ -88,9 +85,7 @@ func New(ctx context.Context, cfg config.Env) (*Client, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	client := &Client{
 		ctx: ctx, cancel: cancel, origin: origin, token: cfg.NostrAuthZENToken,
-		http: &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}},
+		settings:     settings,
 		discoverGate: make(chan struct{}, 1),
 	}
 	if ttl > 0 {
@@ -132,7 +127,7 @@ func (c *Client) Check(ctx context.Context, pubkey string, requirement runtimese
 	if c == nil || c.ctx.Err() != nil {
 		return ErrUnavailable
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.http.Timeout)
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(c.ctx, cancel)
 	defer stop()
@@ -232,7 +227,9 @@ func (c *Client) request(ctx context.Context, method, endpoint string, body io.R
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
-	res, err := c.http.Do(req)
+	client := httputil.Client(c.settings.Limits().HTTPTimeout)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	res, err := client.Do(req)
 	if err != nil {
 		return err
 	}

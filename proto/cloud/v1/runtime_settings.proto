@@ -88,7 +88,10 @@ message RuntimeSettings {
   bool nostr_authzen_configured = 8;
 }
 
-message GetClientLimitsRequest {}
+message GetClientLimitsRequest {
+  // Public bootstrap for the sign-in page. Excludes account and channel data.
+  bool web_timeouts_only = 1;
+}
 
 message GetClientLimitsResponse {
   // Effective input and preview settings for this client. Durations use milliseconds.
@@ -217,7 +220,7 @@ message ListToolChannelsRequest {}
 message ListToolChannelsResponse {
   repeated ToolChannel channels = 1;
   string billing_currency = 2;
-  // Built-in defaults for all tool kinds, keyed like ToolChannel.limit_overrides.
+  // Deployment defaults for all tool kinds, keyed like ToolChannel.limit_overrides.
   map<string, int64> default_limits = 3;
 }
 message PutToolChannelRequest { ToolChannel channel = 1; }

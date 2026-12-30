@@ -13,6 +13,7 @@ import (
 	"clara/internal/billing/payment"
 	"clara/internal/i18n"
 	store "clara/internal/store/cloud"
+	"clara/pkg/util/httputil"
 	"clara/pkg/util/id"
 )
 
@@ -147,6 +148,8 @@ func (s Service) processor(app *ent.PaymentApplication) (payment.Provider, error
 	}
 	if s.HTTPClient != nil {
 		p.Client = s.HTTPClient
+	} else {
+		p.Client = httputil.Client(s.Settings.Limits().HTTPTimeout)
 	}
 	return p, nil
 }

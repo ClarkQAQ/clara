@@ -17,8 +17,8 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/config"
 	store "clara/internal/store/cloud"
-	"clara/internal/weborigin"
-
+	"clara/pkg/util/httputil"
+	"clara/pkg/util/weborigin"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
@@ -115,6 +115,12 @@ func randomValue() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(value[:]), err
 }
 
+func oidcRequestContext(parent context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(parent)
+	// go-oidc fetches signing keys in a detached context. Bound that request too.
+	return oidc.ClientContext(ctx, httputil.Client(timeout)), cancel
+}
+
 func discoverOIDC(ctx context.Context, item providerConfig, redirectURI string) (*oidc.Provider, oauth2.Config, error) {
 	provider, err := oidc.NewProvider(ctx, item.issuer)
 	if err != nil {
@@ -194,7 +200,7 @@ func (o *OIDC) begin(ctx context.Context, item providerConfig, flow attempt) (st
 		return "", nil, ErrOIDCOrigin
 	}
 	flow.redirectURI = flow.origin + oidcPath + item.name + "/callback"
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := oidcRequestContext(ctx, o.auth.Settings.Limits().HTTPTimeout)
 	defer cancel()
 	_, cfg, err := discoverOIDC(ctx, item, flow.redirectURI)
 	if err != nil {
@@ -259,7 +265,7 @@ func (o *OIDC) callback(w http.ResponseWriter, r *http.Request, item providerCon
 	if flow.name != item.name || !flow.expires.After(time.Now()) {
 		return ErrCredentials
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	ctx, cancel := oidcRequestContext(r.Context(), o.auth.Settings.Limits().HTTPTimeout)
 	defer cancel()
 	ctx = store.WithoutDebugLogging(ctx)
 	claims, err := o.verifyCallback(ctx, item, flow, r.URL.Query().Get("code"))

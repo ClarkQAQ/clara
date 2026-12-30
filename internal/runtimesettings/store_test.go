@@ -14,6 +14,7 @@ import (
 	ent "clara/ent/cloud"
 	"clara/internal/audit"
 	store "clara/internal/store/cloud"
+	"clara/pkg/tool/audio"
 )
 
 func openDatabase(t *testing.T, cfg store.Config) *store.Store {
@@ -263,20 +264,20 @@ func TestSettingsValidationAndRollback(t *testing.T) {
 func TestSpeechNormalize(t *testing.T) {
 	speech := DefaultSpeech()
 	speech.Instruction = "  "
-	speech.Voices = []Voice{{Alias: " 晨风 ", ID: " voice_1 "}}
+	speech.Voices = []audio.Voice{{Alias: " 晨风 ", ID: " voice_1 "}}
 	if err := speech.Normalize(); err != nil || speech.Instruction != defaultSpeechInstruction ||
-		speech.DefaultVoice != "晨风" || speech.Voices[0] != (Voice{Alias: "晨风", ID: "voice_1"}) {
+		speech.DefaultVoice != "晨风" || speech.Voices[0] != (audio.Voice{Alias: "晨风", ID: "voice_1"}) {
 		t.Fatalf("normalized voice = %+v, error = %v", speech, err)
 	}
 	for _, tc := range []struct {
 		name   string
 		change func(*Speech)
 	}{
-		{"voice aliases", func(s *Speech) { s.Voices = []Voice{{Alias: "春", ID: "spring"}, {Alias: " 春 ", ID: "other"}} }},
-		{"voice ID", func(s *Speech) { s.Voices = []Voice{{Alias: "春", ID: "invalid:voice"}} }},
+		{"voice aliases", func(s *Speech) { s.Voices = []audio.Voice{{Alias: "春", ID: "spring"}, {Alias: " 春 ", ID: "other"}} }},
+		{"voice ID", func(s *Speech) { s.Voices = []audio.Voice{{Alias: "春", ID: "invalid:voice"}} }},
 		{"unknown default voice", func(s *Speech) { s.DefaultVoice = "missing" }},
 		{"guidance scale", func(s *Speech) { s.CFGScale = math.NaN() }},
-		{"request timeout", func(s *Speech) { s.RequestTimeout = 0 }},
+		{"request timeout", func(s *Speech) { s.RequestTimeout = -1 }},
 		{"audio size", func(s *Speech) { s.MaxAudioBytes = -1 }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

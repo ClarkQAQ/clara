@@ -28,7 +28,6 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
-	_ "modernc.org/sqlite"
 )
 
 const SQLiteFilename = "db.sqlite3"
@@ -52,6 +51,7 @@ type Store struct {
 	watches      eventWatches
 	serverLock   *sql.Conn
 	sqliteWrites chan struct{}
+	sqlite       *sqliteConnector
 	closeOnce    sync.Once
 	closeErr     error
 }
@@ -79,7 +79,8 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 	if err := rejectLegacy(root); err != nil {
 		return nil, err
 	}
-	backend, pool, err := connect(root, cfg.DatabaseURL, initialize)
+	store := &Store{}
+	backend, pool, err := store.connect(root, cfg.DatabaseURL, initialize)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +93,8 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 			driver:          sqlDriver,
 		}
 	}
-	store := &Store{Client: ent.NewClient(ent.Driver(driver)), dialect: backend}
+	store.Client = ent.NewClient(ent.Driver(driver))
+	store.dialect = backend
 	store.initAccountCaches()
 	if backend == dialect.SQLite {
 		store.sqliteWrites = make(chan struct{}, 1)
@@ -206,7 +208,7 @@ func rejectLegacy(root string) error {
 	return nil
 }
 
-func connect(root, databaseURL string, initialize bool) (string, *sql.DB, error) {
+func (s *Store) connect(root, databaseURL string, initialize bool) (string, *sql.DB, error) {
 	if databaseURL != "" {
 		parsed, err := url.Parse(databaseURL)
 		if err != nil || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") {
@@ -238,12 +240,12 @@ func connect(root, databaseURL string, initialize bool) (string, *sql.DB, error)
 	} else if err != nil {
 		return "", nil, err
 	}
-	params := url.Values{"mode": {"rw"}, "_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "synchronous(FULL)"}, "_txlock": {"immediate"}}
-	uri := url.URL{Scheme: "file", Path: path, RawQuery: params.Encode()}
-	pool, err := sql.Open("sqlite", uri.String())
+	connector, err := newSQLiteConnector(path)
 	if err != nil {
 		return "", nil, err
 	}
+	s.sqlite = connector
+	pool := sql.OpenDB(connector)
 	pool.SetMaxOpenConns(4)
 	return dialect.SQLite, pool, nil
 }

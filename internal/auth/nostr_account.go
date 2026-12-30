@@ -11,7 +11,7 @@ import (
 	"clara/ent/cloud/session"
 	"clara/internal/apperror"
 	"clara/internal/audit"
-	"clara/internal/weborigin"
+	"clara/pkg/util/weborigin"
 )
 
 const (

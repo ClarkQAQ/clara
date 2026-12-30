@@ -127,8 +127,8 @@ func TestLoggingLocalAndGluglog(t *testing.T) {
 
 func TestRemoteQueueFullDoesNotBlockLocalLogging(t *testing.T) {
 	var local bytes.Buffer
-	output := &remoteOutput{queue: make(chan remoteRecord, 1)}
-	remote := remoteHandler{Handler: slog.NewTextHandler(io.Discard, nil), sink: output}
+	output := &remoteOutput{queue: make(chan slog.Record, 1)}
+	remote := remoteHandler{sink: output}
 	logger := slog.New(slog.NewMultiHandler(slog.NewTextHandler(&local, nil), remote))
 	done := make(chan struct{})
 	go func() {
