@@ -57,6 +57,7 @@ export function passwordSettingsAction(email: string, methods?: Pick<GetAccountS
 
 export function settingsPageSection(section: SettingsSection) {
   if (section === 'securityPassword') return 'security'
+  if (section === 'containers') return 'devices'
   return section !== 'usage' && isBillingSection(section) ? 'subscription' : section
 }
 

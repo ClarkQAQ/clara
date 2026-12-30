@@ -43,6 +43,8 @@ For development, run `go run ./cmd/clara-container --data /path/to/node` from th
 
 ## Access and execution
 
+Open **Settings → Devices → Containers** to view your workspaces. Select a container name to check its status, workspace address, assigned resources and usage.
+
 Select a workspace in chat or use the stable URL in Code Mode. Use a complete target path when copying or moving.
 
 ```js

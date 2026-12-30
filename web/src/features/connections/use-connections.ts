@@ -24,7 +24,7 @@ function connectionClient(accountId?: string): ConnectionClient {
   }
 }
 
-export function useConnections(accountId?: string) {
+export function useConnections(accountId?: string, poll = true) {
   const client = useMemo(() => connectionClient(accountId), [accountId])
   const request = useRef<AbortController>(undefined)
   const changing = useRef(false)
@@ -53,12 +53,14 @@ export function useConnections(accountId?: string) {
     }
   }, [client])
 
+  const paused = !poll && !!snapshot
   useEffect(() => {
+    if (paused) return
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
-    async function refresh(quiet = false) {
-      if (!changing.current) await read(quiet)
-      if (!stopped) timer = setTimeout(() => void refresh(true), 5000)
+    async function refresh() {
+      if (!changing.current) await read(true)
+      if (!stopped) timer = setTimeout(refresh, 5000)
     }
     void refresh()
     return () => {
@@ -66,7 +68,7 @@ export function useConnections(accountId?: string) {
       request.current?.abort()
       clearTimeout(timer)
     }
-  }, [read])
+  }, [read, paused])
 
   async function change(label: string, mutate: () => Promise<unknown>) {
     if (changing.current) return
@@ -97,5 +99,5 @@ export function useConnections(accountId?: string) {
     }
   }
 
-  return {client, snapshot, issue, loading, operation, read, change, toggle}
+  return {accountId, client, snapshot, issue, loading, operation, read, change, toggle}
 }

@@ -19,7 +19,6 @@ import { ComposerSettings } from '../chat/composer/composer-settings'
 import { Connections } from '../connections/connections'
 import type { ErrorHandler } from '../../shared/errors/error-handler'
 
-const Containers = lazy(() => import('../containers/containers'))
 export const BillingPage = lazy(() => import('../billing/billing-page'))
 
 export function SettingsPage({ report, section, openFiles, openSetting, account, subscriptionName, updateAccount, revokeCurrent, securityReturn, consumeSecurityReturn }: {
@@ -40,7 +39,9 @@ export function SettingsPage({ report, section, openFiles, openSetting, account,
   </section>
   const accountActions = {account, updateAccount, revokeCurrent, securityReturn, consumeSecurityReturn}
   return <section className="page-content settings-content">
-    {section === 'devices' ? <Connections report={report} heading={heading} /> : <PageHeading {...heading} />}
+    {section === 'devices' || section === 'containers'
+      ? <Connections report={report} heading={heading} section={section} openSetting={openSetting} />
+      : <PageHeading {...heading} />}
     {section==='personalization' && <>
       <GlobalInstructions />
       <ImportantMemory />
@@ -48,7 +49,6 @@ export function SettingsPage({ report, section, openFiles, openSetting, account,
       <VoiceSettings report={report} />
     </>}
     {section==='appearance' && <Appearance />}
-    {section === 'containers' && <Suspense fallback={<p role="status">{t('common.loading')}</p>}><Containers /></Suspense>}
     {section==='storage' && <Storage openFiles={openFiles} report={report} />}
     {section==='general' && <>
       <GeneralSettings />

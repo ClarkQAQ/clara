@@ -8,7 +8,7 @@ Open **Clara** in the sidebar for an ongoing conversation, or choose **New chat*
 | Review a proposal before making changes | [Plan mode](#plan-mode) · [Questions](#interactive-questions) |
 | Analyze a file or dictate a question | [Search, speech and documents](#search-speech-and-documents) |
 | Use project instructions, memories or a skill | [Files and memory](#files-memory-and-connected-devices) |
-| Work on my computer or an SSH host | [Connections](#connect-a-computer) |
+| Work on my computer, an SSH host or a container | [Devices](#connect-a-computer) · [Containers](containers.md#access-and-execution) |
 | Upload a folder or work with teammates | [Transfers](#file-transfers) · [Sharing](#sharing-and-document-collaboration) |
 | Reach Clara outside the browser | [Chat channels](#chat-channels) · [Automations](#automations) |
 | Change the interface or sign-in settings | [Language](#language) · [Account](#account-and-sessions) |
@@ -176,9 +176,9 @@ The library heading shows usage and quota. When deleting a conversation, you can
 
 Start the [device connector](../device-agent/README.md) on the computer. Double-click `clara-code.exe` in Windows File Explorer or run `clara-code device` and leave that terminal open.
 
-In **Settings → Connections → Local devices**, use the pencil to rename the computer. Names change for both agents and device search. Existing `device://<id>/path` links still work. Disable the device to pause access. To disconnect, quit from the tray or press Ctrl+C in the connector terminal. Pausing and disconnecting preserve model access. Signing out ends both kinds of access.
+In **Settings → Devices → Local devices**, use the pencil to rename the computer. Names change for both agents and device search. Existing `device://<id>/path` links still work. Disable the device to pause access. To disconnect, quit from the tray or press Ctrl+C in the connector terminal. Pausing and disconnecting preserve model access. Signing out ends both kinds of access.
 
-When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Connections** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `sftp://<alias>/path` for files. Both `ssh://<alias>/path` and `sftp://<alias>/path` refer to the same host.
+When [SSH is enabled](configuration.md#runtime-settings), go to **Settings → Devices → SSH keys** to generate a key. Install the public key for the host's login user, add the alias and port, and enter the host fingerprint or capture it on first connection. Later handshakes check it, including in Plan mode. Use `sftp://<alias>/path` for files. Both `ssh://<alias>/path` and `sftp://<alias>/path` refer to the same host.
 
 Find available hosts with `clara__source__list` and pass a directory URI as `cwd` to `shell`. The command runs with the selected host’s programs and native paths. It leaves the conversation’s working directory unchanged. Cloud never executes them in its local storage or on the server. For example, on a connected Linux computer with a work folder, the agent can run this Code Mode script.
 
@@ -197,7 +197,7 @@ Run a search in the remote shell, for example `await tools.shell({cwd: "sftp://b
 
 For a jump host, select another connection on the same account. Each hop needs its own enabled login, key and trusted fingerprint. Intermediate hosts must allow forwarding. Disabling a hop pauses dependent paths. When SSH is disabled, use `local:///mnt` for library files or specify another connected host.
 
-In the chat picker's **Devices** section, search by SSH alias (terminal icon) or online computer name (monitor icon). Adding a reference passes paths and keeps the working directory unchanged. Click the name to open connection settings. If a device goes offline before sending, reconnect it or remove the reference.
+In the chat picker's **Devices and containers** section, search by SSH alias (terminal icon) or online computer name (monitor icon). Adding a reference passes paths and keeps the working directory unchanged. Click the name to open connection settings. If a device goes offline before sending, reconnect it or remove the reference.
 
 ### Inspect one device
 
@@ -217,7 +217,7 @@ Choose **Terminal** in the chat menu to open the panel below the composer. Selec
 
 Windows start with a numbered name such as **Terminal 1** in the interface language. Select a window and choose **More → Rename**, or double-click its name in the desktop list. Clear the name and save to restore the numbered label.
 
-Open **Settings → Connections → Managed terminals** to find a [shared terminal window](../code/terminals.md) by its host and chat. Choose **Close** to stop the shell and its running program. Unlock a locked chat first. Under **Accounts → Manage connections**, administrators can stop a window by its number and ID suffix.
+Open **Settings → Devices → Managed terminals** to find a [shared terminal window](../code/terminals.md) by its host and chat. Choose **Close** to stop the shell and its running program. Unlock a locked chat first. Under **Accounts → Manage connections**, administrators can stop a window by its number and ID suffix.
 
 If a host disconnects, existing output remains visible and input pauses. Canceling a close or hiding the panel keeps the window. Confirming a close removes just that window from the chat, even after a restart. Programs can continue running on the host until shutdown succeeds. Archiving, deleting or discarding the chat removes its terminal history and requests shutdown of all its windows.
 

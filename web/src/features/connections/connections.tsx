@@ -1,6 +1,6 @@
 import { rich, t } from '../../shared/i18n'
 import { Pencil, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
 import type { ErrorHandler } from '../../shared/errors/error-handler'
 import { DisplayError } from '../../shared/errors/errors'
@@ -11,6 +11,7 @@ import { ConfirmAction, Dialog } from '../../shared/ui/dialog'
 import { Switch } from '../../shared/ui/form-controls'
 import { PageHeading, SettingsTabPanels, type PageHeadingProps } from '../../shared/ui/forms/settings-components'
 import { TooltipButton } from '../../shared/ui/tooltip'
+import type { State as ContainerState } from '../containers/model'
 import { claraBrandName } from '../personal-agent/personal-agent-name'
 import { deviceSettingsTarget } from '../settings/settings-route'
 import { ConnectionNameForm } from './desktop-device'
@@ -25,24 +26,38 @@ import { CopyPublicKey, PublicKey } from './public-key'
 import { useConnections } from './use-connections'
 import './connections.css'
 
+const Containers = lazy(() => import('../containers/containers'))
+const containerTab = {id: 'containers', get label() { return t('container.title') }} as const
+type DeviceSection = 'devices' | 'containers'
+
 type ConnectionsProps = {report: ErrorHandler} & (
-  | {heading: PageHeadingProps; admin?: never}
+  | {heading: PageHeadingProps; admin?: never; section: DeviceSection; openSetting: (section: DeviceSection) => void}
   | {heading?: never; admin: {account: Account; close: () => void}}
 )
 
-export function Connections({report, heading, admin}: ConnectionsProps) {
+export function Connections(props: ConnectionsProps) {
+  const {report, heading, admin} = props
+  const containers = !admin && props.section === 'containers'
   const {timezone} = usePreferences()
   const add = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const [target, setTarget] = useState(() => admin ? undefined : deviceSettingsTarget(location.search))
-  const [selectedView, setView] = useState<View>(target?.kind ?? 'ssh')
+  const search = admin || containers ? '' : location.search
+  const [target, setTarget] = useState<ReturnType<typeof deviceSettingsTarget>>()
+  const [selectedView, setView] = useState<View>('ssh')
+  const [containerSnapshot, setContainerSnapshot] = useState<ContainerState>()
   const [overlay, setOverlay] = useState<Overlay>()
-  const connections = useConnections(admin?.account.id)
+  const connections = useConnections(admin?.account.id, !containers)
   const {client, snapshot, issue, loading, operation, change, toggle} = connections
   const showSSH = !!admin || !!snapshot?.sshEnabled
   const view = showSSH ? selectedView : 'desktop'
   useEffect(() => {
-    if (!snapshot || !target) return
+    if (containers) setOverlay(undefined)
+    const next = deviceSettingsTarget(search)
+    setTarget(next)
+    if (next) setView(next.kind)
+  }, [containers, search])
+  useEffect(() => {
+    if (!snapshot || !target || containers) return
     const label = document.getElementById(target.kind + '-' + target.id)
     if (label) {
       label.focus({preventScroll: true})
@@ -51,7 +66,7 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
       report(new DisplayError(() => t('connections.unavailable')))
     }
     setTarget(undefined)
-  }, [snapshot, target, report])
+  }, [snapshot, target, report, containers])
   const probeUnavailable = admin?.account.disabled ? t('connections.accountDisabled') : snapshot && !snapshot.sshEnabled ? t('connections.sshDisabled') : ''
   useEffect(() => {
     if (snapshot && !showSSH && selectedView !== 'desktop') {
@@ -88,19 +103,34 @@ export function Connections({report, heading, admin}: ConnectionsProps) {
     setOverlay(view === 'keys' ? { kind: 'key-form' } : { kind: 'device-form' })
   }
 
-  const action = 'add' in current && <button ref={add} type="button" className="primary" disabled={blocked} onClick={addItem}>
-    <Plus />{current.add}
+  function selectTab(next: View | 'containers') {
+    if (next !== 'containers') setView(next)
+    const section = next === 'containers' ? 'containers' : 'devices'
+    if (!admin && props.section !== section) props.openSetting(section)
+  }
+
+  const action = !containers && 'add' in current && <button ref={add} type="button" className="primary" aria-label={current.add} disabled={blocked} onClick={addItem}>
+    <Plus />
+    <span className="connection-add-label">{current.add}</span>
+    <span className="connection-add-short">{t(view === 'keys' ? 'common.create' : 'common.add')}</span>
   </button>
-  const rows = <DeviceList view={view} showSSH={showSSH} connections={connections} blocked={blocked} report={report}
-    open={(target, button) => {
-      opener.current = button
-      setOverlay(target)
-    }} />
-  const devicesPanel = showSSH ? <SettingsTabPanels label={t('connections.type')} tabs={views} active={view} select={setView}>
-    {view === 'ssh' && probeUnavailable && <p className="connection-notice" role="status">{t('connections.cannotTest', { reason: probeUnavailable })}</p>}
-    {rows}
-  </SettingsTabPanels> : rows
-  const panel = <>{devicesPanel}<HostedTerminals connections={connections} blocked={blocked} /></>
+  const tabs = admin ? views : [...views.filter(tab => showSSH || tab.id === 'desktop'), containerTab]
+  const panel = <>
+    <SettingsTabPanels label={admin ? t('connections.type') : t('settings.devices')}
+      tabs={tabs} active={containers ? 'containers' : view} select={selectTab}>
+      {containers ? <Suspense fallback={<p className="subtle" role="status">{t('common.loading')}</p>}>
+        <Containers snapshot={containerSnapshot} onSnapshot={setContainerSnapshot} />
+      </Suspense> : <>
+        {view === 'ssh' && probeUnavailable && <p className="connection-notice" role="status">{t('connections.cannotTest', { reason: probeUnavailable })}</p>}
+        <DeviceList view={view} connections={connections} blocked={blocked} report={report}
+          open={(target, button) => {
+            opener.current = button
+            setOverlay(target)
+          }} />
+      </>}
+    </SettingsTabPanels>
+    {!containers && <HostedTerminals connections={connections} blocked={blocked} />}
+  </>
 
   return <>
     {admin ? <Dialog className="account-connections-dialog" title={t('connections.manage')} description={accountNameWithIdentity(admin.account)}

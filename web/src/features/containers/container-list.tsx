@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { Archive, ArrowLeftRight, FileText, Folder, Info, Layers, Pencil, Play, RotateCw, Settings, Square, Terminal, Trash2 } from 'lucide-react'
+import { Archive, ArrowLeftRight, Box, FileText, Folder, Info, Layers, Pencil, Play, RotateCw, Settings, Square, Terminal, Trash2 } from 'lucide-react'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { t } from '../../shared/i18n'
 import { ConfirmAction, type ConfirmActionOptions } from '../../shared/ui/dialog'
@@ -100,9 +100,15 @@ export function ContainerList({state, admin, refresh}: {state: State; admin: boo
         <Resources item={item} />, <ContainerStatus item={item} />, <Retention item={item} />, controls(item),
       ]}))} /> :
       <SettingsGroup className="container-list">
-        {!items.length && <p className="subtle">{t('shared.empty')}</p>}
-        {items.map(item => <SettingRow key={item.id} label={<button className="container-name" type="button" onClick={details(item)}>{item.name}</button>}
-          description={<><Resources item={item} />{item.grant === 'retained' && <span>{t('container.cleanup')} · <Retention item={item} /></span>}</>}>
+        {!items.length && <p className="connection-empty">{t('shared.empty')}</p>}
+        {items.map(item => <SettingRow key={item.id} className="connection-row" label={
+          <button className="connection-row-button" type="button" aria-label={item.name} onClick={details(item)}>
+            <span className="connection-icon" aria-hidden="true"><Box /></span>
+            <span className="connection-name">{item.name}<small><Resources item={item} />
+              {item.grant === 'retained' && <span>{t('container.cleanup')} · <Retention item={item} /></span>}
+            </small></span>
+          </button>
+        }>
           <ContainerStatus item={item} />{controls(item)}
         </SettingRow>)}
       </SettingsGroup>}

@@ -15,7 +15,7 @@ Choose how to start the connector on the target computer.
 - **Terminal on Windows, macOS or Linux.** Run `clara-code device` and leave the terminal open. The command also shows an icon in the system tray or macOS menu bar when available. Over SSH, on a headless machine or without a working tray, use the terminal for status and sign-in.
 
 1. The connector reuses your Cloud login. If a browser opens, enter your instance address when prompted and approve the request. For local testing, use `http://localhost:8080`. You can reopen the sign-in page or retry from the tray. In a terminal, you can also follow the printed link.
-2. In Cloud, open **Settings → Connections → Local devices**. The new device appears enabled. Give it a name you can use in a conversation.
+2. In Cloud, open **Settings → Devices → Local devices**. The new device appears enabled. Give it a name you can use in a conversation.
 3. Ask a Cloud agent to list a directory on that device. For example, *“On my laptop, find the README in my Clara checkout and summarize the installation instructions.”* The connector uses your OS account. You can also ask it to copy a file to your Cloud library if your account has storage access.
 4. To disconnect, quit from the tray, press Ctrl+C in the connector terminal or close that terminal. Cloud models remain available to Code.
 

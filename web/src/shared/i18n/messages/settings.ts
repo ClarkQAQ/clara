@@ -224,6 +224,7 @@ export default {
   'settings.qrExpired': ['二维码已过期，请重新连接。', 'QR code expired. Reconnect to continue.'],
   'settings.general': ['常规', 'General'],
   'settings.appearance': ['外观', 'Appearance'],
+  'settings.devices': ['设备', 'Devices'],
   'settings.connections': ['连接', 'Connections'],
   'settings.account': ['账号', 'Account'],
   'settings.security': ['安全', 'Security'],

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Download, Pencil, Plus, RefreshCw, Send, Settings, Trash2, Upload as UploadIcon } from 'lucide-react'
+import { CloudDownload, Download, Pencil, Plus, RefreshCw, Send, Settings, Trash2, Upload as UploadIcon } from 'lucide-react'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { reasonMessage } from '../../shared/errors/errors'
 import { t } from '../../shared/i18n'
@@ -162,14 +162,19 @@ export function AdminContainers({heading}: {heading: AdminHeading}) {
   }
   return <>
     {heading(<>
+      {active === 'images' && <TooltipButton className="chip" label={t('container.pull')} disabled={!state}
+        onClick={edit(props => <PullImage {...props} />)}><CloudDownload /><span>{t('container.pull')}</span></TooltipButton>}
+      {add && <TooltipButton className="primary" label={add[0]} disabled={!state} onClick={edit(add[1])}>
+        <Plus /><span>{add[0]}</span>
+      </TooltipButton>}
       <TooltipButton className="icon" label={t('common.refresh')} onClick={refresh}><RefreshCw /></TooltipButton>
       <TooltipButton className="icon" label={t('container.settings')} disabled={!state}
         onClick={edit(props => <SettingsEditor {...props} />)}><Settings /></TooltipButton>
-      {active === 'images' && <button className="chip" disabled={!state} onClick={edit(props => <PullImage {...props} />)}>{t('container.pull')}</button>}
-      {add && <button type="button" className="primary" disabled={!state} onClick={edit(add[1])}><Plus />{add[0]}</button>}
     </>)}
-    <PanelStatus {...panel} />
-    <SettingsTabPanels label={t('container.title')} tabs={tabs} active={active} select={setActive}>{content()}</SettingsTabPanels>
+    <SettingsTabPanels label={t('container.title')} tabs={tabs} active={active} select={setActive}>
+      <PanelStatus {...panel} />
+      {content()}
+    </SettingsTabPanels>
     {state && editor?.({state, close, refresh})}
     {confirm && <ConfirmAction action={confirm} close={() => setConfirm(undefined)} />}
     {node && <Dialog title={t('container.token')} description={t('container.tokenNotice')} close={() => setNode(undefined)}>

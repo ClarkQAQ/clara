@@ -24,9 +24,8 @@ export type Overlay =
   | { kind: 'key-form' }
   | { kind: DesktopAction; device: DesktopDevice }
 
-export function DeviceList({view, showSSH, connections, blocked, open, report}: {
+export function DeviceList({view, connections, blocked, open, report}: {
   view: View
-  showSSH: boolean
   connections: ReturnType<typeof useConnections>
   blocked: boolean
   open: (target: Overlay, button: HTMLButtonElement) => void

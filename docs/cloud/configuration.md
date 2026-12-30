@@ -35,7 +35,7 @@ Use **System → Runtime settings** to change registration, concurrency, general
 
 SSH starts disabled. Enable **SSH connections** under **Account** to let users manage hosts and keys. Disabling SSH disconnects active commands, SFTP transfers, probes and jump hosts. Already detached remote processes may continue. [Clara Code device connections](../device-agent/README.md) work independently.
 
-Open **Manage accounts → Manage connections** on an account. Changes also appear in that user's **Settings → Connections**.
+Open **Manage accounts → Manage connections** on an account. Changes also appear in that user's **Settings → Devices**.
 
 - **SSH connections** manages host details and tests. Saving the first host creates a key if needed. Copy the public key from the host. Update dependent hosts before removing a jump host.
 - **SSH keys** manages named keys and their public values. Only unused keys can be deleted.
