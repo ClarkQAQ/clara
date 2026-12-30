@@ -1,14 +1,16 @@
 import { t } from '../i18n'
 import { DisplayError, checkHttpResponse } from '../errors/errors'
-import { type UploadProgress } from './upload-request'
-import { sameOriginURL, apiURL, authorizedRequest, authorizedUploadRequest } from './requests'
+import { uploadRequest, type UploadProgress } from './upload-request'
+import { downloadRequest } from './transfer-idle'
+import { webTimeouts } from './timeouts'
+import { sameOriginURL, apiURL, authorizedRequest, authorizedUploadRequest, authorizedDownloadRequest } from './requests'
 import { getLimits } from './limits'
 import { api } from './api'
 
 export function fileRequest(path: string, options: RequestInit = {}) {
   if (isConversationFile(path)) {
     return prepareDownload({kind: 'conversation_file', path}, 'read', options.signal ?? undefined)
-      .then(grant => fetch(sameOriginURL(grant.url), {...options, credentials: 'omit'}))
+      .then(grant => downloadRequest(sameOriginURL(grant.url), {...options, credentials: 'omit'}))
   }
   return workspaceFileRequest(path, options)
 }
@@ -16,12 +18,19 @@ export function fileRequest(path: string, options: RequestInit = {}) {
 export function workspaceFileRequest(path: string, options: RequestInit = {}) {
   const url = apiURL('/files')
   url.searchParams.set('path', path)
-  return authorizedRequest(url, options)
+  return fileTransferRequest(url, options)
 }
 
 export function libraryRequest(resource: string, query?: URLSearchParams | Record<string, string>, options: RequestInit = {}) {
   const url = apiURL('/library/' + resource)
   url.search = new URLSearchParams(query).toString()
+  if (resource === 'content' || resource === 'skill/file' || resource === 'thumbnail') return fileTransferRequest(url, options)
+  return authorizedRequest(url, options)
+}
+
+function fileTransferRequest(url: URL, options: RequestInit) {
+  if (options.method === 'PUT') return authorizedUploadRequest(url, options)
+  if (!options.method || options.method === 'GET') return authorizedDownloadRequest(url, options)
   return authorizedRequest(url, options)
 }
 
@@ -57,8 +66,40 @@ function transferRequest(path: string, body: unknown, signal?: AbortSignal) {
   })
 }
 
-export function completeResourceUpload(id: string, revision?: string, signal?: AbortSignal) {
-  return transferRequest('uploads/' + encodeURIComponent(id) + '/complete', {revision}, signal)
+export async function completeResourceUpload(id: string, revision?: string, signal?: AbortSignal) {
+  const path = 'uploads/' + encodeURIComponent(id)
+  let response: Response | undefined
+  let failure: unknown
+  try {
+    response = await transferRequest(path + '/complete', {revision}, signal)
+    if (response.status < 500) return response
+  } catch (error) {
+    signal?.throwIfAborted()
+    failure = error
+  }
+  // A dropped result may have committed the upload. Check the same ID
+  // without issuing a second PUT or another completion.
+  const status = await authorizedRequest(apiURL('/transfers/' + path + '/status'), {signal: requestSignal(signal)})
+  if (status.ok && status.status !== 202) return status
+  if (response) return response
+  throw failure
+}
+
+function requestSignal(signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(webTimeouts.http_timeout)
+  return signal ? AbortSignal.any([signal, timeout]) : timeout
+}
+
+function reportProgress(id: string, size: number, signal?: AbortSignal) {
+  let last = performance.now()
+  const interval = webTimeouts.http_timeout / 2
+  return (bytes: number) => {
+    if (bytes < size && performance.now() - last < interval) return
+    last = performance.now()
+    // An incomplete progress report cannot invalidate a successful PUT.
+    // The next higher byte count supersedes it.
+    void transferRequest('uploads/' + encodeURIComponent(id) + '/progress', {bytes}, requestSignal(signal)).catch(() => {})
+  }
 }
 
 export async function uploadResource(target: TransferTarget, body: Blob | string, options: UploadOptions = {}) {
@@ -67,21 +108,24 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
   onProgress?.(undefined)
   const kindHint = typeof body === 'string' ? 'text' :
     size > getLimits().pdf_bytes && await body.slice(0, 5).text() === '%PDF-' ? 'pdf' : undefined
-  const response = await transferRequest('uploads', {target, size, overwrite, revision, kindHint}, signal)
+  const response = await transferRequest('uploads', {target, size, overwrite, revision, kindHint}, requestSignal(signal))
   if (!response.ok) return response
   const plan: UploadPlan = await response.json()
   if (plan.mode === 'relay') {
     const url = sameOriginURL(plan.url)
     const request = {method: plan.method, headers: plan.headers, body, signal}
-    return onProgress ? authorizedUploadRequest(url, request, onProgress) : authorizedRequest(url, request)
+    return authorizedUploadRequest(url, request, onProgress)
   }
   if (plan.mode !== 'presigned' || !plan.uploadId || !plan.expiresAt) throw new DisplayError(() => t('shared.invalidUpload'))
-  const result = await fetch(plan.url, {
-    method: plan.method, headers: plan.headers, body, signal, credentials: 'omit', redirect: 'error',
-  })
+  const id = plan.uploadId
+  const expiresAt = plan.expiresAt
+  const result = await uploadRequest(new URL(plan.url), {
+    method: plan.method, headers: plan.headers, body, signal,
+  }, value => {
+    if (value === 'processing') onDirectUpload?.(id, expiresAt)
+    onProgress?.(value)
+  }, reportProgress(id, size, signal))
   if (!result.ok) throw new DisplayError(() => t('shared.storageWrite'))
-  onProgress?.('processing')
-  onDirectUpload?.(plan.uploadId, plan.expiresAt)
   return completeResourceUpload(plan.uploadId, undefined, signal)
 }
 
@@ -115,7 +159,7 @@ type DownloadGrant = ImagePreview & {
 }
 
 export async function prepareDownload(target: TransferTarget, purpose: 'download' | 'read' | 'preview', signal?: AbortSignal) {
-  const response = await transferRequest('downloads', {target, purpose}, signal)
+  const response = await transferRequest('downloads', {target, purpose}, requestSignal(signal))
   checkHttpResponse(response, () => t('shared.downloadError'))
   return await response.json() as DownloadGrant
 }
@@ -134,7 +178,7 @@ export async function prepareAdminBlob(digest: string, preview: boolean, signal?
 
 export async function readResource(target: TransferTarget, signal?: AbortSignal) {
   const grant = await prepareDownload(target, 'read', signal)
-  const response = await fetch(sameOriginURL(grant.url), {signal, credentials: 'omit'})
+  const response = await downloadRequest(sameOriginURL(grant.url), {signal, credentials: 'omit'})
   checkHttpResponse(response, () => t('documents.readError'))
   return {
     text: await response.text(),

@@ -153,6 +153,45 @@ func (i transferUploadIntent) expectedRevision() (string, error) {
 	return "", nil
 }
 
+func (s *Server) transferUploadProgress(w http.ResponseWriter, r *http.Request, account string) {
+	var req struct {
+		Bytes *int64 `json:"bytes"`
+	}
+	if err := decodeTransferJSON(r, &req, false); err != nil || req.Bytes == nil {
+		s.transferUploadError(w, r, fs.ErrInvalid)
+		return
+	}
+	if err := s.Blobs.ReportUploadProgress(r.Context(), account, r.PathValue("id"), *req.Bytes); err != nil {
+		s.transferUploadError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// A read-only status probe recovers the original result after a lost response.
+// It never publishes the staged bytes or renews abandoned transfers.
+func (s *Server) transferUploadStatus(w http.ResponseWriter, r *http.Request, account string) {
+	session, err := s.Blobs.UploadStatus(r.Context(), account, r.PathValue("id"))
+	if err != nil {
+		s.transferUploadError(w, r, err)
+		return
+	}
+	var intent transferUploadIntent
+	if err := json.Unmarshal([]byte(session.Target), &intent); err != nil {
+		s.transferUploadError(w, r, err)
+		return
+	}
+	if _, err := s.resolveTransferTarget(r.Context(), account, intent.Target); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if session.Completed {
+		s.transferCompleted(w, r, account, intent.Target, session.Revision)
+		return
+	}
+	libraryJSON(w, http.StatusAccepted, map[string]int64{"progressBytes": session.Progress, "size": session.Size})
+}
+
 func (s *Server) completeTransferUpload(w http.ResponseWriter, r *http.Request, account string) {
 	var req struct {
 		Revision *string `json:"revision"`

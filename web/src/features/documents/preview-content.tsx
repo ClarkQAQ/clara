@@ -1,3 +1,4 @@
+import { downloadRequest } from '../../shared/api/transfer-idle'
 import { locale, t } from '../../shared/i18n'
 import { Component, lazy, useMemo, type ReactNode } from 'react'
 import { getLimits } from '../../shared/api/limits'
@@ -40,7 +41,7 @@ export async function readPreview(grant: FilePreviewGrant, signal: AbortSignal):
   if (grant.size > limit) return {grant, get error() {
     return t('documents.previewLimit', { limit: limit.toLocaleString(locale()) })
   }}
-  const response = await fetch(grant.url, {signal, credentials: 'omit'})
+  const response = await downloadRequest(grant.url, {signal, credentials: 'omit'})
   checkHttpResponse(response, () => t('documents.readError'))
   return {grant, data: await response.arrayBuffer()}
 }

@@ -27,6 +27,8 @@ const (
 	FieldExpiresAt = "expires_at"
 	// FieldCleanupAt holds the string denoting the cleanup_at field in the database.
 	FieldCleanupAt = "cleanup_at"
+	// FieldProgressBytes holds the string denoting the progress_bytes field in the database.
+	FieldProgressBytes = "progress_bytes"
 	// FieldCompleted holds the string denoting the completed field in the database.
 	FieldCompleted = "completed"
 	// FieldRevision holds the string denoting the revision field in the database.
@@ -46,6 +48,7 @@ var Columns = []string{
 	FieldSize,
 	FieldExpiresAt,
 	FieldCleanupAt,
+	FieldProgressBytes,
 	FieldCompleted,
 	FieldRevision,
 }
@@ -73,6 +76,8 @@ var (
 	DefaultTarget string
 	// DefaultSize holds the default value on creation for the "size" field.
 	DefaultSize int64
+	// DefaultProgressBytes holds the default value on creation for the "progress_bytes" field.
+	DefaultProgressBytes int64
 	// DefaultCompleted holds the default value on creation for the "completed" field.
 	DefaultCompleted bool
 	// DefaultRevision holds the default value on creation for the "revision" field.
@@ -127,6 +132,11 @@ func ByExpiresAt(opts ...sql.OrderTermOption) OrderOption {
 // ByCleanupAt orders the results by the cleanup_at field.
 func ByCleanupAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCleanupAt, opts...).ToFunc()
+}
+
+// ByProgressBytes orders the results by the progress_bytes field.
+func ByProgressBytes(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldProgressBytes, opts...).ToFunc()
 }
 
 // ByCompleted orders the results by the completed field.

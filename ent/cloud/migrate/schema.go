@@ -898,6 +898,7 @@ var (
 		{Name: "size", Type: field.TypeInt64, Default: 0},
 		{Name: "expires_at", Type: field.TypeInt64},
 		{Name: "cleanup_at", Type: field.TypeInt64},
+		{Name: "progress_bytes", Type: field.TypeInt64, Default: 0},
 		{Name: "completed", Type: field.TypeBool, Default: false},
 		{Name: "revision", Type: field.TypeString, Default: ""},
 	}

@@ -22,9 +22,13 @@ import (
 	"time"
 
 	"clara/internal/config"
+	"clara/internal/runtimesettings"
+	"clara/pkg/util/httputil"
+	"clara/pkg/util/transferidle"
 )
 
 type objectStore struct {
+	settings       *runtimesettings.Store
 	client         *http.Client
 	address        string
 	bucket         string
@@ -92,7 +96,7 @@ func openS3Backend(cfg config.Env) (backend, error) {
 		prefix += "/"
 	}
 	return objectStore{
-		client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
+		client: &http.Client{Transport: httputil.Transport(), CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
 		address:        cfg.S3Endpoint,
@@ -411,8 +415,11 @@ type s3Payload struct {
 // The HTTP transport may close the body asynchronously. Closing this wrapper
 // before retrying keeps the next seek from racing the previous upload.
 type s3RequestBody struct {
-	mu     sync.Mutex
-	reader io.Reader
+	mu      sync.Mutex
+	reader  io.Reader
+	monitor *transferidle.Monitor
+	offset  int64
+	highest *int64
 }
 
 func (b *s3RequestBody) Read(data []byte) (int, error) {
@@ -421,7 +428,15 @@ func (b *s3RequestBody) Read(data []byte) (int, error) {
 	if b.reader == nil {
 		return 0, net.ErrClosed
 	}
-	return b.reader.Read(data)
+	n, err := b.reader.Read(data)
+	b.offset += int64(n)
+	// A retry seeks the body back to zero. Re-reading the same prefix is
+	// not new progress. Close serializes each attempt with the next one.
+	if b.monitor != nil && b.offset > *b.highest {
+		*b.highest = b.offset
+		b.monitor.Progress()
+	}
+	return n, err
 }
 
 func (b *s3RequestBody) Close() error {
@@ -434,6 +449,24 @@ func (b *s3RequestBody) Close() error {
 func (s objectStore) request(ctx context.Context, endpoint url.URL, method, key string, headers http.Header, payload s3Payload) (*http.Response, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	var monitor *transferidle.Monitor
+	var highest int64
+	client := s.client
+	if !transferidle.Owned(ctx) {
+		timeout := s.settings.Limits().HTTPTimeout
+		if method == http.MethodGet || method == http.MethodPut && payload.body != nil {
+			ctx, monitor = transferidle.Start(ctx, transferidle.Timeout(ctx, timeout))
+			defer func() {
+				if monitor != nil {
+					monitor.Stop()
+				}
+			}()
+		} else {
+			c := *client
+			c.Timeout = timeout
+			client = &c
+		}
 	}
 	objectURL := s3ObjectURL(endpoint, key)
 	objectURL.RawQuery = payload.query.Encode()
@@ -449,7 +482,8 @@ func (s objectStore) request(ctx context.Context, endpoint url.URL, method, key 
 			if _, err := payload.body.Seek(0, io.SeekStart); err != nil {
 				return nil, err
 			}
-			body = &s3RequestBody{reader: io.LimitReader(payload.body, payload.size)}
+			body = io.LimitReader(payload.body, payload.size)
+			body = &s3RequestBody{reader: body, monitor: monitor, highest: &highest}
 		}
 		req, err := http.NewRequestWithContext(ctx, method, address, body)
 		if err != nil {
@@ -464,25 +498,30 @@ func (s objectStore) request(ctx context.Context, endpoint url.URL, method, key 
 		if method == http.MethodGet {
 			req.Header.Set("Accept-Encoding", "identity")
 		}
-		resp, err := s.client.Do(req)
+		resp, err := client.Do(req)
 		if req.Body != nil {
 			_ = req.Body.Close()
 		}
 		if err == nil {
 			if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+				if monitor != nil {
+					resp.Body = monitor.ReadCloser(resp.Body)
+					monitor = nil
+				}
 				return resp, nil
 			}
 			err = readS3Error(resp)
 		}
-		if ctxErr := ctx.Err(); ctxErr != nil {
+		if ctxErr := context.Cause(ctx); ctxErr != nil {
 			return nil, ctxErr
 		}
-		if attempt == 2 || !retryableS3Error(err) {
+		// Multipart creation and completion are not safe to replay after a lost response.
+		if method == http.MethodPost || attempt == 2 || !retryableS3Error(err) {
 			return nil, fmt.Errorf("S3 %s: %w", method, err)
 		}
 		select {
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return nil, context.Cause(ctx)
 		case <-time.After(time.Duration(attempt+1) * 100 * time.Millisecond):
 		}
 	}

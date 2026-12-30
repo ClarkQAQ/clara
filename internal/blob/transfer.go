@@ -14,12 +14,13 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/blobtransfer"
+
+	"entgo.io/ent/dialect"
 )
 
 const (
-	transferUpload     = "upload"
-	transferPublic     = "public"
-	uploadConfirmGrace = 10 * time.Minute
+	transferUpload = "upload"
+	transferPublic = "public"
 )
 
 type UploadGrant struct {
@@ -30,7 +31,7 @@ type UploadGrant struct {
 
 type UploadSession struct {
 	ID, Account, Target string
-	Size                int64
+	Size, Progress      int64
 	Completed           bool
 	Revision            string
 }
@@ -40,6 +41,7 @@ type uploadBody struct {
 	key, etag string
 	size      int64
 	remaining int64
+	progress  func() error
 	done      bool
 }
 
@@ -55,6 +57,11 @@ func (r *uploadBody) Read(p []byte) (int, error) {
 	if r.remaining > 0 {
 		n, err = r.ReadCloser.Read(p[:min(int64(len(p)), r.remaining)])
 		r.remaining -= int64(n)
+		if n > 0 && r.progress != nil {
+			if renewErr := r.progress(); renewErr != nil {
+				return n, renewErr
+			}
+		}
 	}
 	if errors.Is(err, io.EOF) && r.remaining != 0 {
 		return n, io.ErrUnexpectedEOF
@@ -115,7 +122,7 @@ func (s *Store) BeginUpload(ctx context.Context, account, target string, size in
 	err = s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
 		return tx.BlobTransfer.Create().SetID(id).SetKind(transferUpload).SetAccountID(account).
 			SetBucket(s.config.S3Bucket).SetObjectKey(key).SetTarget(target).SetSize(size).
-			SetExpiresAt(expires.UnixMilli()).SetCleanupAt(expires.Add(uploadConfirmGrace).UnixMilli()).Exec(ctx)
+			SetExpiresAt(expires.UnixMilli()).SetCleanupAt(s.uploadCleanup(expires)).Exec(ctx)
 	})
 	if err != nil {
 		return UploadGrant{}, err
@@ -124,22 +131,95 @@ func (s *Store) BeginUpload(ctx context.Context, account, target string, size in
 	return UploadGrant{ID: id, URL: address, Headers: headers, ExpiresAt: expires}, nil
 }
 
+// A signature authorizes starting the PUT. Allow one idle interval for
+// new bytes and a separate request interval to report or confirm them.
+func (s *storage) uploadCleanup(now time.Time) int64 {
+	timeout := s.settings.Limits().HTTPTimeout
+	return now.Add(timeout).Add(timeout).UnixMilli()
+}
+
+func (s *Store) uploadRow(ctx context.Context, account, id string) (*ent.BlobTransfer, error) {
+	row, err := s.db.BlobTransfer.Query().Where(blobtransfer.IDEQ(id), blobtransfer.AccountIDEQ(account),
+		blobtransfer.KindEQ(transferUpload), blobtransfer.CleanupAtGT(time.Now().UnixMilli())).Only(ctx)
+	if err != nil {
+		return nil, fileError(err)
+	}
+	if !row.Completed && row.Bucket != s.config.S3Bucket {
+		return nil, fs.ErrNotExist
+	}
+	return row, nil
+}
+
+func uploadSession(row *ent.BlobTransfer) UploadSession {
+	return UploadSession{ID: row.ID, Account: row.AccountID, Target: row.Target, Size: row.Size,
+		Progress: row.ProgressBytes, Completed: row.Completed, Revision: row.Revision}
+}
+
+func (s *Store) UploadStatus(ctx context.Context, account, id string) (UploadSession, error) {
+	row, err := s.uploadRow(ctx, account, id)
+	if err != nil {
+		return UploadSession{}, err
+	}
+	return uploadSession(row), nil
+}
+
+// Serialize confirmation and progress with cleanup's conditional claim.
+func (s *storage) lockUpload(ctx context.Context, tx *ent.Tx, account, id string) (*ent.BlobTransfer, error) {
+	query := tx.BlobTransfer.Query().Where(blobtransfer.IDEQ(id), blobtransfer.AccountIDEQ(account),
+		blobtransfer.KindEQ(transferUpload), blobtransfer.CleanupAtGT(time.Now().UnixMilli()))
+	if s.db.Dialect() == dialect.Postgres {
+		query.ForUpdate()
+	}
+	return query.Only(ctx)
+}
+
+// ReportUploadProgress never extends a signed URL. Only a strictly increasing
+// count within this upload's declared size can extend its confirmation window.
+func (s *Store) ReportUploadProgress(ctx context.Context, account, id string, received int64) error {
+	if received < 0 {
+		return fs.ErrInvalid
+	}
+	return s.writeAccount(ctx, account, false, func(tx *ent.Tx) error {
+		now := time.Now()
+		row, err := s.lockUpload(ctx, tx, account, id)
+		if err != nil {
+			return fileError(err)
+		}
+		if received > row.Size {
+			return fs.ErrInvalid
+		}
+		if row.Completed || received <= row.ProgressBytes {
+			return nil
+		}
+		return tx.BlobTransfer.UpdateOneID(id).SetProgressBytes(received).
+			SetCleanupAt(max(row.CleanupAt, s.uploadCleanup(now))).Exec(ctx)
+	})
+}
+
 func (s *Store) OpenUpload(ctx context.Context, account, id string) (UploadSession, io.ReadCloser, error) {
 	store, ok := s.backend.(objectStore)
 	if !ok {
 		return UploadSession{}, nil, fs.ErrNotExist
 	}
-	row, err := s.db.BlobTransfer.Query().Where(blobtransfer.IDEQ(id), blobtransfer.AccountIDEQ(account),
-		blobtransfer.KindEQ(transferUpload), blobtransfer.CleanupAtGT(time.Now().UnixMilli())).Only(ctx)
+	row, err := s.uploadRow(ctx, account, id)
 	if err != nil {
-		return UploadSession{}, nil, fileError(err)
+		return UploadSession{}, nil, err
 	}
-	session := UploadSession{ID: id, Account: account, Target: row.Target, Size: row.Size, Completed: row.Completed, Revision: row.Revision}
-	if row.Completed {
+	session := uploadSession(row)
+	if session.Completed {
 		return session, nil, nil
 	}
-	if row.Bucket != s.config.S3Bucket {
-		return UploadSession{}, nil, fs.ErrNotExist
+
+	// Validation can outlive the original PUT. Only keep it alive while
+	// consuming bytes, and avoid a database write on every read.
+	renew := func() error {
+		now := time.Now()
+		if row.CleanupAt > now.Add(s.Limits().HTTPTimeout).UnixMilli() {
+			return nil
+		}
+		row.CleanupAt = s.uploadCleanup(now)
+		return s.db.BlobTransfer.Update().Where(blobtransfer.IDEQ(id), blobtransfer.CompletedEQ(false),
+			blobtransfer.CleanupAtGT(now.UnixMilli()), blobtransfer.CleanupAtLT(row.CleanupAt)).SetCleanupAt(row.CleanupAt).Exec(ctx)
 	}
 	resp, err := store.getObject(ctx, row.ObjectKey)
 	if err != nil {
@@ -150,7 +230,7 @@ func (s *Store) OpenUpload(ctx context.Context, account, id string) (UploadSessi
 		_ = resp.Body.Close()
 		return UploadSession{}, nil, fs.ErrInvalid
 	}
-	return session, &uploadBody{ReadCloser: resp.Body, key: row.ObjectKey, etag: etag, size: row.Size, remaining: row.Size}, nil
+	return session, &uploadBody{ReadCloser: resp.Body, key: row.ObjectKey, etag: etag, size: row.Size, remaining: row.Size, progress: renew}, nil
 }
 
 func (s *Store) CompleteUpload(ctx context.Context, session UploadSession, run func(context.Context) (string, error)) (string, error) {
@@ -187,8 +267,7 @@ func (s *storage) publishUpload(ctx context.Context, tx *ent.Tx, account string,
 	if account != completion.session.Account {
 		return fs.ErrPermission
 	}
-	row, err := tx.BlobTransfer.Query().Where(blobtransfer.IDEQ(completion.session.ID), blobtransfer.AccountIDEQ(account),
-		blobtransfer.KindEQ(transferUpload), blobtransfer.CleanupAtGT(time.Now().UnixMilli())).Only(ctx)
+	row, err := s.lockUpload(ctx, tx, account, completion.session.ID)
 	if err != nil {
 		return fileError(err)
 	}
@@ -199,7 +278,7 @@ func (s *storage) publishUpload(ctx context.Context, tx *ent.Tx, account string,
 	if err := run(); err != nil {
 		return err
 	}
-	if err := tx.BlobTransfer.UpdateOneID(row.ID).SetCompleted(true).SetRevision(completion.revision).Exec(ctx); err != nil {
+	if err := tx.BlobTransfer.UpdateOneID(row.ID).SetCompleted(true).SetRevision(completion.revision).SetProgressBytes(row.Size).SetCleanupAt(max(row.CleanupAt, s.uploadCleanup(time.Now()))).Exec(ctx); err != nil {
 		return err
 	}
 	completion.applied = true
@@ -283,11 +362,18 @@ func (s *Store) CleanTransfers(ctx context.Context, now time.Time) error {
 	}
 	var failures error
 	for _, row := range rows {
+		// Claim only still-expired rows. Zero keeps failed deletes eligible
+		// for the next sweep and prevents a late renewal during deletion.
+		claimed, err := s.db.BlobTransfer.Update().Where(blobtransfer.IDEQ(row.ID), blobtransfer.CleanupAtLTE(now.UnixMilli())).SetCleanupAt(0).Save(ctx)
+		if err != nil || claimed == 0 {
+			failures = errors.Join(failures, err)
+			continue
+		}
 		if err := store.removeFromBucket(ctx, row.Bucket, row.ObjectKey); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			failures = errors.Join(failures, err)
 			continue
 		}
-		_, err := s.db.BlobTransfer.Delete().Where(blobtransfer.IDEQ(row.ID)).Exec(ctx)
+		_, err = s.db.BlobTransfer.Delete().Where(blobtransfer.IDEQ(row.ID)).Exec(ctx)
 		failures = errors.Join(failures, err)
 	}
 	return failures

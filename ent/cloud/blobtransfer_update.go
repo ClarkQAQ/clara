@@ -28,6 +28,48 @@ func (_u *BlobTransferUpdate) Where(ps ...predicate.BlobTransfer) *BlobTransferU
 	return _u
 }
 
+// SetCleanupAt sets the "cleanup_at" field.
+func (_u *BlobTransferUpdate) SetCleanupAt(v int64) *BlobTransferUpdate {
+	_u.mutation.ResetCleanupAt()
+	_u.mutation.SetCleanupAt(v)
+	return _u
+}
+
+// SetNillableCleanupAt sets the "cleanup_at" field if the given value is not nil.
+func (_u *BlobTransferUpdate) SetNillableCleanupAt(v *int64) *BlobTransferUpdate {
+	if v != nil {
+		_u.SetCleanupAt(*v)
+	}
+	return _u
+}
+
+// AddCleanupAt adds value to the "cleanup_at" field.
+func (_u *BlobTransferUpdate) AddCleanupAt(v int64) *BlobTransferUpdate {
+	_u.mutation.AddCleanupAt(v)
+	return _u
+}
+
+// SetProgressBytes sets the "progress_bytes" field.
+func (_u *BlobTransferUpdate) SetProgressBytes(v int64) *BlobTransferUpdate {
+	_u.mutation.ResetProgressBytes()
+	_u.mutation.SetProgressBytes(v)
+	return _u
+}
+
+// SetNillableProgressBytes sets the "progress_bytes" field if the given value is not nil.
+func (_u *BlobTransferUpdate) SetNillableProgressBytes(v *int64) *BlobTransferUpdate {
+	if v != nil {
+		_u.SetProgressBytes(*v)
+	}
+	return _u
+}
+
+// AddProgressBytes adds value to the "progress_bytes" field.
+func (_u *BlobTransferUpdate) AddProgressBytes(v int64) *BlobTransferUpdate {
+	_u.mutation.AddProgressBytes(v)
+	return _u
+}
+
 // SetCompleted sets the "completed" field.
 func (_u *BlobTransferUpdate) SetCompleted(v bool) *BlobTransferUpdate {
 	_u.mutation.SetCompleted(v)
@@ -103,6 +145,18 @@ func (_u *BlobTransferUpdate) sqlSave(ctx context.Context) (_node int, err error
 			}
 		}
 	}
+	if value, ok := _u.mutation.CleanupAt(); ok {
+		_spec.SetField(blobtransfer.FieldCleanupAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCleanupAt(); ok {
+		_spec.AddField(blobtransfer.FieldCleanupAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ProgressBytes(); ok {
+		_spec.SetField(blobtransfer.FieldProgressBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedProgressBytes(); ok {
+		_spec.AddField(blobtransfer.FieldProgressBytes, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Completed(); ok {
 		_spec.SetField(blobtransfer.FieldCompleted, field.TypeBool, value)
 	}
@@ -129,6 +183,48 @@ type BlobTransferUpdateOne struct {
 	hooks     []Hook
 	mutation  *BlobTransferMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetCleanupAt sets the "cleanup_at" field.
+func (_u *BlobTransferUpdateOne) SetCleanupAt(v int64) *BlobTransferUpdateOne {
+	_u.mutation.ResetCleanupAt()
+	_u.mutation.SetCleanupAt(v)
+	return _u
+}
+
+// SetNillableCleanupAt sets the "cleanup_at" field if the given value is not nil.
+func (_u *BlobTransferUpdateOne) SetNillableCleanupAt(v *int64) *BlobTransferUpdateOne {
+	if v != nil {
+		_u.SetCleanupAt(*v)
+	}
+	return _u
+}
+
+// AddCleanupAt adds value to the "cleanup_at" field.
+func (_u *BlobTransferUpdateOne) AddCleanupAt(v int64) *BlobTransferUpdateOne {
+	_u.mutation.AddCleanupAt(v)
+	return _u
+}
+
+// SetProgressBytes sets the "progress_bytes" field.
+func (_u *BlobTransferUpdateOne) SetProgressBytes(v int64) *BlobTransferUpdateOne {
+	_u.mutation.ResetProgressBytes()
+	_u.mutation.SetProgressBytes(v)
+	return _u
+}
+
+// SetNillableProgressBytes sets the "progress_bytes" field if the given value is not nil.
+func (_u *BlobTransferUpdateOne) SetNillableProgressBytes(v *int64) *BlobTransferUpdateOne {
+	if v != nil {
+		_u.SetProgressBytes(*v)
+	}
+	return _u
+}
+
+// AddProgressBytes adds value to the "progress_bytes" field.
+func (_u *BlobTransferUpdateOne) AddProgressBytes(v int64) *BlobTransferUpdateOne {
+	_u.mutation.AddProgressBytes(v)
+	return _u
 }
 
 // SetCompleted sets the "completed" field.
@@ -235,6 +331,18 @@ func (_u *BlobTransferUpdateOne) sqlSave(ctx context.Context) (_node *BlobTransf
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.CleanupAt(); ok {
+		_spec.SetField(blobtransfer.FieldCleanupAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCleanupAt(); ok {
+		_spec.AddField(blobtransfer.FieldCleanupAt, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ProgressBytes(); ok {
+		_spec.SetField(blobtransfer.FieldProgressBytes, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedProgressBytes(); ok {
+		_spec.AddField(blobtransfer.FieldProgressBytes, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Completed(); ok {
 		_spec.SetField(blobtransfer.FieldCompleted, field.TypeBool, value)

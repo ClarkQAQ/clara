@@ -586,12 +586,16 @@ func init() {
 	blobtransferDescSize := blobtransferFields[6].Descriptor()
 	// blobtransfer.DefaultSize holds the default value on creation for the size field.
 	blobtransfer.DefaultSize = blobtransferDescSize.Default.(int64)
+	// blobtransferDescProgressBytes is the schema descriptor for progress_bytes field.
+	blobtransferDescProgressBytes := blobtransferFields[9].Descriptor()
+	// blobtransfer.DefaultProgressBytes holds the default value on creation for the progress_bytes field.
+	blobtransfer.DefaultProgressBytes = blobtransferDescProgressBytes.Default.(int64)
 	// blobtransferDescCompleted is the schema descriptor for completed field.
-	blobtransferDescCompleted := blobtransferFields[9].Descriptor()
+	blobtransferDescCompleted := blobtransferFields[10].Descriptor()
 	// blobtransfer.DefaultCompleted holds the default value on creation for the completed field.
 	blobtransfer.DefaultCompleted = blobtransferDescCompleted.Default.(bool)
 	// blobtransferDescRevision is the schema descriptor for revision field.
-	blobtransferDescRevision := blobtransferFields[10].Descriptor()
+	blobtransferDescRevision := blobtransferFields[11].Descriptor()
 	// blobtransfer.DefaultRevision holds the default value on creation for the revision field.
 	blobtransfer.DefaultRevision = blobtransferDescRevision.Default.(string)
 	// blobtransferDescID is the schema descriptor for id field.

@@ -88,14 +88,14 @@ func (s *Server) serveArchive(w http.ResponseWriter, r *http.Request, ticket dow
 		w.Header().Set("Content-Type", "application/zip")
 		w.Header().Set("Content-Disposition", disposition)
 		if local != nil {
-			http.ServeContent(w, r, job.Name, time.UnixMilli(job.UpdatedAt), local)
+			http.ServeContent(s.transferWriter(w, r), r, job.Name, time.UnixMilli(job.UpdatedAt), local)
 			return nil
 		}
 		w.Header().Set("Content-Length", strconv.FormatInt(job.Bytes, 10))
 		if r.Method == "HEAD" {
 			return nil
 		}
-		_, err := io.Copy(w, remote)
+		_, err := io.Copy(s.transferWriter(w, r), remote)
 		return err
 	})
 	if err != nil && !started {

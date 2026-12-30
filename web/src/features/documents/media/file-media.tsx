@@ -1,3 +1,4 @@
+import { downloadRequest } from '../../../shared/api/transfer-idle'
 import { t } from '../../../shared/i18n'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from 'react'
 import { Pause, Play } from 'lucide-react'
@@ -47,7 +48,7 @@ function AudioPlayer({ name, source, onPreview, onError, onMetadata, onActivity 
       typeof OfflineAudioContext === 'undefined') return
     const request = new AbortController()
     void (async () => {
-      const response = await fetch(url, {signal: request.signal, credentials: 'omit'})
+      const response = await downloadRequest(url, {signal: request.signal, credentials: 'omit'})
       if (!response.ok) return
       const bytes = await response.arrayBuffer()
       if (request.signal.aborted || bytes.byteLength > waveformMaxBytes) return

@@ -226,7 +226,9 @@ Both directions default to `relay` through Cloud.
 - **Signed CDN.** With `S3_CDN_SIGNED=true`, forward the object path and signed query unchanged and respect private caching. Set `S3_CDN_SIGNING_HOST` if the origin Host differs. Allow cross-origin GET for text editors. A standard R2 custom domain alone cannot validate R2 S3 signed URLs.
 - **Public copies.** With `S3_CDN_SIGNED=false`, map the CDN to a separate `S3_CDN_PUBLIC_BUCKET` on the same API and signing region. Grant write and cleanup access. Anyone holding a URL can read that delivery copy. Set the CDN cache duration at deployment.
 
-Ordinary files support anonymous delivery. Memories, instructions, the index and pack downloads stay private. Set lifecycle rules on private `.transfers/` under the prefix and delivery `downloads/` with retention longer than the signature lifetime.
+Ordinary files support anonymous delivery. Memories, instructions, the index and pack downloads stay private. Keep delivery `downloads/` longer than the signature lifetime. For private `.transfers/`, allow enough lifecycle retention for ongoing PUTs, verification and confirmation. A storage lifecycle policy can remove a staged object independently of Clara.
+
+The [direct upload API](api.md#library-transfers) accepts progress after a PUT has started. The initial cleanup time is the signature expiry plus two HTTP timeout intervals, one for idle transfer time and one for the confirmation request. New bytes can move cleanup to two intervals after the report. Verification renews the window while Cloud reads the staged data. Reporting the same byte count or reading status cannot prolong the window. The original signature expiry stays fixed.
 
 ### Inspect storage use
 

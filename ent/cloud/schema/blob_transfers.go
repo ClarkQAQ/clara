@@ -20,7 +20,8 @@ func (BlobTransfer) Fields() []ent.Field {
 		field.Text("target").Default("").Immutable(),
 		field.Int64("size").Default(0).Immutable(),
 		field.Int64("expires_at").Immutable(),
-		field.Int64("cleanup_at").Immutable(),
+		field.Int64("cleanup_at"),
+		field.Int64("progress_bytes").Default(0),
 		field.Bool("completed").Default(false),
 		field.String("revision").Default(""),
 	}

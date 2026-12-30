@@ -239,7 +239,7 @@ func (s *Server) servePreviewRange(w http.ResponseWriter, r *http.Request, conte
 	defer reader.Close()
 	maps.Copy(w.Header(), headers)
 	w.WriteHeader(http.StatusPartialContent)
-	if _, err := io.CopyN(w, reader, length); err != nil && r.Context().Err() == nil && s.Log != nil {
+	if _, err := io.CopyN(s.transferWriter(w, r), reader, length); err != nil && r.Context().Err() == nil && s.Log != nil {
 		s.Log.ErrorContext(r.Context(), "preview range failed", "error_type", errorType(err))
 	}
 }

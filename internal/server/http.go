@@ -119,6 +119,8 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api.POST("/transfers/uploads", echo.WrapHandler(s.libraryAuth(s.prepareTransferUpload)))
 	api.GET("/library/references", echo.WrapHandler(s.libraryAuth(s.chatFileReferences)))
 	api.Match([]string{http.MethodPut, http.MethodDelete}, "/transfers/conversation-upload", echo.WrapHandler(s.libraryAuth(s.conversationUpload)))
+	api.POST("/transfers/uploads/:id/progress", echo.WrapHandler(s.libraryAuth(s.transferUploadProgress)))
+	api.GET("/transfers/uploads/:id/status", echo.WrapHandler(s.libraryAuth(s.transferUploadStatus)))
 	api.POST("/transfers/uploads/:id/complete", echo.WrapHandler(s.libraryAuth(s.completeTransferUpload)))
 	api.POST("/transfers/downloads", echo.WrapHandler(s.libraryAuth(s.prepareTransferDownload)))
 	api.POST("/automations/:id/inbox", echo.WrapHandler(http.HandlerFunc(s.automationInbox)))

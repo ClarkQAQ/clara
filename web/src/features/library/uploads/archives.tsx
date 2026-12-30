@@ -1,6 +1,7 @@
 import { rich, t } from '../../../shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileArchive } from 'lucide-react'
+import { uploadRequest } from '../../../shared/api/upload-request'
 import { downloadURL } from '../../../shared/api/transfers'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { DisplayError, checkHttpResponse } from '../../../shared/errors/errors'
@@ -56,7 +57,7 @@ async function upload(job: Job, file: File) {
       const data = file.slice(offset, offset + size)
       const query = {id, offset:String(offset)}
       if (url) {
-        const response = checkHttpResponse(await fetch(url, {method:'PUT',body:data,signal}))
+        const response = checkHttpResponse(await uploadRequest(new URL(url, location.origin), {method:'PUT',body:data,signal}))
         const etag = response.headers.get('ETag')
         if (!etag) throw new DisplayError(() => t('library.archive.parts'))
         job = await libraryJSON<Job>('archives', {...query, action:'confirm', etag}, {method:'PUT',signal})

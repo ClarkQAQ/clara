@@ -32,6 +32,8 @@ type BlobTransfer struct {
 	ExpiresAt int64 `json:"expires_at,omitempty"`
 	// CleanupAt holds the value of the "cleanup_at" field.
 	CleanupAt int64 `json:"cleanup_at,omitempty"`
+	// ProgressBytes holds the value of the "progress_bytes" field.
+	ProgressBytes int64 `json:"progress_bytes,omitempty"`
 	// Completed holds the value of the "completed" field.
 	Completed bool `json:"completed,omitempty"`
 	// Revision holds the value of the "revision" field.
@@ -46,7 +48,7 @@ func (*BlobTransfer) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case blobtransfer.FieldCompleted:
 			values[i] = new(sql.NullBool)
-		case blobtransfer.FieldSize, blobtransfer.FieldExpiresAt, blobtransfer.FieldCleanupAt:
+		case blobtransfer.FieldSize, blobtransfer.FieldExpiresAt, blobtransfer.FieldCleanupAt, blobtransfer.FieldProgressBytes:
 			values[i] = new(sql.NullInt64)
 		case blobtransfer.FieldID, blobtransfer.FieldAccountID, blobtransfer.FieldKind, blobtransfer.FieldBucket, blobtransfer.FieldObjectKey, blobtransfer.FieldTarget, blobtransfer.FieldRevision:
 			values[i] = new(sql.NullString)
@@ -119,6 +121,12 @@ func (_m *BlobTransfer) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CleanupAt = value.Int64
 			}
+		case blobtransfer.FieldProgressBytes:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field progress_bytes", values[i])
+			} else if value.Valid {
+				_m.ProgressBytes = value.Int64
+			}
 		case blobtransfer.FieldCompleted:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field completed", values[i])
@@ -190,6 +198,9 @@ func (_m *BlobTransfer) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("cleanup_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CleanupAt))
+	builder.WriteString(", ")
+	builder.WriteString("progress_bytes=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ProgressBytes))
 	builder.WriteString(", ")
 	builder.WriteString("completed=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Completed))

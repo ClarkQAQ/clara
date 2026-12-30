@@ -94,6 +94,20 @@ func (_c *BlobTransferCreate) SetCleanupAt(v int64) *BlobTransferCreate {
 	return _c
 }
 
+// SetProgressBytes sets the "progress_bytes" field.
+func (_c *BlobTransferCreate) SetProgressBytes(v int64) *BlobTransferCreate {
+	_c.mutation.SetProgressBytes(v)
+	return _c
+}
+
+// SetNillableProgressBytes sets the "progress_bytes" field if the given value is not nil.
+func (_c *BlobTransferCreate) SetNillableProgressBytes(v *int64) *BlobTransferCreate {
+	if v != nil {
+		_c.SetProgressBytes(*v)
+	}
+	return _c
+}
+
 // SetCompleted sets the "completed" field.
 func (_c *BlobTransferCreate) SetCompleted(v bool) *BlobTransferCreate {
 	_c.mutation.SetCompleted(v)
@@ -175,6 +189,10 @@ func (_c *BlobTransferCreate) defaults() {
 		v := blobtransfer.DefaultSize
 		_c.mutation.SetSize(v)
 	}
+	if _, ok := _c.mutation.ProgressBytes(); !ok {
+		v := blobtransfer.DefaultProgressBytes
+		_c.mutation.SetProgressBytes(v)
+	}
 	if _, ok := _c.mutation.Completed(); !ok {
 		v := blobtransfer.DefaultCompleted
 		_c.mutation.SetCompleted(v)
@@ -225,6 +243,9 @@ func (_c *BlobTransferCreate) check() error {
 	}
 	if _, ok := _c.mutation.CleanupAt(); !ok {
 		return &ValidationError{Name: "cleanup_at", err: errors.New(`cloud: missing required field "BlobTransfer.cleanup_at"`)}
+	}
+	if _, ok := _c.mutation.ProgressBytes(); !ok {
+		return &ValidationError{Name: "progress_bytes", err: errors.New(`cloud: missing required field "BlobTransfer.progress_bytes"`)}
 	}
 	if _, ok := _c.mutation.Completed(); !ok {
 		return &ValidationError{Name: "completed", err: errors.New(`cloud: missing required field "BlobTransfer.completed"`)}
@@ -305,6 +326,10 @@ func (_c *BlobTransferCreate) createSpec() (*BlobTransfer, *sqlgraph.CreateSpec)
 		_spec.SetField(blobtransfer.FieldCleanupAt, field.TypeInt64, value)
 		_node.CleanupAt = value
 	}
+	if value, ok := _c.mutation.ProgressBytes(); ok {
+		_spec.SetField(blobtransfer.FieldProgressBytes, field.TypeInt64, value)
+		_node.ProgressBytes = value
+	}
 	if value, ok := _c.mutation.Completed(); ok {
 		_spec.SetField(blobtransfer.FieldCompleted, field.TypeBool, value)
 		_node.Completed = value
@@ -364,6 +389,42 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetCleanupAt sets the "cleanup_at" field.
+func (u *BlobTransferUpsert) SetCleanupAt(v int64) *BlobTransferUpsert {
+	u.Set(blobtransfer.FieldCleanupAt, v)
+	return u
+}
+
+// UpdateCleanupAt sets the "cleanup_at" field to the value that was provided on create.
+func (u *BlobTransferUpsert) UpdateCleanupAt() *BlobTransferUpsert {
+	u.SetExcluded(blobtransfer.FieldCleanupAt)
+	return u
+}
+
+// AddCleanupAt adds v to the "cleanup_at" field.
+func (u *BlobTransferUpsert) AddCleanupAt(v int64) *BlobTransferUpsert {
+	u.Add(blobtransfer.FieldCleanupAt, v)
+	return u
+}
+
+// SetProgressBytes sets the "progress_bytes" field.
+func (u *BlobTransferUpsert) SetProgressBytes(v int64) *BlobTransferUpsert {
+	u.Set(blobtransfer.FieldProgressBytes, v)
+	return u
+}
+
+// UpdateProgressBytes sets the "progress_bytes" field to the value that was provided on create.
+func (u *BlobTransferUpsert) UpdateProgressBytes() *BlobTransferUpsert {
+	u.SetExcluded(blobtransfer.FieldProgressBytes)
+	return u
+}
+
+// AddProgressBytes adds v to the "progress_bytes" field.
+func (u *BlobTransferUpsert) AddProgressBytes(v int64) *BlobTransferUpsert {
+	u.Add(blobtransfer.FieldProgressBytes, v)
+	return u
+}
 
 // SetCompleted sets the "completed" field.
 func (u *BlobTransferUpsert) SetCompleted(v bool) *BlobTransferUpsert {
@@ -427,9 +488,6 @@ func (u *BlobTransferUpsertOne) UpdateNewValues() *BlobTransferUpsertOne {
 		if _, exists := u.create.mutation.ExpiresAt(); exists {
 			s.SetIgnore(blobtransfer.FieldExpiresAt)
 		}
-		if _, exists := u.create.mutation.CleanupAt(); exists {
-			s.SetIgnore(blobtransfer.FieldCleanupAt)
-		}
 	}))
 	return u
 }
@@ -459,6 +517,48 @@ func (u *BlobTransferUpsertOne) Update(set func(*BlobTransferUpsert)) *BlobTrans
 		set(&BlobTransferUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetCleanupAt sets the "cleanup_at" field.
+func (u *BlobTransferUpsertOne) SetCleanupAt(v int64) *BlobTransferUpsertOne {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.SetCleanupAt(v)
+	})
+}
+
+// AddCleanupAt adds v to the "cleanup_at" field.
+func (u *BlobTransferUpsertOne) AddCleanupAt(v int64) *BlobTransferUpsertOne {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.AddCleanupAt(v)
+	})
+}
+
+// UpdateCleanupAt sets the "cleanup_at" field to the value that was provided on create.
+func (u *BlobTransferUpsertOne) UpdateCleanupAt() *BlobTransferUpsertOne {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.UpdateCleanupAt()
+	})
+}
+
+// SetProgressBytes sets the "progress_bytes" field.
+func (u *BlobTransferUpsertOne) SetProgressBytes(v int64) *BlobTransferUpsertOne {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.SetProgressBytes(v)
+	})
+}
+
+// AddProgressBytes adds v to the "progress_bytes" field.
+func (u *BlobTransferUpsertOne) AddProgressBytes(v int64) *BlobTransferUpsertOne {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.AddProgressBytes(v)
+	})
+}
+
+// UpdateProgressBytes sets the "progress_bytes" field to the value that was provided on create.
+func (u *BlobTransferUpsertOne) UpdateProgressBytes() *BlobTransferUpsertOne {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.UpdateProgressBytes()
+	})
 }
 
 // SetCompleted sets the "completed" field.
@@ -693,9 +793,6 @@ func (u *BlobTransferUpsertBulk) UpdateNewValues() *BlobTransferUpsertBulk {
 			if _, exists := b.mutation.ExpiresAt(); exists {
 				s.SetIgnore(blobtransfer.FieldExpiresAt)
 			}
-			if _, exists := b.mutation.CleanupAt(); exists {
-				s.SetIgnore(blobtransfer.FieldCleanupAt)
-			}
 		}
 	}))
 	return u
@@ -726,6 +823,48 @@ func (u *BlobTransferUpsertBulk) Update(set func(*BlobTransferUpsert)) *BlobTran
 		set(&BlobTransferUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetCleanupAt sets the "cleanup_at" field.
+func (u *BlobTransferUpsertBulk) SetCleanupAt(v int64) *BlobTransferUpsertBulk {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.SetCleanupAt(v)
+	})
+}
+
+// AddCleanupAt adds v to the "cleanup_at" field.
+func (u *BlobTransferUpsertBulk) AddCleanupAt(v int64) *BlobTransferUpsertBulk {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.AddCleanupAt(v)
+	})
+}
+
+// UpdateCleanupAt sets the "cleanup_at" field to the value that was provided on create.
+func (u *BlobTransferUpsertBulk) UpdateCleanupAt() *BlobTransferUpsertBulk {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.UpdateCleanupAt()
+	})
+}
+
+// SetProgressBytes sets the "progress_bytes" field.
+func (u *BlobTransferUpsertBulk) SetProgressBytes(v int64) *BlobTransferUpsertBulk {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.SetProgressBytes(v)
+	})
+}
+
+// AddProgressBytes adds v to the "progress_bytes" field.
+func (u *BlobTransferUpsertBulk) AddProgressBytes(v int64) *BlobTransferUpsertBulk {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.AddProgressBytes(v)
+	})
+}
+
+// UpdateProgressBytes sets the "progress_bytes" field to the value that was provided on create.
+func (u *BlobTransferUpsertBulk) UpdateProgressBytes() *BlobTransferUpsertBulk {
+	return u.Update(func(s *BlobTransferUpsert) {
+		s.UpdateProgressBytes()
+	})
 }
 
 // SetCompleted sets the "completed" field.

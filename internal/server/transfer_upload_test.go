@@ -320,6 +320,17 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		}
 	}
 	plan := prepare(t, `{"kind":"file","path":"/report.txt"}`, len("fixture"), "")
+	progress := route + "/" + plan.UploadID + "/progress"
+	status := route + "/" + plan.UploadID + "/status"
+	fixture.request(t, "two", http.MethodGet, status, nil, http.StatusNotFound)
+	fixture.request(t, "two", http.MethodPost, progress, []byte(`{"bytes":1}`), http.StatusNotFound)
+	fixture.request(t, "one", http.MethodPost, progress, []byte(`{"bytes":8}`), http.StatusBadRequest)
+	fixture.request(t, "one", http.MethodPost, progress, []byte(`{"bytes":4}`), http.StatusNoContent)
+	fixture.request(t, "one", http.MethodPost, progress, []byte(`{"bytes":1}`), http.StatusNoContent)
+	pending := fixture.request(t, "one", http.MethodGet, status, nil, http.StatusAccepted)
+	if !strings.Contains(pending.Body.String(), `"progressBytes":4`) {
+		t.Fatalf("missing upload progress: %s", pending.Body.String())
+	}
 	stage(t, plan, "short", http.StatusForbidden)
 	stage(t, plan, "fixture", http.StatusOK)
 	if _, err := fixture.app.Blobs.Stat(ctx, "one", "/report.txt"); !errors.Is(err, fs.ErrNotExist) {
@@ -331,7 +342,8 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	stage(t, plan, "changed", http.StatusPreconditionFailed)
 	retry := fixture.request(t, "one", http.MethodPost, complete, []byte(`{}`), http.StatusNoContent)
 	wantETag := fmt.Sprintf(`"%x"`, sha512.Sum512([]byte("fixture")))
-	if first.Header().Get("ETag") != wantETag || retry.Header().Get("ETag") != wantETag {
+	confirmed := fixture.request(t, "one", http.MethodGet, status, nil, http.StatusNoContent)
+	if confirmed.Header().Get("ETag") != wantETag || first.Header().Get("ETag") != wantETag || retry.Header().Get("ETag") != wantETag {
 		t.Fatalf("upload revision was unstable: %q, %q", first.Header().Get("ETag"), retry.Header().Get("ETag"))
 	}
 	content, err := fixture.app.Blobs.Read(ctx, "one", "/report.txt")

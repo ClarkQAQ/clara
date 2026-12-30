@@ -25695,26 +25695,28 @@ func (m *BlobMutation) ResetEdge(name string) error {
 // BlobTransferMutation represents an operation that mutates the BlobTransfer nodes in the graph.
 type BlobTransferMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	account_id    *string
-	kind          *string
-	bucket        *string
-	object_key    *string
-	target        *string
-	size          *int64
-	addsize       *int64
-	expires_at    *int64
-	addexpires_at *int64
-	cleanup_at    *int64
-	addcleanup_at *int64
-	completed     *bool
-	revision      *string
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*BlobTransfer, error)
-	predicates    []predicate.BlobTransfer
+	op                Op
+	typ               string
+	id                *string
+	account_id        *string
+	kind              *string
+	bucket            *string
+	object_key        *string
+	target            *string
+	size              *int64
+	addsize           *int64
+	expires_at        *int64
+	addexpires_at     *int64
+	cleanup_at        *int64
+	addcleanup_at     *int64
+	progress_bytes    *int64
+	addprogress_bytes *int64
+	completed         *bool
+	revision          *string
+	clearedFields     map[string]struct{}
+	done              bool
+	oldValue          func(context.Context) (*BlobTransfer, error)
+	predicates        []predicate.BlobTransfer
 }
 
 var _ ent.Mutation = (*BlobTransferMutation)(nil)
@@ -26169,6 +26171,62 @@ func (m *BlobTransferMutation) ResetCleanupAt() {
 	m.addcleanup_at = nil
 }
 
+// SetProgressBytes sets the "progress_bytes" field.
+func (m *BlobTransferMutation) SetProgressBytes(i int64) {
+	m.progress_bytes = &i
+	m.addprogress_bytes = nil
+}
+
+// ProgressBytes returns the value of the "progress_bytes" field in the mutation.
+func (m *BlobTransferMutation) ProgressBytes() (r int64, exists bool) {
+	v := m.progress_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProgressBytes returns the old "progress_bytes" field's value of the BlobTransfer entity.
+// If the BlobTransfer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BlobTransferMutation) OldProgressBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProgressBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProgressBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProgressBytes: %w", err)
+	}
+	return oldValue.ProgressBytes, nil
+}
+
+// AddProgressBytes adds i to the "progress_bytes" field.
+func (m *BlobTransferMutation) AddProgressBytes(i int64) {
+	if m.addprogress_bytes != nil {
+		*m.addprogress_bytes += i
+	} else {
+		m.addprogress_bytes = &i
+	}
+}
+
+// AddedProgressBytes returns the value that was added to the "progress_bytes" field in this mutation.
+func (m *BlobTransferMutation) AddedProgressBytes() (r int64, exists bool) {
+	v := m.addprogress_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetProgressBytes resets all changes to the "progress_bytes" field.
+func (m *BlobTransferMutation) ResetProgressBytes() {
+	m.progress_bytes = nil
+	m.addprogress_bytes = nil
+}
+
 // SetCompleted sets the "completed" field.
 func (m *BlobTransferMutation) SetCompleted(b bool) {
 	m.completed = &b
@@ -26275,7 +26333,7 @@ func (m *BlobTransferMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BlobTransferMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.account_id != nil {
 		fields = append(fields, blobtransfer.FieldAccountID)
 	}
@@ -26299,6 +26357,9 @@ func (m *BlobTransferMutation) Fields() []string {
 	}
 	if m.cleanup_at != nil {
 		fields = append(fields, blobtransfer.FieldCleanupAt)
+	}
+	if m.progress_bytes != nil {
+		fields = append(fields, blobtransfer.FieldProgressBytes)
 	}
 	if m.completed != nil {
 		fields = append(fields, blobtransfer.FieldCompleted)
@@ -26330,6 +26391,8 @@ func (m *BlobTransferMutation) Field(name string) (ent.Value, bool) {
 		return m.ExpiresAt()
 	case blobtransfer.FieldCleanupAt:
 		return m.CleanupAt()
+	case blobtransfer.FieldProgressBytes:
+		return m.ProgressBytes()
 	case blobtransfer.FieldCompleted:
 		return m.Completed()
 	case blobtransfer.FieldRevision:
@@ -26359,6 +26422,8 @@ func (m *BlobTransferMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldExpiresAt(ctx)
 	case blobtransfer.FieldCleanupAt:
 		return m.OldCleanupAt(ctx)
+	case blobtransfer.FieldProgressBytes:
+		return m.OldProgressBytes(ctx)
 	case blobtransfer.FieldCompleted:
 		return m.OldCompleted(ctx)
 	case blobtransfer.FieldRevision:
@@ -26428,6 +26493,13 @@ func (m *BlobTransferMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCleanupAt(v)
 		return nil
+	case blobtransfer.FieldProgressBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProgressBytes(v)
+		return nil
 	case blobtransfer.FieldCompleted:
 		v, ok := value.(bool)
 		if !ok {
@@ -26459,6 +26531,9 @@ func (m *BlobTransferMutation) AddedFields() []string {
 	if m.addcleanup_at != nil {
 		fields = append(fields, blobtransfer.FieldCleanupAt)
 	}
+	if m.addprogress_bytes != nil {
+		fields = append(fields, blobtransfer.FieldProgressBytes)
+	}
 	return fields
 }
 
@@ -26473,6 +26548,8 @@ func (m *BlobTransferMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedExpiresAt()
 	case blobtransfer.FieldCleanupAt:
 		return m.AddedCleanupAt()
+	case blobtransfer.FieldProgressBytes:
+		return m.AddedProgressBytes()
 	}
 	return nil, false
 }
@@ -26502,6 +26579,13 @@ func (m *BlobTransferMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCleanupAt(v)
+		return nil
+	case blobtransfer.FieldProgressBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddProgressBytes(v)
 		return nil
 	}
 	return fmt.Errorf("unknown BlobTransfer numeric field %s", name)
@@ -26553,6 +26637,9 @@ func (m *BlobTransferMutation) ResetField(name string) error {
 		return nil
 	case blobtransfer.FieldCleanupAt:
 		m.ResetCleanupAt()
+		return nil
+	case blobtransfer.FieldProgressBytes:
+		m.ResetProgressBytes()
 		return nil
 	case blobtransfer.FieldCompleted:
 		m.ResetCompleted()

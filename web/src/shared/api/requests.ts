@@ -1,3 +1,4 @@
+import { downloadRequest } from './transfer-idle'
 import { t } from '../i18n'
 import { sessionToken } from './browser-session'
 import { DisplayError } from '../errors/errors'
@@ -15,10 +16,16 @@ function authorizedHeaders(initial?: HeadersInit) {
 }
 
 export function authorizedRequest(url: URL, options: RequestInit) {
-  return fetch(url, {...options, headers: authorizedHeaders(options.headers)})
+  const request = {...options, headers: authorizedHeaders(options.headers)}
+  if (options.body instanceof Blob || options.body instanceof FormData) return uploadRequest(url, request)
+  return fetch(url, request)
 }
 
-export async function authorizedUploadRequest(url: URL, options: RequestInit, onProgress: UploadProgress): Promise<Response> {
+export function authorizedDownloadRequest(url: URL, options: RequestInit = {}) {
+  return downloadRequest(url, {...options, headers: authorizedHeaders(options.headers)})
+}
+
+export async function authorizedUploadRequest(url: URL, options: RequestInit, onProgress?: UploadProgress): Promise<Response> {
   return uploadRequest(sameOriginURL(url.href), {...options, headers: authorizedHeaders(options.headers)}, onProgress)
 }
 

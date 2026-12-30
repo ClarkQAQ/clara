@@ -15,6 +15,7 @@ import (
 	"clara/internal/apipath"
 	"clara/internal/apperror"
 	"clara/internal/blob"
+	"clara/pkg/util/transferidle"
 )
 
 type transferDownloadResponse struct {
@@ -203,12 +204,48 @@ func attachmentDisposition(name, fallback string) string {
 	return mime.FormatMediaType("attachment", map[string]string{"filename": attachmentName(name, fallback)})
 }
 
+// A slow source must not consume the destination's write budget. Set a
+// fresh deadline only while a potentially blocking write is in progress.
+type transferWriter struct {
+	http.ResponseWriter
+	control *http.ResponseController
+	timeout time.Duration
+}
+
+func (w transferWriter) Write(data []byte) (int, error) {
+	// Some in-memory downloads arrive in one Write. Slice them into the
+	// same size chunks used by io.Copy so every write gets an idle budget.
+	const chunk = 32 << 10
+	written := 0
+	defer w.control.SetWriteDeadline(time.Time{})
+	for len(data) > 0 {
+		_ = w.control.SetWriteDeadline(time.Now().Add(w.timeout))
+		n, err := w.ResponseWriter.Write(data[:min(len(data), chunk)])
+		written += n
+		if err != nil {
+			return written, err
+		}
+		if n == 0 {
+			return written, io.ErrShortWrite
+		}
+		data = data[n:]
+	}
+	return written, nil
+}
+
+func (s *Server) transferWriter(w http.ResponseWriter, r *http.Request) http.ResponseWriter {
+	if transferidle.Owned(r.Context()) || r.Method == http.MethodHead {
+		return w
+	}
+	return transferWriter{w, http.NewResponseController(w), transferidle.Timeout(r.Context(), s.Blobs.Limits().HTTPTimeout)}
+}
+
 func (s *Server) serveTransferContent(w http.ResponseWriter, r *http.Request, content blob.DownloadContent, contentType, disposition string) {
 	ctx := r.Context()
 	name := path.Base(content.Path)
 	serve := func(reader io.ReadSeeker) {
 		w.Header().Set("ETag", `"`+content.Revision+`"`)
-		serveTransferReader(w, r, name, content.Modified, reader, contentType, disposition)
+		serveTransferReader(s.transferWriter(w, r), r, name, content.Modified, reader, contentType, disposition)
 	}
 	if r.Method == http.MethodHead {
 		serve(&downloadStream{size: content.Size})

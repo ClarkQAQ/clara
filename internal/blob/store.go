@@ -111,6 +111,10 @@ func (s *Store) Scope(kind Scope) *ScopedStore {
 // UseRuntimeSettings attaches the active limits before the store is shared.
 func (s *Store) UseRuntimeSettings(settings *runtimesettings.Store) {
 	s.settings = settings
+	if remote, ok := s.backend.(objectStore); ok {
+		remote.settings = settings
+		s.backend = remote
+	}
 }
 
 func (s *storage) limits() runtimesettings.Storage {
@@ -379,7 +383,7 @@ func (s *storage) cleanupFailedUploads(ctx context.Context, err error, uploads [
 	if err == nil || len(uploads) == 0 {
 		return err
 	}
-	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.settings.Limits().HTTPTimeout)
 	defer cancel()
 	return errors.Join(err, s.discardUploads(cleanup, uploads))
 }

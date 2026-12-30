@@ -103,6 +103,11 @@ func CleanupAt(v int64) predicate.BlobTransfer {
 	return predicate.BlobTransfer(sql.FieldEQ(FieldCleanupAt, v))
 }
 
+// ProgressBytes applies equality check predicate on the "progress_bytes" field. It's identical to ProgressBytesEQ.
+func ProgressBytes(v int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldEQ(FieldProgressBytes, v))
+}
+
 // Completed applies equality check predicate on the "completed" field. It's identical to CompletedEQ.
 func Completed(v bool) predicate.BlobTransfer {
 	return predicate.BlobTransfer(sql.FieldEQ(FieldCompleted, v))
@@ -556,6 +561,46 @@ func CleanupAtLT(v int64) predicate.BlobTransfer {
 // CleanupAtLTE applies the LTE predicate on the "cleanup_at" field.
 func CleanupAtLTE(v int64) predicate.BlobTransfer {
 	return predicate.BlobTransfer(sql.FieldLTE(FieldCleanupAt, v))
+}
+
+// ProgressBytesEQ applies the EQ predicate on the "progress_bytes" field.
+func ProgressBytesEQ(v int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldEQ(FieldProgressBytes, v))
+}
+
+// ProgressBytesNEQ applies the NEQ predicate on the "progress_bytes" field.
+func ProgressBytesNEQ(v int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldNEQ(FieldProgressBytes, v))
+}
+
+// ProgressBytesIn applies the In predicate on the "progress_bytes" field.
+func ProgressBytesIn(vs ...int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldIn(FieldProgressBytes, vs...))
+}
+
+// ProgressBytesNotIn applies the NotIn predicate on the "progress_bytes" field.
+func ProgressBytesNotIn(vs ...int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldNotIn(FieldProgressBytes, vs...))
+}
+
+// ProgressBytesGT applies the GT predicate on the "progress_bytes" field.
+func ProgressBytesGT(v int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldGT(FieldProgressBytes, v))
+}
+
+// ProgressBytesGTE applies the GTE predicate on the "progress_bytes" field.
+func ProgressBytesGTE(v int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldGTE(FieldProgressBytes, v))
+}
+
+// ProgressBytesLT applies the LT predicate on the "progress_bytes" field.
+func ProgressBytesLT(v int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldLT(FieldProgressBytes, v))
+}
+
+// ProgressBytesLTE applies the LTE predicate on the "progress_bytes" field.
+func ProgressBytesLTE(v int64) predicate.BlobTransfer {
+	return predicate.BlobTransfer(sql.FieldLTE(FieldProgressBytes, v))
 }
 
 // CompletedEQ applies the EQ predicate on the "completed" field.
