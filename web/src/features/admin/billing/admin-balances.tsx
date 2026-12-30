@@ -15,6 +15,7 @@ import { field } from '../../../shared/ui/forms/form-data'
 import { PanelStatus } from '../../../shared/ui/forms/panels'
 import { BillingTopupSchema, type BillingTopup } from '../../../rpc/cloud/v1/billing_pb'
 import { SettingsTabPanels } from '../../../shared/ui/forms/settings-components'
+import { TooltipButton } from '../../../shared/ui/tooltip'
 
 const tabs = [
   {id: 'entries', get label() { return t('admin.account.balanceHistory') }}, {id: 'topups', get label() { return t('admin.topup.tiers') }},
@@ -30,9 +31,9 @@ export function AdminBalances({heading}: {heading: AdminHeading}) {
   const currency = catalog?.currency ? t('admin.currency', {currency: catalog.currency}) : ''
   return <>
     {heading(<>
+      {tab === 'topups' && <TooltipButton className="primary" label={t('admin.topup.new')} disabled={!catalog}
+        onClick={() => setEdit(create(BillingTopupSchema))}><PlusIcon /><span>{t('admin.topup.new')}</span></TooltipButton>}
       <AdminRefreshButton refresh={() => tab === 'topups' ? void panel.refresh() : setVersion(version + 1)} />
-      {tab === 'topups' && <button type="button" className="primary" disabled={!catalog}
-        onClick={() => setEdit(create(BillingTopupSchema))}><PlusIcon />{t('admin.topup.new')}</button>}
     </>)}
     <SettingsTabPanels label={t('admin.nav.balances')} tabs={tabs} active={tab} select={setTab}>
       {tab === 'entries' && <BillingHistory version={version} view="balance" admin />}

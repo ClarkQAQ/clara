@@ -114,10 +114,12 @@ export function NostrDialog({title, primary, close, action}: {
         {methods().map(([id, label]) => <button key={id} type="button" aria-pressed={id === method} disabled={busy}
           onClick={() => { setMethod(id); setFailure(undefined) }}>{label}</button>)}
       </div>
-      {method !== 'extension' && <label>{method === 'remote' ? t('auth.nostr.link') : t('auth.nostr.privateKey')}
+      <label className="nostr-credential" aria-hidden={method === 'extension'}>
+        <span aria-hidden={method !== 'remote'}>{t('auth.nostr.link')}</span>
+        <span aria-hidden={method !== 'private'}>{t('auth.nostr.privateKey')}</span>
         <input key={method} ref={input} type="password" placeholder={method === 'remote' ? 'bunker://…' : t('auth.nostr.format')}
-          autoComplete="off" autoCapitalize="off" spellCheck={false} disabled={busy} required />
-      </label>}
+          autoComplete="off" autoCapitalize="off" spellCheck={false} disabled={busy || method === 'extension'} required />
+      </label>
       {authorization && <a className="chip" href={authorization} target="_blank" rel="noopener noreferrer">{t('auth.nostr.open')}</a>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="dialog-actions">

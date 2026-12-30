@@ -4,6 +4,14 @@
 .log-fields dt { color:var(--muted); }
 .log-fields dd { margin:0; overflow-wrap:anywhere; }
 .work-dialog.request-detail { width:min(720px,calc(100% - 28px)); }
+.request-detail .dialog-content { scrollbar-gutter:stable; }
+.request-detail .log-detail-section:has(.segments) > .settings-group-body {
+  height:min(46dvh,420px);
+  grid-template-rows:auto minmax(0,1fr);
+  overflow:auto;
+}
+.request-detail .json-preview > .log-body { height:100%; max-height:none; }
+.request-detail .panel-actions > .chip { margin-inline-start:auto; }
 .log-detail-section { display:grid; min-width:0; gap:8px; }
 .log-detail-section h3 { margin:0; font-size:1rem; }
 .log-detail-section .chip[aria-pressed="true"] { border-color:var(--accent); }

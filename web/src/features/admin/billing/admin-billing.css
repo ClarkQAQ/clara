@@ -2,6 +2,21 @@
 @import './admin-plan-editor.css';
 @import './redemption-codes.css';
 
+[data-admin='balances'] > .settings-page-heading { gap: 8px; }
+[data-admin='balances'] .settings-page-actions {
+  container: balance-actions / inline-size;
+  flex: 1 0 calc(4em + 96px);
+  justify-content: end;
+}
+@container balance-actions (width < calc(15rem + 114px)) {
+  .settings-page-actions > .primary:lang(en) { width: var(--action-height); justify-content: center; padding-inline: 0; }
+  .settings-page-actions > .primary:lang(en) span { display: none; }
+}
+@container balance-actions (width < calc(8rem + 114px)) {
+  .settings-page-actions > .primary { width: var(--action-height); justify-content: center; padding-inline: 0; }
+  .settings-page-actions > .primary span { display: none; }
+}
+
 @container tier-form (max-width: 828px) {
   .billing-tier-layout {
     grid-template-columns: minmax(0, 1fr);
