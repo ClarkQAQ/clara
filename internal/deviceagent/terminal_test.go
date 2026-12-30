@@ -9,12 +9,12 @@ import (
 	"testing"
 
 	"clara/pkg/appwire"
-	"clara/pkg/tool"
 	"clara/pkg/tool/fs/host"
+	"clara/pkg/tool/terminal"
 )
 
 func TestMain(m *testing.M) {
-	if tool.RunTerminalHost() {
+	if terminal.RunHost() {
 		return
 	}
 	os.Exit(m.Run())
@@ -29,13 +29,13 @@ func TestDesktopTerminalReconnect(t *testing.T) {
 	t.Setenv("SHELL", "/bin/sh")
 	t.Setenv("XDG_CACHE_HOME", root)
 	var saved []byte
-	manager := func() *tool.TerminalManager {
+	manager := func() *terminal.Manager {
 		files, err := host.New(root)
 		if err != nil {
 			t.Fatal(err)
 		}
-		backend := func(ctx context.Context, req tool.TerminalRequest) (tool.TerminalFrame, error) {
-			var reply tool.TerminalFrame
+		backend := func(ctx context.Context, req terminal.Request) (terminal.Frame, error) {
+			var reply terminal.Frame
 			if req.Op == "detach" {
 				return reply, nil
 			}
@@ -61,7 +61,7 @@ func TestDesktopTerminalReconnect(t *testing.T) {
 			err = json.Unmarshal(data, &reply)
 			return reply, err
 		}
-		m := tool.NewTerminalManager(backend, func(data []byte) error { saved = data; return nil })
+		m := terminal.NewManager(backend, func(data []byte) error { saved = data; return nil })
 		if err = m.Restore(saved); err != nil {
 			t.Fatal(err)
 		}

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/filelock"
 	"clara/pkg/appwire"
+	"clara/pkg/util/filelock"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )

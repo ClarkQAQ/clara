@@ -1,7 +1,6 @@
 package deviceagent
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,9 +13,11 @@ import (
 	"time"
 
 	"clara/pkg/appwire"
-	"clara/pkg/tool"
+	"clara/pkg/appwire/desktop"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/tool/fs/host"
+	"clara/pkg/tool/shell"
+	"clara/pkg/tool/terminal"
 	"clara/pkg/util/errs"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
@@ -37,28 +38,19 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 	defer stop()
 	conn.SetReadLimit(2 * appwire.DesktopChunkSize)
 	hello := appwire.DesktopHello{
-		FileTransfers: true, VerifiedRemoval: true, Terminals: true, OutputChunks: true,
-		Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: tool.LocalShellName(),
+		FileTransfers: true, VerifiedRemoval: true, Terminals: true, OutputChunks: true, CommandChunks: true,
+		Home: devicePath(corefs.Path(filepath.ToSlash(home))), Shell: shell.LocalShellName(),
 	}
-	if err := wsjson.Write(ctx, conn, hello); err != nil {
+	helloCtx, done := context.WithTimeout(ctx, RequestTimeout(ctx))
+	err = wsjson.Write(helloCtx, conn, hello)
+	done()
+	if err != nil {
 		return err
 	}
 	var mu sync.Mutex
 	active := make(map[uint64]context.CancelFunc)
-	terminalFrames := make(map[uint64][]byte)
-	uploads := make(map[uint64]*io.PipeWriter)
-	cancelUpload := func(id uint64) {
-		if w := uploads[id]; w != nil {
-			_ = w.CloseWithError(context.Canceled)
-			delete(uploads, id)
-		}
-	}
-	cancelUploads := func() {
-		for id := range uploads {
-			cancelUpload(id)
-		}
-	}
-	defer cancelUploads()
+	var requests desktop.Requests
+	defer requests.Reset()
 	var ready bool
 	for {
 		var r appwire.DesktopRequest
@@ -69,8 +61,7 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 		case "state":
 			ready = r.Enabled
 			if !ready {
-				clear(terminalFrames)
-				cancelUploads()
+				requests.Reset()
 				mu.Lock()
 				for _, cancel := range active {
 					cancel()
@@ -80,8 +71,7 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 			enabled(ready)
 			continue
 		case "cancel":
-			delete(terminalFrames, r.ID)
-			cancelUpload(r.ID)
+			requests.Cancel(r.ID)
 			mu.Lock()
 			if cancel := active[r.ID]; cancel != nil {
 				cancel()
@@ -92,31 +82,9 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 		if !ready || r.ID == 0 {
 			return errors.New("unexpected device request")
 		}
-		var upload *io.PipeReader
-		if r.Method == "write" {
-			if w := uploads[r.ID]; w != nil {
-				if len(r.Data) > 0 {
-					_, _ = w.Write(r.Data)
-				}
-				if !r.More {
-					delete(uploads, r.ID)
-					_ = w.Close()
-				}
-				continue
-			}
-			if r.More {
-				upload, uploads[r.ID] = io.Pipe()
-			}
-		}
-		if r.Method == "terminal" || r.Method == "terminal.read" {
-			if r.More {
-				terminalFrames[r.ID] = append(terminalFrames[r.ID], r.Data...)
-				continue
-			}
-			if previous, ok := terminalFrames[r.ID]; ok {
-				r.Data = append(previous, r.Data...)
-				delete(terminalFrames, r.ID)
-			}
+		r, upload, start := requests.Receive(r)
+		if !start {
+			continue
 		}
 		callCtx, cancel := context.WithCancel(ctx)
 		mu.Lock()
@@ -154,13 +122,10 @@ func serveConnection(parent context.Context, conn *websocket.Conn, enabled func(
 	}
 }
 
-func writeUpload(ctx context.Context, files *host.FS, r appwire.DesktopRequest, pipe *io.PipeReader) (appwire.DesktopResponse, error) {
-	defer pipe.Close()
-	reader := io.MultiReader(bytes.NewReader(r.Data), pipe)
+func writeUpload(ctx context.Context, files *host.FS, r appwire.DesktopRequest, reader io.ReadCloser) (appwire.DesktopResponse, error) {
+	defer reader.Close()
 	entry, err := files.WriteStream(ctx, hostPath(r.Path), reader, corefs.WriteOptions{Mode: r.Mode, CreateDirs: r.CreateDirs, Overwrite: r.Overwrite})
 	if err != nil {
-		// Consume the rest of this request before responding, even if opening the file failed.
-		_, _ = io.Copy(io.Discard, pipe)
 		return appwire.DesktopResponse{}, err
 	}
 	entry.Path = r.Path
@@ -188,6 +153,12 @@ func hostPath(p corefs.Path) corefs.Path {
 func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit func(appwire.DesktopResponse) error) (appwire.DesktopResponse, error) {
 	var result appwire.DesktopResponse
 	var err error
+	if r.Method == "exec.chunks" {
+		r, err = desktop.DecodeCommand(r)
+		if err != nil {
+			return result, err
+		}
+	}
 	path := hostPath(r.Path)
 	switch r.Method {
 	case "stat", "write":
@@ -209,11 +180,7 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 				result.Entries = append(result.Entries, entries...)
 				return nil
 			}
-			if err := emit(appwire.DesktopResponse{ID: r.ID, Offset: result.Offset, Entries: entries, More: true}); err != nil {
-				return err
-			}
-			result.Offset += int64(len(entries))
-			return nil
+			return desktop.EmitEntries(r.ID, &result, entries, emit)
 		})
 	case "realpath":
 		var resolved corefs.Path
@@ -237,7 +204,7 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 	case "rename":
 		err = files.Rename(ctx, path, hostPath(r.To))
 	case "terminal", "terminal.read":
-		var req tool.TerminalRequest
+		var req terminal.Request
 		if err := json.Unmarshal(r.Data, &req); err != nil {
 			return result, err
 		}
@@ -251,7 +218,7 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 			}
 			req.Cwd = filepath.FromSlash(string(dir))
 		}
-		reply, err := tool.LocalTerminals("")(ctx, req)
+		reply, err := terminal.Local("")(ctx, req)
 		if err != nil {
 			return result, err
 		}
@@ -259,7 +226,7 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		if err != nil {
 			return result, err
 		}
-		if err := streamDesktopOutput(r.ID, &result, data, emit); err != nil {
+		if err := desktop.EmitOutput(r.ID, &result, data, emit); err != nil {
 			return result, err
 		}
 	case "exec":
@@ -270,7 +237,7 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		if resolveErr != nil {
 			return result, resolveErr
 		}
-		process, startErr := tool.NewLocal().Start(ctx, tool.Spec{
+		process, startErr := shell.NewLocal().Start(ctx, shell.Spec{
 			Command: r.Command, OneShot: true, Workdir: filepath.FromSlash(string(dir)), Env: r.Env, Timeout: r.Timeout, MaxOutput: r.MaxOutput,
 		})
 		if startErr != nil {
@@ -279,7 +246,7 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		defer process.Close()
 		for {
 			poll, pollErr := process.Poll(ctx, time.Second)
-			if err := streamDesktopOutput(r.ID, &result, []byte(poll.Output), emit); err != nil {
+			if err := desktop.EmitOutput(r.ID, &result, []byte(poll.Output), emit); err != nil {
 				return result, err
 			}
 			if pollErr != nil {
@@ -297,16 +264,4 @@ func execute(ctx context.Context, files *host.FS, r appwire.DesktopRequest, emit
 		err = errs.ErrUnsupported
 	}
 	return result, err
-}
-
-func streamDesktopOutput(id uint64, result *appwire.DesktopResponse, data []byte, emit func(appwire.DesktopResponse) error) error {
-	for len(data) > 0 {
-		n := min(len(data), appwire.DesktopChunkSize)
-		if err := emit(appwire.DesktopResponse{ID: id, Data: data[:n], Offset: result.Offset, More: true}); err != nil {
-			return err
-		}
-		result.Offset += int64(n)
-		data = data[n:]
-	}
-	return nil
 }

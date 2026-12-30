@@ -55,14 +55,11 @@ func Connect(t testing.TB, service *device.Service, account, id string) {
 		handlers.Wait()
 	})
 	config := t.TempDir()
-	if err := os.Mkdir(filepath.Join(config, "cloud"), 0700); err != nil {
-		t.Fatal(err)
-	}
 	state, err := json.Marshal(deviceagent.Session{Device: id, Account: account, Instance: site.URL, Token: "fixture"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(config, "cloud", "state.json"), state, 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(config, "cloud.json"), state, 0600); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)

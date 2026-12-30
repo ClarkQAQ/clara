@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"clara/internal/filelock"
+	"clara/pkg/util/filelock"
 )
 
 // Session is the Cloud sign-in shared by all Clara Code processes in one home.
@@ -27,18 +27,23 @@ func randomKey() string {
 	return base64.RawURLEncoding.EncodeToString(value[:])
 }
 
-func cloudFile(home, name string) string {
-	return filepath.Join(home, "cloud", name)
+// CloudDir holds generated catalogs and coordination locks, separate from local settings.
+func CloudDir(home string) string {
+	return filepath.Join(home, "cloud")
+}
+
+func sessionFile(home string) string {
+	return filepath.Join(home, "cloud.json")
 }
 
 func lockSession(ctx context.Context, home string) (*os.File, bool, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	if err := os.MkdirAll(cloudFile(home, ""), 0700); err != nil {
+	if err := os.MkdirAll(CloudDir(home), 0700); err != nil {
 		return nil, false, err
 	}
-	path := cloudFile(home, "login.lock")
+	path := filepath.Join(CloudDir(home), "login.lock")
 	lock, err := filelock.Try(path)
 	if !errors.Is(err, filelock.ErrBusy) {
 		return lock, false, err
@@ -49,7 +54,7 @@ func lockSession(ctx context.Context, home string) (*os.File, bool, error) {
 
 // ReadSession never creates a home, waits for a browser, or starts a device.
 func ReadSession(home string) (Session, error) {
-	body, err := os.ReadFile(cloudFile(home, "state.json"))
+	body, err := os.ReadFile(sessionFile(home))
 	if errors.Is(err, os.ErrNotExist) {
 		return Session{}, nil
 	}
@@ -57,8 +62,14 @@ func ReadSession(home string) (Session, error) {
 	if err == nil {
 		err = json.Unmarshal(body, &session)
 	}
-	if err == nil && (session.Device == "" || (session.Token == "") != (session.Account == "") ||
-		(session.Token != "" && session.Instance == "")) {
+	if err != nil {
+		return Session{}, fmt.Errorf("load Cloud session: %w", err)
+	}
+	if session == (Session{}) {
+		return Session{}, nil
+	}
+	if session.Device == "" || (session.Token == "") != (session.Account == "") ||
+		(session.Token != "" && session.Instance == "") {
 		err = errors.New("incomplete Cloud session")
 	}
 	if err == nil && session.Instance != "" {
@@ -70,16 +81,22 @@ func ReadSession(home string) (Session, error) {
 	return session, nil
 }
 
-func saveSession(home string, next Session) error {
-	file, err := os.CreateTemp(cloudFile(home, ""), ".state-*")
+func saveSession(ctx context.Context, home string, next Session) error {
+	lock, err := filelock.Acquire(ctx, filepath.Join(CloudDir(home), "config.lock"))
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
-	if err := errors.Join(json.NewEncoder(file).Encode(next), file.Close()); err != nil {
+	defer lock.Close()
+	path := sessionFile(home)
+	body, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return os.Rename(file.Name(), cloudFile(home, "state.json"))
+	data, err := json.MarshalIndent(next, "", "  ")
+	if err != nil {
+		return err
+	}
+	return filelock.Replace(ctx, path, body, append(data, '\n'))
 }
 
 // Invalidate discards only the credential that Cloud actually rejected.
@@ -101,7 +118,7 @@ func invalidate(ctx context.Context, home, token string) (bool, error) {
 	if err != nil || current.Token != token {
 		return false, err
 	}
-	err = saveSession(home, Session{Device: current.Device, Instance: current.Instance})
+	err = saveSession(ctx, home, Session{Device: current.Device, Instance: current.Instance})
 	return err == nil, err
 }
 

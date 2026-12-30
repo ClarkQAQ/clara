@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"clara/pkg/appwire"
+	"clara/pkg/util/httputil"
 )
 
 const callbackPath = "/oauth/callback"
@@ -33,6 +34,7 @@ var pageHTML string
 var (
 	page      = template.Must(template.New("authorize").Parse(pageHTML))
 	cloudHTTP = &http.Client{
+		Transport:     httputil.Transport(),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 )
@@ -130,7 +132,7 @@ func OpenBrowser(ctx context.Context, address string) error {
 }
 
 func authorize(ctx context.Context, home, device, instance string, showURL func(string)) (Session, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, timeouts(ctx).Login)
 	defer cancel()
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -214,7 +216,7 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 		}
 	})
 	server := &http.Server{
-		ReadHeaderTimeout: 5 * time.Second,
+		ReadHeaderTimeout: RequestTimeout(ctx),
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
@@ -246,7 +248,7 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 		} else {
 			session, err = exchange(ctx, current, redirect, device)
 			if err == nil {
-				if err = saveSession(home, session); err != nil {
+				if err = saveSession(ctx, home, session); err != nil {
 					err = errors.Join(err, revoke(ctx, session))
 				}
 			}
@@ -261,7 +263,7 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 }
 
 func exchange(ctx context.Context, current grant, redirect, deviceID string) (Session, error) {
-	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, RequestTimeout(ctx))
 	defer cancel()
 	name, _ := os.Hostname()
 	name = strings.TrimSuffix(name, ".local")
@@ -299,7 +301,7 @@ func exchange(ctx context.Context, current grant, redirect, deviceID string) (Se
 }
 
 func revoke(ctx context.Context, config Session) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, RequestTimeout(ctx))
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, config.Instance+"/api/desktop/logout", nil)
 	if err != nil {
@@ -319,7 +321,7 @@ func revoke(ctx context.Context, config Session) error {
 }
 
 func checkCloud(ctx context.Context, instance string) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, RequestTimeout(ctx))
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, instance+"/api/desktop/status", nil)
 	if err != nil {

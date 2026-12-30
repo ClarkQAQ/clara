@@ -12,15 +12,16 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"clara/internal/filelock"
 	"clara/pkg/appwire"
 	"clara/pkg/util/errs"
+	"clara/pkg/util/filelock"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
@@ -242,7 +243,7 @@ func TestQuitDuringSignIn(t *testing.T) {
 				response.Body.Close()
 				t.Fatal("authorization endpoint still active after exit")
 			}
-			lock, err := filelock.Try(cloudFile(home, "login.lock"))
+			lock, err := filelock.Try(filepath.Join(CloudDir(home), "login.lock"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -256,7 +257,7 @@ func TestLoginWriteFailure(t *testing.T) {
 	home := t.TempDir()
 	cloud, _, logout := loginFixture(t, "discarded")
 	start, done := startLogin(t, t.Context(), home, cloud.URL)
-	if err := os.Mkdir(cloudFile(home, "state.json"), 0700); err != nil {
+	if err := os.Mkdir(sessionFile(home), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(callback(t, visit(t, start, nil, 303), "code=next"), "授权失败") {
@@ -273,11 +274,11 @@ func TestLoginWriteFailure(t *testing.T) {
 func storeFixture(t *testing.T, instance string) (string, Session) {
 	t.Helper()
 	home := t.TempDir()
-	if err := os.Mkdir(cloudFile(home, ""), 0700); err != nil {
+	if err := os.MkdirAll(CloudDir(home), 0700); err != nil {
 		t.Fatal(err)
 	}
 	session := Session{Device: randomKey(), Instance: instance, Account: "account", Token: "token"}
-	if err := saveSession(home, session); err != nil {
+	if err := saveSession(t.Context(), home, session); err != nil {
 		t.Fatal(err)
 	}
 	return home, session
@@ -406,5 +407,22 @@ func TestOfflineLogout(t *testing.T) {
 	}
 	if current, err := ReadSession(home); err != nil || current != (Session{Device: original.Device, Instance: original.Instance}) {
 		t.Fatal("offline logout did not persist")
+	}
+}
+
+func TestDeviceTimeoutOverrides(t *testing.T) {
+	parent := t.Context()
+	if defaults := timeouts(parent); defaults.Login != 5*time.Minute || defaults.Request != time.Minute {
+		t.Fatalf("unexpected defaults: %+v", defaults)
+	}
+	settings := Timeouts{Login: time.Hour, Request: 20 * time.Millisecond}
+	ctx := WithTimeouts(parent, settings)
+	if timeouts(ctx) != settings {
+		t.Fatal("device timeouts did not propagate")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	defer server.Close()
+	if err := checkCloud(ctx, server.URL); !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		t.Fatalf("request deadline: %v, parent: %v", err, ctx.Err())
 	}
 }

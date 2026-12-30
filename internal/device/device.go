@@ -19,8 +19,11 @@ import (
 	"clara/ent/cloud/sshkey"
 	"clara/internal/apperror"
 	"clara/internal/audit"
+	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	store "clara/internal/store/cloud"
+	"clara/pkg/util/sshclient"
+	"clara/pkg/util/transferidle"
 )
 
 var (
@@ -36,22 +39,17 @@ var (
 var aliasPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 type Service struct {
-	DB       *store.Store
-	key      *secret.Box
-	ssh      sshAccess
-	desktops desktopHub
+	Settings   *runtimesettings.Store
+	DB         *store.Store
+	key        *secret.Box
+	ssh        sshAccess
+	desktops   desktopHub
 }
 
 type Config struct {
 	AccountID, Alias, Address, Username, Fingerprint string
 	KeyID, JumpAlias                                 string
 	Enabled, PreserveJump, CreateOnly                bool
-}
-
-type endpoint struct {
-	Alias, Address, Username, Fingerprint string
-	PrivateKey                            []byte
-	RememberHost                          func(context.Context, string) error
 }
 
 func New(database *store.Store, key *secret.Box) (*Service, error) {
@@ -227,13 +225,13 @@ func connectionPath(graph map[string]*ent.Device, alias string) ([]*ent.Device, 
 	seen := make(map[string]bool)
 	for alias != "" {
 		if seen[alias] {
-			return nil, &connectionError{stage: "configuration", alias: alias,
-				err: apperror.Wrap(ErrInvalid, "device_jump_cycle", "SSH connections form a jump cycle", nil)}
+			return nil, &sshclient.Error{Stage: "configuration", Alias: alias,
+				Err: apperror.Wrap(ErrInvalid, "device_jump_cycle", "SSH connections form a jump cycle", nil)}
 		}
 		seen[alias] = true
 		item := graph[alias]
 		if item == nil {
-			return nil, &connectionError{stage: "configuration", alias: alias, err: ErrJumpUnavailable}
+			return nil, &sshclient.Error{Stage: "configuration", Alias: alias, Err: ErrJumpUnavailable}
 		}
 		path = append(path, item)
 		alias = item.JumpAlias
@@ -394,17 +392,17 @@ func enabledAliases(ctx context.Context, client *ent.Client, accountID string) (
 	return aliases, nil
 }
 
-func (s *Service) target(ctx context.Context, accountID, alias string) ([]endpoint, error) {
+func (s *Service) target(ctx context.Context, accountID, alias string) (sshclient.Route, error) {
 	_, route, err := s.resolve(ctx, accountID, alias, false)
 	return route, err
 }
 
-func (s *Service) resolve(ctx context.Context, accountID, alias string, allowDisabledTarget bool) (*ent.Device, []endpoint, error) {
+func (s *Service) resolve(ctx context.Context, accountID, alias string, allowDisabledTarget bool) (*ent.Device, sshclient.Route, error) {
 	if !s.SSHEnabled() {
 		return nil, nil, ErrSSHDisabled
 	}
 	var item *ent.Device
-	var route []endpoint
+	var route sshclient.Route
 	err := s.DB.Read(ctx, func(tx *ent.Tx) error {
 		devices, err := tx.Device.Query().Where(device.AccountIDEQ(accountID),
 			device.HasAccountWith(account.DisabledEQ(false))).All(ctx)
@@ -420,17 +418,22 @@ func (s *Service) resolve(ctx context.Context, accountID, alias string, allowDis
 		if err != nil {
 			return err
 		}
+		timeout := s.Settings.Limits().HTTPTimeout
+		if transferidle.Owned(ctx) {
+			timeout = 0
+		}
 		for _, hop := range path {
 			if !hop.Enabled && hop != item {
-				return &connectionError{stage: "configuration", alias: hop.Alias, err: ErrJumpUnavailable}
+				return &sshclient.Error{Stage: "configuration", Alias: hop.Alias, Err: ErrJumpUnavailable}
 			}
 			next, err := s.endpoint(ctx, tx, hop)
 			if errors.Is(err, ErrKeyRequired) {
-				return &connectionError{stage: "configuration", alias: hop.Alias, err: err}
+				return &sshclient.Error{Stage: "configuration", Alias: hop.Alias, Err: err}
 			}
 			if err != nil {
 				return err
 			}
+			next.ConnectTimeout = timeout
 			route = append(route, next)
 		}
 		return nil
@@ -438,23 +441,23 @@ func (s *Service) resolve(ctx context.Context, accountID, alias string, allowDis
 	return item, route, err
 }
 
-func (s *Service) endpoint(ctx context.Context, tx *ent.Tx, item *ent.Device) (endpoint, error) {
+func (s *Service) endpoint(ctx context.Context, tx *ent.Tx, item *ent.Device) (sshclient.Endpoint, error) {
 	if item.KeyID == "" {
-		return endpoint{}, ErrKeyRequired
+		return sshclient.Endpoint{}, ErrKeyRequired
 	}
 	key, err := tx.SSHKey.Query().Where(sshkey.AccountIDEQ(item.AccountID), sshkey.IDEQ(item.KeyID)).
 		Select(sshkey.FieldPrivateKey).Only(ctx)
 	if ent.IsNotFound(err) {
-		return endpoint{}, ErrKeyRequired
+		return sshclient.Endpoint{}, ErrKeyRequired
 	}
 	if err != nil {
-		return endpoint{}, err
+		return sshclient.Endpoint{}, err
 	}
 	private, err := s.key.OpenText(keyScope(item.AccountID, item.KeyID), key.PrivateKey)
 	if err != nil {
-		return endpoint{}, ErrKeyRequired
+		return sshclient.Endpoint{}, ErrKeyRequired
 	}
-	return endpoint{
+	return sshclient.Endpoint{
 		Alias: item.Alias, Address: item.Address, Username: item.Username,
 		Fingerprint: item.Fingerprint, PrivateKey: []byte(private),
 		RememberHost: func(ctx context.Context, fingerprint string) error {
@@ -474,7 +477,7 @@ func (s *Service) rememberHostFingerprint(ctx context.Context, item *ent.Device,
 			return err
 		}
 		if current.Fingerprint != "" {
-			return checkHostFingerprint(current.Fingerprint, fingerprint)
+			return sshclient.CheckFingerprint(current.Fingerprint, fingerprint)
 		}
 		return tx.Device.UpdateOneID(item.ID).SetFingerprint(fingerprint).Exec(ctx)
 	})
@@ -488,12 +491,12 @@ func (s *Service) Probe(ctx context.Context, accountID, alias string) (bool, str
 	defer release()
 	item, route, check := s.resolve(ctx, accountID, alias, true)
 	if check != nil {
-		var config *connectionError
+		var config *sshclient.Error
 		if !errors.As(check, &config) {
 			return false, "", "", check
 		}
 	} else {
-		probe, cancel := context.WithTimeout(ctx, 12*time.Second)
+		probe, cancel := context.WithTimeout(ctx, s.Settings.Limits().HTTPTimeout)
 		defer cancel()
 		_, close, err := files(probe, route)
 		check = err
@@ -507,7 +510,7 @@ func (s *Service) Probe(ctx context.Context, accountID, alias string) (bool, str
 	connected := check == nil
 	var failure, failureAlias string
 	if !connected {
-		failure, failureAlias = failureDetails(check)
+		failure, failureAlias = sshclient.FailureDetails(check)
 	}
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
 		count, err := tx.Device.Update().Where(device.IDEQ(item.ID), device.RevisionEQ(item.Revision)).

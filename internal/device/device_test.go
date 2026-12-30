@@ -18,17 +18,19 @@ import (
 	"testing"
 	"time"
 
-	agenttools "clara/internal/agent/tools"
+	cloudshell "clara/internal/agent/tools/shell"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/device"
+	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
 	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
+	shelltool "clara/pkg/tool/shell"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
@@ -67,6 +69,14 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	values := runtimesettings.Defaults()
+	values.Storage.MaxFileBytes = 1 << 20
+	values.Overrides.HTTPTimeout = 4 * time.Minute
+	values.Overrides.ToolTimeout = time.Hour
+	devices.Settings, err = runtimesettings.OpenWithDefaults(ctx, database, values)
+	if err != nil {
+		t.Fatal(err)
+	}
 	devices.SetSSHEnabled(true)
 	keys, err := devices.Keys(ctx, "one")
 	if err != nil || len(keys) != 1 {
@@ -99,7 +109,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	process, err := runner.Start(ctx, tool.Spec{Command: "echo cloud"})
+	process, err := runner.Start(ctx, shelltool.Spec{Command: "echo cloud"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +135,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	store.UseRuntimeSettings(devices.Settings)
 	remoteDirectory := (&url.URL{Scheme: "sftp", Host: "fixture", Path: root}).String()
 	remoteFile := (&url.URL{Scheme: "sftp", Host: "fixture", Path: name}).String()
 	remoteWorkdir := (&url.URL{Scheme: "ssh", Host: "fixture", Path: root}).String()
@@ -148,7 +159,11 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 		{name: "other account cannot use SSH", account: "two", cwd: remoteWorkdir, remote: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			shell := agenttools.Shell(agentfs.Files{Store: store, Devices: devices, Account: test.account, CwdSource: func() string { return test.cwd }, RemoteAllowed: test.remote})
+			shell := cloudshell.New(agentfs.Files{Store: store, Devices: devices, Account: test.account, CwdSource: func() string { return test.cwd }, RemoteAllowed: test.remote})
+			limits := devices.Settings.Limits()
+			if timeout := shell.Info().Timeout; timeout > 0 && timeout < limits.ToolTimeout {
+				t.Fatalf("shell timeout %v cuts into configured tool timeout", timeout)
+			}
 			output, err := runTool(shell, map[string]string{"command": "echo device"})
 			if test.want == "" {
 				if err == nil && !output.IsError {
@@ -156,7 +171,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 				}
 			} else if err != nil || output.IsError || !strings.Contains(output.Content, test.want) {
 				t.Fatalf("command output %+v: %v", output, err)
-			} else if value, ok := output.ScriptValue.(tool.ShellOutput); !ok || value.ExitCode != 0 || output.Content != "Exit 0\n"+value.Output {
+			} else if value, ok := output.ScriptValue.(shelltool.Output); !ok || value.ExitCode != 0 || output.Content != "Exit 0\n"+value.Output {
 				t.Fatalf("unexpected shell script result %+v", output.ScriptValue)
 			}
 		})
@@ -189,10 +204,11 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 		t.Fatalf("copied local tree entry %q: %v", output, err)
 	}
 	glob, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///mnt/output", "pattern": "/mnt/output/tree/nested.txt"})
-	if err != nil || glob.IsError || !strings.HasSuffix(glob.Content, "/output/tree/nested.txt") {
+	globPath, info, _ := strings.Cut(glob.Content, "\t")
+	if err != nil || glob.IsError || !strings.HasSuffix(globPath, "/output/tree/nested.txt") || info != "file\t6" {
 		t.Fatalf("account-root glob from remote workspace %+v: %v", glob, err)
 	}
-	if output, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///mnt/output", "pattern": glob.Content}); err != nil || output.IsError || output.Content != glob.Content {
+	if output, err := runTool(fileTools.Glob(), map[string]string{"path": "local:///mnt/output", "pattern": globPath}); err != nil || output.IsError || output.Content != glob.Content {
 		t.Fatalf("glob with returned canonical path %+v: %v", output, err)
 	}
 	if output, err := runTool(fileTools.Grep(), map[string]any{"path": ".", "query": "data", "include": []string{name}}); err != nil || output.IsError || !strings.Contains(output.Content, "fixture.txt:1:data") {
@@ -211,7 +227,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil || read.IsError || !strings.Contains(read.Content, "account workspace rules") || strings.Contains(read.Content, "device workspace rules") {
 		t.Fatalf("local read through a remote working directory %+v: %v", read, err)
 	}
-	if output, err := runTool(fileTools.Instructions(), map[string]string{"path": "fixture.txt"}); err != nil || output.IsError || !strings.HasSuffix(output.Content, remoteRules) || strings.Contains(output.Content, "account workspace rules") {
+	if output, err := runTool(fileTools.Read(), map[string]string{"path": "fixture.txt"}); err != nil || output.IsError || !strings.HasSuffix(output.Content, remoteRules) || strings.Contains(output.Content, "account workspace rules") {
 		t.Fatalf("device file instructions: read %d bytes (want at least %d), tool error: %t, %v", len(output.Content), len(remoteRules), output.IsError, err)
 	}
 	active = "local:///"
@@ -238,7 +254,7 @@ func TestPinnedDeviceAndSFTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runner.Start(ctx, tool.Spec{Command: "echo denied"}); err == nil {
+	if _, err := runner.Start(ctx, shelltool.Spec{Command: "echo denied"}); err == nil {
 		t.Fatal("untrusted host key accepted")
 	}
 	value.Enabled = false
@@ -276,7 +292,7 @@ func TestSSHShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec := tool.Spec{Command: "wait-for-disconnect"}
+	spec := shelltool.Spec{Command: "wait-for-disconnect"}
 	process, err := runner.Start(ctx, spec)
 	if err != nil {
 		t.Fatal(err)

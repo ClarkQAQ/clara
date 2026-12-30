@@ -6,9 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
-	"clara/internal/filelock"
+	"clara/pkg/util/filelock"
 )
 
 var ErrRevoked = errors.New("the Cloud session was revoked")
@@ -47,10 +48,10 @@ type Connector struct {
 }
 
 func Open(home string) (*Connector, error) {
-	if err := os.MkdirAll(cloudFile(home, ""), 0700); err != nil {
+	if err := os.MkdirAll(CloudDir(home), 0700); err != nil {
 		return nil, err
 	}
-	lock, err := filelock.Try(cloudFile(home, "device.lock"))
+	lock, err := filelock.Try(filepath.Join(CloudDir(home), "device.lock"))
 	if errors.Is(err, filelock.ErrBusy) {
 		return nil, fmt.Errorf("device already running: %w", err)
 	}

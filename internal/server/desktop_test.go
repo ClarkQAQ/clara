@@ -26,8 +26,8 @@ import (
 	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
 	"clara/pkg/model"
-	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
+	"clara/pkg/tool/shell"
 	"clara/pkg/util/errs"
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
@@ -260,8 +260,8 @@ func TestDesktopReverseConnection(t *testing.T) {
 			t.Fatalf("renamed desktop reference: %v %v", refs, err)
 		}
 		checkDesktopFiles(t, ctx, files, corefs.Path(root))
-		run := func(ctx context.Context, cmd string) (tool.CommandResult, error) {
-			return app.Devices.DesktopCommand(ctx, "one", d.Id, tool.Spec{Command: cmd, Workdir: root, Timeout: time.Minute, MaxOutput: 64 << 10})
+		run := func(ctx context.Context, cmd string) (shell.CommandResult, error) {
+			return app.Devices.DesktopCommand(ctx, "one", d.Id, shell.Spec{Command: cmd, Workdir: root, Timeout: time.Minute, MaxOutput: 64 << 10})
 		}
 		if result, err := run(ctx, "echo device-test"); err != nil || result.ExitCode != 0 || !strings.Contains(result.Output, "device-test") {
 			t.Fatalf("device command %+v %v", result, err)
@@ -393,7 +393,7 @@ func checkOlderConnector(t *testing.T, ctx context.Context, devices *device.Serv
 	defer closeFiles()
 	done := make(chan error, 1)
 	go func() {
-		_, err := devices.DesktopCommand(ctx, "one", d.Id, tool.Spec{Command: "echo ran"})
+		_, err := devices.DesktopCommand(ctx, "one", d.Id, shell.Spec{Command: "echo ran"})
 		if !errs.IsCode(err, errs.CodeUnsupported) || !strings.Contains(err.Error(), "Clara Code") {
 			t.Errorf("older connector command: %v", err)
 		}

@@ -21,12 +21,13 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/internal/device"
+	"clara/internal/runtimesettings"
 	"clara/internal/secret"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/postgresfixture"
-	"clara/pkg/tool"
 	corefs "clara/pkg/tool/fs"
+	"clara/pkg/tool/shell"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -159,7 +160,7 @@ func exerciseAccountKeysAndSSHConnectionChain(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	process, err := runner.Start(ctx, tool.Spec{Command: "echo reached-target"})
+	process, err := runner.Start(ctx, shell.Spec{Command: "echo reached-target"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +305,7 @@ func checkStalledHandshake(t *testing.T, disable, probe bool) {
 			done <- err
 			return
 		}
-		process, err := runner.Start(ctx, tool.Spec{Command: "echo fixture"})
+		process, err := runner.Start(ctx, shell.Spec{Command: "echo fixture"})
 		if process != nil {
 			_ = process.Close()
 		}
@@ -438,5 +439,44 @@ func serveForwardingSSH(conn net.Conn, config *ssh.ServerConfig, allowedAddress,
 			_ = upstream.Close()
 			<-done
 		}()
+	}
+}
+
+func TestSSHAndProbeRuntimeTimeouts(t *testing.T) {
+	service, _ := connectionTestService(t, "", "one")
+	address := sshListener(t, func(conn net.Conn) {
+		defer conn.Close()
+		_, _ = io.Copy(io.Discard, conn)
+	})
+	config := device.Config{AccountID: "one", Alias: "slow", Address: address, Username: "slow", Enabled: true}
+	if err := service.Put(t.Context(), config); err != nil {
+		t.Fatal(err)
+	}
+	values := runtimesettings.Defaults()
+	values.Overrides.HTTPTimeout = 30 * time.Millisecond
+	settings, err := runtimesettings.OpenWithDefaults(t.Context(), service.DB, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.Settings = settings
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	runner, err := service.Runner(ctx, "one", "slow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runner.Start(ctx, shell.Spec{Command: "echo hello"}); !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		t.Fatalf("SSH handshake = %v, caller = %v", err, ctx.Err())
+	}
+	if _, _, err := service.Files(ctx, "one", "slow"); !errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
+		t.Fatalf("SFTP handshake = %v, caller = %v", err, ctx.Err())
+	}
+	values = settings.Current()
+	values.Revision++
+	values.Overrides.HTTPTimeout = 45 * time.Millisecond
+	settings.PublishCommitted(values)
+	connected, stage, alias, err := service.Probe(ctx, "one", "slow")
+	if err != nil || connected || stage != "target-auth" || alias != "slow" || ctx.Err() != nil {
+		t.Fatalf("probe = %v %s %s %v, caller = %v", connected, stage, alias, err, ctx.Err())
 	}
 }

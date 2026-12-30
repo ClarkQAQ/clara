@@ -16,10 +16,13 @@ import (
 	"clara/ent/cloud/session"
 	"clara/internal/apperror"
 	"clara/internal/auth"
+	"clara/internal/runtimesettings"
 	"clara/pkg/appwire"
-	"clara/pkg/tool"
-	corefs "clara/pkg/tool/fs"
+	"clara/pkg/appwire/desktop"
+	"clara/pkg/tool/shell"
 	"clara/pkg/util/errs"
+	"clara/pkg/util/httputil"
+	"clara/pkg/util/transferidle"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
@@ -45,68 +48,20 @@ type Desktop struct {
 	Home, Shell                   string
 }
 
-type desktopReply struct {
-	listing     bool
-	entries     []corefs.Entry
-	done        chan appwire.DesktopResponse
-	ready       chan struct{}
-	stream      bool
-	interrupted error
-	incomplete  bool
-	output      []byte
-}
-
-// accept is called under desktopLink.mu. The final offset also detects a
-// missing last chunk even when the command itself returned exit code zero.
-func (r *desktopReply) accept(frame appwire.DesktopResponse) bool {
-	if r.listing {
-		invalidChunk := frame.More && (len(frame.Entries) == 0 || frame.Code != "" || frame.Error != "")
-		invalidFinal := !frame.More && (len(frame.Entries) != 0 || frame.Error != "" && frame.Code == "")
-		if frame.Offset != int64(len(r.entries)) || invalidChunk || invalidFinal {
-			frame.Entries = nil
-			frame.Code, frame.Error = errs.CodeInternal, "Incomplete desktop directory listing."
-		} else if frame.More {
-			r.entries = append(r.entries, frame.Entries...)
-			return false
-		} else if frame.Code == "" {
-			frame.Entries = r.entries
-		}
-	}
-	if r.stream {
-		invalidChunk := frame.More && (len(frame.Data) == 0 || frame.Code != "" || frame.Error != "")
-		invalidFinal := !frame.More && (len(frame.Data) != 0 || frame.Error != "" && frame.Code == "")
-		if frame.Offset != int64(len(r.output)) || frame.Output != "" || invalidChunk || invalidFinal {
-			frame.Code, frame.Error = errs.CodeInternal, "Incomplete desktop command output (invalid stream frame)."
-			r.incomplete = true
-			if frame.More {
-				r.interrupted = errors.New(frame.Error)
-			}
-		} else if frame.More {
-			r.output = append(r.output, frame.Data...)
-			select {
-			case r.ready <- struct{}{}:
-			default:
-			}
-			return false
-		}
-		frame.Output = string(r.output)
-	}
-	r.done <- frame
-	return true
-}
-
 type desktopLink struct {
+	settings    *runtimesettings.Store
 	ctx         context.Context
 	cancel      context.CancelFunc
 	conn        *websocket.Conn
 	id, session string
 	hello       appwire.DesktopHello
 	verify      func(context.Context) error
+	probe       httputil.IdleProbe
 
 	mu       sync.Mutex
 	enabled  bool
 	sequence uint64
-	pending  map[uint64]*desktopReply
+	pending  map[uint64]*desktop.Reply
 }
 
 func (h *desktopHub) lookup(key desktopKey) *desktopLink {
@@ -248,7 +203,7 @@ func (s *Service) disconnect(key desktopKey, link *desktopLink) {
 	now := time.Now().UnixMilli()
 	h.mu.Unlock()
 	s.DB.NotifyAccountActivity(key.account)
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(link.ctx), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(link.ctx), s.Settings.Limits().PersistTimeout)
 	defer cancel()
 	_ = s.DB.Write(ctx, func(tx *ent.Tx) error {
 		return tx.DesktopDevice.Update().Where(desktopdevice.AccountIDEQ(key.account), desktopdevice.DeviceIDEQ(key.id),
@@ -279,14 +234,14 @@ func (s *Service) ServeDesktop(parent context.Context, login *ent.Session, conn 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	key := desktopKey{login.AccountID, login.ClientID}
-	link := &desktopLink{ctx: ctx, cancel: cancel, conn: conn, id: key.id, session: login.ID, verify: verify, pending: make(map[uint64]*desktopReply)}
-	helloCtx, stop := context.WithTimeout(ctx, 10*time.Second)
+	link := &desktopLink{settings: s.Settings, ctx: ctx, cancel: cancel, conn: conn, id: key.id, session: login.ID, verify: verify, pending: make(map[uint64]*desktop.Reply)}
+	helloCtx, stop := context.WithTimeout(ctx, s.Settings.Limits().HTTPTimeout)
 	err := wsjson.Read(helloCtx, conn, &link.hello)
 	stop()
 	if err != nil || link.hello.Home == "" {
 		return
 	}
-	conn.SetReadLimit(64 << 20)
+	conn.SetReadLimit(-1)
 	if err := s.register(ctx, key, login.DeviceName, link); err != nil {
 		_ = conn.Close(websocket.StatusInternalError, "Could not register the desktop device")
 		return
@@ -299,7 +254,7 @@ func (s *Service) ServeDesktop(parent context.Context, login *ent.Session, conn 
 			return
 		}
 		link.mu.Lock()
-		if reply := link.pending[response.ID]; reply != nil && reply.accept(response) {
+		if reply := link.pending[response.ID]; reply != nil && reply.Accept(response) {
 			delete(link.pending, response.ID)
 		}
 		link.mu.Unlock()
@@ -324,13 +279,7 @@ func (l *desktopLink) monitor() {
 		case <-l.ctx.Done():
 			return
 		case <-ticker.C:
-			ctx, cancel := context.WithTimeout(l.ctx, 5*time.Second)
-			err := l.check(ctx)
-			if err == nil {
-				err = l.conn.Ping(ctx)
-			}
-			cancel()
-			if err != nil {
+			if !l.probe.Healthy(l.ctx, l.settings.Limits().HTTPTimeout, l.check, l.conn.Ping) {
 				l.cancel()
 				return
 			}
@@ -339,9 +288,13 @@ func (l *desktopLink) monitor() {
 }
 
 // The caller holds mu so a pause cannot be overtaken by another request.
-func (l *desktopLink) send(r appwire.DesktopRequest) error {
-	ctx, cancel := context.WithTimeout(l.ctx, 5*time.Second)
+func (l *desktopLink) sendControl(r appwire.DesktopRequest) error {
+	ctx, cancel := context.WithTimeout(l.ctx, l.settings.Limits().HTTPTimeout)
 	defer cancel()
+	return l.send(ctx, r)
+}
+
+func (l *desktopLink) send(ctx context.Context, r appwire.DesktopRequest) error {
 	if err := wsjson.Write(ctx, l.conn, r); err != nil {
 		l.cancel()
 		return errOffline
@@ -356,11 +309,10 @@ func (l *desktopLink) setEnabled(enabled bool) {
 	if !enabled {
 		for id, reply := range l.pending {
 			delete(l.pending, id)
-			reply.interrupted = errPaused
-			reply.done <- appwire.DesktopResponse{Output: string(reply.output)}
+			reply.Interrupt(errPaused)
 		}
 	}
-	_ = l.send(appwire.DesktopRequest{Method: "state", Enabled: enabled})
+	_ = l.sendControl(appwire.DesktopRequest{Method: "state", Enabled: enabled})
 }
 
 func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) (appwire.DesktopResponse, error) {
@@ -369,9 +321,10 @@ func (l *desktopLink) call(ctx context.Context, request appwire.DesktopRequest) 
 
 func (l *desktopLink) callReader(ctx context.Context, request appwire.DesktopRequest, body io.Reader) (appwire.DesktopResponse, error) {
 	var empty appwire.DesktopResponse
-	if l.ctx.Err() != nil {
+	if l.ctx.Err() != nil || !l.probe.Begin() {
 		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, errOffline)
 	}
+	defer l.probe.End()
 	if err := l.check(ctx); err != nil {
 		return empty, desktopFailure(ctx, l.id, DesktopNotDispatched, err)
 	}
@@ -394,33 +347,23 @@ func (l *desktopLink) callReader(ctx context.Context, request appwire.DesktopReq
 	return response, err
 }
 
-var uploadBuffers = sync.Pool{New: func() any { return new([appwire.DesktopChunkSize]byte) }}
-
-// Only a clean EOF may finish a write. UnexpectedEOF from the source must abort it.
-func readFrame(ctx context.Context, body io.Reader, buffer []byte) ([]byte, bool, error) {
-	var size int
-	for size < len(buffer) {
-		if err := ctx.Err(); err != nil {
-			return nil, false, err
-		}
-		n, err := body.Read(buffer[size:])
-		size += n
-		if err == io.EOF {
-			return buffer[:size], false, nil
-		}
-		if err != nil {
-			return nil, false, err
-		}
-	}
-	return buffer, true, nil
-}
-
 func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopRequest, body io.Reader, readOnly bool) (appwire.DesktopResponse, error) {
 	var empty appwire.DesktopResponse
-	reply := &desktopReply{done: make(chan appwire.DesktopResponse, 1), stream: request.OutputChunks, listing: request.Method == "list.stream"}
-	if request.Method == "exec" && reply.stream {
-		reply.ready = make(chan struct{}, 1)
+	writeCtx := ctx
+	var upload *transferidle.Monitor
+	if !transferidle.Owned(ctx) && (request.Method == "read" || request.Method == "write") {
+		idle := transferidle.Timeout(ctx, l.settings.Limits().HTTPTimeout)
+		if request.Method == "read" {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, idle)
+			defer cancel()
+			writeCtx = ctx
+		} else {
+			writeCtx, upload = transferidle.Start(ctx, idle)
+			defer upload.Stop()
+		}
 	}
+	reply := desktop.NewReply(request)
 	l.mu.Lock()
 	if !l.enabled {
 		l.mu.Unlock()
@@ -432,22 +375,10 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 	l.mu.Unlock()
 	attempted := false
 	var failure error
-	data := request.Data
-	if body != nil {
-		buffer := uploadBuffers.Get().(*[appwire.DesktopChunkSize]byte)
-		defer uploadBuffers.Put(buffer)
-		data = buffer[:]
-	}
-	for {
-		if body == nil {
-			n := min(len(data), appwire.DesktopChunkSize)
-			request.Data, data = data[:n], data[n:]
-			request.More = len(data) != 0
-		} else {
-			request.Data, request.More, failure = readFrame(ctx, body, data)
-			if failure != nil {
-				break
-			}
+	for frame, err := range desktop.Frames(writeCtx, request, body) {
+		if err != nil {
+			failure = err
+			break
 		}
 		l.mu.Lock()
 		if l.pending[request.ID] == nil {
@@ -455,36 +386,46 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 			break
 		}
 		switch {
-		case ctx.Err() != nil:
-			failure = ctx.Err()
+		case writeCtx.Err() != nil:
+			failure = context.Cause(writeCtx)
 		case l.ctx.Err() != nil:
 			failure = errOffline
 		default:
 			// Write failure cannot prove that no frame reached the connector.
 			attempted = true
 			markDesktopAttempt(ctx)
-			failure = l.send(request)
+			failure = l.send(writeCtx, frame)
+			if failure == nil && upload != nil && len(frame.Data) > 0 {
+				upload.Progress()
+			}
 		}
 		l.mu.Unlock()
-		if failure != nil || !request.More {
+		if failure != nil {
 			break
 		}
 	}
+	if upload != nil {
+		// Waiting for the filesystem commit is not part of sending file bytes.
+		if err := context.Cause(writeCtx); err != nil {
+			failure = err
+		}
+		upload.Stop()
+	}
 	var response appwire.DesktopResponse
-	stream := tool.NewShellStream(ctx)
+	stream := shell.NewStream(ctx)
 	sent := 0
 wait:
 	for failure == nil {
 		select {
-		case <-reply.ready:
+		case <-reply.Ready():
 			// The transport only appends. Publish outside the socket lock.
 			l.mu.Lock()
-			data := reply.output[sent:]
+			data := reply.Output()[sent:]
 			sent += len(data)
 			l.mu.Unlock()
 			_, _ = stream.Write(data)
-		case response = <-reply.done:
-			failure = reply.interrupted
+		case response = <-reply.Done():
+			failure = reply.Interrupted()
 			break wait
 		case <-l.ctx.Done():
 			failure = errOffline
@@ -497,20 +438,20 @@ wait:
 		// simultaneous disconnect. Preserve every accepted byte otherwise.
 		l.mu.Lock()
 		select {
-		case response = <-reply.done:
-			failure = reply.interrupted
+		case response = <-reply.Done():
+			failure = reply.Interrupted()
 		default:
-			response.Output = string(reply.output)
+			response.Output = string(reply.Output())
 			if l.pending[request.ID] != nil {
 				delete(l.pending, request.ID)
 				if attempted && l.ctx.Err() == nil {
-					_ = l.send(appwire.DesktopRequest{Method: "cancel", ID: request.ID})
+					_ = l.sendControl(appwire.DesktopRequest{Method: "cancel", ID: request.ID})
 				}
 			}
 		}
 		l.mu.Unlock()
 	}
-	if reply.ready != nil {
+	if reply.Ready() != nil {
 		if sent < len(response.Output) {
 			_, _ = stream.Write([]byte(response.Output[sent:]))
 		}
@@ -535,7 +476,7 @@ wait:
 	}
 	if response.Code != "" {
 		err := errs.New(response.Code, response.Error)
-		if reply.incomplete {
+		if reply.Incomplete() {
 			return response, desktopFailure(ctx, l.id, DesktopOutputIncomplete, err)
 		}
 		return response, err

@@ -227,6 +227,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if err != nil {
 		return err
 	}
+	devices.Settings = settings
 	devices.SetSSHEnabled(settings.Account().SSHEnabled)
 	defer devices.SetSSHEnabled(false)
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)

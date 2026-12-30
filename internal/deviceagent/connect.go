@@ -16,7 +16,7 @@ func connect(ctx context.Context, config Session, update func(State)) bool {
 	backoff := time.Second
 	update(Connecting)
 	for ctx.Err() == nil {
-		initCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		initCtx, cancel := context.WithTimeout(ctx, RequestTimeout(ctx))
 		//nolint:bodyclose // websocket.Dial owns the handshake body, including on failure.
 		connection, response, err := websocket.Dial(initCtx, address, &websocket.DialOptions{
 			HTTPClient: cloudHTTP,

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"clara/internal/device"
-	"clara/pkg/tool"
+	"clara/pkg/tool/shell"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -46,7 +46,7 @@ func TestSSHProbeLearnsOptionalHostFingerprint(t *testing.T) {
 	assertHostFingerprint(t, service, "one", value.Alias, originalPin)
 	assertHostFingerprint(t, service, "two", value.Alias, "")
 	server.Store(replacement)
-	process, err := pendingRunner.Start(ctx, tool.Spec{Command: "echo denied"})
+	process, err := pendingRunner.Start(ctx, shell.Spec{Command: "echo denied"})
 	if process != nil {
 		_ = process.Close()
 	}
@@ -96,7 +96,7 @@ func TestSSHCommandLearnsBothHostFingerprintsThroughJump(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	process, err := runner.Start(ctx, tool.Spec{Command: "echo reached-target"})
+	process, err := runner.Start(ctx, shell.Spec{Command: "echo reached-target"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestSSHHandshakeCannotPinEditedConnection(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		process, err := runner.Start(ctx, tool.Spec{Command: "echo stale"})
+		process, err := runner.Start(ctx, shell.Spec{Command: "echo stale"})
 		if process != nil {
 			_ = process.Close()
 		}

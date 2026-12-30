@@ -21,11 +21,12 @@ type DesktopHello struct {
 	VerifiedRemoval bool   `json:"verified_removal,omitempty"`
 	Terminals       bool   `json:"terminals,omitempty"`
 	OutputChunks    bool   `json:"output_chunks,omitempty"`
+	CommandChunks   bool   `json:"command_chunks,omitempty"`
 	Home            string `json:"home"`
 	Shell           string `json:"shell"`
 }
 
-// DesktopRequest uses a connection-local ID. A write may span several frames
+// DesktopRequest uses a connection-local ID. An upload, terminal or command may span several frames
 // with the same ID. State notifications use ID zero and have no reply.
 type DesktopRequest struct {
 	OutputChunks bool              `json:"output_chunks,omitempty"`
