@@ -41,6 +41,7 @@ func (s *Service) DesktopCommand(ctx context.Context, account, id string, spec s
 	if err != nil {
 		return shell.CommandResult{}, err
 	}
+	ctx = context.WithValue(ctx, desktopWorkdirKey{}, spec.Workdir)
 	r, err := link.call(ctx, request)
 	return shell.CommandResult{Output: r.Output, ExitCode: r.ExitCode, TimedOut: r.TimedOut, ShellExitAfter: r.ShellExitAfter, StreamError: r.StreamError}, err
 }

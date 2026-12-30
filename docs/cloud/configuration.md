@@ -43,6 +43,10 @@ Open **Manage accounts → Manage connections** on an account. Changes also appe
 
 Administrators can edit stored hosts when SSH is disabled. Tests require SSH and an active account. Re-enabling SSH restores access to enabled hosts.
 
+Cloud checks enabled SSH hosts on active accounts in the background. Each check uses the saved key and jump hosts. The first connection can record a host fingerprint even if nobody opens the device list. The first sample identifies the operating system before running the system queries. An SFTP-only login can be reachable while denying shell commands. **Test SFTP connection** keeps a separate result. The last successful contact includes both types of check.
+
+Hover over a host to [inspect its saved status](../device-agent/README.md#inspect-device-status). Administrators viewing another account see activity counts without conversation titles or working directories.
+
 ### Schedule background checks
 
 In **Agent**, configure personal agent heartbeats. They start enabled every two hours, with a minimum interval of 1 ms. Shortening the interval can move a scheduled check earlier. Lengthening it applies after the next completed check.

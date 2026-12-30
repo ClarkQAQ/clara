@@ -325,6 +325,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		})
 	}
 	startWorker("billing", func(ctx context.Context) { accountBilling.Run(ctx, logger) })
+	startWorker("device_status", func(ctx context.Context) { devices.RunStatusMonitor(ctx, logger) })
 	startWorker("agent", agents.Workers.Run)
 	startWorker("automation", agents.Automation.Run)
 	startWorker("automation_imap", agents.Automation.RunIMAP)

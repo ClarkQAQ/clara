@@ -61,9 +61,9 @@ export function useDropdownOptions(open:boolean,query:string,sourceKey:string,lo
   }
 }
 
-export function FloatingOptions({anchor,root,close,id,label,children,minWidth=176,fitContent=false,className,role}: {
+export function FloatingOptions({anchor,root,close,id,label,children,minWidth=176,fitContent=false,placement,className,role}: {
   anchor:RefObject<HTMLElement|null>;root:RefObject<HTMLElement|null>;close:()=>void;id:string;label:string;children:ReactNode;minWidth?:number;
-  fitContent?:boolean;className?:string;role?:'dialog'
+  fitContent?:boolean;placement?:'side'|'vertical';className?:string;role?:'dialog'
 }) {
   const popup=useRef<HTMLDivElement>(null)
   const closeRef=useRef(close)
@@ -92,15 +92,26 @@ export function FloatingOptions({anchor,root,close,id,label,children,minWidth=17
       const lower=Math.min(top+height-(fitContent ? inset('bottom') : 0),footer?.top??Infinity)
       const upper=Math.max(top+(fitContent ? inset('top') : 0),header?.bottom??-Infinity)
       if(!trigger.getClientRects().length || rect.bottom<=upper || rect.top>=lower){closeRef.current();return}
-      const menuWidth=Math.min(width-leftInset-rightInset,Math.max(minWidth,rect.width))
+      const menuWidth=Math.min(width-leftInset-rightInset,placement ? minWidth : Math.max(minWidth,rect.width))
       menu.style.width=menuWidth+'px'
+      if(placement==='side') {
+        const right=rect.right+6
+        const before=rect.left-menuWidth-6
+        if(right+menuWidth<=left+width-rightInset || before>=left+leftInset) {
+          menu.style.maxHeight=(lower-upper)+'px'
+          menu.style.left=(right+menuWidth<=left+width-rightInset ? right : before)+'px'
+          menu.style.top=Math.max(upper,Math.min(rect.top,lower-menu.offsetHeight))+'px'
+          return
+        }
+      }
       const below=lower-rect.bottom-6
       const above=rect.top-upper-6
       const items=menu.querySelector('.dropdown-items')
       const search=menu.querySelector('.dropdown-search')
       const naturalHeight=fitContent ? (menu.firstElementChild?.scrollHeight??0)+10
         : (items?.scrollHeight??0)+(search?.getBoundingClientRect().height??0)+18
-      const flip=below<(fitContent ? naturalHeight : Math.min(160,naturalHeight)) && above>below
+      // Keep the same side as the device card grows from its loading state.
+      const flip=above>below && (placement!==undefined || below<(fitContent ? naturalHeight : Math.min(160,naturalHeight)))
       menu.style.maxHeight=Math.max(0,Math.min(fitContent ? Infinity : 270,flip?above:below))+'px'
       menu.style.left=Math.min(Math.max(left+leftInset,rect.left),left+width-menuWidth-rightInset)+'px'
       menu.style.top=(flip?rect.top-menu.offsetHeight-5:rect.bottom+5)+'px'
@@ -136,7 +147,7 @@ export function FloatingOptions({anchor,root,close,id,label,children,minWidth=17
       window.visualViewport?.removeEventListener('resize',position)
       window.visualViewport?.removeEventListener('scroll',position)
     }
-  },[anchor,root,minWidth,fitContent])
+  },[anchor,root,minWidth,fitContent,placement])
   useLayoutEffect(()=>{reposition.current?.()})
   return <div ref={popup} id={id} aria-label={label} role={role} tabIndex={role === 'dialog' ? -1 : undefined}
     className={className ? 'dropdown-float '+className : 'dropdown-float'} popover="manual">{children}</div>

@@ -94,5 +94,5 @@
   }
 }
 @container terminal (max-height: 185px) {
-  .terminal-path { display: none; }
+  .terminal-path:not([data-device]) { display: none; }
 }

@@ -8,8 +8,18 @@
   }
 
   .connection-desktop,
+  .connections-page .device-preview.ssh-preview,
   .connection-row-button {
     gap: 8px;
+  }
+
+  .connections-page .connection-icon,
+  .connections-page .ssh-preview .device-preview-icon {
+    align-self: start;
+  }
+
+  .connections-page .ssh-preview .device-preview-icon {
+    margin-block-start: 5px;
   }
 
   .account-connections-dialog .dialog-content,

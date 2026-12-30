@@ -15,10 +15,11 @@ func (s *Server) AdminListDevices(ctx context.Context, req *connect.Request[v1.A
 	if _, err := s.admin(ctx, req.Header()); err != nil {
 		return nil, err
 	}
-	if _, err := s.Auth.DB.Account.Query().Where(account.IDEQ(req.Msg.AccountId)).OnlyID(ctx); err != nil {
+	owner, err := s.Auth.DB.Account.Query().Where(account.IDEQ(req.Msg.AccountId)).Select(account.FieldDisabled).Only(ctx)
+	if err != nil {
 		return nil, s.rpcError(ctx, err)
 	}
-	return s.listDevices(ctx, req.Msg.AccountId, true)
+	return s.listDevices(ctx, owner.ID, true, owner.Disabled)
 }
 
 func (s *Server) deviceAdmin(ctx context.Context, header http.Header) (context.Context, error) {

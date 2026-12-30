@@ -199,6 +199,18 @@ For a jump host, select another connection on the same account. Each hop needs i
 
 In the chat picker's **Devices** section, search by SSH alias (terminal icon) or online computer name (monitor icon). Adding a reference passes paths and keeps the working directory unchanged. Click the name to open connection settings. If a device goes offline before sending, reconnect it or remove the reference.
 
+### Inspect one device
+
+Hover over a device name in **Settings → Devices**, the account administration dialog, the personal agent profile, the message composer, a sent message, a terminal path or the managed terminal list. You can also focus the control with the keyboard. In sent messages and SSH lists, tap the device icon to view status or the name to open settings. Tap a local computer's name in Devices to view its status. Press Escape or tap outside to dismiss the card. Typing in the composer also dismisses the preview.
+
+Cloud checks enabled, connected computers and enabled SSH hosts in the background, even with the browser closed. Each device is checked again 60 seconds after its previous check finishes. Computers use the existing [device connector](../device-agent/README.md#inspect-device-status). SSH checks use the saved login and can record a host fingerprint on first use. Neither requires a separate monitoring agent.
+
+After a 340 ms hover, the card reads the latest saved check and current chat activity. It refreshes from Cloud every five seconds while visible. Opening several cards in different tabs does not start additional device commands. Closing the card or hiding the page stops browser updates.
+
+Expand **Active chats** to see which running turns used the device, their known working directories and links to the chats. Child tasks count toward their parent chat. A chat can use more than one directory. Locked and temporary chats hide paths. Administrators viewing another account see counts only. Managed terminal windows have a separate count.
+
+The card shows CPU and memory usage, disk usage on the login user's home volume and the one-minute load average on supported systems. Offline or paused devices retain their last complete specifications and sample time. Unavailable readings disappear, and results expire after two minutes without a new check. The SSH list shows the automatic connection status. **Test SFTP connection** checks file access separately.
+
 ### Manage terminal windows
 
 Choose **Terminal** in the chat menu to open the panel below the composer. Select a connected computer or enabled SSH host for a new window. Each window stays on its original host when the agent changes directory. Hiding the panel leaves the shells running. Older local windows retain their saved output and can be closed, but cannot accept input or restart.

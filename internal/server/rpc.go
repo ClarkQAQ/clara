@@ -25,6 +25,7 @@ import (
 	"clara/internal/agent/tools/messaging"
 	msgcontract "clara/internal/agent/tools/messaging/contract"
 	speechtools "clara/internal/agent/tools/speech"
+	"clara/internal/apperror"
 	"clara/internal/auth"
 	"clara/internal/authzen"
 	"clara/internal/billing"
@@ -79,6 +80,14 @@ func (s *Server) liveAccount(ctx context.Context, header interface{ Get(string) 
 func (s *Server) rpcError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
+	}
+	if detail, ok := apperror.Details(err); ok {
+		switch detail.Reason {
+		case device.DesktopNotDispatched, device.DesktopOutcomeUnknown, device.DesktopReadIncomplete, device.DesktopOutputIncomplete, "device_offline":
+			return connectError(connect.CodeUnavailable, err)
+		case device.DesktopSessionChanged, device.DesktopPaused:
+			return connectError(connect.CodeFailedPrecondition, err)
+		}
 	}
 	var code connect.Code
 	switch {

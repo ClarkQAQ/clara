@@ -1,3 +1,4 @@
+import { DeviceNavigation } from '../../features/connections/device-status-card'
 import { t } from '../../shared/i18n'
 import { useLimits } from '../../shared/api/limits'
 import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
@@ -271,7 +272,8 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
     project={dock ? undefined : project} onInputActivity={setHomeInputActive} onActionsOpenChange={setHomeActionsOpen} pageActive={chatActive}
     visible={foreground && !drawer && !search && chatActive} />
 
-  return <PersonalAgentNameContext value={personalAgentName}><SharedClaraFaceProvider><div className={'shell ' + (!sidebar && !managementOpen ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
+  return <PersonalAgentNameContext value={personalAgentName}><SharedClaraFaceProvider>
+    <DeviceNavigation value={{open: openReferencedChat, newTab: temporaryMode || !!chat?.temporary}}><div className={'shell ' + (!sidebar && !managementOpen ? 'collapsed ' : '') + (drawer ? 'drawer-open' : '')}
     data-page={page} data-management={managementOpen || undefined} data-file-view={!!viewer.id || undefined}>
     {drawer && <button className="veil" aria-label={t('app.closeNavigation')} onClick={() => {
       setRailMenu(undefined)
@@ -368,5 +370,5 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
     {search && <ChatSearch conversations={conversations} projects={projects?.groups ?? []} close={() => setSearch(false)}
       openConversation={id => choose('chat', id)} openProject={newProjectChat} openSpace={openSpace}
       openFolder={openLibraryFolder} />}
-  </div></SharedClaraFaceProvider></PersonalAgentNameContext>
+  </div></DeviceNavigation></SharedClaraFaceProvider></PersonalAgentNameContext>
 }

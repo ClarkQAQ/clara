@@ -112,7 +112,7 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
           event.preventDefault()
           event.stopPropagation()
         }, true)
-        const portal = createPortal(<InlineReference part={node.attrs.part} onNavigate={() => props.current.onNavigate?.()} />, dom)
+        const portal = createPortal(<InlineReference part={node.attrs.part} devicePreview="hover" onNavigate={() => props.current.onNavigate?.()} />, dom)
         setPortals(current => [...current, portal])
         return {
           dom,

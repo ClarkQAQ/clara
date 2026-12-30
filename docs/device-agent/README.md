@@ -21,6 +21,23 @@ Choose how to start the connector on the target computer.
 
 For a headless machine the browser must reach its loopback callback. Over SSH, forward the port in the printed link to the same local port before opening it. For reverse proxies, check the [WebSocket route](../cloud/api.md#desktop-connections).
 
+## Inspect device status
+
+In **Settings → Devices**, hover over a local device or an [SSH host](../cloud/usage.md#connect-a-computer) to inspect the latest saved check. Cloud runs read-only system queries through the open connector or the host's SSH login, including configured jump hosts. No additional monitoring service is installed. SSH checks can record the first host fingerprint automatically.
+
+Cloud starts checking enabled devices on active accounts at startup and on connection or configuration changes. Computers must have a live connector. SSH must be enabled globally. Each device waits 60 seconds after a check finishes, including failures, so slow checks do not overlap. Only the latest result and last complete hardware specification are retained. Conversation activity is read separately when opening or refreshing a card.
+
+| Reading | Source |
+| --- | --- |
+| CPU | Whole-machine utilization over a one-second sample on Linux and macOS, or the Windows system performance counter. CPU count includes logical processors. |
+| Memory | Total minus available memory. Linux reports `MemAvailable`, Windows reports `AvailableBytes` and macOS estimates availability from free, inactive and speculative pages. |
+| Disk | Used space as a share of capacity on the volume containing the login user's home directory. |
+| Load | One-minute load average on Linux and macOS. A value of 2 represents a load of two tasks. |
+
+Cloud uses the [HTTP request timeout](../cloud/limits.md#defaults-and-scope) and the configured command output size for each sample. Closing a preview stops that browser's reads. Background checks continue. A desktop's online state follows its live connection even if a system query fails. SSH status distinguishes a failed network dial from an unconfirmed login. Shell restrictions can leave an online host without resource readings.
+
+Paused or disconnected devices retain the last complete hardware specification and its timestamp. A failed check hides previous usage. After two minutes without a completed check, Cloud also hides stale readings and reports an unknown SSH state. A new connector login or a change to the SSH target or route starts with no saved specification.
+
 ## Sign-in and device access
 
 The CLI, terminal UI, ACP and connector share one login per [Code data directory](../code/configuration.md#configuration-files-and-precedence). `cloud.json` holds the instance address, installation ID, account ID and credential. The connector and browser login locks live under `cloud/`.

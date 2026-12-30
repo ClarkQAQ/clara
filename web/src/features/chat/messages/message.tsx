@@ -74,8 +74,8 @@ export function Message({ message, draft, reveals, live, quote, onReply, report,
     {message.questionReplies.length ? message.questionReplies.map(item => <div className="question-pair" key={item.questionItemId}>
       <blockquote className="question-quote">{item.question}</blockquote>
       <span>{item.answer}</span>
-    </div>) : mine || clara ? <span>{message.composerContent ? <InlineContent parts={readParts(message.composerContent)} />
-      : message.knowledgeReferences.length ? <InlineContent parts={legacyParts(message.text, [],
+    </div>) : mine || clara ? <span>{message.composerContent ? <InlineContent sent parts={readParts(message.composerContent)} />
+      : message.knowledgeReferences.length ? <InlineContent sent parts={legacyParts(message.text, [],
         message.knowledgeReferences.map(({pageId}) => ({pageId, title: ''})))} /> : message.text}</span> :
       ordinary && message.proposal ? <Suspense fallback={<div className="proposal-card"><div className="proposal-preview" /></div>}>
         <ProposalCard proposal={message.proposal} report={report} files={turnFiles} feedback={feedback} />

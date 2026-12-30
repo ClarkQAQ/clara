@@ -1,3 +1,5 @@
+import { DeviceNavigation } from '../../connections/device-status-card'
+import { DevicePreview } from '../../connections/device-preview'
 import { t } from '../../../shared/i18n'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Box, MessageCircle, Sparkles } from 'lucide-react'
@@ -58,8 +60,15 @@ async function resolveLegacyReference(part: LegacyReference, signal: AbortSignal
   if (skill) return {case: 'skill', value: skill}
 }
 
-export function InlineReference({part, onNavigate}: {part: InlineReferencePart; onNavigate?: () => void}) {
+export function InlineReference({part, onNavigate, devicePreview}: {
+  part: InlineReferencePart; onNavigate?: () => void; devicePreview?: 'hover' | 'icon'
+}) {
   const {openSpace, openChat, openDevice, newTab} = useContext(InlineNavigation)
+  const navigateChat = openChat && ((id: string) => {
+    const opened = openChat(id)
+    if (opened) onNavigate?.()
+    return opened
+  })
   const [legacy, setLegacy] = useState<{key: string; part: LegacyReference}>()
   const key = part.case === 'skill' && !part.value.entryId ? part.value.path
     : part.case === 'wiki' && !part.value.title ? part.value.pageId : undefined
@@ -78,11 +87,13 @@ export function InlineReference({part, onNavigate}: {part: InlineReferencePart; 
   const device = reference.case === 'device' ? reference.value : undefined
   const appearance = device && deviceAppearance(device)
   const Icon = appearance?.icon ?? (chat ? MessageCircle : skill ? Sparkles : FileIcon)
-  const description = appearance?.description || skill?.description || wiki?.description
+  const preview = devicePreview && device && (device.kind === 'desktop' || device.kind === 'ssh') ? device.kind : undefined
+  const statusIcon = preview && devicePreview === 'icon' ? <Icon className="inline-reference" aria-hidden="true" /> : undefined
+  const description = preview ? undefined : appearance?.description || skill?.description || wiki?.description
   const tip = useControlTooltip({tooltip: description || '', side: 'above'})
   const href = device ? deviceSettingsPath(device) : chat ? '/' + conversationHash(chat.conversationId)
     : wiki ? knowledgePath(wiki) : skill?.entryId ? '/?file=' + encodeURIComponent(skill.entryId) : undefined
-  return <><a className="inline-reference" data-kind={reference.case} href={href} draggable={false}
+  const link = <><a className="inline-reference" data-kind={reference.case} href={href} draggable={false}
     target={newTab ? '_blank' : undefined} rel={newTab ? 'noopener' : undefined}
     aria-description={appearance?.description} aria-describedby={tip.open ? tip.id : undefined}
     onPointerEnter={description ? tip.enter : undefined} onPointerLeave={tip.leave} onPointerDown={tip.hide}
@@ -91,9 +102,9 @@ export function InlineReference({part, onNavigate}: {part: InlineReferencePart; 
     onClick={event => {
       tip.hide()
       if (newTab || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.button !== 0) return
-      if (chat && openChat) {
+      if (chat && navigateChat) {
         event.preventDefault()
-        if (openChat(chat.conversationId)) onNavigate?.()
+        navigateChat(chat.conversationId)
       } else if (device && openDevice) {
         event.preventDefault()
         onNavigate?.()
@@ -106,9 +117,15 @@ export function InlineReference({part, onNavigate}: {part: InlineReferencePart; 
         onNavigate?.()
         openLibraryFile(skill.entryId)
       }
-    }}><Icon aria-hidden="true" />{inlineLabel(reference)}</a>{tip.popover}</>
+    }}>{!statusIcon && <Icon aria-hidden="true" />}{inlineLabel(reference)}</a>{tip.popover}</>
+  return preview && device
+    ? <DeviceNavigation value={{open: navigateChat, newTab}}>
+      <DevicePreview trigger={statusIcon} hoverOnly={devicePreview === 'hover'} className={statusIcon && 'reference-preview'}
+        kind={preview} id={device.id} name={device.name}>{link}</DevicePreview>
+    </DeviceNavigation>
+    : link
 }
 
-export function InlineContent({parts}: {parts: InlinePart[]}) {
-  return parts.map((part, index) => part.case === 'text' ? part.value : <InlineReference key={index} part={part} />)
+export function InlineContent({parts, sent}: {parts: InlinePart[]; sent?: boolean}) {
+  return parts.map((part, index) => part.case === 'text' ? part.value : <InlineReference devicePreview={sent ? 'icon' : undefined} key={index} part={part} />)
 }

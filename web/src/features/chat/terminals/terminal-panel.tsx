@@ -9,6 +9,7 @@ import { field } from '../../../shared/ui/forms/form-data'
 import { IconButton } from '../../../shared/ui/icon-button'
 import { CloseIcon, ComposeIcon, DotsIcon, FolderIcon, PlusIcon, TerminalIcon, TrashIcon } from '../../../shared/ui/openai-icons'
 import { SidebarMenu } from '../../../shared/ui/sidebar-menu'
+import { DevicePreview } from '../../connections/device-preview'
 import { TerminalView, type Action, type Frame, type Shell } from './terminal-view'
 import './terminal-panel.css'
 
@@ -32,6 +33,13 @@ function TerminalTarget({choose}: {choose: (cwd: string) => void}) {
   }
   const label = t('chat.terminal.target')
   return <AsyncSelect sourceKey="terminal" load={load} label={label} placeholder={label} change={item => choose(item.value)} />
+}
+
+function TerminalPath({cwd}: {cwd: string}) {
+  const match = /^(device|ssh|sftp):\/\/([^/]+)/i.exec(cwd)
+  if (!match) return cwd.replace(/^local:\/\//, '')
+  const [host, scheme, id] = match
+  return <><DevicePreview kind={scheme.toLowerCase() === 'device' ? 'desktop' : 'ssh'} id={id} name={id} trigger={host} />{cwd.slice(host.length)}</>
 }
 
 function windowName(shell: Shell) {

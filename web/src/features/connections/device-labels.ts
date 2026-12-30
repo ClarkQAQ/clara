@@ -1,7 +1,7 @@
 import { t } from '../../shared/i18n'
 export const sessionPlatforms: Record<string, string> = {
   android: 'Android', chromeos: 'ChromeOS', ios: 'iOS', ipados: 'iPadOS',
-  linux: 'Linux', macos: 'macOS', windows: 'Windows',
+  linux: 'Linux', darwin: 'macOS', macos: 'macOS', windows: 'Windows',
 }
 
 export function revokeCodeDescription(name: string) {

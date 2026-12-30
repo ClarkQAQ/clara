@@ -18,10 +18,11 @@
   text-decoration: underline dashed;
   text-underline-offset: .2em;
 }
-.inline-reference > svg {
+.inline-reference > svg, svg.inline-reference {
   display: inline;
   width: 1em;
   height: 1em;
-  margin-right: .2em;
   vertical-align: -.14em;
 }
+.inline-reference > svg { margin-right: .2em; }
+.reference-preview { display: inline-flex; align-items: baseline; }

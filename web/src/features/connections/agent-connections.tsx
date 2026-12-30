@@ -1,7 +1,8 @@
+import { DevicePreview } from './device-preview'
 import { t } from '../../shared/i18n'
 import type { ListDevicesResponse } from '../../rpc/cloud/v1/workspace_pb'
 import { DesktopIcon } from '../../shared/ui/openai-icons'
-import { deviceTestLabel } from './device-status'
+import { sshStatus } from './device-status'
 import { useConnections } from './use-connections'
 
 export function AgentConnections() {
@@ -19,15 +20,19 @@ function AgentConnectionList({snapshot}: {snapshot: ListDevicesResponse}) {
       {!snapshot.desktopDevices.length && <p className="subtle">{t('connections.empty')}</p>}
       {snapshot.desktopDevices.map(item => <div key={item.id} className="profile-device">
         <span data-connected={item.online && item.enabled}><DesktopIcon /></span>
-        <div>{item.name}<small>{!item.enabled && t('connections.disabled')}{item.online ? t('connections.online') : t('connections.offline')}</small></div>
+        <div><DevicePreview kind="desktop" id={item.id} name={item.name} /><small>{!item.enabled && t('connections.disabled')}{item.online ? t('connections.online') : t('connections.offline')}</small></div>
       </div>)}
     </section>
     {snapshot.sshEnabled && <section><h3>{t('connections.ssh')}</h3>
       {!snapshot.devices.length && <p className="subtle">{t('connections.noSsh')}</p>}
-      {snapshot.devices.map(device => <div key={device.alias} className="profile-device">
-        <span data-connected={!!device.keyId && device.connected && device.enabled}><DesktopIcon /></span>
-        <div>{device.alias}<small>{!device.enabled && t('connections.disabled')}{deviceTestLabel(device)}</small></div>
-      </div>)}
+      {snapshot.devices.map(device => {
+        const {state, label, checked} = sshStatus(device)
+        return <div key={device.alias} className="profile-device">
+          <span data-connected={state === 'online'}><DesktopIcon /></span>
+          <div><DevicePreview kind="ssh" id={device.alias} name={device.alias} />
+            <small>{label}{checked && ' · ' + checked}</small></div>
+        </div>
+      })}
     </section>}
   </>
 }

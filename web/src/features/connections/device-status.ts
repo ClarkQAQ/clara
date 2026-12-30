@@ -1,8 +1,35 @@
 import { t } from '../../shared/i18n'
-import type { Device } from '../../rpc/cloud/v1/workspace_pb'
+import { relativeAccountTime } from '../../shared/lib/account-time'
+import type { Device, DeviceConnection } from '../../rpc/cloud/v1/workspace_pb'
 
 export type DeviceInput = Pick<Device, 'alias' | 'address' | 'username' | 'fingerprint' | 'enabled' | 'keyId' | 'jumpAlias'>
 export type ConnectionIndex = ReadonlyMap<string, Device>
+
+export function connectionState(connection?: DeviceConnection) {
+  if (!connection) return 'unknown'
+  if (!connection.enabled) return 'paused'
+  if (connection.state === 'unknown' && !connection.checkedAt) return 'pending'
+  return connection.state
+}
+
+export function stateLabel(state: string) {
+  switch (state) {
+    case 'online': return t('connections.online')
+    case 'offline': return t('connections.offline')
+    case 'paused': return t('common.state.paused')
+    case 'pending': return t('connections.pending')
+    case 'key': return t('connections.keyRequired')
+    default: return t('chat.state.unknown')
+  }
+}
+
+export function sshStatus(device: Device) {
+  const state = !device.keyId ? 'key' : !device.enabled ? 'paused' : connectionState(device.status)
+  const checkedAt = device.status?.checkedAt
+  const checked = checkedAt && state !== 'paused' && state !== 'key'
+    ? t('connections.checkedAgo', {time: relativeAccountTime(Number(checkedAt)).toLowerCase()}) : ''
+  return {state, label: stateLabel(state), checked}
+}
 
 export function deviceTestLabel(device: Device) {
   if (!device.keyId) return t('connections.keyRequired')

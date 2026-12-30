@@ -78,6 +78,8 @@ The HTTP interval applies per ordinary request, including model lists, authoriza
 
 Device connection checks use the HTTP interval. In-flight operations pass their own deadline through SSH setup, WebSocket control frames and container streams. Shared connections can carry several independent operations. A remote disconnect still affects the connection.
 
+The [device status monitor](../device-agent/README.md#inspect-device-status) waits 60 seconds between a completed check and the next check of that device. After two intervals without a result, Cloud hides the readings to avoid showing stale metrics. These intervals are defined by `statusInterval` in `internal/device/status_worker.go`. Each Cloud process runs up to `max(2, GOMAXPROCS)` checks at once to spread out SSH logins while allowing progress when one host is slow. Other checks wait for a slot. The monitor looks up desktop sessions in batches of 200 IDs to bound SQL parameters and processes every batch.
+
 | Keys | Initial value | Scope |
 | --- | --- | --- |
 | `imap_dial_timeout`, `imap_idle_timeout` | 5 s, 20 s | Connect to the mailbox and wait between transfers. Incoming or outgoing bytes restart the idle timer. The automation records `imap_timeout` and retries. |

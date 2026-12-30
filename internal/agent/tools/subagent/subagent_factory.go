@@ -18,6 +18,7 @@ import (
 	viewtools "clara/internal/agent/tools/view"
 	turnstate "clara/internal/agent/turn"
 	"clara/internal/agentfs"
+	"clara/internal/device"
 	"clara/internal/relay"
 	"clara/pkg/core"
 	"clara/pkg/core/prompt"
@@ -174,6 +175,7 @@ func (s *Service) Factory(j turnstate.Job, language model.LanguageModel, cwd fun
 				return messages, ctx.Err()
 			}
 			result, err := childPrompt.Prepare(ctx, childLanguage, history, window, step.RecoverContext)
+			ctx = device.WithToolWorkspace(ctx, childWorkspace.CwdSource())
 			return agentfs.WithTimezone(relay.WithModelCall(ctx), childPrompt.Timezone), result, err
 		}
 		return subagent.Setup{Provider: childLanguage.Provider(), ModelName: childLanguage.Model(), RuntimeMode: j.RuntimeMode, Effort: childEffort, Model: childModel, Tools: taskTools, MaxRetries: new(retry.Limit),

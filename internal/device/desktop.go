@@ -53,15 +53,17 @@ type desktopLink struct {
 	ctx         context.Context
 	cancel      context.CancelFunc
 	conn        *websocket.Conn
+	account     string
 	id, session string
 	hello       appwire.DesktopHello
 	verify      func(context.Context) error
 	probe       httputil.IdleProbe
 
-	mu       sync.Mutex
-	enabled  bool
-	sequence uint64
-	pending  map[uint64]*desktop.Reply
+	mu         sync.Mutex
+	enabled    bool
+	generation uint64
+	sequence   uint64
+	pending    map[uint64]*desktop.Reply
 }
 
 func (h *desktopHub) lookup(key desktopKey) *desktopLink {
@@ -138,7 +140,7 @@ func (s *Service) SetDesktopEnabled(ctx context.Context, account, id string, ena
 	details := map[string]any{"device_id": id, "enabled": enabled}
 	err := s.change(ctx, account, "account.desktop.status", details, func(tx *ent.Tx) error {
 		n, err := tx.DesktopDevice.Update().Where(desktopdevice.AccountIDEQ(account), desktopdevice.DeviceIDEQ(id)).
-			SetEnabled(enabled).Save(ctx)
+			SetEnabled(enabled).ClearStatusSnapshot().SetStatusCheckedAt(0).Save(ctx)
 		if err == nil && n == 0 {
 			return &ent.NotFoundError{}
 		}
@@ -149,6 +151,7 @@ func (s *Service) SetDesktopEnabled(ctx context.Context, account, id string, ena
 			link.setEnabled(enabled)
 		}
 		s.DB.NotifyAccountActivity(account)
+		s.monitor.wake()
 	}
 	return err
 }
@@ -164,7 +167,8 @@ func (s *Service) register(ctx context.Context, key desktopKey, name string, lin
 	if err := s.write(ctx, key.account, func(tx *ent.Tx) error {
 		now := time.Now().UnixMilli()
 		err := tx.DesktopDevice.Create().SetAccountID(key.account).SetDeviceID(key.id).SetName(name).SetLastSeenAt(now).
-			OnConflictColumns(desktopdevice.FieldAccountID, desktopdevice.FieldDeviceID).SetName(name).SetLastSeenAt(now).Exec(ctx)
+			OnConflictColumns(desktopdevice.FieldAccountID, desktopdevice.FieldDeviceID).SetName(name).SetLastSeenAt(now).
+			ClearStatusSnapshot().SetStatusCheckedAt(0).Exec(ctx)
 		if err != nil {
 			return err
 		}
@@ -188,6 +192,7 @@ func (s *Service) register(ctx context.Context, key desktopKey, name string, lin
 		old.cancel()
 	}
 	s.DB.NotifyAccountActivity(key.account)
+	s.monitor.wake()
 	return nil
 }
 
@@ -203,6 +208,7 @@ func (s *Service) disconnect(key desktopKey, link *desktopLink) {
 	now := time.Now().UnixMilli()
 	h.mu.Unlock()
 	s.DB.NotifyAccountActivity(key.account)
+	s.monitor.wake()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(link.ctx), s.Settings.Limits().PersistTimeout)
 	defer cancel()
 	_ = s.DB.Write(ctx, func(tx *ent.Tx) error {
@@ -234,7 +240,10 @@ func (s *Service) ServeDesktop(parent context.Context, login *ent.Session, conn 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	key := desktopKey{login.AccountID, login.ClientID}
-	link := &desktopLink{settings: s.Settings, ctx: ctx, cancel: cancel, conn: conn, id: key.id, session: login.ID, verify: verify, pending: make(map[uint64]*desktop.Reply)}
+	link := &desktopLink{
+		settings: s.Settings, ctx: ctx, cancel: cancel, conn: conn, verify: verify,
+		account: key.account, id: key.id, session: login.ID, pending: make(map[uint64]*desktop.Reply),
+	}
 	helloCtx, stop := context.WithTimeout(ctx, s.Settings.Limits().HTTPTimeout)
 	err := wsjson.Read(helloCtx, conn, &link.hello)
 	stop()
@@ -305,7 +314,10 @@ func (l *desktopLink) send(ctx context.Context, r appwire.DesktopRequest) error 
 func (l *desktopLink) setEnabled(enabled bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.enabled = enabled
+	if l.enabled != enabled {
+		l.generation++
+		l.enabled = enabled
+	}
 	if !enabled {
 		for id, reply := range l.pending {
 			delete(l.pending, id)
@@ -380,6 +392,7 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 			failure = err
 			break
 		}
+		first := !attempted
 		l.mu.Lock()
 		if l.pending[request.ID] == nil {
 			l.mu.Unlock()
@@ -402,6 +415,10 @@ func (l *desktopLink) dispatch(ctx context.Context, request appwire.DesktopReque
 		l.mu.Unlock()
 		if failure != nil {
 			break
+		}
+		if first {
+			dir, _ := ctx.Value(desktopWorkdirKey{}).(string)
+			recordActivity(ctx, l.account, "desktop", l.id, dir)
 		}
 	}
 	if upload != nil {

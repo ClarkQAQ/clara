@@ -53,6 +53,8 @@ func (s *Service) Execute(ctx context.Context, j turnstate.Job, stream func(cont
 	if state == nil {
 		return nil
 	}
+	ctx, releaseActivity := s.Devices.TrackActivity(ctx, j.Account, j.Conversation, j.Turn)
+	defer releaseActivity()
 	j.ResearchCleanup = lifecycle.NewResearchTaskCleanup(ctx)
 	defer func() { j.ResearchCleanup.Finish(ctx, runErr) }()
 	j.Temporary, j.TemporaryPersonalization = state.Temporary, state.TemporaryPersonalization

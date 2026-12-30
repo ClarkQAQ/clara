@@ -1,3 +1,4 @@
+import { DevicePreview } from './device-preview'
 import { useErrorMessage } from '../../shared/errors/use-error-message'
 import { t } from '../../shared/i18n'
 import { Pencil } from 'lucide-react'
@@ -47,8 +48,8 @@ export function ConnectionNameForm({ desktopName, busy, close, save }: {
   </Dialog>
 }
 
-export function DesktopDeviceRow({device, blocked, toggle, open}: {
-  device: DesktopDevice; blocked: boolean; toggle: (enabled: boolean) => void
+export function DesktopDeviceRow({device, accountId, blocked, toggle, open}: {
+  device: DesktopDevice; accountId?: string; blocked: boolean; toggle: (enabled: boolean) => void
   open: (kind: DesktopAction, button: HTMLButtonElement) => void
 }) {
   const {timezone} = usePreferences()
@@ -60,10 +61,10 @@ export function DesktopDeviceRow({device, blocked, toggle, open}: {
     <span className="connection-desktop" id={'desktop-' + device.id} tabIndex={-1}>
       <span className="connection-icon" aria-hidden="true"><DesktopIcon /></span>
       <span className="connection-name">
-        <span className="connection-desktop-title">{device.name}
+        <DevicePreview className="connection-desktop-title" kind="desktop" accountId={accountId} id={device.id} name={device.name}>
           <TooltipButton className="icon" label={t('connections.renameLabel', { name: device.name })} tooltip={t('common.rename')} side="above" disabled={blocked}
             onClick={event => open('rename-desktop', event.currentTarget)}><Pencil /></TooltipButton>
-        </span>
+        </DevicePreview>
         {details && <small>{details}</small>}
       </span>
     </span>

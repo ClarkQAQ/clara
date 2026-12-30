@@ -45,6 +45,8 @@ type Service struct {
 	key        *secret.Box
 	ssh        sshAccess
 	desktops   desktopHub
+	activity   activityRegistry
+	monitor    statusMonitor
 }
 
 type Config struct {
@@ -134,7 +136,7 @@ func (s *Service) Put(ctx context.Context, value Config) error {
 		return err
 	}
 	details := map[string]any{"alias": value.Alias, "enabled": value.Enabled}
-	return s.change(ctx, value.AccountID, "account.ssh.put", details, func(tx *ent.Tx) error {
+	err := s.change(ctx, value.AccountID, "account.ssh.put", details, func(tx *ent.Tx) error {
 		current, err := tx.Device.Query().Where(device.AccountIDEQ(value.AccountID), device.AliasEQ(value.Alias)).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return err
@@ -178,11 +180,17 @@ func (s *Service) Put(ctx context.Context, value Config) error {
 		}
 		if err := tx.Device.UpdateOneID(current.ID).SetAddress(value.Address).SetUsername(value.Username).SetFingerprint(value.Fingerprint).
 			SetKeyID(value.KeyID).SetJumpAlias(value.JumpAlias).SetEnabled(value.Enabled).
+			ClearStatusSpec().SetSpecSampledAt(0).SetLastSeenAt(0).
+			ClearStatusSnapshot().SetStatusCheckedAt(0).
 			SetCheckedAt(0).SetConnected(false).SetProbeFailure("").SetProbeFailureAlias("").AddRevision(1).Exec(ctx); err != nil {
 			return err
 		}
-		return invalidateDependents(ctx, tx, current)
+		return invalidateDependents(ctx, tx, current, true)
 	})
+	if err == nil {
+		s.monitor.wake()
+	}
+	return err
 }
 
 func validateLinks(ctx context.Context, tx *ent.Tx, value Config) error {
@@ -263,13 +271,17 @@ func downstreamDevices(devices []*ent.Device, alias string) []*ent.Device {
 }
 
 func (s *Service) SetEnabled(ctx context.Context, accountID, alias string, enabled bool) error {
-	return s.change(ctx, accountID, "account.ssh.status", map[string]any{"alias": alias, "enabled": enabled}, func(tx *ent.Tx) error {
+	err := s.change(ctx, accountID, "account.ssh.status", map[string]any{"alias": alias, "enabled": enabled}, func(tx *ent.Tx) error {
 		item, err := tx.Device.Query().Where(device.AccountIDEQ(accountID), device.AliasEQ(alias)).Only(ctx)
 		if err != nil {
 			return err
 		}
 		return setEnabled(ctx, tx, item, enabled)
 	})
+	if err == nil {
+		s.monitor.wake()
+	}
+	return err
 }
 
 func setEnabled(ctx context.Context, tx *ent.Tx, item *ent.Device, enabled bool) error {
@@ -279,13 +291,13 @@ func setEnabled(ctx context.Context, tx *ent.Tx, item *ent.Device, enabled bool)
 	if item.Enabled == enabled {
 		return nil
 	}
-	if err := tx.Device.UpdateOneID(item.ID).SetEnabled(enabled).AddRevision(1).Exec(ctx); err != nil {
+	if err := tx.Device.UpdateOneID(item.ID).SetEnabled(enabled).ClearStatusSnapshot().SetStatusCheckedAt(0).AddRevision(1).Exec(ctx); err != nil {
 		return err
 	}
-	return invalidateDependents(ctx, tx, item)
+	return invalidateDependents(ctx, tx, item, false)
 }
 
-func invalidateDependents(ctx context.Context, tx *ent.Tx, item *ent.Device) error {
+func invalidateDependents(ctx context.Context, tx *ent.Tx, item *ent.Device, routeChanged bool) error {
 	devices, err := tx.Device.Query().Where(device.AccountIDEQ(item.AccountID), device.JumpAliasNEQ("")).
 		Select(device.FieldID, device.FieldAlias, device.FieldJumpAlias).All(ctx)
 	if err != nil {
@@ -299,12 +311,17 @@ func invalidateDependents(ctx context.Context, tx *ent.Tx, item *ent.Device) err
 	for _, dependent := range dependents {
 		ids = append(ids, dependent.ID)
 	}
-	return tx.Device.Update().Where(device.AccountIDEQ(item.AccountID), device.IDIn(ids...)).
-		SetCheckedAt(0).SetConnected(false).SetProbeFailure("").SetProbeFailureAlias("").AddRevision(1).Exec(ctx)
+	update := tx.Device.Update().Where(device.AccountIDEQ(item.AccountID), device.IDIn(ids...)).
+		ClearStatusSnapshot().SetStatusCheckedAt(0).
+		SetCheckedAt(0).SetConnected(false).SetProbeFailure("").SetProbeFailureAlias("").AddRevision(1)
+	if routeChanged {
+		update.ClearStatusSpec().SetSpecSampledAt(0).SetLastSeenAt(0)
+	}
+	return update.Exec(ctx)
 }
 
 func (s *Service) Delete(ctx context.Context, accountID, alias string) error {
-	return s.change(ctx, accountID, "account.ssh.delete", map[string]any{"alias": alias}, func(tx *ent.Tx) error {
+	err := s.change(ctx, accountID, "account.ssh.delete", map[string]any{"alias": alias}, func(tx *ent.Tx) error {
 		item, err := tx.Device.Query().Where(device.AccountIDEQ(accountID), device.AliasEQ(alias)).Only(ctx)
 		if err != nil {
 			return err
@@ -318,6 +335,10 @@ func (s *Service) Delete(ctx context.Context, accountID, alias string) error {
 		}
 		return tx.Device.DeleteOneID(item.ID).Exec(ctx)
 	})
+	if err == nil {
+		s.monitor.wake()
+	}
+	return err
 }
 
 func (s *Service) ListWithKeys(ctx context.Context, accountID string) ([]*ent.Device, []*ent.SSHKey, error) {
@@ -514,9 +535,21 @@ func (s *Service) Probe(ctx context.Context, accountID, alias string) (bool, str
 		failure, failureAlias = sshclient.FailureDetails(check)
 	}
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-		count, err := tx.Device.Update().Where(device.IDEQ(item.ID), device.RevisionEQ(item.Revision)).
-			SetCheckedAt(time.Now().UnixMilli()).SetConnected(connected).
-			SetProbeFailure(failure).SetProbeFailureAlias(failureAlias).Save(ctx)
+		now := time.Now().UnixMilli()
+		if !connected && item.Connected && item.CheckedAt > item.LastSeenAt {
+			// Preserve a successful check made before last_seen_at was added.
+			if err := tx.Device.Update().Where(device.IDEQ(item.ID), device.RevisionEQ(item.Revision),
+				device.LastSeenAtLT(item.CheckedAt)).SetLastSeenAt(item.CheckedAt).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		update := tx.Device.Update().Where(device.IDEQ(item.ID), device.RevisionEQ(item.Revision)).
+			SetCheckedAt(now).SetConnected(connected).
+			SetProbeFailure(failure).SetProbeFailureAlias(failureAlias)
+		if connected {
+			update.SetLastSeenAt(now)
+		}
+		count, err := update.Save(ctx)
 		if err == nil && count == 0 {
 			return ErrDeviceChanged
 		}

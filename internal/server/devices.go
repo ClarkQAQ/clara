@@ -31,10 +31,10 @@ func (s *Server) ListDevices(ctx context.Context, req *connect.Request[v1.ListDe
 	if err != nil {
 		return nil, err
 	}
-	return s.listDevices(ctx, account.ID, false)
+	return s.listDevices(ctx, account.ID, false, account.Disabled)
 }
 
-func (s *Server) listDevices(ctx context.Context, accountID string, admin bool) (*connect.Response[v1.ListDevicesResponse], error) {
+func (s *Server) listDevices(ctx context.Context, accountID string, admin, disabled bool) (*connect.Response[v1.ListDevicesResponse], error) {
 	msg := &v1.ListDevicesResponse{SshEnabled: s.Devices.SSHEnabled()}
 	if msg.SshEnabled || admin {
 		listSSH := s.Devices.ListWithKeys
@@ -57,6 +57,7 @@ func (s *Server) listDevices(ctx context.Context, accountID string, admin bool) 
 				Fingerprint: value.Fingerprint, Enabled: value.Enabled, CheckedAt: value.CheckedAt,
 				Connected: value.Connected, KeyId: value.KeyID, JumpAlias: &value.JumpAlias,
 				ProbeFailure: value.ProbeFailure, ProbeFailureAlias: value.ProbeFailureAlias,
+				Status: connectionMessage(s.Devices.SSHStatus(value, !disabled)),
 			})
 		}
 	}

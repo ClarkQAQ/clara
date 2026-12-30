@@ -63,6 +63,10 @@ func (s *Service) StreamModel(ctx context.Context, j turnstate.Job, state *check
 	defer j.MCP.Close()
 	ctx, desktops := device.MonitorDesktops(ctx, state.DevicePin)
 	if j.Tick != nil {
+		// Heartbeats enter StreamModel directly, outside Execute.
+		var releaseActivity func()
+		ctx, releaseActivity = s.Devices.TrackActivity(ctx, j.Account, j.Conversation, j.Turn)
+		defer releaseActivity()
 		desktops.OnMutation = s.TickDesktopMarker(j)
 	}
 	limits := s.Settings.Limits()
@@ -401,6 +405,7 @@ func (s *Service) StreamModel(ctx context.Context, j turnstate.Job, state *check
 				editor.Observe(result.History)
 			}
 			nextWindow = result.ContextState
+			ctx = device.WithToolWorkspace(ctx, cwd())
 			return agentfs.WithTimezone(relay.WithModelCall(ctx), p.Timezone), result, nil
 		},
 		OnHistory: func(history []model.Message) error {

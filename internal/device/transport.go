@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	ent "clara/ent/cloud"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/tool/fs/sftp"
 	"clara/pkg/tool/shell"
@@ -12,17 +13,23 @@ import (
 )
 
 func (s *Service) Runner(ctx context.Context, account, alias string) (shell.Runner, error) {
-	access := s.sshContext()
-	route, err := s.target(ctx, account, alias)
+	_, runner, err := s.runner(ctx, account, alias)
 	if err != nil {
 		return nil, err
 	}
-	return deviceRunner{access: access, route: route}, nil
+	return runner, nil
+}
+
+func (s *Service) runner(ctx context.Context, account, alias string) (*ent.Device, deviceRunner, error) {
+	access := s.sshContext()
+	row, route, err := s.resolve(ctx, account, alias, false)
+	return row, deviceRunner{access: access, route: route, account: account}, err
 }
 
 type deviceRunner struct {
-	access context.Context
-	route  sshclient.Route
+	access  context.Context
+	route   sshclient.Route
+	account string
 }
 
 func (r deviceRunner) Start(ctx context.Context, spec shell.Spec) (shell.Process, error) {
@@ -40,6 +47,7 @@ func (r deviceRunner) Start(ctx context.Context, spec shell.Spec) (shell.Process
 		release()
 		return nil, err
 	}
+	recordActivity(ctx, r.account, "ssh", r.route[len(r.route)-1].Alias, spec.Workdir)
 	return &deviceProcess{Process: process, release: release}, nil
 }
 
@@ -68,6 +76,7 @@ func (s *Service) Files(ctx context.Context, account, alias string) (corefs.FS, 
 		release()
 		return nil, nil, err
 	}
+	recordActivity(ctx, account, "ssh", alias, "")
 	return remote, func() error {
 		defer release()
 		return close()

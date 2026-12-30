@@ -8,6 +8,7 @@ import (
 
 	"clara/internal/apperror"
 	"clara/internal/auth"
+	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"connectrpc.com/connect"
 )
@@ -65,5 +66,24 @@ func TestStoredErrorKeepsLegacyTextAndDecodesDetails(t *testing.T) {
 	message, detail = storedError(legacy)
 	if message != legacy || detail != nil {
 		t.Fatalf("unexpected legacy error %q, %v", message, detail)
+	}
+}
+
+func TestRPCDeviceErrors(t *testing.T) {
+	s := &Server{}
+	for reason, code := range map[string]connect.Code{
+		device.DesktopNotDispatched:    connect.CodeUnavailable,
+		device.DesktopOutcomeUnknown:   connect.CodeUnavailable,
+		device.DesktopReadIncomplete:   connect.CodeUnavailable,
+		device.DesktopOutputIncomplete: connect.CodeUnavailable,
+		"device_offline":               connect.CodeUnavailable,
+		device.DesktopSessionChanged:   connect.CodeFailedPrecondition,
+		device.DesktopPaused:           connect.CodeFailedPrecondition,
+	} {
+		err := s.rpcError(t.Context(), fmt.Errorf("terminal: %w", apperror.New(reason, "Device request failed")))
+		if connect.CodeOf(err) != code {
+			t.Fatalf("%s: %v", reason, err)
+		}
+		requireErrorDetail(t, err, reason)
 	}
 }
