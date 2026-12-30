@@ -7,17 +7,24 @@ package wechat
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"clara/internal/channel/wire"
+	"clara/internal/runtimesettings"
+	"clara/pkg/util/httputil"
+	"clara/pkg/util/transferidle"
 )
 
 // Endpoints of the protocol. A test or a private deployment may point the base
@@ -66,16 +73,15 @@ const (
 // good and a fresh QR scan is needed.
 const errSessionExpired = -14
 
-// client is the HTTP side of the protocol. It holds nothing but the address and
-// the HTTP client, so it can be shared by the connection, the login and the
-// media paths.
+// Long-lived adapters read the current limits for each request.
 type client struct {
+	limits  func() runtimesettings.Limits
 	baseURL string
 	cdnURL  string
 	http    *http.Client
 }
 
-func newClient(baseURL, cdnURL string) *client {
+func newClient(baseURL, cdnURL string, limits func() runtimesettings.Limits) *client {
 	if strings.TrimSpace(baseURL) == "" {
 		baseURL = defaultBaseURL
 	}
@@ -85,7 +91,8 @@ func newClient(baseURL, cdnURL string) *client {
 	return &client{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		cdnURL:  strings.TrimRight(cdnURL, "/"),
-		http:    &http.Client{Timeout: 60 * time.Second},
+		http:    httputil.Client(0),
+		limits:  limits,
 	}
 }
 
@@ -174,7 +181,10 @@ func (c *client) do(request *http.Request) (json.RawMessage, error) {
 		return nil, fmt.Errorf("ilink: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
-	raw, _ := io.ReadAll(io.LimitReader(response.Body, 8<<20))
+	raw, err := io.ReadAll(response.Body)
+	if err != nil {
+		return nil, fmt.Errorf("ilink: %w", err)
+	}
 	if response.StatusCode >= 400 {
 		return nil, &apiError{status: response.StatusCode, message: strings.TrimSpace(string(raw))}
 	}
@@ -202,7 +212,7 @@ func (c *client) qrCode(ctx context.Context, tokens []string) (qrCodeResponse, e
 		tokens = []string{}
 	}
 	body := map[string]any{"local_token_list": tokens}
-	raw, err := c.post(ctx, pathQRCode+"?bot_type=3", "", body, 30*time.Second)
+	raw, err := c.post(ctx, pathQRCode+"?bot_type=3", "", body, c.limits().HTTPTimeout)
 	if err != nil {
 		return qrCodeResponse{}, err
 	}
@@ -220,7 +230,7 @@ func (c *client) qrStatus(ctx context.Context, code, verifyCode string) (qrStatu
 	if verifyCode != "" {
 		query.Set("verify_code", verifyCode)
 	}
-	raw, err := c.get(ctx, pathQRStatus, query, 30*time.Second)
+	raw, err := c.get(ctx, pathQRStatus, query, c.limits().HTTPTimeout)
 	if err != nil {
 		return qrStatusResponse{}, err
 	}
@@ -234,7 +244,7 @@ func (c *client) qrStatus(ctx context.Context, code, verifyCode string) (qrStatu
 // getUpdates long polls for messages, handing back the new cursor.
 func (c *client) getUpdates(ctx context.Context, token, cursor string) (getUpdatesResponse, error) {
 	body := map[string]any{"get_updates_buf": cursor, "base_info": baseInfo()}
-	raw, err := c.post(ctx, pathGetUpdates, token, body, 45*time.Second)
+	raw, err := c.post(ctx, pathGetUpdates, token, body, c.limits().WeChatPollTimeout)
 	if err != nil {
 		return getUpdatesResponse{}, err
 	}
@@ -248,7 +258,7 @@ func (c *client) getUpdates(ctx context.Context, token, cursor string) (getUpdat
 // sendMessage posts one outgoing message.
 func (c *client) sendMessage(ctx context.Context, token string, message outgoingMessage) error {
 	body := map[string]any{"msg": message, "base_info": baseInfo()}
-	_, err := c.post(ctx, pathSendMessage, token, body, 30*time.Second)
+	_, err := c.post(ctx, pathSendMessage, token, body, c.limits().HTTPTimeout)
 	return err
 }
 
@@ -259,7 +269,7 @@ func (c *client) getConfig(ctx context.Context, token, userID, contextToken stri
 		"context_token": contextToken,
 		"base_info":     baseInfo(),
 	}
-	raw, err := c.post(ctx, pathGetConfig, token, body, 15*time.Second)
+	raw, err := c.post(ctx, pathGetConfig, token, body, c.limits().HTTPTimeout)
 	if err != nil {
 		return "", err
 	}
@@ -280,13 +290,13 @@ func (c *client) sendTyping(ctx context.Context, token, userID, ticket string, s
 		"status":        status,
 		"base_info":     baseInfo(),
 	}
-	_, err := c.post(ctx, pathSendTyping, token, body, 15*time.Second)
+	_, err := c.post(ctx, pathSendTyping, token, body, c.limits().HTTPTimeout)
 	return err
 }
 
 // notify tells the server the bot is coming online or going offline.
 func (c *client) notify(ctx context.Context, token, path string) error {
-	_, err := c.post(ctx, path, token, map[string]any{"base_info": baseInfo()}, 15*time.Second)
+	_, err := c.post(ctx, path, token, map[string]any{"base_info": baseInfo()}, c.limits().HTTPTimeout)
 	return err
 }
 
@@ -303,7 +313,7 @@ func (c *client) uploadURL(ctx context.Context, token string, request uploadRequ
 		"aeskey":        request.AESKey,
 		"base_info":     baseInfo(),
 	}
-	raw, err := c.post(ctx, pathGetUploadURL, token, body, 30*time.Second)
+	raw, err := c.post(ctx, pathGetUploadURL, token, body, c.limits().HTTPTimeout)
 	if err != nil {
 		return uploadResponse{}, err
 	}
@@ -329,18 +339,25 @@ func (c *client) downloadURL(param string) string {
 // uploadCDN puts the encrypted bytes on the CDN and answers the query parameter
 // the sent message refers to them by.
 func (c *client) uploadCDN(ctx context.Context, address string, ciphertext []byte, fallback string) (string, error) {
-	callCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-	defer cancel()
-	request, err := http.NewRequestWithContext(callCtx, http.MethodPost, address, bytes.NewReader(ciphertext))
+	callCtx, idle := transferidle.Start(ctx, transferidle.Timeout(ctx, c.limits().HTTPTimeout))
+	defer idle.Stop()
+	request, err := http.NewRequestWithContext(callCtx, http.MethodPost, address, idle.Reader(bytes.NewReader(ciphertext)))
 	if err != nil {
 		return "", err
 	}
+	request.ContentLength = int64(len(ciphertext))
 	request.Header.Set("Content-Type", "application/octet-stream")
 	response, err := c.http.Do(request)
 	if err != nil {
+		if cause := context.Cause(callCtx); cause != nil {
+			return "", cause
+		}
 		return "", fmt.Errorf("ilink cdn: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
+	if cause := context.Cause(callCtx); cause != nil {
+		return "", cause
+	}
 	if response.StatusCode != http.StatusOK {
 		_, _ = io.Copy(io.Discard, response.Body)
 		return "", fmt.Errorf("ilink cdn: upload failed http=%d %s", response.StatusCode, response.Header.Get("x-error-message"))
@@ -356,25 +373,42 @@ func (c *client) uploadCDN(ctx context.Context, address string, ciphertext []byt
 }
 
 // downloadCDN fetches the encrypted bytes of one media reference.
-func (c *client) downloadCDN(ctx context.Context, address string) ([]byte, error) {
-	callCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancel()
+func (c *client) downloadCDN(ctx context.Context, address string, limit int64) ([]byte, error) {
+	callCtx, idle := transferidle.Start(ctx, transferidle.Timeout(ctx, c.limits().HTTPTimeout))
+	defer idle.Stop()
 	request, err := http.NewRequestWithContext(callCtx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, err
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
+		if cause := context.Cause(callCtx); cause != nil {
+			return nil, cause
+		}
 		return nil, fmt.Errorf("ilink cdn: %w", err)
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("ilink cdn: download failed http=%d", response.StatusCode)
 	}
-	const maximum = 32 << 20
-	body, err := io.ReadAll(io.LimitReader(response.Body, maximum+1))
-	if len(body) > maximum {
-		return nil, fmt.Errorf("ilink cdn: media exceeds size limit")
+	// PKCS#7 adds a whole block when the plaintext is block-aligned.
+	maximum := int64(math.MaxInt64)
+	if limit <= math.MaxInt64-aes.BlockSize {
+		maximum = limit - limit%aes.BlockSize + aes.BlockSize
+	}
+	if response.ContentLength > maximum {
+		return nil, &wire.FileSizeError{Limit: limit}
+	}
+	reader := idle.Reader(response.Body)
+	if maximum < math.MaxInt64 {
+		reader = io.LimitReader(reader, maximum+1)
+	}
+	body, err := io.ReadAll(reader)
+	if int64(len(body)) > maximum {
+		return nil, &wire.FileSizeError{Limit: limit}
+	}
+	if cause := context.Cause(callCtx); cause != nil {
+		return nil, cause
 	}
 	return body, err
 }

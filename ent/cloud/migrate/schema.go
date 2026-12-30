@@ -1005,6 +1005,7 @@ var (
 		{Name: "credential", Type: field.TypeBytes},
 		{Name: "credential_hash", Type: field.TypeString},
 		{Name: "enabled", Type: field.TypeBool},
+		{Name: "transfer_timeout_ns", Type: field.TypeInt64, Default: 0},
 		{Name: "cursor", Type: field.TypeString, Default: ""},
 		{Name: "account_id", Type: field.TypeString},
 	}
@@ -1016,7 +1017,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "channel_bindings_accounts_channel_bindings",
-				Columns:    []*schema.Column{ChannelBindingsColumns[8]},
+				Columns:    []*schema.Column{ChannelBindingsColumns[9]},
 				RefColumns: []*schema.Column{AccountsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},

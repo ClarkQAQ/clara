@@ -28471,25 +28471,27 @@ func (m *CalendarOperationMutation) ResetEdge(name string) error {
 // ChannelBindingMutation represents an operation that mutates the ChannelBinding nodes in the graph.
 type ChannelBindingMutation struct {
 	config
-	op                    Op
-	typ                   string
-	id                    *string
-	platform              *channelbinding.Platform
-	peer                  *string
-	bot_id                *string
-	credential            *[]byte
-	credential_hash       *string
-	enabled               *bool
-	cursor                *string
-	clearedFields         map[string]struct{}
-	account               *string
-	clearedaccount        bool
-	channel_inputs        map[int64]struct{}
-	removedchannel_inputs map[int64]struct{}
-	clearedchannel_inputs bool
-	done                  bool
-	oldValue              func(context.Context) (*ChannelBinding, error)
-	predicates            []predicate.ChannelBinding
+	op                     Op
+	typ                    string
+	id                     *string
+	platform               *channelbinding.Platform
+	peer                   *string
+	bot_id                 *string
+	credential             *[]byte
+	credential_hash        *string
+	enabled                *bool
+	transfer_timeout_ns    *int64
+	addtransfer_timeout_ns *int64
+	cursor                 *string
+	clearedFields          map[string]struct{}
+	account                *string
+	clearedaccount         bool
+	channel_inputs         map[int64]struct{}
+	removedchannel_inputs  map[int64]struct{}
+	clearedchannel_inputs  bool
+	done                   bool
+	oldValue               func(context.Context) (*ChannelBinding, error)
+	predicates             []predicate.ChannelBinding
 }
 
 var _ ent.Mutation = (*ChannelBindingMutation)(nil)
@@ -28848,6 +28850,62 @@ func (m *ChannelBindingMutation) ResetEnabled() {
 	m.enabled = nil
 }
 
+// SetTransferTimeoutNs sets the "transfer_timeout_ns" field.
+func (m *ChannelBindingMutation) SetTransferTimeoutNs(i int64) {
+	m.transfer_timeout_ns = &i
+	m.addtransfer_timeout_ns = nil
+}
+
+// TransferTimeoutNs returns the value of the "transfer_timeout_ns" field in the mutation.
+func (m *ChannelBindingMutation) TransferTimeoutNs() (r int64, exists bool) {
+	v := m.transfer_timeout_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTransferTimeoutNs returns the old "transfer_timeout_ns" field's value of the ChannelBinding entity.
+// If the ChannelBinding object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ChannelBindingMutation) OldTransferTimeoutNs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTransferTimeoutNs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTransferTimeoutNs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTransferTimeoutNs: %w", err)
+	}
+	return oldValue.TransferTimeoutNs, nil
+}
+
+// AddTransferTimeoutNs adds i to the "transfer_timeout_ns" field.
+func (m *ChannelBindingMutation) AddTransferTimeoutNs(i int64) {
+	if m.addtransfer_timeout_ns != nil {
+		*m.addtransfer_timeout_ns += i
+	} else {
+		m.addtransfer_timeout_ns = &i
+	}
+}
+
+// AddedTransferTimeoutNs returns the value that was added to the "transfer_timeout_ns" field in this mutation.
+func (m *ChannelBindingMutation) AddedTransferTimeoutNs() (r int64, exists bool) {
+	v := m.addtransfer_timeout_ns
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTransferTimeoutNs resets all changes to the "transfer_timeout_ns" field.
+func (m *ChannelBindingMutation) ResetTransferTimeoutNs() {
+	m.transfer_timeout_ns = nil
+	m.addtransfer_timeout_ns = nil
+}
+
 // SetCursor sets the "cursor" field.
 func (m *ChannelBindingMutation) SetCursor(s string) {
 	m.cursor = &s
@@ -28999,7 +29057,7 @@ func (m *ChannelBindingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ChannelBindingMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.account != nil {
 		fields = append(fields, channelbinding.FieldAccountID)
 	}
@@ -29020,6 +29078,9 @@ func (m *ChannelBindingMutation) Fields() []string {
 	}
 	if m.enabled != nil {
 		fields = append(fields, channelbinding.FieldEnabled)
+	}
+	if m.transfer_timeout_ns != nil {
+		fields = append(fields, channelbinding.FieldTransferTimeoutNs)
 	}
 	if m.cursor != nil {
 		fields = append(fields, channelbinding.FieldCursor)
@@ -29046,6 +29107,8 @@ func (m *ChannelBindingMutation) Field(name string) (ent.Value, bool) {
 		return m.CredentialHash()
 	case channelbinding.FieldEnabled:
 		return m.Enabled()
+	case channelbinding.FieldTransferTimeoutNs:
+		return m.TransferTimeoutNs()
 	case channelbinding.FieldCursor:
 		return m.Cursor()
 	}
@@ -29071,6 +29134,8 @@ func (m *ChannelBindingMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldCredentialHash(ctx)
 	case channelbinding.FieldEnabled:
 		return m.OldEnabled(ctx)
+	case channelbinding.FieldTransferTimeoutNs:
+		return m.OldTransferTimeoutNs(ctx)
 	case channelbinding.FieldCursor:
 		return m.OldCursor(ctx)
 	}
@@ -29131,6 +29196,13 @@ func (m *ChannelBindingMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetEnabled(v)
 		return nil
+	case channelbinding.FieldTransferTimeoutNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTransferTimeoutNs(v)
+		return nil
 	case channelbinding.FieldCursor:
 		v, ok := value.(string)
 		if !ok {
@@ -29145,13 +29217,21 @@ func (m *ChannelBindingMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *ChannelBindingMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addtransfer_timeout_ns != nil {
+		fields = append(fields, channelbinding.FieldTransferTimeoutNs)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *ChannelBindingMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case channelbinding.FieldTransferTimeoutNs:
+		return m.AddedTransferTimeoutNs()
+	}
 	return nil, false
 }
 
@@ -29160,6 +29240,13 @@ func (m *ChannelBindingMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *ChannelBindingMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case channelbinding.FieldTransferTimeoutNs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTransferTimeoutNs(v)
+		return nil
 	}
 	return fmt.Errorf("unknown ChannelBinding numeric field %s", name)
 }
@@ -29207,6 +29294,9 @@ func (m *ChannelBindingMutation) ResetField(name string) error {
 		return nil
 	case channelbinding.FieldEnabled:
 		m.ResetEnabled()
+		return nil
+	case channelbinding.FieldTransferTimeoutNs:
+		m.ResetTransferTimeoutNs()
 		return nil
 	case channelbinding.FieldCursor:
 		m.ResetCursor()

@@ -562,12 +562,15 @@ func TestMediaRoundTrip(t *testing.T) {
 		t.Fatalf("deleted quote: uploaded %d, sent %d, error %v", uploads, sends, err)
 	}
 
+	const downloadLimit = 64
+	conn.options.MaxUploadBytes = func() int64 { return downloadLimit }
+	var oversized *wire.FileSizeError
 	media.Document.(*tg.Document).Size = downloadLimit + 1
-	if _, err := conn.mediaCollector(media)(ctx); !errors.Is(err, errDownloadLimit) || reads != 1 {
+	if _, err := conn.mediaCollector(media)(ctx); !errors.As(err, &oversized) || reads != 1 {
 		t.Fatalf("downloaded oversize media: %d calls, error %v", reads, err)
 	}
 	oversize := make([]byte, downloadLimit+1)
-	if n, err := (&limitedDownload{}).Write(oversize); n != 0 || !errors.Is(err, errDownloadLimit) {
+	if n, err := (&limitedDownload{limit: downloadLimit}).Write(oversize); n != 0 || !errors.As(err, &oversized) {
 		t.Fatalf("oversize body wrote %d bytes, error %v", n, err)
 	}
 }

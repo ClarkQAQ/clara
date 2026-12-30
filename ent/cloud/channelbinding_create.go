@@ -74,6 +74,20 @@ func (_c *ChannelBindingCreate) SetEnabled(v bool) *ChannelBindingCreate {
 	return _c
 }
 
+// SetTransferTimeoutNs sets the "transfer_timeout_ns" field.
+func (_c *ChannelBindingCreate) SetTransferTimeoutNs(v int64) *ChannelBindingCreate {
+	_c.mutation.SetTransferTimeoutNs(v)
+	return _c
+}
+
+// SetNillableTransferTimeoutNs sets the "transfer_timeout_ns" field if the given value is not nil.
+func (_c *ChannelBindingCreate) SetNillableTransferTimeoutNs(v *int64) *ChannelBindingCreate {
+	if v != nil {
+		_c.SetTransferTimeoutNs(*v)
+	}
+	return _c
+}
+
 // SetCursor sets the "cursor" field.
 func (_c *ChannelBindingCreate) SetCursor(v string) *ChannelBindingCreate {
 	_c.mutation.SetCursor(v)
@@ -153,6 +167,10 @@ func (_c *ChannelBindingCreate) defaults() {
 		v := channelbinding.DefaultBotID
 		_c.mutation.SetBotID(v)
 	}
+	if _, ok := _c.mutation.TransferTimeoutNs(); !ok {
+		v := channelbinding.DefaultTransferTimeoutNs
+		_c.mutation.SetTransferTimeoutNs(v)
+	}
 	if _, ok := _c.mutation.Cursor(); !ok {
 		v := channelbinding.DefaultCursor
 		_c.mutation.SetCursor(v)
@@ -186,6 +204,9 @@ func (_c *ChannelBindingCreate) check() error {
 	}
 	if _, ok := _c.mutation.Enabled(); !ok {
 		return &ValidationError{Name: "enabled", err: errors.New(`cloud: missing required field "ChannelBinding.enabled"`)}
+	}
+	if _, ok := _c.mutation.TransferTimeoutNs(); !ok {
+		return &ValidationError{Name: "transfer_timeout_ns", err: errors.New(`cloud: missing required field "ChannelBinding.transfer_timeout_ns"`)}
 	}
 	if _, ok := _c.mutation.Cursor(); !ok {
 		return &ValidationError{Name: "cursor", err: errors.New(`cloud: missing required field "ChannelBinding.cursor"`)}
@@ -257,6 +278,10 @@ func (_c *ChannelBindingCreate) createSpec() (*ChannelBinding, *sqlgraph.CreateS
 	if value, ok := _c.mutation.Enabled(); ok {
 		_spec.SetField(channelbinding.FieldEnabled, field.TypeBool, value)
 		_node.Enabled = value
+	}
+	if value, ok := _c.mutation.TransferTimeoutNs(); ok {
+		_spec.SetField(channelbinding.FieldTransferTimeoutNs, field.TypeInt64, value)
+		_node.TransferTimeoutNs = value
 	}
 	if value, ok := _c.mutation.Cursor(); ok {
 		_spec.SetField(channelbinding.FieldCursor, field.TypeString, value)
@@ -431,6 +456,24 @@ func (u *ChannelBindingUpsert) UpdateEnabled() *ChannelBindingUpsert {
 	return u
 }
 
+// SetTransferTimeoutNs sets the "transfer_timeout_ns" field.
+func (u *ChannelBindingUpsert) SetTransferTimeoutNs(v int64) *ChannelBindingUpsert {
+	u.Set(channelbinding.FieldTransferTimeoutNs, v)
+	return u
+}
+
+// UpdateTransferTimeoutNs sets the "transfer_timeout_ns" field to the value that was provided on create.
+func (u *ChannelBindingUpsert) UpdateTransferTimeoutNs() *ChannelBindingUpsert {
+	u.SetExcluded(channelbinding.FieldTransferTimeoutNs)
+	return u
+}
+
+// AddTransferTimeoutNs adds v to the "transfer_timeout_ns" field.
+func (u *ChannelBindingUpsert) AddTransferTimeoutNs(v int64) *ChannelBindingUpsert {
+	u.Add(channelbinding.FieldTransferTimeoutNs, v)
+	return u
+}
+
 // SetCursor sets the "cursor" field.
 func (u *ChannelBindingUpsert) SetCursor(v string) *ChannelBindingUpsert {
 	u.Set(channelbinding.FieldCursor, v)
@@ -586,6 +629,27 @@ func (u *ChannelBindingUpsertOne) SetEnabled(v bool) *ChannelBindingUpsertOne {
 func (u *ChannelBindingUpsertOne) UpdateEnabled() *ChannelBindingUpsertOne {
 	return u.Update(func(s *ChannelBindingUpsert) {
 		s.UpdateEnabled()
+	})
+}
+
+// SetTransferTimeoutNs sets the "transfer_timeout_ns" field.
+func (u *ChannelBindingUpsertOne) SetTransferTimeoutNs(v int64) *ChannelBindingUpsertOne {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.SetTransferTimeoutNs(v)
+	})
+}
+
+// AddTransferTimeoutNs adds v to the "transfer_timeout_ns" field.
+func (u *ChannelBindingUpsertOne) AddTransferTimeoutNs(v int64) *ChannelBindingUpsertOne {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.AddTransferTimeoutNs(v)
+	})
+}
+
+// UpdateTransferTimeoutNs sets the "transfer_timeout_ns" field to the value that was provided on create.
+func (u *ChannelBindingUpsertOne) UpdateTransferTimeoutNs() *ChannelBindingUpsertOne {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.UpdateTransferTimeoutNs()
 	})
 }
 
@@ -913,6 +977,27 @@ func (u *ChannelBindingUpsertBulk) SetEnabled(v bool) *ChannelBindingUpsertBulk 
 func (u *ChannelBindingUpsertBulk) UpdateEnabled() *ChannelBindingUpsertBulk {
 	return u.Update(func(s *ChannelBindingUpsert) {
 		s.UpdateEnabled()
+	})
+}
+
+// SetTransferTimeoutNs sets the "transfer_timeout_ns" field.
+func (u *ChannelBindingUpsertBulk) SetTransferTimeoutNs(v int64) *ChannelBindingUpsertBulk {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.SetTransferTimeoutNs(v)
+	})
+}
+
+// AddTransferTimeoutNs adds v to the "transfer_timeout_ns" field.
+func (u *ChannelBindingUpsertBulk) AddTransferTimeoutNs(v int64) *ChannelBindingUpsertBulk {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.AddTransferTimeoutNs(v)
+	})
+}
+
+// UpdateTransferTimeoutNs sets the "transfer_timeout_ns" field to the value that was provided on create.
+func (u *ChannelBindingUpsertBulk) UpdateTransferTimeoutNs() *ChannelBindingUpsertBulk {
+	return u.Update(func(s *ChannelBindingUpsert) {
+		s.UpdateTransferTimeoutNs()
 	})
 }
 

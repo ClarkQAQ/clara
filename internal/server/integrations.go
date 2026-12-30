@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"time"
 
 	"clara/internal/agent"
 	"clara/internal/channel"
@@ -167,7 +168,7 @@ func (s *Server) RotateAutomationInboxToken(ctx context.Context, req *connect.Re
 }
 
 func asChannel(value channel.Binding) *v1.Channel {
-	return &v1.Channel{Id: value.ID, Platform: value.Platform, Peer: value.Peer, Enabled: value.Enabled}
+	return &v1.Channel{Id: value.ID, Platform: value.Platform, Peer: value.Peer, Enabled: value.Enabled, TransferTimeoutNs: new(int64(value.TransferTimeout))}
 }
 
 func (s *Server) ListChannels(ctx context.Context, req *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error) {
@@ -192,10 +193,10 @@ func (s *Server) PutChannel(ctx context.Context, req *connect.Request[v1.PutChan
 		return nil, err
 	}
 	input := req.Msg.Channel
-	if input == nil {
-		return nil, s.rpcError(ctx, agent.ErrInvalid)
+	if input == nil || input.GetTransferTimeoutNs() < 0 {
+		return nil, s.rpcError(ctx, host.ErrInvalid)
 	}
-	value, err := s.Channels.Put(ctx, account.ID, input.Id, input.Platform, input.Peer, req.Msg.Credential, input.Enabled)
+	value, err := s.Channels.Put(ctx, account.ID, input.Id, input.Platform, input.Peer, req.Msg.Credential, input.Enabled, (*time.Duration)(input.TransferTimeoutNs))
 	return response(&v1.PutChannelResponse{Channel: asChannel(value)}, s.rpcError(ctx, err))
 }
 

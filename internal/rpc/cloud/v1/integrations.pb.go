@@ -507,9 +507,11 @@ type Channel struct {
 	// Remote peer ID on the platform, such as a Telegram chat ID.
 	Peer string `protobuf:"bytes,3,opt,name=peer,proto3" json:"peer,omitempty"`
 	// Whether messaging is enabled for this binding.
-	Enabled       bool `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Enabled bool `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// File inactivity override in nanoseconds. Omit to leave unchanged, zero to inherit.
+	TransferTimeoutNs *int64 `protobuf:"varint,5,opt,name=transfer_timeout_ns,json=transferTimeoutNs,proto3,oneof" json:"transfer_timeout_ns,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Channel) Reset() {
@@ -568,6 +570,13 @@ func (x *Channel) GetEnabled() bool {
 		return x.Enabled
 	}
 	return false
+}
+
+func (x *Channel) GetTransferTimeoutNs() int64 {
+	if x != nil && x.TransferTimeoutNs != nil {
+		return *x.TransferTimeoutNs
+	}
+	return 0
 }
 
 // ChannelBot describes a shared chat bot provided by the deployment.
@@ -3099,12 +3108,14 @@ const file_cloud_v1_integrations_proto_rawDesc = "" +
 	"bodyStatus\x12\x14\n" +
 	"\x05topic\x18\t \x01(\tR\x05topic\x12\"\n" +
 	"\rread_by_clara\x18\v \x01(\bR\vreadByClaraJ\x04\b\n" +
-	"\x10\vR\aread_at\"c\n" +
+	"\x10\vR\aread_at\"\xb0\x01\n" +
 	"\aChannel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bplatform\x18\x02 \x01(\tR\bplatform\x12\x12\n" +
 	"\x04peer\x18\x03 \x01(\tR\x04peer\x12\x18\n" +
-	"\aenabled\x18\x04 \x01(\bR\aenabled\"D\n" +
+	"\aenabled\x18\x04 \x01(\bR\aenabled\x123\n" +
+	"\x13transfer_timeout_ns\x18\x05 \x01(\x03H\x00R\x11transferTimeoutNs\x88\x01\x01B\x16\n" +
+	"\x14_transfer_timeout_ns\"D\n" +
 	"\n" +
 	"ChannelBot\x12\x1a\n" +
 	"\bplatform\x18\x01 \x01(\tR\bplatform\x12\x1a\n" +
@@ -3370,6 +3381,7 @@ func file_cloud_v1_integrations_proto_init() {
 		(*Automation_Inbox)(nil),
 		(*Automation_Imap)(nil),
 	}
+	file_cloud_v1_integrations_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -670,8 +670,12 @@ func init() {
 	channelbindingDescBotID := channelbindingFields[4].Descriptor()
 	// channelbinding.DefaultBotID holds the default value on creation for the bot_id field.
 	channelbinding.DefaultBotID = channelbindingDescBotID.Default.(string)
+	// channelbindingDescTransferTimeoutNs is the schema descriptor for transfer_timeout_ns field.
+	channelbindingDescTransferTimeoutNs := channelbindingFields[8].Descriptor()
+	// channelbinding.DefaultTransferTimeoutNs holds the default value on creation for the transfer_timeout_ns field.
+	channelbinding.DefaultTransferTimeoutNs = channelbindingDescTransferTimeoutNs.Default.(int64)
 	// channelbindingDescCursor is the schema descriptor for cursor field.
-	channelbindingDescCursor := channelbindingFields[8].Descriptor()
+	channelbindingDescCursor := channelbindingFields[9].Descriptor()
 	// channelbinding.DefaultCursor holds the default value on creation for the cursor field.
 	channelbinding.DefaultCursor = channelbindingDescCursor.Default.(string)
 	// channelbindingDescID is the schema descriptor for id field.

@@ -11,7 +11,9 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/conversation"
-	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
+	chatlog "clara/internal/agent/history"
+	"clara/internal/agent/host"
 	"clara/internal/audit"
 	"clara/internal/billing"
 	"clara/internal/channel/wire"
@@ -71,7 +73,7 @@ func TestChannelBindingSuspendedWithoutPersonalAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreatePairing(ctx, "one", "telegram"); !errors.Is(err, agent.ErrPersonalAgent) {
+	if _, err := s.CreatePairing(ctx, "one", "telegram"); !errors.Is(err, host.ErrPersonalAgent) {
 		t.Fatalf("pairing while suspended: %v", err)
 	}
 	if bindings, err := s.enabled(ctx); err != nil || len(bindings) != 0 {
@@ -150,7 +152,7 @@ func testSharedPairing(t *testing.T, dsn string) {
 	if ack == "" {
 		ack, secondAck = secondAck, ack
 	}
-	if ack != "已将此聊天关联到 "+agent.DefaultPersonalAgentName+"。" || secondAck != "" {
+	if ack != "已将此聊天关联到 "+chats.DefaultPersonalAgentName+"。" || secondAck != "" {
 		t.Fatalf("expected one acknowledgement with the default personal Agent name, got %q and %q", ack, secondAck)
 	}
 	check("one", second, "confirmed")
@@ -159,13 +161,32 @@ func testSharedPairing(t *testing.T, dsn string) {
 		t.Fatalf("expected one active binding: %v %v", bindings, err)
 	}
 	binding := bindings[0]
-	if _, err := service.Put(ctx, "one", binding.ID, "wechat", "fake", "fake-token", true); !ent.IsNotFound(err) {
+	timeout := 91 * time.Second
+	for _, value := range []*time.Duration{&timeout, nil, new(time.Duration)} {
+		current, err := service.Put(ctx, "one", binding.ID, "", "", "", true, value)
+		want := timeout
+		if value != nil {
+			want = *value
+		}
+		if err != nil || current.TransferTimeout != want {
+			t.Fatalf("save timeout %v, %v", current, err)
+		}
+		stored, err := service.List(ctx, "one")
+		if err != nil || len(stored) != 1 || stored[0].TransferTimeout != want {
+			t.Fatalf("stored timeout: %v, %v", stored, err)
+		}
+	}
+	timeout = -1
+	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", true, &timeout); !errors.Is(err, host.ErrInvalid) {
+		t.Fatal("negative timeout was accepted")
+	}
+	if _, err := service.Put(ctx, "one", binding.ID, "wechat", "fake", "fake-token", true, nil); !ent.IsNotFound(err) {
 		t.Fatalf("claimed Bot was manually reconfigured: %v", err)
 	}
-	if _, err := service.Put(ctx, "one", "", "telegram", "123", "bot-token", true); !errors.Is(err, agent.ErrInvalid) {
+	if _, err := service.Put(ctx, "one", "", "telegram", "123", "bot-token", true, nil); !errors.Is(err, host.ErrInvalid) {
 		t.Fatalf("manual Bot was accepted: %v", err)
 	}
-	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", false); err != nil {
+	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", false, nil); err != nil {
 		t.Fatal(err)
 	}
 	other := create("two")
@@ -190,10 +211,10 @@ func (*pairingAgent) Ensure(_ context.Context, account string) (*ent.Conversatio
 	return &ent.Conversation{ID: account}, nil
 }
 
-func (a *pairingAgent) SendChannel(_ context.Context, account, _ string, text, _, _, _ string, _ []byte, _ []agent.MessageAttachment, source *wire.InboundSource, _ *wire.InboundMetadata) (string, error) {
+func (a *pairingAgent) SendChannel(_ context.Context, account, _ string, text, _, _, _ string, _ []byte, _ []chatlog.MessageAttachment, source *wire.InboundSource, _ *wire.InboundMetadata) (string, error) {
 	switch text {
 	case "unavailable":
-		return "", agent.ErrPersonalAgent
+		return "", host.ErrPersonalAgent
 	case "broken":
 		return "", errors.New("database failure")
 	}
@@ -244,7 +265,7 @@ func TestSharedBotRoutesDirectedGroupMessages(t *testing.T) {
 	if err := deliver(wire.Inbound{ID: "pair", Peer: "private", Text: second.Code, PairingText: second.Code, Respond: code.Respond}); err != nil {
 		t.Fatal(err)
 	}
-	if len(answers) != 2 || answers[1] != "已将此聊天关联到 "+agent.DefaultPersonalAgentName+"。" {
+	if len(answers) != 2 || answers[1] != "已将此聊天关联到 "+chats.DefaultPersonalAgentName+"。" {
 		t.Fatalf("private pairing used another account's language: %q", answers)
 	}
 	groupSource := wire.InboundSource{Chat: wire.ChatGroup, SenderKind: wire.SenderUser, SenderID: "20", SenderName: "Alice"}

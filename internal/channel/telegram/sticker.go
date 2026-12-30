@@ -43,6 +43,9 @@ func (c *connection) stickerCollector(doc *tg.Document) func(context.Context) ([
 		location.ThumbSize = preview.kind
 		file.size = preview.size
 		return func(ctx context.Context) ([]wire.File, error) {
+			if limit := c.options.maxUploadBytes(); preview.size > limit {
+				return nil, &wire.FileSizeError{Limit: limit}
+			}
 			body := preview.body
 			if body == nil {
 				var err error
@@ -99,7 +102,7 @@ func largestStickerPreview(thumbs []tg.PhotoSizeClass) (best stickerPreview) {
 		default:
 			continue
 		}
-		if width < 1 || height < 1 || preview.size < 1 || preview.size > downloadLimit || (preview.kind == "" && preview.body == nil) {
+		if width < 1 || height < 1 || preview.size < 1 || (preview.kind == "" && preview.body == nil) {
 			continue
 		}
 		if pixels := int64(width) * int64(height); pixels > largest {

@@ -12,8 +12,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"clara/internal/channel/wire"
+	"clara/internal/runtimesettings"
+	"clara/pkg/util/transferidle"
 )
 
 func TestLoginAndTextRoundTrip(t *testing.T) {
@@ -57,15 +61,15 @@ func TestLoginAndTextRoundTrip(t *testing.T) {
 		}
 	}))
 	defer fixture.Close()
-	code, link, err := QR(ctx, fixture.URL)
+	code, link, err := QR(ctx, fixture.URL, runtimesettings.DefaultLimits)
 	if err != nil || code != "fixture" || link == "" {
 		t.Fatalf("QR %q %q %v", code, link, err)
 	}
-	login, err := QRStatus(ctx, fixture.URL, code, "")
+	login, err := QRStatus(ctx, fixture.URL, code, "", runtimesettings.DefaultLimits)
 	if err != nil || login.Status != "confirmed" {
 		t.Fatalf("login %+v %v", login, err)
 	}
-	adapter := New(fixture.URL, fixture.URL, login.Token, login.Peer)
+	adapter := New(fixture.URL, fixture.URL, login.Token, login.Peer, runtimesettings.DefaultLimits)
 	cursor, err := adapter.Receive(ctx, "", func(value wire.Inbound) error {
 		source := wire.InboundSource{Platform: "wechat", Chat: wire.ChatPrivate, SenderKind: wire.SenderUser, SenderID: "peer"}
 		if value.Text != "hello" || value.ReplyKey != "context" || value.Source != source ||
@@ -133,7 +137,7 @@ func TestTypingUsesWeChatContextAndTicket(t *testing.T) {
 	}))
 	defer fixture.Close()
 	ctx := t.Context()
-	session, err := New(fixture.URL, fixture.URL, "token", "peer").Typing(ctx, wire.TypingOptions{ContextToken: "context"})
+	session, err := New(fixture.URL, fixture.URL, "token", "peer", runtimesettings.DefaultLimits).Typing(ctx, wire.TypingOptions{ContextToken: "context"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +203,7 @@ func TestExplicitImageAndFileDelivery(t *testing.T) {
 		}
 	}))
 	defer fixture.Close()
-	adapter := New(fixture.URL, fixture.URL, "token", "peer")
+	adapter := New(fixture.URL, fixture.URL, "token", "peer", runtimesettings.DefaultLimits)
 	f := wire.File{Name: "photo.png", Body: bitmap.Bytes(), Mime: "image/png"}
 	options := wire.SendOptions{ContextToken: "context"}
 	for _, send := range []struct {
@@ -271,7 +275,7 @@ func TestReceiveFifthAttachmentRetryIsAtomic(t *testing.T) {
 		_, _ = w.Write(data)
 	}))
 	defer f.Close()
-	adapter := New(f.URL, f.URL, "token", "peer")
+	adapter := New(f.URL, f.URL, "token", "peer", runtimesettings.DefaultLimits)
 	var received []wire.Inbound
 	emit := func(in wire.Inbound) error { received = append(received, in); return nil }
 	cursor, err := adapter.Receive(t.Context(), "start", emit)
@@ -285,6 +289,151 @@ func TestReceiveFifthAttachmentRetryIsAtomic(t *testing.T) {
 	for i, file := range received[0].Files {
 		if name := string(rune('a' + i)); file.Name != name || string(file.Body) != name {
 			t.Fatalf("file %d: %+v", i, file)
+		}
+	}
+}
+
+type timeoutTransport func(*http.Request) (*http.Response, error)
+
+func (f timeoutTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestWeChatRequestTimeouts(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		limits := runtimesettings.DefaultLimits()
+		adapter := New("https://api.test", "https://cdn.test", "token", "peer", func() runtimesettings.Limits { return limits })
+		limits.HTTPTimeout = 3 * time.Second
+		limits.WeChatPollTimeout = 74 * time.Second
+		ctx := transferidle.WithTimeout(t.Context(), 55*time.Second)
+		var sent, uploads, downloads int
+		adapter.client.http.Transport = timeoutTransport(func(r *http.Request) (*http.Response, error) {
+			want := limits.HTTPTimeout
+			body := "{}"
+			switch r.URL.Path {
+			case pathGetUploadURL:
+				body = `{"upload_param":"fixture"}`
+			case "/upload":
+				uploads++
+				if r.ContentLength != 16 {
+					t.Fatalf("encrypted body length %d", r.ContentLength)
+				}
+				for range 8 {
+					time.Sleep(45 * time.Second)
+					if _, err := io.ReadFull(r.Body, make([]byte, 2)); err != nil || r.Context().Err() != nil {
+						t.Fatalf("active upload failed: %v, %v", err, r.Context().Err())
+					}
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+			case "/download":
+				downloads++
+				reader, writer := io.Pipe()
+				go func() {
+					defer writer.Close()
+					for range 8 {
+						time.Sleep(45 * time.Second)
+						if _, err := io.WriteString(writer, "x"); err != nil {
+							return
+						}
+					}
+				}()
+				return &http.Response{StatusCode: http.StatusOK, Body: reader}, nil
+			case pathSendMessage:
+				sent++
+			case pathGetUpdates:
+				want = limits.WeChatPollTimeout
+			default:
+				t.Fatalf("unexpected request to %s", r.URL.Path)
+			}
+			deadline, ok := r.Context().Deadline()
+			if !ok || time.Until(deadline) != want {
+				t.Fatalf("%s timeout = %v, want %v", r.URL.Path, time.Until(deadline), want)
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})
+		file := wire.File{Type: wire.AttachmentFile, Name: "file.txt", Body: []byte("file")}
+		if err := adapter.SendFile(ctx, wire.SendOptions{ContextToken: "context"}, file); err != nil || sent != 1 || uploads != 1 {
+			t.Fatalf("sent=%d, uploads=%d, err=%v", sent, uploads, err)
+		}
+		if data, err := adapter.client.downloadCDN(ctx, adapter.client.downloadURL("fixture"), 32); err != nil || downloads != 1 || string(data) != "xxxxxxxx" {
+			t.Fatalf("download %q, %v (%d attempts)", data, err, downloads)
+		}
+		for _, delay := range []time.Duration{74 * time.Second, 2 * time.Second} {
+			limits.WeChatPollTimeout = delay
+			if _, err := adapter.client.getUpdates(ctx, "token", ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}
+
+func TestWeChatCDNIdleAndParentCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		limits := runtimesettings.DefaultLimits()
+		adapter := New("https://api.test", "https://cdn.test", "token", "peer", func() runtimesettings.Limits { return limits })
+		var attempts int
+		adapter.client.http.Transport = timeoutTransport(func(r *http.Request) (*http.Response, error) {
+			attempts++
+			if r.Body != nil {
+				time.Sleep(time.Second)
+				if _, err := io.ReadFull(r.Body, make([]byte, 1)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		})
+		limits.HTTPTimeout = 2 * time.Second
+		start := time.Now()
+		if _, err := adapter.client.uploadCDN(t.Context(), "https://cdn.test/upload", []byte("file"), ""); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != 3*time.Second {
+			t.Fatalf("upload %v after %v", err, time.Since(start))
+		}
+		ctx := transferidle.WithTimeout(t.Context(), 9*time.Second)
+		start = time.Now()
+		if _, err := adapter.client.downloadCDN(ctx, "https://cdn.test/download", 32); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != 9*time.Second {
+			t.Fatalf("download %v after %v", err, time.Since(start))
+		}
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		time.AfterFunc(time.Second, cancel)
+		start = time.Now()
+		if _, err := adapter.client.downloadCDN(ctx, "https://cdn.test/download", 32); !errors.Is(err, context.Canceled) || time.Since(start) != time.Second || attempts != 3 {
+			t.Fatalf("cancel %v after %v (%d requests)", err, time.Since(start), attempts)
+		}
+	})
+}
+
+func TestWeChatCDNPlaintextLimitAndRecovery(t *testing.T) {
+	key := []byte("0123456789abcdef")
+	media := &cdnMedia{EncryptQueryParam: "doc", AESKey: encodeAESKeyBase64(key)}
+	msg := wireMessage{MessageID: "77", MessageType: messageFromUser, FromUserID: "peer", ContextToken: "token", ItemList: []messageItem{{Type: itemFile, FileItem: &fileItem{FileName: "report.pdf", Media: media}}}}
+	raw, err := json.Marshal(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter := New("https://api.test", "https://cdn.test", "token", "peer", runtimesettings.DefaultLimits)
+	adapter.MaxUploadBytes = func() int64 { return 16 }
+	for _, size := range []int{16, 17, 32, 15} {
+		encrypted, err := encryptECB(bytes.Repeat([]byte("x"), size), key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		adapter.client.http.Transport = timeoutTransport(func(r *http.Request) (*http.Response, error) {
+			b := encrypted
+			if r.URL.Path == pathGetUpdates {
+				b, _ = json.Marshal(getUpdatesResponse{Msgs: []json.RawMessage{raw}, GetUpdatesBuf: "next"})
+			}
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(b))}, nil
+		})
+		var got []wire.Inbound
+		cursor, err := adapter.Receive(t.Context(), "start", func(v wire.Inbound) error { got = append(got, v); return nil })
+		if err != nil || cursor != "next" || len(got) != 1 {
+			t.Fatalf("%d: %s, %v, %v", size, cursor, got, err)
+		}
+		if size <= 16 {
+			if len(got[0].Files) != 1 || len(got[0].Files[0].Body) != size {
+				t.Fatalf("missing valid %d byte file", size)
+			}
+		} else if len(got[0].Files) != 0 || !strings.Contains(got[0].Text, "16 bytes") {
+			t.Fatalf("missing size error: %+v", got[0])
 		}
 	}
 }

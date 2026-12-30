@@ -7,8 +7,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
-
 	"log/slog"
 	"net/url"
 	"path"
@@ -21,7 +21,8 @@ import (
 	"clara/ent/cloud/channelinput"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/predicate"
-	"clara/internal/agent"
+	chatlog "clara/internal/agent/history"
+	"clara/internal/agent/host"
 	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/channel/wechat"
@@ -30,11 +31,13 @@ import (
 	"clara/internal/secret"
 	store "clara/internal/store/cloud"
 	"clara/pkg/util/id"
+	"clara/pkg/util/transferidle"
 	"entgo.io/ent/dialect"
 )
 
 type Binding struct {
 	ID, Account, Platform, Peer, BotID, Cursor string
+	TransferTimeout                            time.Duration
 	Credential                                 []byte
 	Enabled                                    bool
 }
@@ -46,7 +49,7 @@ type qrAttempt struct {
 
 type InboundAgent interface {
 	Ensure(context.Context, string) (*ent.Conversation, error)
-	SendChannel(context.Context, string, string, string, string, string, string, []byte, []agent.MessageAttachment, *wire.InboundSource, *wire.InboundMetadata) (string, error)
+	SendChannel(context.Context, string, string, string, string, string, string, []byte, []chatlog.MessageAttachment, *wire.InboundSource, *wire.InboundMetadata) (string, error)
 }
 
 type Service struct {
@@ -69,7 +72,7 @@ func New(database *store.Store, blobs *blob.Store, incoming InboundAgent, cfg co
 	if err != nil {
 		return nil, err
 	}
-	service.telegram = configureTelegram(cfg, database, service.key, log)
+	service.telegram = configureTelegram(cfg, database, service.key, log, blobs)
 	return service, nil
 }
 
@@ -83,13 +86,13 @@ func (s *Service) open(binding string, value []byte) (string, error) {
 func (s *Service) List(ctx context.Context, account string) ([]Binding, error) {
 	rows, err := s.database.ChannelBinding.Query().Where(channelbinding.AccountIDEQ(account), s.availableBindings()).
 		Order(channelbinding.ByPlatform(), channelbinding.ByID()).
-		Select(channelbinding.FieldID, channelbinding.FieldPlatform, channelbinding.FieldPeer, channelbinding.FieldEnabled).All(ctx)
+		Select(channelbinding.FieldID, channelbinding.FieldPlatform, channelbinding.FieldPeer, channelbinding.FieldEnabled, channelbinding.FieldTransferTimeoutNs).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var output []Binding
 	for _, row := range rows {
-		output = append(output, Binding{ID: row.ID, Account: account, Platform: string(row.Platform), Peer: row.Peer, Enabled: row.Enabled})
+		output = append(output, Binding{ID: row.ID, Account: account, Platform: string(row.Platform), Peer: row.Peer, Enabled: row.Enabled, TransferTimeout: time.Duration(row.TransferTimeoutNs)})
 	}
 	return output, nil
 }
@@ -105,27 +108,36 @@ func (s *Service) availableBindings() predicate.ChannelBinding {
 
 func bindingValue(row *ent.ChannelBinding) Binding {
 	return Binding{ID: row.ID, Account: row.AccountID, Platform: string(row.Platform), Peer: row.Peer, BotID: row.BotID,
-		Enabled: row.Enabled, Credential: row.Credential, Cursor: row.Cursor}
+		Enabled: row.Enabled, TransferTimeout: time.Duration(row.TransferTimeoutNs), Credential: row.Credential, Cursor: row.Cursor}
 }
 
-func (s *Service) Put(ctx context.Context, account, key, platform, peer, credential string, enabled bool) (Binding, error) {
+func (s *Service) Put(ctx context.Context, account, key, platform, peer, credential string, enabled bool, timeout *time.Duration) (Binding, error) {
+	if timeout != nil && *timeout < 0 {
+		return Binding{}, host.ErrInvalid
+	}
 	peer = strings.TrimSpace(peer)
+	var saved Binding
 	if key != "" && credential == "" {
 		err := s.database.Write(ctx, func(tx *ent.Tx) error {
 			if _, err := s.database.LockAccount(ctx, tx, account); err != nil {
 				return err
 			}
 			if enabled {
-				if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+				if err := host.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 					return err
 				}
 			}
-			return tx.ChannelBinding.UpdateOneID(key).Where(channelbinding.AccountIDEQ(account), s.availableBindings()).SetEnabled(enabled).Exec(ctx)
+			row, err := tx.ChannelBinding.UpdateOneID(key).Where(channelbinding.AccountIDEQ(account), s.availableBindings()).
+				SetEnabled(enabled).SetNillableTransferTimeoutNs((*int64)(timeout)).Save(ctx)
+			if err == nil {
+				saved = Binding{ID: key, Account: account, Platform: string(row.Platform), Peer: row.Peer, Enabled: row.Enabled, TransferTimeout: time.Duration(row.TransferTimeoutNs)}
+			}
+			return err
 		})
-		return Binding{ID: key, Enabled: enabled}, err
+		return saved, err
 	}
 	if platform != string(channelbinding.PlatformWechat) || s.key == nil || peer == "" || len(peer) > 256 || credential == "" || len(credential) > 4096 {
-		return Binding{}, agent.ErrInvalid
+		return Binding{}, host.ErrInvalid
 	}
 	if key == "" {
 		key = id.New("binding")
@@ -137,6 +149,9 @@ func (s *Service) Put(ctx context.Context, account, key, platform, peer, credent
 	hash := sha256.Sum256([]byte(credential))
 	credentialHash := hex.EncodeToString(hash[:])
 	value := Binding{ID: key, Account: account, Platform: platform, Peer: peer, Enabled: enabled}
+	if timeout != nil {
+		value.TransferTimeout = *timeout
+	}
 	err = s.database.Write(ctx, func(tx *ent.Tx) error {
 		if err := s.database.LockInstallation(ctx, tx); err != nil {
 			return err
@@ -144,23 +159,26 @@ func (s *Service) Put(ctx context.Context, account, key, platform, peer, credent
 		if _, err := s.database.LockAccount(ctx, tx, account); err != nil {
 			return err
 		}
-		if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+		if err := host.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 			return err
 		}
 		row, err := s.lockRoute(ctx, tx, account, key)
 		switch {
 		case ent.IsNotFound(err):
 			err = tx.ChannelBinding.Create().SetID(key).SetAccountID(account).SetPlatform(channelbinding.Platform(platform)).
-				SetPeer(peer).SetCredential(encrypted).SetCredentialHash(credentialHash).SetEnabled(enabled).Exec(ctx)
+				SetPeer(peer).SetCredential(encrypted).SetCredentialHash(credentialHash).SetEnabled(enabled).SetTransferTimeoutNs(int64(value.TransferTimeout)).Exec(ctx)
 		case err == nil:
 			if row.AccountID != account || row.Platform != channelbinding.PlatformWechat {
 				return &ent.NotFoundError{}
 			}
+			if timeout == nil {
+				value.TransferTimeout = time.Duration(row.TransferTimeoutNs)
+			}
 			err = tx.ChannelBinding.UpdateOneID(key).
-				SetPeer(peer).SetCredential(encrypted).SetCredentialHash(credentialHash).SetEnabled(enabled).SetCursor("").Exec(ctx)
+				SetTransferTimeoutNs(int64(value.TransferTimeout)).SetPeer(peer).SetCredential(encrypted).SetCredentialHash(credentialHash).SetEnabled(enabled).SetCursor("").Exec(ctx)
 		}
 		if ent.IsConstraintError(err) {
-			return fmt.Errorf("%w: bot credentials are already in use or could not be saved", agent.ErrInvalid)
+			return fmt.Errorf("%w: bot credentials are already in use or could not be saved", host.ErrInvalid)
 		}
 		if err != nil {
 			return err
@@ -219,12 +237,12 @@ func (s *Service) bindingForUpdate(tx *ent.Tx) *ent.ChannelBindingQuery {
 
 func (s *Service) StartWeChat(ctx context.Context, account string) (string, string, error) {
 	if s.key == nil {
-		return "", "", agent.ErrInvalid
+		return "", "", host.ErrInvalid
 	}
-	if err := agent.RequirePersonalAgent(ctx, s.database.Client, account); err != nil {
+	if err := host.RequirePersonalAgent(ctx, s.database.Client, account); err != nil {
 		return "", "", err
 	}
-	code, link, err := wechat.QR(ctx, s.config.WeChatAPIBase)
+	code, link, err := wechat.QR(ctx, s.config.WeChatAPIBase, s.blobs.Limits)
 	if err != nil {
 		return "", "", err
 	}
@@ -236,7 +254,7 @@ func (s *Service) StartWeChat(ctx context.Context, account string) (string, stri
 		}
 	}
 	if len(s.attempts) >= 256 {
-		return "", "", agent.ErrBusy
+		return "", "", host.ErrBusy
 	}
 	key := id.New("qr")
 	s.attempts[key] = qrAttempt{account: account, code: code, expires: time.Now().Add(4 * time.Minute), base: s.config.WeChatAPIBase}
@@ -248,9 +266,9 @@ func (s *Service) CheckWeChat(ctx context.Context, account, key, verify string) 
 	value, ok := s.attempts[key]
 	s.mu.Unlock()
 	if !ok || value.account != account || time.Now().After(value.expires) || len(verify) > 16 {
-		return "", agent.ErrInvalid
+		return "", host.ErrInvalid
 	}
-	result, err := wechat.QRStatus(ctx, value.base, value.code, verify)
+	result, err := wechat.QRStatus(ctx, value.base, value.code, verify, s.blobs.Limits)
 	if err != nil {
 		return "", err
 	}
@@ -280,9 +298,9 @@ func (s *Service) CheckWeChat(ctx context.Context, account, key, verify string) 
 			return "", err
 		}
 		if result.Token == "" {
-			return "", agent.ErrInvalid
+			return "", host.ErrInvalid
 		}
-		if _, err := s.Put(ctx, account, "", "wechat", result.Peer, string(credential), true); err != nil {
+		if _, err := s.Put(ctx, account, "", "wechat", result.Peer, string(credential), true, nil); err != nil {
 			return "", err
 		}
 	}
@@ -299,13 +317,13 @@ type wechatCredential struct{ Token, Base string }
 func trustedWeChatBase(raw, configured string) (string, error) {
 	value, err := url.Parse(raw)
 	if err != nil || value.User != nil || value.RawQuery != "" || value.Fragment != "" {
-		return "", agent.ErrInvalid
+		return "", host.ErrInvalid
 	}
 	if configured != "" && strings.TrimRight(raw, "/") == strings.TrimRight(configured, "/") {
 		return strings.TrimRight(raw, "/"), nil
 	}
 	if value.Scheme != "https" || !strings.HasSuffix(value.Hostname(), ".weixin.qq.com") {
-		return "", agent.ErrInvalid
+		return "", host.ErrInvalid
 	}
 	return strings.TrimRight(raw, "/"), nil
 }
@@ -393,7 +411,7 @@ func (s *Service) enabled(ctx context.Context) (map[string]Binding, error) {
 
 func (s *Service) adapter(binding Binding) (wire.Adapter, error) {
 	if binding.Platform != string(channelbinding.PlatformWechat) {
-		return nil, agent.ErrInvalid
+		return nil, host.ErrInvalid
 	}
 	credential, err := s.open(binding.ID, binding.Credential)
 	if err != nil {
@@ -413,7 +431,14 @@ func (s *Service) adapter(binding Binding) (wire.Adapter, error) {
 		}
 		credential = login.Token
 	}
-	return wechat.New(base, s.config.WeChatCDNBase, credential, binding.Peer), nil
+	a := wechat.New(base, s.config.WeChatCDNBase, credential, binding.Peer, s.blobs.Limits)
+	if s.blobs != nil {
+		a.MaxUploadBytes = s.blobs.MaxUploadBytes
+	}
+	a.DownloadTimeout = func(ctx context.Context) (time.Duration, error) {
+		return s.bindingTimeout(ctx, binding)
+	}
+	return a, nil
 }
 
 func (s *Service) runBinding(ctx context.Context, binding Binding) {
@@ -468,15 +493,27 @@ func waitBeforeReceive(ctx context.Context) {
 	}
 }
 
+func (s *Service) bindingTimeout(ctx context.Context, binding Binding) (time.Duration, error) {
+	row, err := s.database.ChannelBinding.Query().Where(channelbinding.IDEQ(binding.ID), channelbinding.AccountIDEQ(binding.Account),
+		channelbinding.EnabledEQ(true), channelbinding.CredentialEQ(binding.Credential)).Select(channelbinding.FieldTransferTimeoutNs).Only(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return time.Duration(row.TransferTimeoutNs), nil
+}
+
 func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inbound) error {
 	if message.Peer != binding.Peer || message.ID == "" {
 		return nil
 	}
-	authorized, err := s.database.ChannelBinding.Query().Where(channelbinding.IDEQ(binding.ID), channelbinding.AccountIDEQ(binding.Account),
-		channelbinding.EnabledEQ(true), channelbinding.CredentialEQ(binding.Credential)).Exist(ctx)
-	if err != nil || !authorized {
+	timeout, err := s.bindingTimeout(ctx, binding)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
 		return err
 	}
+	ctx = transferidle.WithTimeout(ctx, timeout)
 	rights, err := billing.ResolveRights(ctx, s.database.Client, binding.Account, time.Now().UnixMilli())
 	if err != nil || !rights.PersonalAgent {
 		return err
@@ -486,7 +523,11 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
 		if err != nil {
+			message.Text = noteFileLimit(message.Text, err)
 			s.log.WarnContext(ctx, "channel attachment fetch failed", "binding_id", binding.ID, "platform", binding.Platform, "error_type", fmt.Sprintf("%T", err))
 		}
 		message.Files = append(message.Files, files...)
@@ -503,7 +544,7 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	if err != nil {
 		return err
 	}
-	attachments, err := s.storeInboundFiles(ctx, binding, key, message.Files, false)
+	attachments, err := s.storeInboundFiles(ctx, binding, key, message.Files, false, &message.Text)
 	if err != nil {
 		return err
 	}
@@ -513,17 +554,15 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	source := message.Source
 	source.Platform = binding.Platform
 	if message.ResolveQuote != nil {
-		quoteCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		quote, quoteErr := message.ResolveQuote(quoteCtx)
-		cancel()
+		quote, quoteErr := message.ResolveQuote(ctx)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if quoteErr != nil {
 			s.log.WarnContext(ctx, "channel quote fetch failed", "binding_id", binding.ID, "platform", binding.Platform, "error_type", fmt.Sprintf("%T", quoteErr))
 		}
-		source.QuotedText = strings.TrimSpace(quote.Text)
-		quoted, err := s.storeInboundFiles(ctx, binding, key, quote.Files, true)
+		source.QuotedText = noteFileLimit(strings.TrimSpace(quote.Text), quoteErr)
+		quoted, err := s.storeInboundFiles(ctx, binding, key, quote.Files, true, &source.QuotedText)
 		if err != nil {
 			return err
 		}
@@ -538,17 +577,26 @@ func (s *Service) inbound(ctx context.Context, binding Binding, message wire.Inb
 	return err
 }
 
-func (s *Service) storeInboundFiles(ctx context.Context, binding Binding, key [32]byte, files []wire.File, quoted bool) ([]agent.MessageAttachment, error) {
-	var attachments []agent.MessageAttachment
+func noteFileLimit(text string, err error) string {
+	var limit *wire.FileSizeError
+	if errors.As(err, &limit) {
+		return strings.TrimSpace(text + "\n[" + limit.Error() + "]")
+	}
+	return text
+}
+
+func (s *Service) storeInboundFiles(ctx context.Context, binding Binding, key [32]byte, files []wire.File, quoted bool, text *string) ([]chatlog.MessageAttachment, error) {
+	var attachments []chatlog.MessageAttachment
 	for index, file := range files {
 		name := path.Base(strings.ReplaceAll(strings.ReplaceAll(file.Name, "\\", "_"), "\x00", "_"))
 		if name == "" || name == "." || name == ".." || name == "/" {
 			name = "file"
 		}
 		if err := s.blobs.CheckFile(file.Body); err != nil {
+			*text = strings.TrimSpace(*text + "\n[" + err.Error() + "]")
 			continue
 		}
-		attachment := agent.MessageAttachment{Name: name, Quoted: quoted}
+		attachment := chatlog.MessageAttachment{Name: name, Quoted: quoted}
 		identity := fmt.Appendf(nil, "%x/%d", key, index)
 		if quoted {
 			attachment.MIME = file.Mime

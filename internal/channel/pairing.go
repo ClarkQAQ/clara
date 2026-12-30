@@ -13,7 +13,8 @@ import (
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/channelpairing"
 	"clara/ent/cloud/conversation"
-	"clara/internal/agent"
+	chats "clara/internal/agent/conversation"
+	"clara/internal/agent/host"
 	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/channel/wire"
@@ -38,7 +39,7 @@ type Pairing struct {
 func (s *Service) CreatePairing(ctx context.Context, account, name string) (Pairing, error) {
 	platform := channelbinding.Platform(name)
 	if platform != channelbinding.PlatformTelegram {
-		return Pairing{}, agent.ErrInvalid
+		return Pairing{}, host.ErrInvalid
 	}
 	botID := s.telegram.id
 	if botID == "" || s.key == nil {
@@ -55,9 +56,9 @@ func (s *Service) CreatePairing(ctx context.Context, account, name string) (Pair
 			return err
 		}
 		if owner.Disabled {
-			return agent.ErrInvalid
+			return host.ErrInvalid
 		}
-		if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+		if err := host.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 			return err
 		}
 		now := time.Now()
@@ -82,7 +83,7 @@ func (s *Service) CreatePairing(ctx context.Context, account, name string) (Pair
 			return tx.ChannelPairing.Create().SetID(pairing.ID).SetAccountID(account).SetPlatform(name).
 				SetBotID(botID).SetCodeHash(hash).SetExpiresAt(pairing.ExpiresAt).Exec(ctx)
 		}
-		return agent.ErrBusy
+		return host.ErrBusy
 	})
 	if err != nil {
 		return Pairing{}, err
@@ -165,7 +166,7 @@ func (s *Service) claimPairing(ctx context.Context, botID, peer, code string, ca
 			return err
 		}
 		if name == "" {
-			name = agent.DefaultPersonalAgentName
+			name = chats.DefaultPersonalAgentName
 		}
 		messages, err := store.AccountMessages(ctx, tx.AccountPreference, owner.ID)
 		if err != nil {

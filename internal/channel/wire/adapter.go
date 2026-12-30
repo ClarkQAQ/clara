@@ -3,6 +3,7 @@ package wire
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -28,6 +29,12 @@ func AttachmentTypes(platform string) []AttachmentType {
 	default:
 		return nil
 	}
+}
+
+type FileSizeError struct{ Limit int64 }
+
+func (e *FileSizeError) Error() string {
+	return fmt.Sprintf("Attachment exceeds the upload limit (%d bytes)", e.Limit)
 }
 
 type File struct {

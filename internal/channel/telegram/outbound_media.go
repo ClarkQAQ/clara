@@ -20,13 +20,12 @@ import (
 )
 
 const (
-	maxMediaImagePixels = 16_000_000
 	maxTelegramPhoto    = 10 << 20
 	maxTelegramSticker  = 512 << 10
 	telegramStickerSide = 512
 )
 
-func prepareMedia(ctx context.Context, file wire.File) (wire.File, error) {
+func prepareMedia(ctx context.Context, file wire.File, imagePixels int) (wire.File, error) {
 	if err := ctx.Err(); err != nil {
 		return wire.File{}, err
 	}
@@ -36,7 +35,7 @@ func prepareMedia(ctx context.Context, file wire.File) (wire.File, error) {
 	case "", wire.AttachmentFile:
 		return file, nil
 	case wire.AttachmentImage, wire.AttachmentSticker:
-		ready, err = prepareImage(file)
+		ready, err = prepareImage(file, imagePixels)
 	case wire.AttachmentVoice:
 		ready, err = prepareVoice(ctx, file)
 	case wire.AttachmentAudio:
@@ -55,10 +54,10 @@ func prepareMedia(ctx context.Context, file wire.File) (wire.File, error) {
 	return ready, nil
 }
 
-func prepareImage(file wire.File) (wire.File, error) {
+func prepareImage(file wire.File, imagePixels int) (wire.File, error) {
 	config, format, err := image.DecodeConfig(bytes.NewReader(file.Body))
 	if err != nil || (format != "jpeg" && format != "png" && format != "webp") ||
-		config.Width <= 0 || config.Height <= 0 || config.Width > maxMediaImagePixels/config.Height || animatedImage(format, file.Body) {
+		config.Width <= 0 || config.Height <= 0 || config.Width > imagePixels/config.Height || animatedImage(format, file.Body) {
 		return wire.File{}, fmt.Errorf("Telegram %s requires a valid static JPEG, PNG, or WebP", file.Type)
 	}
 	pixels, _, err := image.Decode(bytes.NewReader(file.Body))

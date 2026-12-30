@@ -18,30 +18,35 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"clara/internal/channel/wire"
+	"clara/internal/runtimesettings"
 	"clara/pkg/util/id"
+	"clara/pkg/util/transferidle"
 	_ "golang.org/x/image/webp"
 )
 
 type Adapter struct {
-	client      *client
-	token, peer string
+	MaxUploadBytes  func() int64
+	DownloadTimeout func(context.Context) (time.Duration, error)
+	client          *client
+	token, peer     string
 }
 
-func New(base, cdn, token, peer string) *Adapter {
-	return &Adapter{client: newClient(base, cdn), token: token, peer: peer}
+func New(base, cdn, token, peer string, limits func() runtimesettings.Limits) *Adapter {
+	return &Adapter{MaxUploadBytes: func() int64 { return runtimesettings.Defaults().Storage.MaxFileBytes }, client: newClient(base, cdn, limits), token: token, peer: peer}
 }
 
-func QR(ctx context.Context, base string) (string, string, error) {
-	answer, err := newClient(base, "").qrCode(ctx, nil)
+func QR(ctx context.Context, base string, limits func() runtimesettings.Limits) (string, string, error) {
+	answer, err := newClient(base, "", limits).qrCode(ctx, nil)
 	return answer.QRCode, answer.QRCodeLink, err
 }
 
 type LoginStatus struct{ Status, Token, Peer, Base, Redirect string }
 
-func QRStatus(ctx context.Context, base, code, verify string) (LoginStatus, error) {
-	answer, err := newClient(base, "").qrStatus(ctx, code, verify)
+func QRStatus(ctx context.Context, base, code, verify string, limits func() runtimesettings.Limits) (LoginStatus, error) {
+	answer, err := newClient(base, "", limits).qrStatus(ctx, code, verify)
 	return LoginStatus{answer.Status, answer.BotToken, answer.UserID, answer.BaseURL, answer.RedirectHost}, err
 }
 
@@ -83,13 +88,31 @@ func (a *Adapter) Receive(ctx context.Context, cursor string, emit wire.Receiver
 			if err != nil {
 				return cursor, err
 			}
-			ciphertext, err := a.client.downloadCDN(ctx, a.client.downloadURL(media.EncryptQueryParam))
+			download := ctx
+			if a.DownloadTimeout != nil {
+				timeout, err := a.DownloadTimeout(ctx)
+				if err != nil {
+					return cursor, err
+				}
+				download = transferidle.WithTimeout(ctx, timeout)
+			}
+			limit := a.MaxUploadBytes()
+			ciphertext, err := a.client.downloadCDN(download, a.client.downloadURL(media.EncryptQueryParam), limit)
+			var oversized *wire.FileSizeError
+			if errors.As(err, &oversized) {
+				text = append(text, "["+oversized.Error()+"]")
+				continue
+			}
 			if err != nil {
 				return cursor, err
 			}
 			body, err := decryptECB(ciphertext, decoded)
 			if err != nil {
 				return cursor, err
+			}
+			if int64(len(body)) > limit {
+				text = append(text, "["+(&wire.FileSizeError{Limit: limit}).Error()+"]")
+				continue
 			}
 			files = append(files, wire.File{Name: path.Base(filename), Body: body})
 		}
@@ -187,7 +210,7 @@ func (a *Adapter) PrepareFile(ctx context.Context, file wire.File) (wire.File, e
 		return file, nil
 	case wire.AttachmentSticker, wire.AttachmentImage:
 		file.Type = wire.AttachmentImage
-		const maxPixels = 16_000_000
+		maxPixels := a.client.limits().ImagePixels
 		config, format, err := image.DecodeConfig(bytes.NewReader(file.Body))
 		if err != nil || config.Width <= 0 || config.Height <= 0 || config.Width > maxPixels/config.Height ||
 			(format != "jpeg" && format != "png" && format != "gif" && format != "webp") {

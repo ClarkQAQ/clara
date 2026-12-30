@@ -11,6 +11,7 @@ import (
 	"clara/ent/cloud/channeldelivery"
 	"clara/ent/cloud/message"
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
@@ -101,8 +102,8 @@ func testTelegramRoundTrip(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	defer blobs.Close()
-	agents := agent.New(database, blobs, nil, agent.Demo{}, 2, slog.Default())
-	channels, err := New(database, blobs, agents.Clara, cfg, slog.Default())
+	agents := agent.New(database, blobs, nil, demo.Fixture{}, 2, slog.Default())
+	channels, err := New(database, blobs, agents.Conversations, cfg, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +130,7 @@ func testTelegramRoundTrip(t *testing.T, dsn string) {
 
 	workers, stop := context.WithCancel(ctx)
 	agentDone, channelDone := make(chan struct{}), make(chan struct{})
-	go func() { defer close(agentDone); agents.Run(workers) }()
+	go func() { defer close(agentDone); agents.Workers.Run(workers) }()
 	go func() { defer close(channelDone); channels.Run(workers) }()
 	defer func() { stop(); <-agentDone; <-channelDone }()
 

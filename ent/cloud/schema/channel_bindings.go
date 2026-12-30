@@ -27,6 +27,7 @@ func (ChannelBinding) Fields() []ent.Field {
 		field.Bytes("credential").Sensitive(),
 		field.String("credential_hash"),
 		field.Bool("enabled"),
+		field.Int64("transfer_timeout_ns").Default(0),
 		field.String("cursor").Default(""),
 	}
 }

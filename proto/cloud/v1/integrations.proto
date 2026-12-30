@@ -95,6 +95,8 @@ message Channel {
   string peer = 3;
   // Whether messaging is enabled for this binding.
   bool enabled = 4;
+  // File inactivity override in nanoseconds. Omit to leave unchanged, zero to inherit.
+  optional int64 transfer_timeout_ns = 5;
 }
 
 // ChannelBot describes a shared chat bot provided by the deployment.

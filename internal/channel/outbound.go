@@ -11,11 +11,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"time"
 
-	"clara/ent/cloud/channelbinding"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
+	"clara/pkg/util/transferidle"
 )
 
 type outboundFile struct {
@@ -36,6 +35,7 @@ type preparedDeliveryFile struct {
 }
 
 func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.Sender, deliveryID string, options wire.SendOptions, body string, raw json.RawMessage, progress int) error {
+	ctx = transferidle.WithTimeout(ctx, binding.TransferTimeout)
 	var files []outboundFile
 	if err := json.Unmarshal(raw, &files); err != nil {
 		return err
@@ -72,15 +72,13 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 	}
 	var actual json.RawMessage
 	mark := func(position int) error {
-		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.blobs.Limits().PersistTimeout)
 		defer cancel()
 		return s.markDeliveryProgress(persist, deliveryID, position, actual)
 	}
 	if progress == 0 {
 		if body != "" {
-			send, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
-			err := adapter.Send(send, options, body)
-			cancel()
+			err := adapter.Send(ctx, options, body)
 			if err != nil {
 				return err
 			}
@@ -89,7 +87,6 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 			return err
 		}
 	}
-	telegram := binding.Platform == string(channelbinding.PlatformTelegram)
 	for index := first; index < len(files); index++ {
 		if body != "" || index > 0 {
 			options.ReplyKey, options.QuoteMessageID = "", ""
@@ -100,22 +97,13 @@ func (s *Service) sendOutput(ctx context.Context, binding Binding, adapter wire.
 			file = item.file
 			file.Body, err = os.ReadFile(item.path)
 		} else {
-			read, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
-			file, err = s.readOutboundFile(read, binding.Account, files[index])
-			cancel()
+			file, err = s.readOutboundFile(ctx, binding.Account, files[index])
 		}
 		if err != nil {
 			return err
 		}
-		if telegram {
-			// Telegram sets its own per-attachment upload and send deadlines.
-			err = fileSender.SendFile(ctx, options, file)
-		} else {
-			send, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
-			err = fileSender.SendFile(send, options, file)
-			cancel()
-		}
-		if err != nil {
+		// Each adapter budgets the upload and publication independently.
+		if err := fileSender.SendFile(ctx, options, file); err != nil {
 			return err
 		}
 		if files[index].SendType == wire.AttachmentSticker && file.Type != wire.AttachmentSticker {
@@ -139,19 +127,17 @@ func (s *Service) prepareDeliveryFiles(ctx context.Context, account string, prep
 		if !item.needsPreparation() {
 			continue
 		}
-		prepare, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
-		file, err := s.readOutboundFile(prepare, account, item)
+		file, err := s.readOutboundFile(ctx, account, item)
 		if err == nil {
 			original := file
 			if file.Type == wire.AttachmentSticker && blob.FileKind(file.Body) != "image" {
-				cancel()
 				return nil, fmt.Errorf("%w: sticker source must be an image", wire.ErrAttachmentUnavailable)
 			}
-			file, err = preparer.PrepareFile(prepare, file)
+			file, err = preparer.PrepareFile(ctx, file)
 			if err == nil && s.blobs.CheckFile(file.Body) != nil {
 				err = fmt.Errorf("%w: prepared media exceeds the file size limit", wire.ErrAttachmentUnavailable)
 			}
-			if original.Type == wire.AttachmentSticker && errors.Is(err, wire.ErrAttachmentUnavailable) && prepare.Err() == nil {
+			if original.Type == wire.AttachmentSticker && errors.Is(err, wire.ErrAttachmentUnavailable) && ctx.Err() == nil {
 				// Preserve the original bytes when native conversion would lose animation
 				// or cannot meet the channel's format or size requirements.
 				file = original
@@ -159,7 +145,6 @@ func (s *Service) prepareDeliveryFiles(ctx context.Context, account string, prep
 				err = s.blobs.CheckFile(file.Body)
 			}
 		}
-		cancel()
 		if err != nil {
 			return nil, err
 		}

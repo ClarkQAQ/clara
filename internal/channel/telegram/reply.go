@@ -15,6 +15,8 @@ func (c *connection) inboundReply(ctx context.Context, peer constant.TDLibPeerID
 	var lookup func(context.Context) (messageLookup, error)
 	if reply.ReplyToMsgID > 0 && sameReplyChat(peer, reply) {
 		lookup = func(ctx context.Context) (messageLookup, error) {
+			ctx, cancel := context.WithTimeout(ctx, c.options.limits().HTTPTimeout)
+			defer cancel()
 			input, err := c.inputPeer(ctx, peer)
 			if err != nil {
 				return messageLookup{}, err

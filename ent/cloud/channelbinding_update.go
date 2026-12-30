@@ -120,6 +120,27 @@ func (_u *ChannelBindingUpdate) SetNillableEnabled(v *bool) *ChannelBindingUpdat
 	return _u
 }
 
+// SetTransferTimeoutNs sets the "transfer_timeout_ns" field.
+func (_u *ChannelBindingUpdate) SetTransferTimeoutNs(v int64) *ChannelBindingUpdate {
+	_u.mutation.ResetTransferTimeoutNs()
+	_u.mutation.SetTransferTimeoutNs(v)
+	return _u
+}
+
+// SetNillableTransferTimeoutNs sets the "transfer_timeout_ns" field if the given value is not nil.
+func (_u *ChannelBindingUpdate) SetNillableTransferTimeoutNs(v *int64) *ChannelBindingUpdate {
+	if v != nil {
+		_u.SetTransferTimeoutNs(*v)
+	}
+	return _u
+}
+
+// AddTransferTimeoutNs adds value to the "transfer_timeout_ns" field.
+func (_u *ChannelBindingUpdate) AddTransferTimeoutNs(v int64) *ChannelBindingUpdate {
+	_u.mutation.AddTransferTimeoutNs(v)
+	return _u
+}
+
 // SetCursor sets the "cursor" field.
 func (_u *ChannelBindingUpdate) SetCursor(v string) *ChannelBindingUpdate {
 	_u.mutation.SetCursor(v)
@@ -261,6 +282,12 @@ func (_u *ChannelBindingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.Enabled(); ok {
 		_spec.SetField(channelbinding.FieldEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.TransferTimeoutNs(); ok {
+		_spec.SetField(channelbinding.FieldTransferTimeoutNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTransferTimeoutNs(); ok {
+		_spec.AddField(channelbinding.FieldTransferTimeoutNs, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Cursor(); ok {
 		_spec.SetField(channelbinding.FieldCursor, field.TypeString, value)
@@ -451,6 +478,27 @@ func (_u *ChannelBindingUpdateOne) SetNillableEnabled(v *bool) *ChannelBindingUp
 	return _u
 }
 
+// SetTransferTimeoutNs sets the "transfer_timeout_ns" field.
+func (_u *ChannelBindingUpdateOne) SetTransferTimeoutNs(v int64) *ChannelBindingUpdateOne {
+	_u.mutation.ResetTransferTimeoutNs()
+	_u.mutation.SetTransferTimeoutNs(v)
+	return _u
+}
+
+// SetNillableTransferTimeoutNs sets the "transfer_timeout_ns" field if the given value is not nil.
+func (_u *ChannelBindingUpdateOne) SetNillableTransferTimeoutNs(v *int64) *ChannelBindingUpdateOne {
+	if v != nil {
+		_u.SetTransferTimeoutNs(*v)
+	}
+	return _u
+}
+
+// AddTransferTimeoutNs adds value to the "transfer_timeout_ns" field.
+func (_u *ChannelBindingUpdateOne) AddTransferTimeoutNs(v int64) *ChannelBindingUpdateOne {
+	_u.mutation.AddTransferTimeoutNs(v)
+	return _u
+}
+
 // SetCursor sets the "cursor" field.
 func (_u *ChannelBindingUpdateOne) SetCursor(v string) *ChannelBindingUpdateOne {
 	_u.mutation.SetCursor(v)
@@ -622,6 +670,12 @@ func (_u *ChannelBindingUpdateOne) sqlSave(ctx context.Context) (_node *ChannelB
 	}
 	if value, ok := _u.mutation.Enabled(); ok {
 		_spec.SetField(channelbinding.FieldEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.TransferTimeoutNs(); ok {
+		_spec.SetField(channelbinding.FieldTransferTimeoutNs, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTransferTimeoutNs(); ok {
+		_spec.AddField(channelbinding.FieldTransferTimeoutNs, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Cursor(); ok {
 		_spec.SetField(channelbinding.FieldCursor, field.TypeString, value)

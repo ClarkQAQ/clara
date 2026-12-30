@@ -9,11 +9,11 @@ import (
 	"math"
 	"time"
 
+	"clara/internal/channel/wire"
+	"clara/pkg/tool/audio"
+
 	"github.com/thesyncim/gopus"
 	"github.com/thesyncim/gopus/container/ogg"
-
-	"clara/internal/channel/wire"
-	"clara/internal/speech"
 )
 
 const opusGranuleRate = 48000
@@ -24,11 +24,11 @@ func prepareVoice(ctx context.Context, file wire.File) (wire.File, error) {
 	if bytes.HasPrefix(file.Body, []byte("OggS")) {
 		duration, err = oggVoiceDuration(ctx, file.Body)
 	} else {
-		wav, wavErr := speech.DecodeWAV(file.Body)
+		wav, wavErr := audio.DecodeWAV(file.Body)
 		if wavErr != nil {
 			return wire.File{}, fmt.Errorf("Telegram voice requires mono Ogg Opus or 16-bit PCM WAV")
 		}
-		duration = speech.PCMDuration(int64(len(wav.PCM)), wav.SampleRate)
+		duration = audio.PCMDuration(int64(len(wav.PCM)), wav.SampleRate)
 		file.Body, err = encodeTelegramVoice(ctx, wav)
 	}
 	if err != nil {
@@ -108,7 +108,7 @@ func validateOggVoicePages(ctx context.Context, data []byte) error {
 	return nil
 }
 
-func encodeTelegramVoice(ctx context.Context, wav speech.WAV) ([]byte, error) {
+func encodeTelegramVoice(ctx context.Context, wav audio.WAV) ([]byte, error) {
 	rate := wav.SampleRate
 	switch rate {
 	case 8000, 12000, 16000, 24000, 48000:

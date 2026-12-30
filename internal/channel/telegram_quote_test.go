@@ -13,6 +13,8 @@ import (
 
 	"clara/ent/cloud/message"
 	"clara/internal/agent"
+	"clara/internal/agent/demo"
+	chatlog "clara/internal/agent/history"
 	"clara/internal/agentfs"
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
@@ -26,7 +28,7 @@ import (
 const telegramQuoteRequest = "Summarize the material I replied to"
 
 type telegramQuoteModel struct {
-	agent.Demo
+	demo.Fixture
 	inputs chan model.Message
 }
 
@@ -46,7 +48,7 @@ func (m telegramQuoteModel) Stream(ctx context.Context, call model.Call) (model.
 			}
 		}
 	}
-	return m.Demo.Stream(ctx, call)
+	return m.Fixture.Stream(ctx, call)
 }
 
 func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
@@ -72,7 +74,7 @@ func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
 	defer blobs.Close()
 	fixture := telegramQuoteModel{inputs: make(chan model.Message, 1)}
 	agents := agent.New(database, blobs, nil, fixture, 1, slog.Default())
-	channels, err := New(database, blobs, agents.Clara, cfg, slog.Default())
+	channels, err := New(database, blobs, agents.Conversations, cfg, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +118,7 @@ func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	root, err := database.Message.Query().Where(message.RoleEQ("channel"), message.SendKeyEQ("")).Only(ctx)
-	if err != nil || root.Body != telegramQuoteRequest || root.ChannelSource == nil || root.ChannelSource.QuotedText != "original message" {
+	if err != nil || root.Body != telegramQuoteRequest || root.ChannelSource == nil || !strings.HasPrefix(root.ChannelSource.QuotedText, "original message") || !strings.Contains(root.ChannelSource.QuotedText, "1024 bytes") {
 		t.Fatalf("unexpected saved input: %+v, %v", root, err)
 	}
 	rows, err := database.Message.Query().Where(message.SendKeyEQ(root.Key)).Order(message.ByID()).All(ctx)
@@ -125,7 +127,7 @@ func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
 	}
 	paths := make([]string, 0, len(rows))
 	for i, want := range [][]byte{[]byte("current report"), []byte("quoted report"), picture.Bytes()} {
-		attachment, err := agent.MessageFile(rows[i])
+		attachment, err := chatlog.MessageFile(rows[i])
 		if err != nil || attachment == nil || attachment.Quoted != (i != 0) {
 			t.Fatalf("attachment %d: %+v, %v", i, attachment, err)
 		}
@@ -144,7 +146,7 @@ func TestTelegramInboundQuoteReachesAgent(t *testing.T) {
 	}
 
 	done := make(chan struct{})
-	go func() { defer close(done); agents.Run(ctx) }()
+	go func() { defer close(done); agents.Workers.Run(ctx) }()
 	defer func() { cancel(); <-done }()
 	select {
 	case input := <-fixture.inputs:

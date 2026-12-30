@@ -256,6 +256,12 @@
 .contact-platforms button[aria-selected="true"] { color: var(--foreground); }
 .contact-binding { order: 3; border-radius: 20px; background: var(--hover); padding: 20px; }
 .contact-binding .setting-row { flex-wrap: wrap; gap: 10px; padding: 12px 0; }
+.contact-binding .transfer-timeout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 44%) auto;
+  align-items: center;
+}
+.contact-binding .transfer-timeout select { max-width: none; }
 .contact-binding input { width: 100%; background: var(--base); padding: 12px; border-radius: 12px; color: var(--foreground); }
 .contact-dialog :focus-visible, .clara-panel :focus-visible { outline-color: var(--accent); }
 .contact-wechat { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 16px 0; }
@@ -272,4 +278,6 @@
   .contact-dialog .dialog-content { padding: 28px 18px 18px; }
   .contact-dialog header h2 { font-size: 22px; }
   .contact-binding { padding: 16px; }
+  .contact-binding .transfer-timeout { grid-template-columns: minmax(0, 1fr) auto; }
+  .contact-binding .transfer-timeout > span { grid-column: 1 / -1; }
 }

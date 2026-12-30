@@ -19,6 +19,8 @@ import (
 	"github.com/gotd/td/tgmock"
 
 	"clara/internal/channel/wire"
+	"clara/internal/runtimesettings"
+	"clara/pkg/util/transferidle"
 )
 
 func TestSendTypedTelegramMedia(t *testing.T) {
@@ -149,14 +151,14 @@ func TestSendTelegramLargeFileOverSlowConnection(t *testing.T) {
 		fileSize  = 32 << 20
 		partSize  = 512 << 10
 		partCount = fileSize / partSize
-		partDelay = 2 * time.Second
+		partDelay = 24 * time.Second
 	)
 	file := wire.File{Type: wire.AttachmentFile, Name: "large.pdf", Mime: "application/pdf", Body: make([]byte, fileSize)}
 	for offset := range file.Body {
 		file.Body[offset] = byte(offset/partSize + offset)
 	}
 	synctest.Test(t, func(t *testing.T) {
-		ctx := t.Context()
+		ctx := transferidle.WithTimeout(t.Context(), 30*time.Second)
 		started := time.Now()
 		var mu sync.Mutex
 		var fileID int64
@@ -174,7 +176,12 @@ func TestSendTelegramLargeFileOverSlowConnection(t *testing.T) {
 				if !bytes.Equal(request.Bytes, file.Body[part*partSize:(part+1)*partSize]) {
 					t.Errorf("incorrect data in upload part %d", part)
 				}
-				timer := time.NewTimer(partDelay)
+				delay := partDelay
+				if part == 0 {
+					// Other workers keep this upload active while the first part stalls.
+					delay *= 5
+				}
+				timer := time.NewTimer(delay)
 				defer timer.Stop()
 				select {
 				case <-timer.C:
@@ -196,8 +203,8 @@ func TestSendTelegramLargeFileOverSlowConnection(t *testing.T) {
 				defer mu.Unlock()
 				sends++
 				deadline, ok := ctx.Deadline()
-				if !ok || time.Until(deadline) != 30*time.Second {
-					t.Errorf("publication deadline %v, want 30 seconds from now", time.Until(deadline))
+				if !ok || time.Until(deadline) != runtimesettings.DefaultLimits().HTTPTimeout {
+					t.Errorf("publication deadline %v, want a fresh HTTP timeout", time.Until(deadline))
 				}
 				document, ok := request.Media.(*tg.InputMediaUploadedDocument)
 				if !ok {
@@ -222,8 +229,8 @@ func TestSendTelegramLargeFileOverSlowConnection(t *testing.T) {
 		if err := sender.SendFile(ctx, wire.SendOptions{}, file); err != nil {
 			t.Fatal(err)
 		}
-		if elapsed := time.Since(started); elapsed != 32*time.Second || sends != 1 {
-			t.Fatalf("sent %d times in %v, want once after 32 seconds", sends, elapsed)
+		if elapsed := time.Since(started); elapsed <= 350*time.Second || sends != 1 {
+			t.Fatalf("sent %d times in %v, want once beyond the old 350-second deadline", sends, elapsed)
 		}
 	})
 }

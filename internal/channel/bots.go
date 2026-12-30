@@ -14,7 +14,7 @@ import (
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/channeldelivery"
 	"clara/ent/cloud/channelpairing"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/blob"
 	"clara/internal/channel/telegram"
 	"clara/internal/channel/wire"
@@ -30,11 +30,14 @@ type telegramBot struct {
 	state   *telegram.State
 }
 
-func configureTelegram(cfg config.Env, database *store.Store, key *secret.Box, log *slog.Logger) telegramBot {
+func configureTelegram(cfg config.Env, database *store.Store, key *secret.Box, log *slog.Logger, blobs *blob.Store) telegramBot {
 	token := strings.TrimSpace(cfg.TelegramBotToken)
 	prefix, _, _ := strings.Cut(token, ":")
 	botID, _ := strconv.ParseInt(prefix, 10, 64)
-	options := telegram.Options{APIID: cfg.TelegramAPIID, APIHash: strings.TrimSpace(cfg.TelegramAPIHash), BotToken: token, BotID: botID}
+	options := telegram.Options{APIID: cfg.TelegramAPIID, APIHash: strings.TrimSpace(cfg.TelegramAPIHash), BotToken: token, BotID: botID, Limits: blobs.Limits}
+	if blobs != nil {
+		options.MaxUploadBytes = blobs.MaxUploadBytes
+	}
 	bot := telegramBot{state: telegram.NewState(database, key, options)}
 	if botID > 0 {
 		bot.id = strconv.FormatInt(botID, 10)
@@ -132,7 +135,7 @@ func (s *Service) botInbound(ctx context.Context, message wire.Inbound) error {
 			return err
 		}
 		if acknowledgement != "" && message.Respond != nil {
-			answer, cancel := context.WithTimeout(ctx, 10*time.Second)
+			answer, cancel := context.WithTimeout(ctx, s.blobs.Limits().HTTPTimeout)
 			err := message.Respond(answer, acknowledgement)
 			cancel()
 			if err != nil && ctx.Err() == nil {
@@ -168,8 +171,8 @@ func channelInputRejection(err error) string {
 	if ent.IsNotFound(err) {
 		return "channel route or account no longer available"
 	}
-	for _, reason := range []error{agent.ErrInvalid, agent.ErrLocked, agent.ErrArchived, agent.ErrBusy, agent.ErrConfirmation,
-		agent.ErrPersonalAgent, blob.ErrQuota, relay.ErrModel} {
+	for _, reason := range []error{host.ErrInvalid, host.ErrLocked, host.ErrArchived, host.ErrBusy, host.ErrConfirmation,
+		host.ErrPersonalAgent, blob.ErrQuota, relay.ErrModel} {
 		if errors.Is(err, reason) {
 			return reason.Error()
 		}

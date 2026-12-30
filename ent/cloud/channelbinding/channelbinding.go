@@ -28,6 +28,8 @@ const (
 	FieldCredentialHash = "credential_hash"
 	// FieldEnabled holds the string denoting the enabled field in the database.
 	FieldEnabled = "enabled"
+	// FieldTransferTimeoutNs holds the string denoting the transfer_timeout_ns field in the database.
+	FieldTransferTimeoutNs = "transfer_timeout_ns"
 	// FieldCursor holds the string denoting the cursor field in the database.
 	FieldCursor = "cursor"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
@@ -62,6 +64,7 @@ var Columns = []string{
 	FieldCredential,
 	FieldCredentialHash,
 	FieldEnabled,
+	FieldTransferTimeoutNs,
 	FieldCursor,
 }
 
@@ -78,6 +81,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultBotID holds the default value on creation for the "bot_id" field.
 	DefaultBotID string
+	// DefaultTransferTimeoutNs holds the default value on creation for the "transfer_timeout_ns" field.
+	DefaultTransferTimeoutNs int64
 	// DefaultCursor holds the default value on creation for the "cursor" field.
 	DefaultCursor string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -143,6 +148,11 @@ func ByCredentialHash(opts ...sql.OrderTermOption) OrderOption {
 // ByEnabled orders the results by the enabled field.
 func ByEnabled(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEnabled, opts...).ToFunc()
+}
+
+// ByTransferTimeoutNs orders the results by the transfer_timeout_ns field.
+func ByTransferTimeoutNs(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTransferTimeoutNs, opts...).ToFunc()
 }
 
 // ByCursor orders the results by the cursor field.

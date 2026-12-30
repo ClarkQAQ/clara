@@ -5,10 +5,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -24,6 +29,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/channel/wire"
 	"clara/internal/config"
+	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
@@ -105,6 +111,59 @@ func (a gatedDeliveryAdapter) Send(ctx context.Context, _ wire.SendOptions, text
 func TestMessageDeliveryOrderingRetryAndRouteInvalidation(t *testing.T) {
 	t.Run("SQLite", func(t *testing.T) { testMessageDelivery(t, "") })
 	t.Run("Postgres", func(t *testing.T) { testMessageDelivery(t, postgresfixture.DSN(t)) })
+}
+
+func TestWeChatOutboxPreservesAttachmentDeadline(t *testing.T) {
+	ctx := t.Context()
+	cfg := config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs"}
+	database, err := testutil.Open(ctx, cfg.DataRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	billingfixture.Enable(t, database, 0)
+	if err := testutil.Account(ctx, database, "one", "one@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	storage, err := blob.New(ctx, database, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer storage.Close()
+	values := runtimesettings.Defaults()
+	values.Overrides.HTTPTimeout = 7 * time.Second
+	settings, err := runtimesettings.OpenWithDefaults(ctx, database, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage.UseRuntimeSettings(settings)
+	service := &Service{database: database, blobs: storage}
+	binding := Binding{Platform: string(channelbinding.PlatformWechat), Account: "one"}
+	if err := storage.Write(ctx, binding.Account, "/file", []byte("body"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	synctest.Test(t, func(t *testing.T) {
+		worker, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+		defer cancel()
+		var uploaded bool
+		adapter := attachmentDeliveryAdapter{
+			sendText: func(ctx context.Context, _ string) error {
+				if d, ok := ctx.Deadline(); !ok || time.Until(d) != 2*time.Minute {
+					t.Fatalf("text deadline = %v", d)
+				}
+				return nil
+			},
+			sendFile: func(ctx context.Context, _ wire.File) error {
+				time.Sleep(91 * time.Second)
+				uploaded = true
+				return ctx.Err()
+			},
+		}
+		err := service.sendOutput(worker, binding, adapter, "test", wire.SendOptions{}, "text", []byte(`[{"path":"/file","name":"file"}]`), 0)
+		if err != nil || !uploaded {
+			t.Fatalf("uploaded = %v, err = %v", uploaded, err)
+		}
+	})
 }
 
 func TestTelegramOutboxAttachmentDeadlinesAndRetry(t *testing.T) {
@@ -194,7 +253,7 @@ func TestTelegramOutboxAttachmentDeadlinesAndRetry(t *testing.T) {
 		var calls []string
 		adapter := attachmentDeliveryAdapter{
 			sendText: func(ctx context.Context, body string) error {
-				if deadline, ok := ctx.Deadline(); !ok || !deadline.Equal(started.Add(30*time.Second)) {
+				if deadline, ok := ctx.Deadline(); !ok || !deadline.Equal(workerDeadline) {
 					t.Fatalf("text deadline = %v", deadline)
 				}
 				calls = append(calls, body)
@@ -287,7 +346,7 @@ func TestStandaloneChannelDeliveryRetriesAndDeletesWithConversation(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding, err := service.Put(ctx, "one", "", "wechat", "123", "credential", true)
+	binding, err := service.Put(ctx, "one", "", "wechat", "123", "credential", true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +424,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding, err := service.Put(ctx, "one", "", "wechat", "123", "old-credential", true)
+	binding, err := service.Put(ctx, "one", "", "wechat", "123", "old-credential", true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +444,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	logs.Reset()
-	if delivery, _, err := service.claimDelivery(ctx, binding); err != nil || delivery != nil {
+	if delivery, _, _, err := service.claimDelivery(ctx, binding); err != nil || delivery != nil {
 		t.Fatalf("claim empty outbox: %v %v", delivery, err)
 	}
 	if logs.Len() != 0 {
@@ -433,7 +492,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	claims := make(chan claimResult, 2)
 	for range 2 {
 		go func() {
-			row, _, err := service.claimDelivery(ctx, binding)
+			row, _, _, err := service.claimDelivery(ctx, binding)
 			claims <- claimResult{row, err}
 		}()
 	}
@@ -521,7 +580,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	}
 	assertState(firstFile, "delivered")
 	unknown := queue(binding, 21, "uncertain", "batch")
-	head, ownerID, err := service.claimDelivery(ctx, binding)
+	head, ownerID, _, err := service.claimDelivery(ctx, binding)
 	if err != nil || head == nil {
 		t.Fatalf("claim: %v", err)
 	}
@@ -531,7 +590,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	if _, err := service.saveDelivery(ctx, head, ownerID, "interrupted"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", false); err != nil {
+	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", false, nil); err != nil {
 		t.Fatal(err)
 	}
 	retryErr := service.ResolveDelivery(ctx, "one", c.ID, runID, unknown, unknown, 1, false)
@@ -542,7 +601,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	assertState(unknown, "confirmed")
-	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", true); err != nil {
+	if _, err := service.Put(ctx, "one", binding.ID, "", "", "", true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if row, err := database.ChannelDelivery.Get(ctx, unknown); err != nil || row.Progress != 1 || row.State != "confirmed" {
@@ -552,7 +611,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatalf("retried confirmed batch: %v", err)
 	}
 	racing := queue(binding, 22, "race", "confirm or retry")
-	head, ownerID, err = service.claimDelivery(ctx, binding)
+	head, ownerID, _, err = service.claimDelivery(ctx, binding)
 	if err != nil || head == nil || head.ID != racing {
 		t.Fatalf("confirmation did not release the queue: %v %v", head, err)
 	}
@@ -578,7 +637,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatal(err)
 	} else if row.State == "pending" {
 		// Settle the winning retry without invoking an external adapter.
-		retryHead, owner, err := service.claimDelivery(ctx, binding)
+		retryHead, owner, _, err := service.claimDelivery(ctx, binding)
 		if err != nil || retryHead == nil || retryHead.ID != racing {
 			t.Fatalf("retry head: %v %v", retryHead, err)
 		}
@@ -594,7 +653,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	}
 	assertState(third, "pending")
 	logs.Reset()
-	claimed, owner, err := service.claimDelivery(ctx, binding)
+	claimed, owner, _, err := service.claimDelivery(ctx, binding)
 	if err != nil || claimed == nil || claimed.MessageID != third {
 		t.Fatalf("claim the old route: %v %v", claimed, err)
 	}
@@ -605,7 +664,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	fourth := queue(binding, 40, "fourth", "queued on old route")
 	routeChanges, stopWatching := database.WatchTimeline(c.ID)
 	defer stopWatching()
-	if _, err := service.Put(ctx, "one", binding.ID, "wechat", "456", "new-credential", true); err != nil {
+	if _, err := service.Put(ctx, "one", binding.ID, "wechat", "456", "new-credential", true, nil); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -718,6 +777,28 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatalf("aborted wait settled the delivery: %q, %v", status, short.Err())
 	}
 	stopWaiting()
+	t.Run("receipt timeout leaves delivery in flight", func(t *testing.T) {
+		cfg := cfg
+		cfg.BlobBackend = "localfs"
+		storage, err := blob.New(ctx, database, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer storage.Close()
+		values := runtimesettings.Defaults()
+		values.Overrides.ChannelReceiptTimeout = 125 * time.Millisecond
+		settings, err := runtimesettings.OpenWithDefaults(ctx, database, values)
+		if err != nil {
+			t.Fatal(err)
+		}
+		storage.UseRuntimeSettings(settings)
+		observer := &Service{database: database, blobs: storage}
+		wait, cancelWait := context.WithTimeout(ctx, 2*time.Second)
+		defer cancelWait()
+		if status := observer.AwaitDelivery(wait, c.ID, runID, reply); status != "sending" || wait.Err() != nil {
+			t.Fatalf("receipt wait = %q, caller = %v", status, wait.Err())
+		}
+	})
 	assertState(reply, "sending")
 	settled := make(chan string, 1)
 	go func() { settled <- service.AwaitDelivery(ctx, c.ID, runID, reply) }()
@@ -819,5 +900,116 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	var delivered []outboundFile
 	if err != nil || json.Unmarshal(actual.Files, &delivered) != nil || len(delivered) != 1 || delivered[0].SendType != wire.AttachmentFile {
 		t.Fatalf("delivery format: %+v, %v", delivered, err)
+	}
+}
+
+func TestWeChatEncryptedLargePDF(t *testing.T) {
+	ctx := t.Context()
+	service, cfg := pairingService(t, "", nil)
+	cfg.BlobBackend = "localfs"
+	storage, err := blob.New(ctx, service.database, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer storage.Close()
+	values := runtimesettings.Defaults()
+	values.Storage.MaxFileBytes = 16 << 20
+	values.Overrides.PDFBytes = 64 << 20
+	settings, err := runtimesettings.OpenWithDefaults(ctx, service.database, values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage.UseRuntimeSettings(settings)
+	service.blobs = storage
+
+	const size = 40 << 20
+	pdf := make([]byte, size, size+16)
+	copy(pdf, "%PDF-1.7\n")
+	copy(pdf[size-6:], "%%EOF\n")
+	var mu sync.Mutex
+	var encrypted []byte
+	var posted struct {
+		Msg struct {
+			Items json.RawMessage `json:"item_list"`
+		}
+	}
+	var uploads, sends, downloads int
+	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch r.URL.Path {
+		case "/ilink/bot/getuploadurl":
+			io.WriteString(w, `{"upload_param":"fixture"}`)
+		case "/upload":
+			uploads++
+			encrypted = make([]byte, size+16)
+			if _, err := io.ReadFull(r.Body, encrypted); err != nil || r.ContentLength != int64(len(encrypted)) || bytes.Equal(encrypted[:size], pdf) {
+				t.Errorf("invalid encrypted PDF: %d bytes, %v", r.ContentLength, err)
+			}
+		case "/ilink/bot/sendmessage":
+			sends++
+			if err := json.NewDecoder(r.Body).Decode(&posted); err != nil {
+				t.Error(err)
+			}
+			io.WriteString(w, "{}")
+		case "/ilink/bot/getupdates":
+			fmt.Fprintf(w, `{"get_updates_buf":"next","msgs":[{"message_id":"7","from_user_id":"peer","message_type":1,"context_token":"context","item_list":%s}]}`, posted.Msg.Items)
+		case "/download":
+			downloads++
+			_, _ = w.Write(encrypted)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer fixture.Close()
+	service.config.WeChatAPIBase, service.config.WeChatCDNBase = fixture.URL, fixture.URL
+	route, err := service.Put(ctx, "one", "", "wechat", "peer", "token", true, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	routes, err := service.enabled(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding := routes[route.ID]
+	adapter, err := service.adapter(binding)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer adapter.Close()
+	file := wire.File{Name: "report.pdf", Type: wire.AttachmentFile, Mime: "application/pdf", Body: pdf}
+	if err := adapter.(wire.FileSender).SendFile(ctx, wire.SendOptions{ContextToken: "context"}, file); err != nil {
+		t.Fatal(err)
+	}
+	var path string
+	cursor, err := adapter.Receive(ctx, "start", func(in wire.Inbound) error {
+		if len(in.Files) != 1 || in.Files[0].Name != file.Name || !bytes.Equal(in.Files[0].Body, pdf) {
+			return errors.New("decrypted WeChat PDF differs from the original")
+		}
+		refs, err := service.storeInboundFiles(ctx, binding, [32]byte{}, in.Files, false, &in.Text)
+		if err != nil {
+			return err
+		}
+		if len(refs) != 1 {
+			return fmt.Errorf("PDF was not stored: %s", in.Text)
+		}
+		path = refs[0].Path
+		return nil
+	})
+	if err != nil || cursor != "next" || path == "" {
+		t.Fatalf("receiving PDF: cursor=%q, path=%q, err=%v", cursor, path, err)
+	}
+	content, err := storage.ChatFileContent(ctx, binding.Account, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := storage.ReadDownload(ctx, content)
+	if err != nil || !bytes.Equal(got, pdf) {
+		t.Fatalf("stored PDF differs after %d bytes: %v", len(got), err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if uploads != 1 || sends != 1 || downloads != 1 {
+		t.Fatalf("uploads=%d, sends=%d, downloads=%d", uploads, sends, downloads)
 	}
 }

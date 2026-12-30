@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net"
+	"sync"
 	"syscall"
 	"time"
 
@@ -14,14 +15,10 @@ import (
 	"github.com/gotd/td/tgerr"
 
 	"clara/internal/channel/wire"
+	"clara/pkg/util/transferidle"
 )
 
-const (
-	fileRequestTimeout = 30 * time.Second
-	uploadTimePerMiB   = 10 * time.Second
-)
-
-func (*peerSender) PrepareFile(ctx context.Context, file wire.File) (wire.File, error) {
+func (p *peerSender) PrepareFile(ctx context.Context, file wire.File) (wire.File, error) {
 	switch file.Type {
 	case "", wire.AttachmentFile:
 		return file, nil
@@ -29,7 +26,7 @@ func (*peerSender) PrepareFile(ctx context.Context, file wire.File) (wire.File, 
 		if file.Media != nil {
 			return file, nil
 		}
-		return prepareMedia(ctx, file)
+		return prepareMedia(ctx, file, p.adapter.options.limits().ImagePixels)
 	default:
 		return wire.File{}, wire.ErrAttachmentUnavailable
 	}
@@ -40,14 +37,11 @@ func (p *peerSender) SendFile(ctx context.Context, options wire.SendOptions, fil
 	if err != nil {
 		return err
 	}
-	prepare, cancel := context.WithTimeout(ctx, fileRequestTimeout)
-	file, err = p.PrepareFile(prepare, file)
+	file, err = p.PrepareFile(ctx, file)
 	if err != nil {
-		cancel()
 		return err
 	}
-	conn, peer, err := p.resolve(prepare)
-	cancel()
+	conn, peer, err := p.resolve(ctx)
 	if err != nil {
 		return err
 	}
@@ -59,7 +53,7 @@ func (p *peerSender) SendFile(ctx context.Context, options wire.SendOptions, fil
 		return wire.ErrUnavailable
 	}
 	media := uploadedMedia(uploaded, file)
-	send, cancel := context.WithTimeout(ctx, fileRequestTimeout)
+	send, cancel := context.WithTimeout(ctx, p.adapter.options.limits().HTTPTimeout)
 	defer cancel()
 	started := time.Now()
 	err = sendReply(replyID, options.TopicID, func(reply tg.InputReplyToClass, id int64) error {
@@ -81,20 +75,40 @@ func (p *peerSender) SendFile(ctx context.Context, options wire.SendOptions, fil
 	return errors.New("Telegram file could not be sent")
 }
 
+// gotd confirms parts concurrently. Its cumulative byte counter advances once
+// per saved part, even when callbacks arrive out of order.
+type uploadProgress struct {
+	mu       sync.Mutex
+	uploaded int64
+	idle     *transferidle.Monitor
+}
+
+func (u *uploadProgress) Chunk(ctx context.Context, state uploader.ProgressState) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if state.Uploaded > u.uploaded {
+		u.uploaded = state.Uploaded
+		u.idle.Progress()
+	}
+	return context.Cause(ctx)
+}
+
 func (p *peerSender) uploadFile(ctx context.Context, conn *connection, file wire.File) (tg.InputFileClass, error) {
-	const mebibyte = 1 << 20
 	size := len(file.Body)
 	client := uploader.NewUploader(conn.api)
 	if size > constant.UploadMaxSmallSize {
 		client.WithPartSize(uploader.MaximumPartSize).WithThreads(4)
 	}
-	units := (int64(size) + mebibyte - 1) / mebibyte
-	upload, cancel := context.WithTimeout(ctx, fileRequestTimeout+time.Duration(units)*uploadTimePerMiB)
-	defer cancel()
-	stop := context.AfterFunc(conn.context, cancel)
+	upload, idle := transferidle.Start(ctx, transferidle.Timeout(ctx, p.adapter.options.limits().HTTPTimeout))
+	defer idle.Stop()
+	client.WithProgress(&uploadProgress{idle: idle})
+	stop := context.AfterFunc(conn.context, idle.Stop)
 	defer stop()
 	started := time.Now()
-	result, err := client.FromBytes(upload, file.Name, file.Body)
+	result, err := client.FromBytes(transferidle.WithOwner(upload), file.Name, file.Body)
+	if cause := context.Cause(upload); cause != nil {
+		err = cause
+	}
 	if err == nil {
 		return result, nil
 	}

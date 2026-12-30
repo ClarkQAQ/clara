@@ -13,11 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"clara/internal/channel/wire"
+	"clara/internal/runtimesettings"
+	"clara/pkg/tool/audio"
+
 	"github.com/tcolgate/mp3"
 	"github.com/thesyncim/gopus/container/ogg"
-
-	"clara/internal/channel/wire"
-	"clara/internal/speech"
 )
 
 func TestPrepareTelegramPhotoAndSticker(t *testing.T) {
@@ -31,18 +32,18 @@ func TestPrepareTelegramPhotoAndSticker(t *testing.T) {
 	file := wire.File{Name: "image.bin", Mime: "application/octet-stream", Body: source.Bytes()}
 
 	file.Type = wire.AttachmentFile
-	document, err := prepareMedia(ctx, file)
+	document, err := prepareTestMedia(ctx, file)
 	if err != nil || document.Name != file.Name || document.Mime != file.Mime || !bytes.Equal(document.Body, file.Body) {
 		t.Fatalf("document preparation changed original bytes or metadata: %v", err)
 	}
 	file.Type = wire.AttachmentImage
-	photo, err := prepareMedia(ctx, file)
+	photo, err := prepareTestMedia(ctx, file)
 	if err != nil || photo.Name != "image.png" || photo.Mime != "image/png" || !bytes.Equal(photo.Body, file.Body) ||
 		photo.Media.Width != 32 || photo.Media.Height != 16 {
 		t.Fatalf("bad photo: %s %s %+v, %v", photo.Name, photo.Mime, photo.Media, err)
 	}
 	file.Type = wire.AttachmentSticker
-	sticker, err := prepareMedia(ctx, file)
+	sticker, err := prepareTestMedia(ctx, file)
 	if err != nil || sticker.Name != "image.webp" || sticker.Mime != "image/webp" ||
 		sticker.Media.Width != 512 || sticker.Media.Height != 256 || bytes.Equal(sticker.Body, file.Body) {
 		t.Fatalf("bad sticker: %s %s %+v, %v", sticker.Name, sticker.Mime, sticker.Media, err)
@@ -57,7 +58,7 @@ func TestPrepareTelegramPhotoAndSticker(t *testing.T) {
 	}
 
 	sticker.Type = wire.AttachmentImage
-	photo, err = prepareMedia(ctx, sticker)
+	photo, err = prepareTestMedia(ctx, sticker)
 	if err != nil || photo.Mime != "image/png" || photo.Name != "image.png" || photo.Media.Width != 512 || photo.Media.Height != 256 {
 		t.Fatalf("could not use WebP as a photo: %s %+v, %v", photo.Name, photo.Media, err)
 	}
@@ -74,11 +75,11 @@ func TestPrepareTelegramVoiceClipsAtExactSample(t *testing.T) {
 		wave := int16(8000 * math.Sin(float64(i)*2*math.Pi*440/sampleRate))
 		binary.LittleEndian.PutUint16(pcm[i*2:], uint16(wave))
 	}
-	wav, err := speech.EncodeWAV(pcm[:], sampleRate)
+	wav, err := audio.EncodeWAV(pcm[:], sampleRate)
 	if err != nil {
 		t.Fatal(err)
 	}
-	voice, err := prepareMedia(t.Context(), wire.File{Name: "line.wav", Body: wav, Type: wire.AttachmentVoice})
+	voice, err := prepareTestMedia(t.Context(), wire.File{Name: "line.wav", Body: wav, Type: wire.AttachmentVoice})
 	want := time.Duration(samples) * time.Second / sampleRate
 	if err != nil || voice.Name != "line.ogg" || voice.Mime != "audio/ogg" || voice.Media.Duration != want {
 		t.Fatalf("bad voice: %s %s %+v, %v", voice.Name, voice.Mime, voice.Media, err)
@@ -98,14 +99,14 @@ func TestPrepareTelegramVoiceClipsAtExactSample(t *testing.T) {
 	if final == nil || !final.IsEOS() || len(final.Payload) == 0 || final.GranulePos-uint64(reader.PreSkip()) != samples*2 {
 		t.Fatalf("bad Opus tail: %+v", final)
 	}
-	reused, err := prepareMedia(t.Context(), voice)
+	reused, err := prepareTestMedia(t.Context(), voice)
 	if err != nil || reused.Media.Duration != want || !bytes.Equal(reused.Body, voice.Body) {
 		t.Fatalf("valid original Opus could not pass through: %+v, %v", reused.Media, err)
 	}
 	corrupt := bytes.Clone(voice.Body)
 	corrupt[len(corrupt)-1] ^= 1
 	voice.Body = corrupt
-	if _, err := prepareMedia(t.Context(), voice); !errors.Is(err, wire.ErrAttachmentUnavailable) {
+	if _, err := prepareTestMedia(t.Context(), voice); !errors.Is(err, wire.ErrAttachmentUnavailable) {
 		t.Fatalf("corrupt Ogg packet error = %v", err)
 	}
 }
@@ -113,7 +114,7 @@ func TestPrepareTelegramVoiceClipsAtExactSample(t *testing.T) {
 func TestTelegramVoiceResamplesSpeechRates(t *testing.T) {
 	for _, rate := range []int{22050, 32000, 44100} {
 		pcm := make([]byte, (rate/10+1)*2)
-		wav, err := speech.EncodeWAV(pcm, rate)
+		wav, err := audio.EncodeWAV(pcm, rate)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +153,7 @@ func TestPrepareTelegramMusicAndVideo(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			ready, err := prepareMedia(t.Context(), wire.File{Name: "test.bin", Body: body, Type: test.kind})
+			ready, err := prepareTestMedia(t.Context(), wire.File{Name: "test.bin", Body: body, Type: test.kind})
 			if err != nil || ready.Name != test.output || ready.Mime != test.mime || ready.Media == nil || !bytes.Equal(ready.Body, body) {
 				t.Fatalf("bad prepared media: %s %s %+v, %v", ready.Name, ready.Mime, ready.Media, err)
 			}
@@ -167,7 +168,7 @@ func TestPrepareTelegramMusicAndVideo(t *testing.T) {
 func TestPrepareTelegramRejectsInvalidMedia(t *testing.T) {
 	for _, kind := range []wire.AttachmentType{wire.AttachmentImage, wire.AttachmentSticker, wire.AttachmentVoice, wire.AttachmentAudio, wire.AttachmentVideo} {
 		t.Run(string(kind), func(t *testing.T) {
-			_, err := prepareMedia(t.Context(), wire.File{Name: "declared.mp4", Mime: "video/mp4", Body: []byte("invalid video"), Type: kind})
+			_, err := prepareTestMedia(t.Context(), wire.File{Name: "declared.mp4", Mime: "video/mp4", Body: []byte("invalid video"), Type: kind})
 			if !errors.Is(err, wire.ErrAttachmentUnavailable) {
 				t.Fatalf("bad media error = %v", err)
 			}
@@ -175,7 +176,11 @@ func TestPrepareTelegramRejectsInvalidMedia(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := prepareMedia(ctx, wire.File{Type: wire.AttachmentVoice}); !errors.Is(err, context.Canceled) {
+	if _, err := prepareTestMedia(ctx, wire.File{Type: wire.AttachmentVoice}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation error = %v", err)
 	}
+}
+
+func prepareTestMedia(ctx context.Context, file wire.File) (wire.File, error) {
+	return prepareMedia(ctx, file, runtimesettings.DefaultLimits().ImagePixels)
 }

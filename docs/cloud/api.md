@@ -113,6 +113,8 @@ Use the returned `libfile_` ID for files and folders in selectors, URLs and tran
 
 Use OKF `title` and `description` when present. Entry lists and details return `creatorId` and `creatorName` alongside `ownerId` and `ownerName`. With no creator ID use the owner's name. With a creator ID and no name show an unresolved account. Access still depends on ownership and grants. Folder `sharing` is `outgoing` for owners with a member or active link, `incoming` for direct recipients and absent for inherited access alone. Check `role` and `shareId` for actual access.
 
+For messaging integrations, `ListChannels` returns the optional `transfer_timeout_ns` for each Telegram or WeChat binding. On `PutChannel`, include the binding ID and current enabled state. A positive duration in nanoseconds overrides the file idle interval. Zero resets inheritance. Omitting the field preserves the saved setting.
+
 ### Archive jobs
 
 Authenticate requests to `/api/library/archives` with the requesting account's session.

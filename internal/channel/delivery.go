@@ -15,14 +15,12 @@ import (
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/turninput"
-	"clara/internal/agent"
+	"clara/internal/agent/host"
 	"clara/internal/apperror"
 	"clara/internal/billing"
 	"clara/internal/channel/wire"
 	store "clara/internal/store/cloud"
 )
-
-const channelDeliveryTimeout = 30 * time.Second
 
 func setDeliveryState(ctx context.Context, tx *ent.Tx, row *ent.ChannelDelivery, state string) (bool, error) {
 	update := tx.ChannelDelivery.Update().Where(channeldelivery.IDEQ(row.ID), channeldelivery.StateEQ(row.State),
@@ -79,7 +77,7 @@ func (s *Service) markDeliveryProgress(ctx context.Context, id string, progress 
 
 // AwaitDelivery waits briefly for the delivery of a reply to a channel input in this turn.
 func (s *Service) AwaitDelivery(ctx context.Context, conversation, turn, deliveryID string) string {
-	ctx, cancel := context.WithTimeout(store.WithoutDebugLogging(ctx), 5*time.Second)
+	ctx, cancel := context.WithTimeout(store.WithoutDebugLogging(ctx), s.blobs.Limits().ChannelReceiptTimeout)
 	defer cancel()
 	owned, err := s.database.Run.Query().Where(run.IDEQ(turn), run.ConversationIDEQ(conversation)).Exist(ctx)
 	if err != nil || !owned {
@@ -143,7 +141,7 @@ func deliveryConversation(ctx context.Context, tx *ent.Client, row *ent.ChannelD
 		message.ChannelIDEQ(row.BindingID), message.RoleEQ("assistant")).Select(message.FieldConversationID).String(ctx)
 }
 
-func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery *ent.ChannelDelivery, conversationID string, err error) {
+func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery *ent.ChannelDelivery, conversationID string, timeout time.Duration, err error) {
 	pollCtx := store.WithoutDebugLogging(ctx)
 	err = s.database.Write(pollCtx, func(tx *ent.Tx) error {
 		// An interrupted or in-flight head blocks later deliveries of this binding.
@@ -178,14 +176,15 @@ func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery 
 		if err != nil || !rights.PersonalAgent {
 			return err
 		}
-		_, err = s.bindingForUpdate(tx).Where(channelbinding.IDEQ(binding.ID), channelbinding.AccountIDEQ(binding.Account),
-			channelbinding.EnabledEQ(true), channelbinding.CredentialEQ(binding.Credential)).OnlyID(ctx)
+		route, err := s.bindingForUpdate(tx).Where(channelbinding.IDEQ(binding.ID), channelbinding.AccountIDEQ(binding.Account),
+			channelbinding.EnabledEQ(true), channelbinding.CredentialEQ(binding.Credential)).Select(channelbinding.FieldTransferTimeoutNs).Only(ctx)
 		if ent.IsNotFound(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
+		timeout = time.Duration(route.TransferTimeoutNs)
 		currentOwner, err := deliveryConversation(pollCtx, tx.Client(), row)
 		if ent.IsNotFound(err) {
 			return nil
@@ -207,16 +206,17 @@ func (s *Service) claimDelivery(ctx context.Context, binding Binding) (delivery 
 			TurnID: row.TurnID, Kind: "message", Body: row.MessageID, CreatedAt: time.Now().UnixMilli()})
 		return err
 	})
-	return delivery, conversationID, err
+	return delivery, conversationID, timeout, err
 }
 
 func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sender) (bool, error) {
-	delivery, conversationID, err := s.claimDelivery(ctx, binding)
+	delivery, conversationID, timeout, err := s.claimDelivery(ctx, binding)
 	if err != nil || delivery == nil {
 		return false, err
 	}
+	binding.TransferTimeout = timeout
 	started := time.Now()
-	send, cancel := context.WithTimeout(ctx, channelDeliveryTimeout)
+	send, cancel := context.WithTimeout(ctx, s.blobs.Limits().HTTPTimeout)
 	options, err := s.deliveryOptions(send, binding, adapter, delivery, conversationID)
 	cancel()
 	if err == nil {
@@ -233,7 +233,7 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sen
 	case err != nil:
 		status = "interrupted"
 	}
-	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.blobs.Limits().PersistTimeout)
 	defer cancel()
 	now := time.Now().UnixMilli()
 	events := []store.TimelineEvent{{ConversationID: conversationID, TurnID: delivery.TurnID, Kind: "message", Body: delivery.MessageID, CreatedAt: now}}
@@ -377,7 +377,7 @@ func (s *Service) Retry(ctx context.Context, account, conversation, turn string,
 // ResolveDelivery applies an action only to the displayed interruption.
 func (s *Service) ResolveDelivery(ctx context.Context, account, conversation, turn, target, batch string, revision int64, confirm bool) error {
 	if target == "" || batch == "" || revision < 0 {
-		return agent.ErrInvalid
+		return host.ErrInvalid
 	}
 	return s.resolveDelivery(ctx, account, conversation, turn, target, batch, revision, confirm)
 }
@@ -396,9 +396,9 @@ func (s *Service) resolveDelivery(ctx context.Context, account, conversation, tu
 			return &ent.NotFoundError{}
 		}
 		if value.Locked {
-			return agent.ErrLocked
+			return host.ErrLocked
 		}
-		if err := agent.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
+		if err := host.RequirePersonalAgent(ctx, tx.Client(), account); err != nil {
 			return err
 		}
 		if turn != "" {
@@ -455,7 +455,7 @@ func (s *Service) resolveDelivery(ctx context.Context, account, conversation, tu
 			}
 			if !confirm && !route.Enabled {
 				if batch != "" {
-					return apperror.Wrap(agent.ErrInvalid, "delivery_channel_disabled", "Enable this channel before resending", nil)
+					return apperror.Wrap(host.ErrInvalid, "delivery_channel_disabled", "Enable this channel before resending", nil)
 				}
 				continue
 			}

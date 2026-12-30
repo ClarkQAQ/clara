@@ -10,11 +10,8 @@ import (
 	"github.com/gotd/td/tg"
 
 	"clara/internal/channel/wire"
+	"clara/pkg/util/transferidle"
 )
-
-const downloadLimit = 20 << 20
-
-var errDownloadLimit = errors.New("Telegram file exceeds the download limit")
 
 type downloadFunc func(context.Context, int, tg.InputFileLocationClass, io.Writer) error
 
@@ -62,15 +59,22 @@ func (c *connection) collectAttachment(file attachment) func(context.Context) ([
 }
 
 func (c *connection) downloadAttachment(ctx context.Context, file attachment) ([]byte, error) {
-	if file.size > downloadLimit {
-		return nil, errDownloadLimit
+	limit := c.options.maxUploadBytes()
+	if file.size > limit {
+		return nil, &wire.FileSizeError{Limit: limit}
 	}
-	buffer := &limitedDownload{}
-	if err := c.download(ctx, file.dc, file.location, buffer); err != nil {
-		if errors.Is(err, errDownloadLimit) {
-			return nil, errDownloadLimit
-		}
-		if sessionLost(err) {
+	ctx, idle := transferidle.Start(ctx, transferidle.Timeout(ctx, c.options.limits().HTTPTimeout))
+	defer idle.Stop()
+	buffer := &limitedDownload{limit: limit}
+	c.active.Add(1)
+	defer c.active.Add(-1)
+	err := c.download(transferidle.WithOwner(ctx), file.dc, file.location, idle.Writer(buffer))
+	if cause := context.Cause(ctx); cause != nil {
+		return nil, cause
+	}
+	if err != nil {
+		var oversized *wire.FileSizeError
+		if errors.As(err, &oversized) || sessionLost(err) {
 			return nil, err
 		}
 		return nil, errors.New("Telegram file could not be fetched")
@@ -78,11 +82,14 @@ func (c *connection) downloadAttachment(ctx context.Context, file attachment) ([
 	return buffer.Bytes(), nil
 }
 
-type limitedDownload struct{ bytes.Buffer }
+type limitedDownload struct {
+	bytes.Buffer
+	limit int64
+}
 
 func (w *limitedDownload) Write(data []byte) (int, error) {
-	if len(data) > downloadLimit-w.Len() {
-		return 0, errDownloadLimit
+	if int64(len(data)) > w.limit-int64(w.Len()) {
+		return 0, &wire.FileSizeError{Limit: w.limit}
 	}
 	return w.Buffer.Write(data)
 }

@@ -7,6 +7,9 @@ import type { Channel, ChannelBot } from '../../rpc/cloud/v1/integrations_pb'
 import { api } from '../../shared/api/api'
 import type { ErrorHandler } from '../../shared/errors/error-handler'
 import { isFormError } from '../../shared/errors/errors'
+import { webTimeouts } from '../../shared/api/timeouts'
+import { LimitMeasurement } from '../admin/system/admin-settings-inputs'
+import { durationSetting } from '../admin/system/admin-settings-values'
 import { TelegramPairing } from './telegram-pairing'
 
 export const channelPlatforms = [
@@ -24,6 +27,7 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
 }) {
   const [channels, setChannels] = useState<Channel[]>([])
   const [bots, setBots] = useState<ChannelBot[] | null>()
+  const [saving, setSaving] = useState<string>()
   const [platform, setPlatform] = useState(initialPlatform)
   const [qr, setQR] = useState<{id:string;url:string}>()
   const [qrState, setQRState] = useState('')
@@ -89,12 +93,33 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
       </button>)}
     </div>
     <div className="contact-binding" id={tabsID+'panel'} role="tabpanel" aria-labelledby={tabsID+platform}>
-      {channels.filter(channel => channel.platform===platform).map(channel => <div key={channel.id} className="setting-row">
-        <span>{channelLabel(channel.platform)}<small>{channel.peer}</small></span>
-        <div className="inline">
-          <button className="chip" onClick={() => void api.putChannel({channel:{id:channel.id,enabled:!channel.enabled}}).then(refreshChannels).catch(reportError)}>{channel.enabled ? t('settings.pause') : t('common.enable')}</button>
-          <button className="plain danger" onClick={() => void api.deleteChannel({id:channel.id}).then(refreshChannels).catch(reportError)}>{t('settings.disconnect')}</button>
+      {channels.filter(channel => channel.platform===platform).map(channel => <div key={channel.id}>
+        <div className="setting-row">
+          <span>{channelLabel(channel.platform)}<small>{channel.peer}</small></span>
+          <div className="inline">
+            <button className="chip" onClick={() => void api.putChannel({channel:{id:channel.id,enabled:!channel.enabled}}).then(refreshChannels).catch(reportError)}>{channel.enabled ? t('settings.pause') : t('common.enable')}</button>
+            <button className="plain danger" onClick={() => void api.deleteChannel({id:channel.id}).then(refreshChannels).catch(reportError)}>{t('settings.disconnect')}</button>
+          </div>
         </div>
+        <form key={String(channel.transferTimeoutNs)} className="setting-row transfer-timeout" onSubmit={async event => {
+          event.preventDefault()
+          const form = new FormData(event.currentTarget)
+          try {
+            const transferTimeoutNs = form.get('idle') ? BigInt(durationSetting(form, 'idle', t('admin.limits.transferIdle')).slice(0, -2)) : 0n
+            setSaving(channel.id)
+            await api.putChannel({channel: {id: channel.id, enabled: channel.enabled, transferTimeoutNs}})
+            await refreshChannels()
+          } catch (error) {
+            reportError(error)
+          } finally {
+            setSaving(undefined)
+          }
+        }}>
+          <span>{t('admin.limits.transferIdle')}</span>
+          <LimitMeasurement name="idle" label={t('admin.limits.transferIdle')} duration override={channel.transferTimeoutNs || undefined}
+            inherited={BigInt(webTimeouts.http_timeout) * 1000000n} />
+          <button type="submit" className="chip" disabled={!!saving}>{saving === channel.id ? t('common.saving') : t('common.save')}</button>
+        </form>
       </div>)}
       {platform === 'telegram' && (bots === null ? <div className="setting-row">
         <span>{t('settings.configUnavailable')}</span>

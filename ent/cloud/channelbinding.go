@@ -31,6 +31,8 @@ type ChannelBinding struct {
 	CredentialHash string `json:"credential_hash,omitempty"`
 	// Enabled holds the value of the "enabled" field.
 	Enabled bool `json:"enabled,omitempty"`
+	// TransferTimeoutNs holds the value of the "transfer_timeout_ns" field.
+	TransferTimeoutNs int64 `json:"transfer_timeout_ns,omitempty"`
 	// Cursor holds the value of the "cursor" field.
 	Cursor string `json:"cursor,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -79,6 +81,8 @@ func (*ChannelBinding) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case channelbinding.FieldEnabled:
 			values[i] = new(sql.NullBool)
+		case channelbinding.FieldTransferTimeoutNs:
+			values[i] = new(sql.NullInt64)
 		case channelbinding.FieldID, channelbinding.FieldAccountID, channelbinding.FieldPlatform, channelbinding.FieldPeer, channelbinding.FieldBotID, channelbinding.FieldCredentialHash, channelbinding.FieldCursor:
 			values[i] = new(sql.NullString)
 		default:
@@ -143,6 +147,12 @@ func (_m *ChannelBinding) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field enabled", values[i])
 			} else if value.Valid {
 				_m.Enabled = value.Bool
+			}
+		case channelbinding.FieldTransferTimeoutNs:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field transfer_timeout_ns", values[i])
+			} else if value.Valid {
+				_m.TransferTimeoutNs = value.Int64
 			}
 		case channelbinding.FieldCursor:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -215,6 +225,9 @@ func (_m *ChannelBinding) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("enabled=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Enabled))
+	builder.WriteString(", ")
+	builder.WriteString("transfer_timeout_ns=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TransferTimeoutNs))
 	builder.WriteString(", ")
 	builder.WriteString("cursor=")
 	builder.WriteString(_m.Cursor)

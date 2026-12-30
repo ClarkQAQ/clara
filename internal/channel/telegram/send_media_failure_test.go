@@ -13,10 +13,13 @@ import (
 
 	"github.com/gotd/td/bin"
 	gotd "github.com/gotd/td/telegram"
+	"github.com/gotd/td/telegram/uploader"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 
 	"clara/internal/channel/wire"
+	"clara/internal/runtimesettings"
+	"clara/pkg/util/transferidle"
 )
 
 func TestTelegramFileFailureByStage(t *testing.T) {
@@ -30,9 +33,14 @@ func TestTelegramFileFailureByStage(t *testing.T) {
 		want                error
 		elapsed             time.Duration
 		authLost            bool
+		customTimeouts      bool
 	}{
 		{name: "upload timeout", stage: "upload", reason: "reason=network_timeout", fail: stall,
-			want: wire.ErrAttachmentUnavailable, elapsed: 40 * time.Second},
+			want: wire.ErrAttachmentUnavailable, elapsed: runtimesettings.DefaultLimits().HTTPTimeout},
+		{name: "custom upload timeout", stage: "upload", reason: "reason=network_timeout", fail: stall,
+			want: wire.ErrAttachmentUnavailable, elapsed: 110 * time.Second, customTimeouts: true},
+		{name: "custom publish timeout", stage: "publish", reason: "reason=network_timeout", fail: stall,
+			elapsed: 82 * time.Second, customTimeouts: true},
 		{name: "rejected part", stage: "upload", reason: "rpc_error=FILE_PART_SIZE_INVALID", want: wire.ErrAttachmentUnavailable,
 			fail: func(context.Context, context.CancelFunc) error { return tgerr.New(400, "FILE_PART_SIZE_INVALID") }},
 		{name: "revoked session", stage: "upload", reason: "rpc_error=SESSION_REVOKED", want: wire.ErrUnavailable, authLost: true,
@@ -46,7 +54,7 @@ func TestTelegramFileFailureByStage(t *testing.T) {
 				cancel()
 				return ctx.Err()
 			}},
-		{name: "publish confirmation timeout", stage: "publish", reason: "reason=network_timeout", fail: stall, elapsed: 30 * time.Second},
+		{name: "publish confirmation timeout", stage: "publish", reason: "reason=network_timeout", fail: stall, elapsed: runtimesettings.DefaultLimits().HTTPTimeout},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -78,6 +86,12 @@ func TestTelegramFileFailureByStage(t *testing.T) {
 				}))
 				conn := &connection{context: session, cancel: endSession, self: &tg.User{ID: 42}, api: api, hashes: emptyHashes{}}
 				adapter := &Adapter{active: conn, log: slog.New(slog.NewTextHandler(&logs, nil))}
+				if test.customTimeouts {
+					ctx = transferidle.WithTimeout(ctx, 110*time.Second)
+					adapter.options.Limits = func() runtimesettings.Limits {
+						return runtimesettings.Limits{HTTPTimeout: 82 * time.Second}
+					}
+				}
 				file := wire.File{Name: "private.txt", Body: []byte("data"), Type: wire.AttachmentFile}
 				started := time.Now()
 				err := adapter.ForPeer("10").(wire.FileSender).SendFile(ctx, wire.SendOptions{}, file)
@@ -101,4 +115,23 @@ func TestTelegramFileFailureByStage(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestTelegramIdleOnlyTracksNewProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, idle := transferidle.Start(t.Context(), 3*time.Second)
+		defer idle.Stop()
+		progress := &uploadProgress{idle: idle}
+		for _, n := range []int64{5, 10, 5, 10} {
+			time.Sleep(time.Second)
+			if err := progress.Chunk(ctx, uploader.ProgressState{Uploaded: n}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if context.Cause(ctx) != context.DeadlineExceeded {
+			t.Fatal("stale confirmations extended upload")
+		}
+	})
 }

@@ -166,7 +166,7 @@ func (s *Service) runTyping(ctx context.Context, route typingRoute, interval tim
 	var session, attempted wire.TypingSession
 	defer func() {
 		if attempted != nil {
-			clear, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+			clear, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.blobs.Limits().HTTPTimeout)
 			defer cancel()
 			_ = attempted.SetTyping(clear, false)
 		}
@@ -174,7 +174,7 @@ func (s *Service) runTyping(ctx context.Context, route typingRoute, interval tim
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
-		request, cancel := context.WithTimeout(ctx, 3*time.Second)
+		request, cancel := context.WithTimeout(ctx, s.blobs.Limits().HTTPTimeout)
 		if session == nil {
 			var err error
 			session, err = provider.Typing(request, route.options)

@@ -94,6 +94,11 @@ func Enabled(v bool) predicate.ChannelBinding {
 	return predicate.ChannelBinding(sql.FieldEQ(FieldEnabled, v))
 }
 
+// TransferTimeoutNs applies equality check predicate on the "transfer_timeout_ns" field. It's identical to TransferTimeoutNsEQ.
+func TransferTimeoutNs(v int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldEQ(FieldTransferTimeoutNs, v))
+}
+
 // Cursor applies equality check predicate on the "cursor" field. It's identical to CursorEQ.
 func Cursor(v string) predicate.ChannelBinding {
 	return predicate.ChannelBinding(sql.FieldEQ(FieldCursor, v))
@@ -427,6 +432,46 @@ func EnabledEQ(v bool) predicate.ChannelBinding {
 // EnabledNEQ applies the NEQ predicate on the "enabled" field.
 func EnabledNEQ(v bool) predicate.ChannelBinding {
 	return predicate.ChannelBinding(sql.FieldNEQ(FieldEnabled, v))
+}
+
+// TransferTimeoutNsEQ applies the EQ predicate on the "transfer_timeout_ns" field.
+func TransferTimeoutNsEQ(v int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldEQ(FieldTransferTimeoutNs, v))
+}
+
+// TransferTimeoutNsNEQ applies the NEQ predicate on the "transfer_timeout_ns" field.
+func TransferTimeoutNsNEQ(v int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldNEQ(FieldTransferTimeoutNs, v))
+}
+
+// TransferTimeoutNsIn applies the In predicate on the "transfer_timeout_ns" field.
+func TransferTimeoutNsIn(vs ...int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldIn(FieldTransferTimeoutNs, vs...))
+}
+
+// TransferTimeoutNsNotIn applies the NotIn predicate on the "transfer_timeout_ns" field.
+func TransferTimeoutNsNotIn(vs ...int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldNotIn(FieldTransferTimeoutNs, vs...))
+}
+
+// TransferTimeoutNsGT applies the GT predicate on the "transfer_timeout_ns" field.
+func TransferTimeoutNsGT(v int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldGT(FieldTransferTimeoutNs, v))
+}
+
+// TransferTimeoutNsGTE applies the GTE predicate on the "transfer_timeout_ns" field.
+func TransferTimeoutNsGTE(v int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldGTE(FieldTransferTimeoutNs, v))
+}
+
+// TransferTimeoutNsLT applies the LT predicate on the "transfer_timeout_ns" field.
+func TransferTimeoutNsLT(v int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldLT(FieldTransferTimeoutNs, v))
+}
+
+// TransferTimeoutNsLTE applies the LTE predicate on the "transfer_timeout_ns" field.
+func TransferTimeoutNsLTE(v int64) predicate.ChannelBinding {
+	return predicate.ChannelBinding(sql.FieldLTE(FieldTransferTimeoutNs, v))
 }
 
 // CursorEQ applies the EQ predicate on the "cursor" field.

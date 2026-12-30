@@ -5,21 +5,25 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/cenkalti/backoff/v4"
+	"github.com/gotd/td/clock"
 	"github.com/gotd/td/constant"
 	"github.com/gotd/td/crypto"
 	gotd "github.com/gotd/td/telegram"
 	"github.com/gotd/td/telegram/auth"
+	"github.com/gotd/td/telegram/dcs"
 	"github.com/gotd/td/telegram/updates"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 
 	"clara/internal/channel/wire"
+	"clara/internal/runtimesettings"
 )
 
 const (
@@ -35,9 +39,25 @@ var (
 )
 
 type Options struct {
+	Limits            func() runtimesettings.Limits
+	MaxUploadBytes    func() int64
 	APIID             int
 	APIHash, BotToken string
 	BotID             int64
+}
+
+func (o Options) limits() runtimesettings.Limits {
+	if o.Limits != nil {
+		return o.Limits()
+	}
+	return runtimesettings.DefaultLimits()
+}
+
+func (o Options) maxUploadBytes() int64 {
+	if o.MaxUploadBytes != nil {
+		return o.MaxUploadBytes()
+	}
+	return runtimesettings.Defaults().Storage.MaxFileBytes
 }
 
 type Adapter struct {
@@ -121,13 +141,25 @@ func (a *Adapter) connect(ctx context.Context, emit func(context.Context, wire.I
 			a.log.WarnContext(ctx, "Telegram group is inaccessible", "group_id", channelID)
 		},
 	})
+	conn := &connection{options: a.options, context: ctx, cancel: cancel, hashes: state}
+	startup := a.options.limits().HTTPTimeout
+	// gotd interprets zero as its own timeout. Let the startup context, each
+	// request and each DC transfer control cancellation, including on changes
+	// made after the shared client was connected.
 	client := newClient(gotd.Options{
-		SessionStorage: storage,
+		SessionStorage:   storage,
+		MaxRetries:       math.MaxInt,
+		DialTimeout:      math.MaxInt64,
+		ExchangeTimeout:  math.MaxInt64,
+		MigrationTimeout: math.MaxInt64,
+		Resolver:         cancelResolver{dcs.DefaultResolver()},
+		Clock:            telegramClock{clock.System},
+		Middlewares:      []gotd.Middleware{gotd.MiddlewareFunc(conn.request)},
 		ReconnectionBackoff: func() backoff.BackOff {
 			return startupBackoff{BackOff: backoff.NewExponentialBackOff(
 				backoff.WithInitialInterval(100*time.Millisecond),
 				backoff.WithMaxInterval(5*time.Second),
-				backoff.WithMaxElapsedTime(15*time.Second),
+				backoff.WithMaxElapsedTime(startup),
 			), started: &started}
 		},
 		UpdateHandler: gotd.UpdateHandlerFunc(func(updateCtx context.Context, update tg.UpdatesClass) error {
@@ -144,13 +176,8 @@ func (a *Adapter) connect(ctx context.Context, emit func(context.Context, wire.I
 			}
 		},
 	})
-	conn := &connection{
-		context:  ctx,
-		cancel:   cancel,
-		api:      client.API(),
-		hashes:   state,
-		download: downloadWith(client),
-	}
+	conn.api = client.API()
+	conn.download = downloadWith(client)
 	defer func() {
 		a.mu.Lock()
 		if a.active == conn {
@@ -165,7 +192,10 @@ func (a *Adapter) connect(ctx context.Context, emit func(context.Context, wire.I
 		return a.receive(ctx, conn, entities, update.Message, emit)
 	})
 
+	startupTimer := time.AfterFunc(startup, func() { cancel(context.DeadlineExceeded) })
+	defer startupTimer.Stop()
 	err := client.Run(ctx, func(ctx context.Context) error {
+		startupTimer.Stop()
 		// gotd marks the connection ready before it saves the MTProto auth key.
 		if err := storage.wait(ctx); err != nil {
 			return err
@@ -193,6 +223,13 @@ func (a *Adapter) connect(ctx context.Context, emit func(context.Context, wire.I
 			return err
 		}
 		conn.self = self
+		heartbeat, stop := context.WithCancel(ctx)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			conn.heartbeat(heartbeat, client.Ping)
+		}()
+		defer func() { stop(); <-done }()
 		return manager.Run(ctx, client.API(), self.ID, updates.AuthOptions{
 			IsBot: true,
 			OnStart: func(ctx context.Context) {
@@ -347,6 +384,7 @@ type peerHashes interface {
 }
 
 type connection struct {
+	options  Options
 	context  context.Context
 	cancel   context.CancelCauseFunc
 	api      *tg.Client
@@ -354,6 +392,7 @@ type connection struct {
 	hashes   peerHashes
 	download downloadFunc
 	authLost atomic.Bool
+	active   atomic.Int64
 }
 
 func (c *connection) handleSessionLoss(err error) bool {
@@ -455,7 +494,9 @@ func (c *connection) sendText(ctx context.Context, peer tg.InputPeerClass, reply
 	for first := true; len(remaining) > 0; first = false {
 		count := min(2000, len(remaining))
 		err := sendReply(replyID, topicID, func(reply tg.InputReplyToClass, id int64) error {
-			_, err := c.api.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{
+			send, cancel := context.WithTimeout(ctx, c.options.limits().HTTPTimeout)
+			defer cancel()
+			_, err := c.api.MessagesSendMessage(send, &tg.MessagesSendMessageRequest{
 				Peer: peer, ReplyTo: reply, RandomID: id, Message: string(remaining[:count]),
 			})
 			return err
