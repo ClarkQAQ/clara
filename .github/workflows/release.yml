@@ -1,4 +1,4 @@
-name: Publish Clara Code and Cloud
+name: Publish Clara Code, Container and Cloud
 
 on:
   push:
@@ -95,17 +95,23 @@ jobs:
           VERSION: ${{ needs.metadata.outputs.version }}
         run: bash .github/scripts/publish-release.sh "$RUNNER_TEMP/code"
 
-  cloud:
+  image:
+    name: Publish clara-${{ matrix.service }} (linux/amd64)
     needs: metadata
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [cloud, container]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     concurrency:
-      group: clara-cloud-image-master
+      group: clara-${{ matrix.service }}-image-master
       cancel-in-progress: false
     env:
       BUN_VERSION: 1.4.4
+      VERSION: ${{ needs.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,9 +124,10 @@ jobs:
           cache-dependency-path: |
             go.mod
             go.sum
-            scripts/release/build-cloud.sh
+            scripts/release/build-${{ matrix.service }}.sh
 
       - name: Restore compiled WebUI
+        if: matrix.service == 'cloud'
         id: web
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -128,13 +135,13 @@ jobs:
           key: web-${{ env.BUN_VERSION }}-${{ needs.metadata.outputs.web }}
 
       - name: Set up Bun
-        if: steps.web.outputs.cache-hit != 'true'
+        if: matrix.service == 'cloud' && steps.web.outputs.cache-hit != 'true'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
       - name: Cache Bun downloads
-        if: steps.web.outputs.cache-hit != 'true'
+        if: matrix.service == 'cloud' && steps.web.outputs.cache-hit != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
@@ -142,15 +149,14 @@ jobs:
           restore-keys: web-deps-${{ env.BUN_VERSION }}-
 
       - name: Build WebUI
-        if: steps.web.outputs.cache-hit != 'true'
+        if: matrix.service == 'cloud' && steps.web.outputs.cache-hit != 'true'
         run: bash scripts/release/build-web.sh
 
-      - name: Build Clara Cloud image context
-        run: bash scripts/release/build-cloud.sh "$RUNNER_TEMP/cloud"
+      - name: Build image context
+        run: bash scripts/release/build-${{ matrix.service }}.sh "$RUNNER_TEMP/${{ matrix.service }}"
 
       - name: Publish linux/amd64 image to GHCR
         env:
-          VERSION: ${{ needs.metadata.outputs.version }}
           BASE_IMAGE: ${{ vars.BASE_IMAGE }}
           REGISTRY: ghcr.io
           OWNER: ${{ github.repository_owner }}
@@ -158,4 +164,4 @@ jobs:
           PUBLISH_TOKEN: ${{ github.token }}
           API_URL: ${{ github.api_url }}
           API_TOKEN: ${{ github.token }}
-        run: bash scripts/release/publish-cloud.sh "$RUNNER_TEMP/cloud"
+        run: bash scripts/release/publish-image.sh "${{ matrix.service }}" "$RUNNER_TEMP/${{ matrix.service }}"

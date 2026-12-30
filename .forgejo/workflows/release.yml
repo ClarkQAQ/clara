@@ -1,4 +1,4 @@
-name: Publish Clara Code and Cloud
+name: Publish Clara Code, Container and Cloud
 
 on:
   push:
@@ -59,14 +59,20 @@ jobs:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         run: bash .forgejo/scripts/publish-packages.sh "$RUNNER_TEMP/code"
 
-  cloud:
+  image:
+    name: Publish clara-${{ matrix.service }} (linux/amd64)
     needs: metadata
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [cloud, container]
     runs-on: ${{ vars.RUNNER_LABEL || 'default' }}
     concurrency:
-      group: clara-cloud-image-master
+      group: clara-${{ matrix.service }}-image-master
       cancel-in-progress: false
     env:
       BUN_VERSION: 1.4.4
+      VERSION: ${{ needs.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,9 +85,10 @@ jobs:
           cache-dependency-path: |
             go.mod
             go.sum
-            scripts/release/build-cloud.sh
+            scripts/release/build-${{ matrix.service }}.sh
 
       - name: Restore compiled WebUI
+        if: matrix.service == 'cloud'
         id: web
         uses: actions/cache@v4
         with:
@@ -89,13 +96,13 @@ jobs:
           key: web-${{ env.BUN_VERSION }}-${{ needs.metadata.outputs.web }}
 
       - name: Set up Bun
-        if: steps.web.outputs.cache-hit != 'true'
+        if: matrix.service == 'cloud' && steps.web.outputs.cache-hit != 'true'
         uses: https://github.com/oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
       - name: Cache Bun downloads
-        if: steps.web.outputs.cache-hit != 'true'
+        if: matrix.service == 'cloud' && steps.web.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
@@ -103,15 +110,14 @@ jobs:
           restore-keys: web-deps-${{ env.BUN_VERSION }}-
 
       - name: Build WebUI
-        if: steps.web.outputs.cache-hit != 'true'
+        if: matrix.service == 'cloud' && steps.web.outputs.cache-hit != 'true'
         run: bash scripts/release/build-web.sh
 
-      - name: Build Clara Cloud image context
-        run: bash scripts/release/build-cloud.sh "$RUNNER_TEMP/cloud"
+      - name: Build image context
+        run: bash scripts/release/build-${{ matrix.service }}.sh "$RUNNER_TEMP/${{ matrix.service }}"
 
       - name: Publish linux/amd64 image to Forgejo Container Packages
         env:
-          VERSION: ${{ needs.metadata.outputs.version }}
           BASE_IMAGE: ${{ vars.BASE_IMAGE }}
           REGISTRY: ${{ forgejo.server_url }}
           OWNER: ${{ forgejo.repository_owner }}
@@ -119,4 +125,4 @@ jobs:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
           API_URL: ${{ forgejo.api_url }}
           API_TOKEN: ${{ forgejo.token }}
-        run: bash scripts/release/publish-cloud.sh "$RUNNER_TEMP/cloud"
+        run: bash scripts/release/publish-image.sh "${{ matrix.service }}" "$RUNNER_TEMP/${{ matrix.service }}"

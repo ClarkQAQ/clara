@@ -5,7 +5,9 @@ set -euo pipefail
 : "${API_URL:?}" "${API_TOKEN:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_SERVER_URL:?}" "${GITHUB_SHA:?}"
 registry="${REGISTRY#https://}"
 registry="${registry%/}"
-repository="$registry/${OWNER,,}/clara-cloud"
+service="${1:?}"
+context="${2:?}"
+repository="$registry/${OWNER,,}/clara-$service"
 image="$repository:$VERSION"
 latest="$repository:latest"
 
@@ -26,12 +28,15 @@ build_args=(
   --label "org.opencontainers.image.revision=$GITHUB_SHA"
   --label "org.opencontainers.image.version=$VERSION"
 )
-if ! docker build "${build_args[@]}" "${cache_args[@]}" "$1" 2>&1 | tee "$DOCKER_CONFIG/build.log"; then
+if ! docker build "${build_args[@]}" "${cache_args[@]}" "$context" 2>&1 | tee "$DOCKER_CONFIG/build.log"; then
   grep -Fq 'failed to restore cached image' "$DOCKER_CONFIG/build.log" || exit 1
   echo "Docker could not restore a cached layer. Rebuilding without cache."
-  docker build "${build_args[@]}" --no-cache "$1"
+  docker build "${build_args[@]}" --no-cache "$context"
 fi
 test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = linux/amd64
+if [[ "$service" == container ]]; then
+  test "$(docker run --rm --platform linux/amd64 "$image" --version)" = "Clara Container $VERSION"
+fi
 image_id="$(docker image inspect --format '{{.Id}}' "$image")"
 
 publish() {
