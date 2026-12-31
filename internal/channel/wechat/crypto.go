@@ -12,11 +12,6 @@ import (
 // padding. The key travels in one of three encodings, and all three are read
 // here, because a chat may send any of them.
 
-// encryptECBType is what a media reference says its bytes were encrypted with:
-// the one cipher this protocol uses. A reference that leaves it out is a file
-// the client cannot open, so it travels on everything this node uploads.
-const encryptECBType = 1
-
 // decodeAESKey reads a key that is either a 32 character hex string, base64 of
 // the raw sixteen bytes, or base64 of the hex string.
 func decodeAESKey(encoded string) ([]byte, error) {
@@ -88,11 +83,6 @@ func decryptECB(ciphertext, key []byte) ([]byte, error) {
 		block.Decrypt(plaintext[offset:offset+aes.BlockSize], ciphertext[offset:offset+aes.BlockSize])
 	}
 	return unpadPKCS7(plaintext)
-}
-
-// encryptedSize is how many bytes one raw file takes once encrypted.
-func encryptedSize(raw int) int {
-	return ((raw + 1 + aes.BlockSize - 1) / aes.BlockSize) * aes.BlockSize
 }
 
 func padPKCS7(data []byte, blockSize int) []byte {

@@ -353,3 +353,57 @@ func TestBotReplacementRetiresPreviousRoutes(t *testing.T) {
 		t.Fatalf("replacement left an earlier Bot's pairing available: %q %v", state, err)
 	}
 }
+
+func TestBindingChangesAndSubscriptionDeadlines(t *testing.T) {
+	ctx := t.Context()
+	s, _ := pairingService(t, "", &pairingAgent{})
+	changes, stop := s.database.WatchChannelBindings()
+	defer stop()
+	changed := func(want bool) {
+		t.Helper()
+		select {
+		case <-changes:
+			if !want {
+				t.Fatal("connector cursor triggered binding rediscovery")
+			}
+		default:
+			if want {
+				t.Fatal("missing binding change")
+			}
+		}
+	}
+	link, err := s.CreatePairing(ctx, "one", "telegram")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.claimPairing(ctx, "123", "peer", link.Code, true); err != nil {
+		t.Fatal(err)
+	}
+	changed(true)
+	binding := s.database.ChannelBinding.Query().OnlyX(ctx)
+	binding.Update().SetCursor("cursor").ExecX(ctx)
+	changed(false)
+	// Both boundaries are in the past on the test clock, so a due timer
+	// fires immediately without any polling or wall-clock sleeps.
+	now := time.Now().Add(-time.Minute).UnixMilli()
+	s.database.BillingSubscription.Create().SetAccountID("one").SetTierID("qa").SetTierName("qa").
+		SetUnlimited(false).SetDefaultDurationMs(0).SetStartsAt(now + 1).SetEndsAt(now + 2).ExecX(ctx)
+	changed(true)
+	for _, at := range []int64{now, now + 1, now + 2} {
+		deadline, err := s.nextBindingChange(ctx, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if at == now+2 {
+			if deadline != nil {
+				t.Fatal("expired subscription left a pending timer")
+			}
+			continue
+		}
+		select {
+		case <-deadline:
+		case <-time.After(time.Second):
+			t.Fatal("missing subscription deadline")
+		}
+	}
+}

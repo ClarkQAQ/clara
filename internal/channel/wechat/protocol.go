@@ -40,8 +40,6 @@ const (
 	pathGetConfig    = "/ilink/bot/getconfig"
 	pathSendTyping   = "/ilink/bot/sendtyping"
 	pathGetUploadURL = "/ilink/bot/getuploadurl"
-	pathNotifyStart  = "/ilink/bot/msg/notifystart"
-	pathNotifyStop   = "/ilink/bot/msg/notifystop"
 	channelVersion   = "0.1.0"
 )
 
@@ -52,26 +50,14 @@ const (
 
 	itemText  = 1
 	itemImage = 2
-	itemVoice = 3
 	itemFile  = 4
-	itemVideo = 5
 
 	mediaImage = 1
-	mediaVideo = 2
 	mediaFile  = 3
-	mediaVoice = 4
-
-	voiceEncodeSILK = 6
-	voiceSampleBits = 16
-	voiceSampleRate = 24000
 
 	typingStart = 1
 	typingStop  = 2
 )
-
-// errSessionExpired is what the API answers when the bot token is no longer
-// good and a fresh QR scan is needed.
-const errSessionExpired = -14
 
 // Long-lived adapters read the current limits for each request.
 type client struct {
@@ -110,9 +96,6 @@ func (e *apiError) Error() string {
 	}
 	return fmt.Sprintf("ilink: http=%d code=%d", e.status, e.code)
 }
-
-// expired reports the one error that means the login is gone.
-func (e *apiError) expired() bool { return e.code == errSessionExpired }
 
 // baseInfo travels in every request body.
 func baseInfo() map[string]string {
@@ -291,12 +274,6 @@ func (c *client) sendTyping(ctx context.Context, token, userID, ticket string, s
 		"base_info":     baseInfo(),
 	}
 	_, err := c.post(ctx, pathSendTyping, token, body, c.limits().HTTPTimeout)
-	return err
-}
-
-// notify tells the server the bot is coming online or going offline.
-func (c *client) notify(ctx context.Context, token, path string) error {
-	_, err := c.post(ctx, path, token, map[string]any{"base_info": baseInfo()}, c.limits().HTTPTimeout)
 	return err
 }
 

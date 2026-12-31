@@ -261,7 +261,8 @@ func (a *Adapter) SendFile(ctx context.Context, options wire.SendOptions, file w
 	if upload.UploadFullURL != "" {
 		value, err := url.Parse(upload.UploadFullURL)
 		trusted, _ := url.Parse(a.client.cdnURL)
-		if err != nil || value.User != nil || (value.Host != trusted.Host && !(value.Scheme == "https" && strings.HasSuffix(value.Hostname(), ".weixin.qq.com"))) {
+		if err != nil || value.User != nil || value.Host != trusted.Host &&
+			(value.Scheme != "https" || !strings.HasSuffix(value.Hostname(), ".weixin.qq.com")) {
 			return fmt.Errorf("WeChat supplied an invalid upload host")
 		}
 		address = upload.UploadFullURL

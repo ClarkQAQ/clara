@@ -38,8 +38,8 @@ func setDeliveryState(ctx context.Context, tx *ent.Tx, row *ent.ChannelDelivery,
 	return true, err
 }
 
-func (s *Service) cancelDeliveries(ctx context.Context, tx *ent.Tx, bindingID string) error {
-	rows, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(bindingID), channeldelivery.StateIn("pending", "interrupted")).
+func (s *Service) cancelDeliveries(ctx context.Context, tx *ent.Tx, bindingID string, states ...string) error {
+	rows, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(bindingID), channeldelivery.StateIn(states...)).
 		Order(channeldelivery.BySequence()).All(ctx)
 	if err != nil {
 		return err
@@ -85,6 +85,8 @@ func (s *Service) AwaitDelivery(ctx context.Context, conversation, turn, deliver
 	}
 	changes, unwatch := s.database.WatchTimeline(conversation)
 	defer unwatch()
+	receipt, stop := s.database.WatchDelivery(deliveryID)
+	defer stop()
 	query := s.database.ChannelDelivery.Query().Where(channeldelivery.IDEQ(deliveryID), channeldelivery.TurnIDEQ(turn))
 	delivery, err := query.Clone().Only(ctx)
 	if err != nil {
@@ -100,9 +102,6 @@ func (s *Service) AwaitDelivery(ctx context.Context, conversation, turn, deliver
 	if err != nil || !triggered {
 		return status
 	}
-	// The poll also observes route invalidation and deliveries made without a local wake.
-	poll := time.NewTicker(250 * time.Millisecond)
-	defer poll.Stop()
 	for status == "pending" || status == "sending" {
 		if status == "pending" {
 			blocked, err := s.database.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(delivery.BindingID),
@@ -115,7 +114,7 @@ func (s *Service) AwaitDelivery(ctx context.Context, conversation, turn, deliver
 		case <-ctx.Done():
 			return status
 		case <-changes:
-		case <-poll.C:
+		case <-receipt:
 		}
 		next, err := query.Clone().Select(channeldelivery.FieldState).String(ctx)
 		if ent.IsNotFound(err) {
@@ -248,7 +247,7 @@ func (s *Service) deliver(ctx context.Context, binding Binding, adapter wire.Sen
 	s.log.DebugContext(persist, "channel delivery finished", "binding_id", binding.ID, "platform", binding.Platform,
 		"run_id", delivery.TurnID, "status", saved, "duration", time.Since(started))
 	if saved == "pending" {
-		return false, nil
+		return false, wire.ErrUnavailable
 	}
 	if saved == wire.DeliveryQuoteUnavailable || saved == wire.DeliveryAttachmentUnavailable {
 		return true, nil

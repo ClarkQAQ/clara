@@ -108,17 +108,10 @@ func (s *Service) retireBotBinding(ctx context.Context, tx *ent.Tx, id string) e
 		SetCredentialHash(retired).SetCredential([]byte(retired)).Exec(ctx); err != nil {
 		return err
 	}
-	rows, err := tx.ChannelDelivery.Query().Where(channeldelivery.BindingIDEQ(id),
-		channeldelivery.StateIn("pending", "interrupted", "sending")).All(ctx)
-	if err != nil {
+	if err := s.cancelDeliveries(ctx, tx, id, "pending", "interrupted", "sending"); err != nil {
 		return err
 	}
-	for _, row := range rows {
-		if _, err := setDeliveryState(ctx, tx, row, "canceled"); err != nil {
-			return err
-		}
-	}
-	_, err = tx.ChannelDelivery.Update().Where(channeldelivery.BindingIDEQ(id)).SetCredential([]byte(retired)).Save(ctx)
+	_, err := tx.ChannelDelivery.Update().Where(channeldelivery.BindingIDEQ(id)).SetCredential([]byte(retired)).Save(ctx)
 	return err
 }
 

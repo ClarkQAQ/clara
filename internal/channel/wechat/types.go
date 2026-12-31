@@ -151,13 +151,3 @@ type uploadResponse struct {
 	UploadParam   string `json:"upload_param"`
 	UploadFullURL string `json:"upload_full_url"`
 }
-
-// credentials are what a sign in saves: the bot token and where the deployment
-// that owns it lives.
-type credentials struct {
-	Token     string `json:"token"`
-	BaseURL   string `json:"baseurl"`
-	AccountID string `json:"ilink_bot_id"`
-	UserID    string `json:"ilink_user_id"`
-	SavedAt   string `json:"saved_at"`
-}

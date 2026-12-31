@@ -416,13 +416,9 @@ func (s *Service) queueChannelOutput(ctx context.Context, tx *ent.Tx, binding *e
 	if latest != nil {
 		next = latest.Sequence + 1
 	}
-	if err := tx.ChannelDelivery.Create().SetID(output.Key).SetTurnID(output.TurnID).SetMessageID(output.Key).
+	return tx.ChannelDelivery.Create().SetID(output.Key).SetTurnID(output.TurnID).SetMessageID(output.Key).
 		SetBindingID(binding.ID).SetCredential(binding.Credential).SetBody(text).
-		SetReplyKey(routeKey).SetMetadata(route).SetFiles(raw).SetSequence(next).Exec(ctx); err != nil {
-		return err
-	}
-	s.DB.NotifyChannelOutboxAfterCommit(tx, binding.ID)
-	return nil
+		SetReplyKey(routeKey).SetMetadata(route).SetFiles(raw).SetSequence(next).Exec(ctx)
 }
 
 func (r *Service) lockResidentEffect(ctx context.Context, tx *ent.Tx, account, owner, run string) error {
@@ -445,21 +441,20 @@ func channelBindingLabel(binding *ent.ChannelBinding) string {
 }
 
 func ChannelDeliveryRoute(ctx context.Context, tx *ent.Tx, binding *ent.ChannelBinding, owner, turn, reply string) (string, *wire.DeliveryMetadata, error) {
+	unavailable := func(reason string) (string, *wire.DeliveryMetadata, error) {
+		return "", nil, errors.New(reason)
+	}
 	inputs := tx.ChannelInput.Query().Where(channelinput.BindingIDEQ(binding.ID),
 		channelinput.HasMessageWith(message.ConversationIDEQ(owner)))
 	options := &wire.DeliveryMetadata{}
 	var target *ent.ChannelInput
 	if reply != "" {
 		row, err := chatlog.ReplyMessage(ctx, tx.Client(), owner, reply)
-		if ent.IsNotFound(err) {
-			return "", nil, errors.New("Reply target is unavailable on this channel")
+		if err == nil {
+			target, err = inputs.Clone().Where(channelinput.HasMessageWith(message.KeyEQ(chatlog.MessageBatchKey(row)))).Only(ctx)
 		}
-		if err != nil {
-			return "", nil, err
-		}
-		target, err = inputs.Clone().Where(channelinput.HasMessageWith(message.KeyEQ(chatlog.MessageBatchKey(row)))).Only(ctx)
 		if ent.IsNotFound(err) {
-			return "", nil, errors.New("Reply target is unavailable on this channel")
+			return unavailable("Reply target is unavailable on this channel")
 		}
 		if err != nil {
 			return "", nil, err
@@ -468,13 +463,13 @@ func ChannelDeliveryRoute(ctx context.Context, tx *ent.Tx, binding *ent.ChannelB
 	if binding.Platform == channelbinding.PlatformWechat {
 		if target != nil {
 			if target.Metadata == nil || target.Metadata.NativeMessageID == "" {
-				return "", nil, errors.New("This WeChat message has no native message ID for quoting")
+				return unavailable("This WeChat message has no native message ID for quoting")
 			}
 			options.QuoteMessageID = target.Metadata.NativeMessageID
 		}
 		latest, err := inputs.Where(channelinput.ReplyKeyNEQ("")).Order(channelinput.ByMessageID(entsql.OrderDesc())).First(ctx)
 		if ent.IsNotFound(err) {
-			return "", nil, errors.New("This WeChat channel has no available delivery context")
+			return unavailable("This WeChat channel has no available delivery context")
 		}
 		if err != nil {
 			return "", nil, err
@@ -483,7 +478,7 @@ func ChannelDeliveryRoute(ctx context.Context, tx *ent.Tx, binding *ent.ChannelB
 	}
 	if target != nil {
 		if target.ReplyKey == "" {
-			return "", nil, errors.New("This Telegram message has no native message ID for quoting")
+			return unavailable("This Telegram message has no native message ID for quoting")
 		}
 		setDeliveryTopic(options, target)
 		return target.ReplyKey, options, nil

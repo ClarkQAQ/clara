@@ -17,6 +17,8 @@ import (
 	"time"
 
 	ent "clara/ent/cloud"
+	"clara/ent/cloud/account"
+	"clara/ent/cloud/billingsubscription"
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/channelinput"
 	"clara/ent/cloud/conversation"
@@ -44,6 +46,7 @@ type Binding struct {
 
 type qrAttempt struct {
 	account, code, base string
+	status              string
 	expires             time.Time
 }
 
@@ -187,7 +190,7 @@ func (s *Service) Put(ctx context.Context, account, key, platform, peer, credent
 			return err
 		}
 		s.database.NotifyAccountActivityAfterCommit(tx, account)
-		return s.cancelDeliveries(ctx, tx, key)
+		return s.cancelDeliveries(ctx, tx, key, "pending", "interrupted")
 	})
 	return value, err
 }
@@ -208,7 +211,7 @@ func (s *Service) Delete(ctx context.Context, account, key string) error {
 		if err != nil {
 			return err
 		}
-		if err := s.cancelDeliveries(ctx, tx, key); err != nil {
+		if err := s.cancelDeliveries(ctx, tx, key, "pending", "interrupted"); err != nil {
 			return err
 		}
 		s.database.NotifyAccountActivityAfterCommit(tx, account)
@@ -248,12 +251,15 @@ func (s *Service) StartWeChat(ctx context.Context, account string) (string, stri
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	active := 0
 	for key, value := range s.attempts {
 		if time.Now().After(value.expires) || value.account == account {
 			delete(s.attempts, key)
+		} else if value.status == "" {
+			active++
 		}
 	}
-	if len(s.attempts) >= 256 {
+	if active >= 256 {
 		return "", "", host.ErrBusy
 	}
 	key := id.New("qr")
@@ -265,8 +271,14 @@ func (s *Service) CheckWeChat(ctx context.Context, account, key, verify string) 
 	s.mu.Lock()
 	value, ok := s.attempts[key]
 	s.mu.Unlock()
-	if !ok || value.account != account || time.Now().After(value.expires) || len(verify) > 16 {
+	if !ok || value.account != account || len(verify) > 16 {
 		return "", host.ErrInvalid
+	}
+	if time.Now().After(value.expires) {
+		return "expired", nil
+	}
+	if value.status != "" {
+		return value.status, nil
 	}
 	result, err := wechat.QRStatus(ctx, value.base, value.code, verify, s.blobs.Limits)
 	if err != nil {
@@ -306,7 +318,11 @@ func (s *Service) CheckWeChat(ctx context.Context, account, key, verify string) 
 	}
 	if result.Status == "confirmed" || result.Status == "expired" {
 		s.mu.Lock()
-		delete(s.attempts, key)
+		if current, ok := s.attempts[key]; ok {
+			current.status = result.Status
+			current.code = ""
+			s.attempts[key] = current
+		}
 		s.mu.Unlock()
 	}
 	return result.Status, nil
@@ -333,7 +349,7 @@ type worker struct {
 	cancel  context.CancelFunc
 }
 
-const channelOutboxPollInterval = time.Second
+const channelOutboxRetryInterval = time.Second
 
 func (s *Service) Run(ctx context.Context) {
 	if s.key == nil {
@@ -355,11 +371,16 @@ func (s *Service) Run(ctx context.Context) {
 	if s.telegram.adapter != nil {
 		group.Go(func() { s.telegram.adapter.Run(ctx, s.botInbound) })
 	}
-	ticker := time.NewTicker(2 * time.Second)
-	defer ticker.Stop()
-	pollCtx := store.WithoutDebugLogging(ctx)
+	changes, unwatch := s.database.WatchChannelBindings()
+	defer unwatch()
+	readCtx := store.WithoutDebugLogging(ctx)
 	for {
-		bindings, err := s.enabled(pollCtx)
+		now := time.Now().UnixMilli()
+		bindings, err := s.enabled(readCtx)
+		var deadline <-chan time.Time
+		if err == nil {
+			deadline, err = s.nextBindingChange(readCtx, now)
+		}
 		if err == nil {
 			for key, item := range workers {
 				next, ok := bindings[key]
@@ -376,7 +397,7 @@ func (s *Service) Run(ctx context.Context) {
 				workers[key] = worker{binding, cancel}
 				group.Go(func() {
 					if binding.Platform == string(channelbinding.PlatformTelegram) {
-						s.outbox(lifetime, binding, s.telegram.adapter.ForPeer(binding.Peer), channelOutboxPollInterval)
+						s.outbox(lifetime, binding, s.telegram.adapter.ForPeer(binding.Peer), channelOutboxRetryInterval)
 						return
 					}
 					s.runBinding(lifetime, binding)
@@ -384,13 +405,36 @@ func (s *Service) Run(ctx context.Context) {
 			}
 		} else if ctx.Err() == nil {
 			s.log.Error("channel binding scan failed", "error_type", fmt.Sprintf("%T", err))
+			deadline = time.After(2 * time.Second)
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-changes:
+		case <-deadline:
 		}
 	}
+}
+
+// An existing subscription can become active or expire without a write.
+func (s *Service) nextBindingChange(ctx context.Context, now int64) (<-chan time.Time, error) {
+	query := s.database.BillingSubscription.Query().Where(billingsubscription.IsDefaultEQ(false),
+		billingsubscription.HasAccountWith(account.HasChannelBindingsWith(channelbinding.EnabledEQ(true), s.availableBindings())))
+	start, err := query.Clone().Where(billingsubscription.StartsAtGT(now)).Order(ent.Asc(billingsubscription.FieldStartsAt)).First(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	end, err := query.Where(billingsubscription.EndsAtGT(now)).Order(ent.Asc(billingsubscription.FieldEndsAt)).First(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	if start == nil && end == nil {
+		return nil, nil
+	}
+	if start != nil && (end == nil || start.StartsAt < end.EndsAt) {
+		return time.After(time.Until(time.UnixMilli(start.StartsAt))), nil
+	}
+	return time.After(time.Until(time.UnixMilli(end.EndsAt))), nil
 }
 
 func (s *Service) enabled(ctx context.Context) (map[string]Binding, error) {
@@ -452,7 +496,7 @@ func (s *Service) runBinding(ctx context.Context, binding Binding) {
 	defer logger.DebugContext(ctx, "channel binding stopped")
 	defer adapter.Close()
 	var group sync.WaitGroup
-	group.Go(func() { s.outbox(ctx, binding, adapter, channelOutboxPollInterval) })
+	group.Go(func() { s.outbox(ctx, binding, adapter, channelOutboxRetryInterval) })
 	defer group.Wait()
 	s.receive(ctx, logger, binding.Cursor, adapter.Receive, func(message wire.Inbound) error {
 		return s.inbound(ctx, binding, message)
@@ -617,24 +661,26 @@ func (s *Service) storeInboundFiles(ctx context.Context, binding Binding, key [3
 	return attachments, nil
 }
 
-func (s *Service) outbox(ctx context.Context, binding Binding, adapter wire.Sender, pollInterval time.Duration) {
+func (s *Service) outbox(ctx context.Context, binding Binding, adapter wire.Sender, retryInterval time.Duration) {
 	wake, unwatch := s.database.WatchChannelOutbox(binding.ID)
 	defer unwatch()
-	ticker := time.NewTicker(pollInterval)
-	defer ticker.Stop()
 	for ctx.Err() == nil {
 		advanced, err := s.deliver(ctx, binding, adapter)
-		if err != nil && ctx.Err() == nil {
+		if err != nil && !errors.Is(err, wire.ErrUnavailable) && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "channel delivery failed", "binding_id", binding.ID, "platform", binding.Platform, "error_type", fmt.Sprintf("%T", err))
 		}
 		if advanced {
 			continue
 		}
+		var retry <-chan time.Time
+		if err != nil {
+			retry = time.After(retryInterval)
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-wake:
-		case <-ticker.C:
+		case <-retry:
 		}
 	}
 }

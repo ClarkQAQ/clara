@@ -458,12 +458,8 @@ func testMessageDelivery(t *testing.T, dsn string) {
 				SetBody(text).SetCreatedAt(1).SetChannelID(binding.ID).SetDeliveryState("pending").Exec(ctx); err != nil {
 				return err
 			}
-			if err := tx.ChannelDelivery.Create().SetID(key).SetTurnID(runID).SetMessageID(key).SetBindingID(binding.ID).
-				SetCredential(binding.Credential).SetBody(text).SetReplyKey("").SetSequence(sequence).Exec(ctx); err != nil {
-				return err
-			}
-			database.NotifyChannelOutboxAfterCommit(tx, binding.ID)
-			return nil
+			return tx.ChannelDelivery.Create().SetID(key).SetTurnID(runID).SetMessageID(key).SetBindingID(binding.ID).
+				SetCredential(binding.Credential).SetBody(text).SetReplyKey("").SetSequence(sequence).Exec(ctx)
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -701,7 +697,7 @@ func testMessageDelivery(t *testing.T, dsn string) {
 	assertState(fifth, "delivered")
 	unavailable := queue(newBinding, 55, "unavailable", "offline reply")
 	adapter.failure = wire.ErrUnavailable
-	if advanced, err := service.deliver(ctx, newBinding, adapter); err != nil || advanced {
+	if advanced, err := service.deliver(ctx, newBinding, adapter); !errors.Is(err, wire.ErrUnavailable) || advanced {
 		t.Fatalf("an unavailable route should wait before retrying: %v", err)
 	}
 	assertState(unavailable, "pending")
@@ -744,9 +740,20 @@ func testMessageDelivery(t *testing.T, dsn string) {
 		t.Fatal(err)
 	}
 	assertPendingWithoutWait(reply)
-	if err := database.ChannelDelivery.UpdateOneID(blocked).SetState("canceled").Exec(ctx); err != nil {
+	receipt, stopReceipt := database.WatchDelivery(blocked)
+	outbox, stopOutbox := database.WatchChannelOutbox(newBinding.ID)
+	if err := database.ChannelDelivery.DeleteOneID(blocked).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
+	for _, wake := range []<-chan struct{}{receipt, outbox} {
+		select {
+		case <-wake:
+		default:
+			t.Fatal("head removal did not wake receipt and outbox")
+		}
+	}
+	stopReceipt()
+	stopOutbox()
 	entered, release := make(chan string, 3), make(chan struct{})
 	lifetime, stopWorker := context.WithCancel(ctx)
 	workerDone := make(chan struct{})
