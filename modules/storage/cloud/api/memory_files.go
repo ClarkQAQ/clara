@@ -112,7 +112,8 @@ func (s StorageAPI) editLibraryText(w http.ResponseWriter, r *http.Request, acco
 				return
 			}
 		}
-		revision, err = store.WriteStream(ctx, account, name, r.Body, 0600, false, true, revision)
+		r = s.UploadRequest(w, r)
+		revision, err = store.WriteStream(r.Context(), account, name, r.Body, 0600, false, true, revision)
 		if errors.Is(err, blob.ErrVersionConflict) {
 			apperror.WriteHTTP(w, http.StatusPreconditionFailed, "document_conflict", "The document has changed. Reload it before saving")
 			return

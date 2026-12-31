@@ -63,14 +63,20 @@ func (m *Monitor) Progress() {
 	m.last = now
 }
 
-// Stop releases the timer and cancels the transfer context.
-func (m *Monitor) Stop() {
+// Finish stops idle expiry after the last byte. The caller can still cancel
+// the context while the receiver commits the transfer.
+func (m *Monitor) Finish() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.timer != nil {
 		m.timer.Stop()
 		m.timer = nil
 	}
+}
+
+// Stop releases the timer and cancels the transfer context.
+func (m *Monitor) Stop() {
+	m.Finish()
 	m.cancel(nil)
 }
 

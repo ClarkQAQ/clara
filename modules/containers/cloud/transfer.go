@@ -17,8 +17,9 @@ func (s *Service) transfer(ctx context.Context, client node.Client, q node.Reque
 	if transferidle.Owned(ctx) {
 		return client.Call(ctx, q, src)
 	}
-	idle := transferidle.Timeout(ctx, s.blobs.Limits().HTTPTimeout)
+	timeout := s.blobs.Limits().HTTPTimeout
 	if src != nil {
+		idle := transferidle.UploadTimeout(ctx, timeout)
 		call, cancel := context.WithCancelCause(ctx)
 		defer cancel(nil)
 		watch, monitor := transferidle.Start(ctx, idle)
@@ -32,6 +33,7 @@ func (s *Service) transfer(ctx context.Context, client node.Client, q node.Reque
 		}
 		return out, err
 	}
+	idle := transferidle.Timeout(ctx, timeout)
 	// Opening a file is part of its first read. Building an export archive is
 	// separate work and can legitimately take longer than the idle timeout.
 	call, cancel := context.WithCancelCause(ctx)

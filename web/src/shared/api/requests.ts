@@ -2,7 +2,7 @@ import { downloadRequest } from './transfer-idle'
 import { t } from '../i18n'
 import { sessionToken } from '@clara/account/web/browser-session'
 import { DisplayError } from '../errors/errors'
-import { uploadRequest, type UploadProgress } from './upload-request'
+import { uploadRequest, type UploadInit, type UploadProgress } from './upload-request'
 
 export function apiURL(path: string) {
   return new URL('/api' + path, location.origin)
@@ -25,7 +25,7 @@ export function authorizedDownloadRequest(url: URL, options: RequestInit = {}) {
   return downloadRequest(url, {...options, headers: authorizedHeaders(options.headers)})
 }
 
-export async function authorizedUploadRequest(url: URL, options: RequestInit, onProgress?: UploadProgress): Promise<Response> {
+export async function authorizedUploadRequest(url: URL, options: UploadInit, onProgress?: UploadProgress): Promise<Response> {
   return uploadRequest(sameOriginURL(url.href), {...options, headers: authorizedHeaders(options.headers)}, onProgress)
 }
 

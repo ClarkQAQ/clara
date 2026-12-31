@@ -40,7 +40,8 @@ func (s StorageAPI) libraryArchives(w http.ResponseWriter, r *http.Request, acto
 		if action == "confirm" {
 			result, err = s.Blobs.ConfirmArchivePart(ctx, actor, id, offset, q.Get("etag"))
 		} else {
-			result, err = s.Blobs.AppendArchive(ctx, actor, id, offset, r.ContentLength, r.Body)
+			r = s.UploadRequest(w, r)
+			result, err = s.Blobs.AppendArchive(r.Context(), actor, id, offset, r.ContentLength, r.Body)
 		}
 	case "POST":
 		switch action {
@@ -53,6 +54,20 @@ func (s StorageAPI) libraryArchives(w http.ResponseWriter, r *http.Request, acto
 			result, err = s.Blobs.CreateArchive(ctx, actor, request)
 		case "clear":
 			result, err = s.Blobs.ClearArchiveHistory(ctx, actor)
+		case "progress":
+			var progress struct {
+				Offset *int64 `json:"offset"`
+				Bytes  int64  `json:"bytes"`
+			}
+			if decodeTransferJSON(r, &progress, false) != nil || progress.Offset == nil {
+				err = fs.ErrInvalid
+				break
+			}
+			err = s.Blobs.ReportArchiveProgress(ctx, actor, id, *progress.Offset, progress.Bytes)
+			if err == nil {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 		case "part":
 			result, err = s.Blobs.ArchivePart(ctx, actor, id)
 		case "download":

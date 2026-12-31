@@ -22,6 +22,7 @@ import (
 )
 
 type archiveUpload struct {
+	Progress   int64 `json:"progress,omitempty"`
 	ID         string
 	Parts      []archivePart
 	Completing bool
@@ -168,8 +169,9 @@ func (t *archiveTask) cacheZIP(ctx context.Context, f *os.File, size int64) erro
 }
 
 type ArchivePartURL struct {
-	URL  string `json:"url"`
-	Size int64  `json:"size"`
+	IdleTimeoutMS int64  `json:"idleTimeoutMs"`
+	URL           string `json:"url"`
+	Size          int64  `json:"size"`
 }
 
 func (s *Store) ArchivePart(ctx context.Context, actor, id string) (ArchivePartURL, error) {
@@ -180,9 +182,10 @@ func (s *Store) ArchivePart(ctx context.Context, actor, id string) (ArchivePartU
 	if err != nil {
 		return out, err
 	}
-	if job.State != "uploading" {
+	if job.State != "uploading" || job.ExpiresAt <= time.Now().UnixMilli() {
 		return out, ErrVersionConflict
 	}
+	out.IdleTimeoutMS = s.Limits().UploadIdleMilliseconds()
 	out.Size = min(archivePartSize(job.Bytes), job.Bytes-job.Processed)
 	remote, ok := s.backend.(objectStore)
 	if !ok || s.UploadMode() != "presigned" {
@@ -193,9 +196,56 @@ func (s *Store) ArchivePart(ctx context.Context, actor, id string) (ArchivePartU
 	if err != nil {
 		return out, err
 	}
-	out.URL, err = remote.presign(http.MethodPut, remote.objectKey(archiveKey(id)), nil, partQuery(state.ID, int(job.Processed/archivePartSize(job.Bytes))+1), s.presignTTL(), time.Now())
+	now, ttl := time.Now(), s.presignTTL()
+	out.URL, err = remote.presign(http.MethodPut, remote.objectKey(archiveKey(id)), nil, partQuery(state.ID, int(job.Processed/archivePartSize(job.Bytes))+1), ttl, now)
+	if err == nil {
+		err = s.extendArchivePart(ctx, job, s.uploadCleanup(now.Add(ttl)))
+	}
 	return out, err
 }
+
+// ReportArchiveProgress only renews the job. Confirmation owns the offset.
+func (s *Store) ReportArchiveProgress(ctx context.Context, actor, id string, offset, received int64) error {
+	s.archives.transfer.Lock()
+	defer s.archives.transfer.Unlock()
+	job, err := s.Archive(ctx, actor, id)
+	if err != nil {
+		return err
+	}
+	if s.UploadMode() != "presigned" || job.State != "uploading" || offset != job.Processed || job.ExpiresAt <= time.Now().UnixMilli() {
+		return ErrVersionConflict
+	}
+	if received <= 0 || received > min(archivePartSize(job.Bytes), job.Bytes-offset) {
+		return fs.ErrInvalid
+	}
+	state, err := s.loadParts(id)
+	if err != nil {
+		return err
+	}
+	if state.Completing || state.ID == "" {
+		return ErrVersionConflict
+	}
+	if offset+received <= state.Progress {
+		return nil
+	}
+	now := time.Now()
+	if err = s.extendArchivePart(ctx, job, max(now.Add(s.archiveTTL()).UnixMilli(), s.uploadCleanup(now))); err != nil {
+		return err
+	}
+	state.Progress = offset + received
+	return s.saveParts(id, state)
+}
+
+func (s *Store) extendArchivePart(ctx context.Context, job *ent.ArchiveJob, expires int64) error {
+	if expires <= job.ExpiresAt {
+		return nil
+	}
+	return s.db.ArchiveJob.UpdateOneID(job.ID).Where(
+		archivejob.AccountIDEQ(job.AccountID), archivejob.StateEQ("uploading"), archivejob.ProcessedEQ(job.Processed),
+		archivejob.ExpiresAtGT(time.Now().UnixMilli()),
+	).SetExpiresAt(expires).Exec(ctx)
+}
+
 func (s *Store) ConfirmArchivePart(ctx context.Context, actor, id string, offset int64, tag string) (*ent.ArchiveJob, error) {
 	s.archives.transfer.Lock()
 	defer s.archives.transfer.Unlock()
@@ -204,7 +254,7 @@ func (s *Store) ConfirmArchivePart(ctx context.Context, actor, id string, offset
 		return nil, err
 	}
 	remote, ok := s.backend.(objectStore)
-	if !ok || job.State != "uploading" || job.Processed != offset || tag == "" {
+	if !ok || job.State != "uploading" || job.Processed != offset || tag == "" || job.ExpiresAt <= time.Now().UnixMilli() {
 		return nil, ErrVersionConflict
 	}
 	state, err := s.archiveUpload(ctx, remote, id)

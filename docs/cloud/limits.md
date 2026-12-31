@@ -28,7 +28,8 @@ Cloud counts file sizes and UTF-8 text in bytes. KiB and MiB use powers of two. 
 | `message_bytes`, `answer_bytes` | 512 KiB, 32 KiB | Message body and draft individually, or one answer |
 | `quote_chars`, `history_bytes` | 8,192 characters, 4 MiB | Quote summary and recent history supplied to the model |
 | `search_bytes` | 8 KiB | Search query text |
-| `http_timeout` | 1 min | Each ordinary HTTP request. Also the idle interval for standalone files. |
+| `http_timeout` | 1 min | Ordinary HTTP requests and idle time between bytes on independent downloads. |
+| `upload_idle_timeout` | Current `http_timeout` | Time waiting for new upload bytes per file or archive part. Set under **System → Processing limits → File uploads**. |
 | `model_request_bytes` | 32 MiB | Each incoming decoded and outgoing serialized model request, including history, tools and encoded images |
 | `responses_socket_timeout` | 1 h | Idle time between requests on a Responses WebSocket |
 | `reserve_tokens` | 16,384 tokens | Headroom for a model response. When the remaining window drops below this count, compaction blocks the next request. |
@@ -88,7 +89,7 @@ The [device status monitor](../device-agent/README.md#inspect-device-status) wai
 
 ### Browser requests
 
-The WebUI refreshes client settings on sign-in and focus. Server health probes and account, document, cursor, inbox, share and conversation requests with a deadline use `http_timeout`. A timed-out write may already have reached the server. Remote Nostr signing and signer authorization keep their interaction windows of 25 and 45 seconds (`web_signer_timeout` and `web_signer_auth_timeout`). The HTTP, signer and SQLite timers use whole milliseconds from 1 to 2,147,483,647 to fit their signed 32-bit millisecond interfaces.
+The WebUI refreshes client settings on sign-in and focus. Server health probes and account, document, cursor, inbox, share and conversation requests with a deadline use `http_timeout`. A timed-out write may already have reached the server. Remote Nostr signing and signer authorization keep their interaction windows of 25 and 45 seconds (`web_signer_timeout` and `web_signer_auth_timeout`). The ordinary HTTP, signer and SQLite timers use whole milliseconds from 1 to 2,147,483,647 to fit their signed 32-bit millisecond interfaces.
 
 ### Upgrading saved settings
 
@@ -132,7 +133,11 @@ Each account uses its assigned channels. Each child task resolves the limits of 
 
 The planner initially knows only the declared size and checks the largest eligible file size. Before publication Cloud checks the actual content against current limits, identifying OOXML from the archive directory. Unknown types inherit the common value. Renaming preserves the type. A lower limit leaves existing objects stored. Pages, memories and skill manifests count the complete file.
 
-**Independent transfers** use the HTTP request timeout as an idle interval for each file. Each increase in bytes sent or received resets that interval. For example, a four-minute upload can finish with a one-minute setting if it keeps moving. A cancellation or an earlier parent deadline still stops it. File access inside a tool shares that tool's deadline. Browser-managed downloads and storage redirects leave Clara's control once handed off.
+**File uploads** inherit the current HTTP timeout until an administrator supplies an explicit duration. A value equal to the current HTTP timeout still counts as an override. Clear the field to restore inheritance. The runtime settings API takes nanoseconds and accepts zero to reset. Cloud sends effective milliseconds to the browser, rounding up fractional milliseconds. Long browser timers recheck the remaining time in multiple intervals.
+
+The upload clock applies to files, shared files, documents, conversation attachments, backup imports and previews, ZIP parts and container uploads. It also applies when Cloud forwards those bytes to S3 or a container node. Only new bytes count as progress. An upload can last hours while data keeps moving. The clock stops after the body is sent or received so verification and commit can finish. Cancellation and earlier parent deadlines still apply.
+
+**Other operations** keep their own budgets. Ordinary API requests and independent downloads use the HTTP interval. File access inside a tool shares its execution deadline. Browser-managed downloads and storage redirects leave Clara's control once handed off.
 
 **Message attachments** inherit the HTTP interval unless the [chat binding](usage.md#chat-channels) overrides it. Telegram counts newly confirmed parts across all upload workers. Retrying the same part, waiting for a heartbeat or transferring another file gives no extra time. The shared bot applies the effective setting to the next operation on each binding. A quote lookup, attachment download and final publication have separate clocks. WeChat long polling ends before its media transfers begin.
 

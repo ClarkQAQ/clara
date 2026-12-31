@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
@@ -451,13 +452,19 @@ func (s objectStore) request(ctx context.Context, endpoint url.URL, method, key 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	parent := ctx
 	var monitor *transferidle.Monitor
+	var idle time.Duration
 	var highest int64
 	client := s.client
 	if !transferidle.Owned(ctx) {
 		timeout := s.settings.Limits().HTTPTimeout
 		if method == http.MethodGet || method == http.MethodPut && payload.body != nil {
-			ctx, monitor = transferidle.Start(ctx, transferidle.Timeout(ctx, timeout))
+			idle = transferidle.Timeout(ctx, timeout)
+			if method == http.MethodPut {
+				idle = transferidle.UploadTimeout(ctx, timeout)
+			}
+			ctx, monitor = transferidle.Start(parent, idle)
 			defer func() {
 				if monitor != nil {
 					monitor.Stop()
@@ -498,6 +505,17 @@ func (s objectStore) request(ctx context.Context, endpoint url.URL, method, key 
 		signS3Request(req, payload.hash, s.credentials, s.region, time.Now())
 		if method == http.MethodGet {
 			req.Header.Set("Accept-Encoding", "identity")
+		} else if monitor != nil {
+			// The transport may buffer the last read. Stop only once the
+			// request has actually been written to the connection.
+			m := monitor
+			req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{
+				WroteRequest: func(info httptrace.WroteRequestInfo) {
+					if info.Err == nil {
+						m.Finish()
+					}
+				},
+			}))
 		}
 		resp, err := client.Do(req)
 		if req.Body != nil {
@@ -519,6 +537,12 @@ func (s objectStore) request(ctx context.Context, endpoint url.URL, method, key 
 		// Multipart creation and completion are not safe to replay after a lost response.
 		if method == http.MethodPost || attempt == 2 || !retryableS3Error(err) {
 			return nil, fmt.Errorf("S3 %s: %w", method, err)
+		}
+		if method == http.MethodPut && monitor != nil && highest == payload.size {
+			// A complete attempt may have stopped its timer while waiting
+			// for the response. A retry still has to transmit the body.
+			monitor.Stop()
+			ctx, monitor = transferidle.Start(parent, idle)
 		}
 		select {
 		case <-ctx.Done():

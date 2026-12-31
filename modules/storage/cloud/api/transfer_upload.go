@@ -27,12 +27,13 @@ type transferUploadIntent struct {
 }
 
 type TransferUploadPlan struct {
-	Mode      string            `json:"mode"`
-	URL       string            `json:"url"`
-	Method    string            `json:"method"`
-	Headers   map[string]string `json:"headers"`
-	UploadID  string            `json:"uploadId,omitempty"`
-	ExpiresAt int64             `json:"expiresAt,omitempty"`
+	IdleTimeoutMS int64             `json:"idleTimeoutMs"`
+	Mode          string            `json:"mode"`
+	URL           string            `json:"url"`
+	Method        string            `json:"method"`
+	Headers       map[string]string `json:"headers"`
+	UploadID      string            `json:"uploadId,omitempty"`
+	ExpiresAt     int64             `json:"expiresAt,omitempty"`
 }
 
 func (s StorageAPI) PrepareTransferUpload(w http.ResponseWriter, r *http.Request, account string) {
@@ -89,6 +90,7 @@ func (s StorageAPI) PrepareTransferUpload(w http.ResponseWriter, r *http.Request
 			plan.Headers[name] = strings.Join(values, ",")
 		}
 	}
+	plan.IdleTimeoutMS = s.Blobs.Limits().UploadIdleMilliseconds()
 	endpoint.WriteJSON(w, http.StatusOK, plan)
 }
 
@@ -298,6 +300,7 @@ func (s StorageAPI) ConversationUpload(w http.ResponseWriter, r *http.Request, a
 		s.TransferUploadError(w, r, fs.ErrInvalid)
 		return
 	}
+	r = s.UploadRequest(w, r)
 	item, revision, err := s.Blobs.CreateChatUpload(r.Context(), account, path.Base(path.Dir(name)), path.Base(name), r.Body)
 	if err != nil {
 		s.TransferUploadError(w, r, err)

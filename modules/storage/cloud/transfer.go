@@ -133,8 +133,8 @@ func (s *Store) BeginUpload(ctx context.Context, account, target string, size in
 // A signature authorizes starting the PUT. Allow one idle interval for
 // new bytes and a separate request interval to report or confirm them.
 func (s *storage) uploadCleanup(now time.Time) int64 {
-	timeout := s.settings.Limits().HTTPTimeout
-	return now.Add(timeout).Add(timeout).UnixMilli()
+	limits := s.settings.Limits()
+	return now.Add(limits.UploadIdleTimeout).Add(limits.HTTPTimeout).UnixMilli()
 }
 
 func (s *Store) uploadRow(ctx context.Context, account, id string) (*ent.BlobTransfer, error) {

@@ -44,7 +44,7 @@ func TestTransferUploadRelayPlan(t *testing.T) {
 	}
 	endpoint, err := url.Parse(plan.URL)
 	if err != nil || endpoint.IsAbs() || endpoint.Path != "/api/files" || endpoint.Query().Get("path") != name ||
-		plan.Mode != "relay" || plan.Method != http.MethodPut || plan.UploadID != "" {
+		plan.Mode != "relay" || plan.Method != http.MethodPut || plan.UploadID != "" || plan.IdleTimeoutMS != 60000 {
 		t.Fatalf("unexpected relay plan: %+v (%v)", plan, err)
 	}
 	fixture.request(t, "one", plan.Method, plan.URL, []byte("fixture"), http.StatusNoContent)
@@ -288,7 +288,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if plan.Mode != "presigned" || plan.Method != http.MethodPut || plan.UploadID == "" || plan.ExpiresAt <= time.Now().UnixMilli() ||
+		if plan.Mode != "presigned" || plan.IdleTimeoutMS != 60000 || plan.Method != http.MethodPut || plan.UploadID == "" || plan.ExpiresAt <= time.Now().UnixMilli() ||
 			address.Path != "/fixture/private/.transfers/upload/"+plan.UploadID ||
 			address.Query().Get("X-Amz-SignedHeaders") != "content-length;host;if-none-match" ||
 			plan.Headers["Content-Length"] != "" || plan.Headers["If-None-Match"] != "*" {

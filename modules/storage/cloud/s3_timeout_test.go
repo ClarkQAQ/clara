@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/http/httptrace"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -86,6 +87,42 @@ func TestS3IdleTransferContinuesWhileMoving(t *testing.T) {
 		got, err := store.read(ctx, "file", 100)
 		if err != nil || string(got) != data || puts != 1 || gets != 1 {
 			t.Fatalf("GET=%d PUT=%d body=%q err=%v", gets, puts, got, err)
+		}
+	})
+}
+
+func TestS3UploadWaitsForCommit(t *testing.T) {
+	store := openS3TestBackend(t, s3TestConfig("https://s3.test")).(objectStore)
+	synctest.Test(t, func(t *testing.T) {
+		ctx := transferidle.WithUploadTimeout(t.Context(), 2*time.Minute)
+		attempts := 0
+		store.client.Transport = s3RoundTrip(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			time.Sleep(90 * time.Second)
+			if req.Context().Err() != nil {
+				t.Fatal("ordinary HTTP timeout stopped a PUT")
+			}
+			if _, err := io.Copy(io.Discard, req.Body); err != nil {
+				t.Fatal(err)
+			}
+			trace := httptrace.ContextClientTrace(req.Context())
+			trace.WroteRequest(httptrace.WroteRequestInfo{})
+			time.Sleep(3 * time.Minute)
+			if req.Context().Err() != nil {
+				t.Fatal("idle limit interrupted object verification")
+			}
+			return &http.Response{StatusCode: 200, Body: http.NoBody}, nil
+		})
+		if err := store.put(ctx, "upload", []byte("data")); err != nil || attempts != 1 {
+			t.Fatal(err, attempts)
+		}
+		store.client.Transport = s3RoundTrip(func(req *http.Request) (*http.Response, error) {
+			<-req.Context().Done()
+			return nil, context.Cause(req.Context())
+		})
+		start := time.Now()
+		if _, err := store.read(ctx, "download", 10); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != time.Minute {
+			t.Fatal("read inherited upload budget", time.Since(start), err)
 		}
 	})
 }

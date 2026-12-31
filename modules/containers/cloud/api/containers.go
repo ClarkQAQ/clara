@@ -22,6 +22,7 @@ import (
 	"clara/internal/selected/observability/cloud/api"
 	"clara/internal/selected/storage/cloud/agentfs"
 	"clara/internal/selected/storage/cloud/api"
+	"clara/internal/transport"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/util/errs"
 	"connectrpc.com/connect"
@@ -130,6 +131,10 @@ func (s ContainersAPI) ContainerTransfer(w http.ResponseWriter, r *http.Request,
 			return
 		}
 	}
+	if r.Method == http.MethodPost && (op == "loadImage" || op == "loadArtifact" || op == "upload") {
+		r = s.UploadRequest(w, r)
+		ctx = r.Context()
+	}
 	var body io.ReadCloser
 	var err error
 	var size int64
@@ -183,6 +188,9 @@ func (s ContainersAPI) ContainerTransfer(w http.ResponseWriter, r *http.Request,
 		err = fs.ErrPermission
 	}
 	if err != nil {
+		if transport.WriteUploadError(w, r) {
+			return
+		}
 		if d, ok := apperror.Details(err); ok {
 			apperror.WriteHTTP(w, http.StatusConflict, d.Reason, apperror.PublicMessage(err))
 			return

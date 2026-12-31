@@ -55,7 +55,8 @@ func (s StorageAPI) SharedStorageFile(c *echo.Context) error {
 					return
 				}
 			}
-			revision, err = s.Blobs.SharedWriteStream(ctx, actor, id, name, r.Body, 0600, false, revision != "" || args.Get("overwrite") == "1", revision)
+			r = s.UploadRequest(w, r)
+			revision, err = s.Blobs.SharedWriteStream(r.Context(), actor, id, name, r.Body, 0600, false, revision != "" || args.Get("overwrite") == "1", revision)
 			if err == nil {
 				w.Header().Set("ETag", `"`+revision+`"`)
 			}

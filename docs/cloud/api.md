@@ -137,11 +137,15 @@ Use the returned `libfile_` ID for files and folders in selectors, URLs and tran
 | `GET /api/library/entries?category=folders` | Lists visible folders across the library, including shares. `parentId` restricts results to direct subfolders. Excludes skills and their internal directories. |
 | `GET /api/library/entry?id=<id>&actions=1` | Check `canExtract` for archives. Extraction needs access to the parent directory. |
 | `ListTrash` | Pass `next_page_token` as `page_token` even if the previous last item was purged or restored. |
-| `POST /api/transfers/uploads` | Supply the target and byte size. For `relay`, send the body to the returned URL. For `presigned`, keep `uploadId` and start the signed PUT with the supplied headers before `expiresAt` (Unix milliseconds). |
-| `POST /api/transfers/uploads/:id/progress` | Report the cumulative number of bytes uploaded, for example `{"bytes":65536}`. Only larger values up to the declared size extend confirmation. The browser reports new bytes every half idle interval and at upload completion. |
+| `POST /api/transfers/uploads` | Supply the target and byte size. Both modes return `idleTimeoutMs` for the upload. For `relay`, send the body to the returned URL. For `presigned`, keep `uploadId` and start the signed PUT with the supplied headers before `expiresAt` (Unix milliseconds). |
+| `POST /api/transfers/uploads/:id/progress` | Report the cumulative number of bytes uploaded, for example `{"bytes":65536}`. Only larger values up to the declared size extend confirmation. The browser reports increases at half the shorter of the HTTP and upload idle intervals, and on the last byte. |
 | `POST /api/transfers/uploads/:id/complete` | Submit `{}` after a successful PUT. Cloud verifies and publishes the staged object. Repeating completion for the same ID returns the original revision. |
 | `GET /api/transfers/uploads/:id/status` | Read the original result without publishing again. A pending upload returns HTTP 202 with `progressBytes` and `size`. A completed upload returns the same ETag and response as completion. An expired or inaccessible upload returns HTTP 404. |
 | `POST /api/transfers/downloads` with `purpose: "read"` | For `instructions` and `resident_instructions`, `defaultText` holds the new-account template. The URL and revision identify the saved file. To restore defaults, upload the template with that revision. |
+
+The [upload idle timeout](limits.md#uploads-and-attachments) counts only time waiting for new bytes. Older plans without `idleTimeoutMs` use the client upload setting, falling back to the HTTP interval. An idle request body returns HTTP 408 with `Clara-Error-Code: upload_idle_timeout`. An incomplete or disconnected body returns `transfer_interrupted` when the connection can still carry a response. Cloud logs the request ID, reason and declared and received byte counts. A declared length of −1 means unknown.
+
+After losing a completion response, query the same upload ID. HTTP 202 means confirmation is still pending. A failed status request or missing session can leave the result uncertain. Check the destination before retrying a write. Empty progress bodies and `{}` carry no byte count and are rejected by default.
 
 Use OKF `title` and `description` when present. Entry lists and details return `creatorId` and `creatorName` alongside `ownerId` and `ownerName`. With no creator ID use the owner's name. With a creator ID and no name show an unresolved account. Access still depends on ownership and grants. Folder `sharing` is `outgoing` for owners with a member or active link, `incoming` for direct recipients and absent for inherited access alone. Check `role` and `shareId` for actual access.
 
@@ -155,14 +159,15 @@ Authenticate requests to `/api/library/archives` with the requesting account's s
 | --- | --- | --- |
 | POST | None | Send `operation`, `name` and either `ids` for `export` or `target` and byte `size` for `import` or `skill`. Use `root` for the library root. |
 | POST | None | Send `{"operation":"extract","ids":["<entry-id>"]}` to queue extraction of one stored `.zip` file. The server derives the name, size and target from the entry. |
-| POST | `id`, `action=part` | Request the next part size and any presigned PUT URL. |
+| POST | `id`, `action=part` | Request the next part size, `idleTimeoutMs` and any presigned PUT URL. |
+| POST | `id`, `action=progress` | For a presigned part send `{"offset":0,"bytes":65536}` with its confirmed start offset and cumulative bytes sent within this part. A larger count within the part extends retention for the active owner’s upload. Only confirmation advances the offset. |
 | PUT | `id`, `offset` | Stream a relay part at the confirmed byte offset. For a direct upload send `action=confirm` and `etag` after the storage service accepts the part. |
 | GET | `id` or `cursor` | Read one job or list recent jobs. The last displayed ID continues a list. |
 | GET | `id`, `action=conflicts`, `cursor` | Read conflicting paths. The last displayed path continues the list. |
 | POST | `id`, `action` | Apply `skip`, `overwrite` or `rename` to all conflicts, `cancel` an unfinished job, `retry` a failed job, or request `download` after export. |
 | POST | `action=clear` | Hide all `done`, `failed` and `cancelled` jobs from the caller’s list across all pages. Returns the number newly hidden. Cached downloads keep their original expiry. Retrying a failed job by ID makes it visible again. |
 
-Lists use 50 rows plus lookahead. Imports start in `uploading`. Follow `queued`, `running` and optional `waiting` until `done`, `failed` or `cancelled`. Check the job after disconnect. Import publication and completion commit together. Direct upload confirmation queues multipart completion. Recovery checks the remote object first. Extraction skips upload and creates a uniquely named sibling folder.
+Lists use 50 rows plus lookahead. Imports start in `uploading`. Follow `queued`, `running` and optional `waiting` until `done`, `failed` or `cancelled`. Check the job after a disconnect. A relay part is staged separately and committed only if the owner, state and offset still match. Read the confirmed offset or the queued job state before resuming. Import publication and completion commit together. Direct upload confirmation queues multipart completion. Recovery checks the remote object first. Extraction skips upload and creates a uniquely named sibling folder.
 
 ### Library grid previews
 

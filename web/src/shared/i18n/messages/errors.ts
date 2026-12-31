@@ -1,4 +1,8 @@
 export default {
+  'error.reason.upload_idle_timeout': ['上传超时，长时间未收到新数据。', 'The upload timed out waiting for new data.'],
+  'error.uploadGatewayTimeout': ['上传请求超时（HTTP {status}），请先核对上传结果。', 'The upload request timed out (HTTP {status}). Check the upload result before retrying.'],
+  'error.uploadGatewayLost': ['网关未能确认上传结果（HTTP {status}），请先核对。', 'The gateway could not confirm the upload (HTTP {status}). Check the result before retrying.'],
+  'error.uploadUnconfirmed': ['未能确认上传结果，请核对后再重试。', 'The upload could not be confirmed. Check the result before retrying.'],
   'error.http.gateway': ['网关未收到有效响应，请核对操作结果。', 'The gateway received an invalid response. Check the result.'],
   'error.reason.transfer_interrupted': ['文件传输中断，未收到完整内容。', 'The transfer ended before all bytes were received.'],
   'error.reason.transfer_timeout': ['文件传输超时。', 'The file transfer timed out.'],

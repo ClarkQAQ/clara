@@ -17,6 +17,7 @@ import (
 // Token counts distinguish an explicit zero from an inherited value.
 type Limits struct {
 	HTTPTimeout            time.Duration `json:"http_timeout,omitzero"`
+	UploadIdleTimeout      time.Duration `json:"upload_idle_timeout,omitzero"`
 	ModelRequestBytes      int           `json:"model_request_bytes,omitzero"`
 	PersistTimeout         time.Duration `json:"persist_timeout,omitzero"`
 	SQLiteBusyTimeout      time.Duration `json:"sqlite_busy_timeout,omitzero"`
@@ -197,7 +198,8 @@ func (v Values) Limits() Limits {
 	tool := cmp.Or(l.ToolTimeout, 10*time.Minute)
 
 	return Limits{
-		HTTPTimeout: httpTimeout, ModelRequestBytes: cmp.Or(l.ModelRequestBytes, 32<<20),
+		UploadIdleTimeout: cmp.Or(l.UploadIdleTimeout, httpTimeout),
+		HTTPTimeout:       httpTimeout, ModelRequestBytes: cmp.Or(l.ModelRequestBytes, 32<<20),
 		PersistTimeout:         cmp.Or(l.PersistTimeout, 5*time.Second),
 		SQLiteBusyTimeout:      cmp.Or(l.SQLiteBusyTimeout, store.DefaultSQLiteBusyTimeout),
 		ResponsesSocketTimeout: cmp.Or(l.ResponsesSocketTimeout, time.Hour),
@@ -314,8 +316,18 @@ func maxMilliseconds(key string) int64 {
 	return 0
 }
 
+// UploadIdleMilliseconds rounds up so a browser never expires an upload early.
+func (l Limits) UploadIdleMilliseconds() int64 {
+	ms := l.UploadIdleTimeout.Milliseconds()
+	if l.UploadIdleTimeout%time.Millisecond != 0 {
+		ms++
+	}
+	return ms
+}
+
 func (l Limits) WebTimeouts() map[string]int64 {
 	return map[string]int64{
+		"upload_idle_timeout":     l.UploadIdleMilliseconds(),
 		"http_timeout":            l.HTTPTimeout.Milliseconds(),
 		"web_signer_timeout":      l.WebSignerTimeout.Milliseconds(),
 		"web_signer_auth_timeout": l.WebSignerAuthTimeout.Milliseconds(),

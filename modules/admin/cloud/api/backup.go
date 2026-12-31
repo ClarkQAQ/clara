@@ -29,6 +29,7 @@ import (
 	runtimesettings "clara/internal/selected/settings/cloud"
 	"clara/internal/selected/storage/cloud/api"
 	store "clara/internal/store/cloud"
+	"clara/internal/transport"
 	"connectrpc.com/connect"
 )
 
@@ -204,8 +205,12 @@ func (s AdminAPI) UploadBackup(w http.ResponseWriter, r *http.Request, apply boo
 		s.writeBackupError(ctx, w, err)
 		return
 	}
+	r = s.UploadRequest(w, r)
 	upload, err := ReadBackupUpload(w, r, s.Auth.Settings.Storage().MaxFileBytes)
 	if err != nil {
+		if transport.WriteUploadError(w, r) {
+			return
+		}
 		s.writeBackupError(ctx, w, err)
 		return
 	}

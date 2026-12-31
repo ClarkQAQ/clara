@@ -135,6 +135,7 @@ func (s StorageAPI) libraryBytes(w http.ResponseWriter, r *http.Request, actor s
 			s.LibraryError(w, r, err)
 			return
 		}
+		r = s.UploadRequest(w, r)
 		revision, err := s.Blobs.WriteLibraryContent(r.Context(), actor, q.Get("id"), match, r.Body)
 		if err != nil {
 			s.LibraryError(w, r, err)

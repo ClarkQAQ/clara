@@ -11,6 +11,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/selected/account/cloud/api"
 	blob "clara/internal/selected/storage/cloud"
+	"clara/internal/transport"
 )
 
 func (s StorageAPI) files(w http.ResponseWriter, r *http.Request) {
@@ -48,7 +49,11 @@ func (s StorageAPI) files(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		r = s.UploadRequest(w, r)
 		result, err := s.Blobs.WriteStream(r.Context(), account.ID, name, r.Body, 0600, true, revision != "" || r.URL.Query().Get("overwrite") == "1", revision)
+		if err != nil && transport.WriteUploadError(w, r) {
+			return
+		}
 		if errors.Is(err, blob.ErrVersionConflict) || errors.Is(err, fs.ErrExist) || errors.Is(err, blob.ErrQuota) ||
 			errors.Is(err, fs.ErrInvalid) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 			s.TransferUploadError(w, r, err)

@@ -256,6 +256,27 @@ func (w uploadNode) Call(ctx context.Context, q node.Request, r io.Reader) (node
 	}
 }
 
+func TestContainerUploadIdleOverride(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := transferidle.WithUploadTimeout(t.Context(), 2*time.Minute)
+		reader, writer := io.Pipe()
+		defer reader.Close()
+		go func() {
+			defer writer.Close()
+			for range 3 {
+				time.Sleep(90 * time.Second)
+				if _, err := io.WriteString(writer, "x"); err != nil {
+					return
+				}
+			}
+		}()
+		s := new(Service)
+		if _, err := s.transfer(ctx, uploadNode{3 * time.Minute}, node.Request{Op: "write"}, reader); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
 func TestContainerCommitOutlivesTransferIdle(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := new(Service)

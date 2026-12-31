@@ -16,6 +16,42 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+func TestUploadIdleTimeout(t *testing.T) {
+	v := Defaults()
+	for _, step := range []struct {
+		key         string
+		value, want time.Duration
+	}{
+		{"http_timeout", 0, time.Minute},
+		{"http_timeout", 3 * time.Second, 3 * time.Second},
+		{"upload_idle_timeout", 3 * time.Second, 3 * time.Second},
+		{"http_timeout", time.Minute, 3 * time.Second},
+		{"upload_idle_timeout", 25 * 24 * time.Hour, 25 * 24 * time.Hour},
+		{"upload_idle_timeout", time.Nanosecond, time.Nanosecond},
+		{"upload_idle_timeout", 0, time.Minute},
+	} {
+		if err := v.Overrides.Apply(map[string]int64{step.key: int64(step.value)}); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(v.Overrides)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved Limits
+		if err := json.Unmarshal(raw, &saved); err != nil {
+			t.Fatal(err)
+		}
+		v.Overrides = saved
+		got := v.Limits()
+		if got.UploadIdleTimeout != step.want || got.WebTimeouts()["upload_idle_timeout"] != (step.want-1).Milliseconds()+1 {
+			t.Fatalf("%+v: %v", step, got.UploadIdleTimeout)
+		}
+	}
+	if v.Overrides.UploadIdleTimeout != 0 {
+		t.Fatal("reset stored an override")
+	}
+}
+
 func TestLimitSettings(t *testing.T) {
 	v := Defaults()
 	l := v.Limits()
@@ -159,7 +195,8 @@ func TestWebTimerRange(t *testing.T) {
 		}
 		for _, duration := range []time.Duration{time.Nanosecond, time.Millisecond, maxTimeout, maxTimeout + time.Millisecond} {
 			err := limits.Apply(map[string]int64{key: int64(duration)})
-			if (duration == time.Millisecond || duration == maxTimeout) != (err == nil) {
+			// Uploads recheck longer delays and round fractional milliseconds up.
+			if (key == "upload_idle_timeout" || duration == time.Millisecond || duration == maxTimeout) != (err == nil) {
 				t.Fatalf("%s = %s: %v", key, duration, err)
 			}
 		}

@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"log/slog"
 	"maps"
@@ -43,6 +42,7 @@ import (
 	"clara/internal/selected/storage/cloud"
 	"clara/internal/server"
 	store "clara/internal/store/cloud"
+	"clara/internal/transport"
 	"github.com/gofrs/flock"
 	"github.com/samber/do/v2"
 )
@@ -125,29 +125,6 @@ func databaseConfig(cfg config.Env) store.Config {
 
 type bodyTimeoutPolicy func(*http.Request, time.Duration) time.Duration
 
-type idleBody struct {
-	io.ReadCloser
-	control *http.ResponseController
-	timeout time.Duration
-}
-
-func (b *idleBody) Read(p []byte) (int, error) {
-	if len(p) == 0 {
-		return b.ReadCloser.Read(p)
-	}
-	if b.control.SetReadDeadline(time.Now().Add(b.timeout)) == nil {
-		defer b.control.SetReadDeadline(time.Time{})
-	}
-	// Empty reads must not renew the interval. Processing a received block is
-	// outside the read budget.
-	for {
-		n, err := b.ReadCloser.Read(p)
-		if n != 0 || err != nil {
-			return n, err
-		}
-	}
-}
-
 func withBodyTimeout(next http.Handler, settings *runtimesettings.Store) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
@@ -155,11 +132,7 @@ func withBodyTimeout(next http.Handler, settings *runtimesettings.Store) http.Ha
 		owned := path == "/api/desktop/tools" || path == "/api/desktop/responses" ||
 			strings.HasPrefix(path, "/api/v1/") || strings.HasSuffix(path, "/RecognizeSpeech")
 		if !owned && r.Body != nil && r.Body != http.NoBody {
-			timeout := settings.Limits().HTTPTimeout
-			if bodyTimeout != nil {
-				timeout = bodyTimeout(r, timeout)
-			}
-			r.Body = &idleBody{r.Body, http.NewResponseController(w), timeout}
+			transport.LimitBody(w, r, settings.Limits().HTTPTimeout, bodyTimeout)
 		}
 		next.ServeHTTP(w, r)
 	})

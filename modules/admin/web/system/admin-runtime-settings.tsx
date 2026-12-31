@@ -64,8 +64,11 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
       const response = await api.updateRuntimeSettings({revision: settings.revision, group: {case: 'patch', value: patch}})
       const saved = completeSettings(response.settings)
       setSettings(saved)
-      const httpTimeout = saved.effectiveLimits.http_timeout
-      if (httpTimeout !== undefined) applyWebTimeouts({http_timeout: httpTimeout / 1_000_000n})
+      const {http_timeout, upload_idle_timeout} = saved.effectiveLimits
+      if (http_timeout !== undefined) applyWebTimeouts({
+        http_timeout: http_timeout / 1_000_000n,
+        upload_idle_timeout: ((upload_idle_timeout ?? http_timeout) + 999_999n) / 1_000_000n,
+      })
       void refreshLimits().catch(() => {})
       setReset(previous => previous + 1)
       setDirty(false)

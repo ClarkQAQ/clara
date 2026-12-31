@@ -13,6 +13,7 @@ import (
 	"clara/internal/selected/account/cloud/api"
 	"clara/internal/selected/cloud/cloud/endpoint"
 	blob "clara/internal/selected/storage/cloud"
+	"clara/internal/transport"
 	"github.com/labstack/echo/v5"
 )
 
@@ -68,13 +69,16 @@ func (s StorageAPI) LibraryAuth(next func(http.ResponseWriter, *http.Request, st
 }
 
 func (s StorageAPI) LibraryError(w http.ResponseWriter, r *http.Request, err error) {
+	if transport.WriteUploadError(w, r) {
+		return
+	}
 	var size *blob.FileSizeError
 	switch {
 	case errors.Is(err, context.Canceled) && r.Context().Err() != nil:
 		return
-	case errors.Is(err, io.ErrUnexpectedEOF):
+	case !transport.IsUpload(r) && errors.Is(err, io.ErrUnexpectedEOF):
 		apperror.WriteHTTP(w, http.StatusBadRequest, "transfer_interrupted", "The transfer ended before all bytes were received")
-	case errors.Is(err, os.ErrDeadlineExceeded), errors.Is(err, context.DeadlineExceeded):
+	case !transport.IsUpload(r) && (errors.Is(err, os.ErrDeadlineExceeded) || errors.Is(err, context.DeadlineExceeded)):
 		apperror.WriteHTTP(w, http.StatusRequestTimeout, "transfer_timeout", "The file transfer timed out")
 	case errors.Is(err, blob.ErrZipSize):
 		apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "zip_size_limit", "Archive size limit exceeded")

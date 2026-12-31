@@ -281,7 +281,9 @@ Bind `chat.contexts` by the primary JSON field, such as `recordId`. The provider
 
 ### Transfer compatibility
 
-Request body reads use the configured HTTP idle timeout. Empty reads do not renew it. A `cloud.bodyTimeout` provider can select a duration for a specific request using `func(*http.Request, time.Duration) time.Duration`. A `web.uploadTimeout` provider receives the URL and inherited milliseconds and returns milliseconds. Return the inherited value for unrelated URLs, including backup and archive paths. Keep the existing provider-owned request deadlines.
+Use `r = s.UploadRequest(w, r)` on the Cloud endpoint context immediately before reading a file body and pass `r.Context()` to the writer. This selects the [upload idle timeout](cloud/limits.md#uploads-and-attachments) for that operation, including forwarded writes. Leave metadata, confirmation and status requests on the HTTP interval. Use `transport.WriteUploadError(w, r)` before translating a parser or storage error to preserve an underlying read failure.
+
+A `cloud.bodyTimeout` provider receives the selected default before the first read via `func(*http.Request, time.Duration) time.Duration`. A `web.uploadTimeout` provider receives the URL and effective milliseconds from the plan or client settings and returns milliseconds. Return the supplied value for unrelated URLs. Keep provider-owned request deadlines intact.
 
 By default a presigned upload needs increasing byte counts for progress renewal. To support an older client, provide `storage.legacyHeartbeat` as `func(*http.Request) bool` for its empty progress requests. This only renews the cleanup window. It leaves measured progress, signature expiry and completed uploads unchanged. If completion is uncertain, query `GET /api/transfers/uploads/{id}/status` for the same upload before retrying. The Web client already checks this endpoint after a dropped response or server failure.
 

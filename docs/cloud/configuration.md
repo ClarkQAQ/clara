@@ -245,7 +245,7 @@ Both directions default to `relay` through Cloud.
 
 Ordinary files support anonymous delivery. Memories, instructions, the index and pack downloads stay private. Keep delivery `downloads/` longer than the signature lifetime. For private `.transfers/`, allow enough lifecycle retention for ongoing PUTs, verification and confirmation. A storage lifecycle policy can remove a staged object independently of Clara.
 
-The [direct upload API](api.md#library-transfers) accepts progress after a PUT has started. The initial cleanup time is the signature expiry plus two HTTP timeout intervals, one for idle transfer time and one for the confirmation request. New bytes can move cleanup to two intervals after the report. Verification renews the window while Cloud reads the staged data. Reporting the same byte count or reading status cannot prolong the window. The original signature expiry stays fixed.
+The [direct upload API](api.md#library-transfers) accepts progress after a PUT has started. Cloud reserves the [upload idle interval](limits.md#uploads-and-attachments) plus one ordinary HTTP timeout for progress or confirmation after the signature expires. A higher byte count can extend that same window from the time of the report. Verification renews the window while Cloud reads the staged data. Reporting the same byte count or reading status cannot prolong the window. The original signature expiry stays fixed.
 
 ### Inspect storage use
 
@@ -257,7 +257,7 @@ Permanent deletion affects all accounts. Referenced objects require a second con
 
 The worker uses `DATA_ROOT/archives/<job-id>` for uploaded parts, source references, expanded data, archive output, central records and a SQLite index. Allow disk space for compressed and expanded data at the same time. S3 deployments cache imports and exports in `.transfers/archives/`. Extracting a stored file reads the existing object without uploading another copy to S3. Select the existing S3 relay or presigned upload mode and relay or redirect download mode. Direct browser part uploads require a CORS policy exposing the `ETag` response header.
 
-The worker requeues interrupted jobs at startup. Completed results, failed jobs, and inactive uploads expire after `BLOB_GRACE` (24 hours by default). Cancelled jobs are eligible immediately. Cleanup runs at minute intervals between jobs and retries later on failure. An open download, an active worker, or a pending conflict decision keeps the relevant data available. Reissue a download ticket from the job while the result is cached.
+The worker requeues interrupted jobs at startup. Completed results, failed jobs, and inactive uploads expire after `BLOB_GRACE` (24 hours by default). Cancelled jobs are eligible immediately. Cleanup runs at minute intervals between jobs and retries later on failure. An open download, an active worker, a relay part being received or a pending conflict decision keeps the relevant data available. A direct part grant and increasing byte reports can extend upload retention beyond the grace period without changing the signature expiry. Reissue a download ticket from the job while the result is cached.
 
 ## Request and audit logs
 

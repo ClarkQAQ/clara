@@ -20,3 +20,18 @@ func Timeout(ctx context.Context, fallback time.Duration) time.Duration {
 	}
 	return fallback
 }
+
+type uploadKey struct{}
+
+// WithUploadTimeout limits forwarded writes without changing reads or RPCs
+// issued from the same request.
+func WithUploadTimeout(ctx context.Context, timeout time.Duration) context.Context {
+	return context.WithValue(ctx, uploadKey{}, timeout)
+}
+
+func UploadTimeout(ctx context.Context, fallback time.Duration) time.Duration {
+	if t, _ := ctx.Value(uploadKey{}).(time.Duration); t > 0 {
+		fallback = t
+	}
+	return Timeout(ctx, fallback)
+}

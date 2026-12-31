@@ -21,6 +21,7 @@ import (
 
 type archiveRuntime struct {
 	transfer sync.Mutex
+	incoming map[string]map[context.Context]context.CancelFunc
 	mu       sync.Mutex
 	cancel   map[string]context.CancelFunc
 	readers  map[string]int
@@ -156,18 +157,58 @@ func (s *Store) CreateArchive(ctx context.Context, actor string, req ArchiveRequ
 	return job, err
 }
 
-func (s *Store) AppendArchive(ctx context.Context, actor, key string, offset, size int64, body io.Reader) (*ent.ArchiveJob, error) {
-	s.archives.transfer.Lock()
-	defer s.archives.transfer.Unlock()
+func (s *Store) checkArchivePart(ctx context.Context, actor, key string, offset, size int64) (*ent.ArchiveJob, error) {
 	job, err := s.Archive(ctx, actor, key)
 	if err != nil {
 		return nil, err
 	}
-	if job.State != "uploading" || offset != job.Processed || size < 0 || size > job.Bytes-offset {
+	if job.State != "uploading" || offset != job.Processed || size <= 0 || size > job.Bytes-offset {
 		return nil, ErrVersionConflict
 	}
 	if l := s.Limits().ZipBytes; l > 0 && job.Bytes > l {
 		return nil, ErrZipSize
+	}
+	return job, nil
+}
+
+// Only the local commit needs exclusive access. A slow client must not block
+// other uploads, cancellation or cleanup of unrelated jobs.
+func (s *Store) AppendArchive(ctx context.Context, actor, key string, offset, size int64, body io.Reader) (*ent.ArchiveJob, error) {
+	a := &s.archives
+	a.transfer.Lock()
+	job, err := s.checkArchivePart(ctx, actor, key, offset, size)
+	if err == nil && job.ExpiresAt <= time.Now().UnixMilli() {
+		err = fs.ErrNotExist
+	}
+	if err != nil {
+		a.transfer.Unlock()
+		return nil, err
+	}
+	if a.incoming == nil {
+		a.incoming = make(map[string]map[context.Context]context.CancelFunc)
+	}
+	if a.incoming[key] == nil {
+		a.incoming[key] = make(map[context.Context]context.CancelFunc)
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	a.incoming[key][ctx] = cancel
+	a.transfer.Unlock()
+	defer cancel()
+	part, err := s.receivePart(ctx, key, size, body)
+	a.transfer.Lock()
+	defer a.transfer.Unlock()
+	delete(a.incoming[key], ctx)
+	if len(a.incoming[key]) == 0 {
+		delete(a.incoming, key)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(part.Name())
+	defer part.Close()
+	job, err = s.checkArchivePart(ctx, actor, key, offset, size)
+	if err != nil {
+		return nil, err
 	}
 	name := filepath.Join(s.archiveDir(key), "source.zip")
 	file, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE, 0600)
@@ -175,7 +216,7 @@ func (s *Store) AppendArchive(ctx context.Context, actor, key string, offset, si
 		return nil, err
 	}
 	if _, err = file.Seek(offset, io.SeekStart); err == nil {
-		_, err = io.CopyN(file, contextReader{ctx, body}, size)
+		_, err = io.CopyN(file, part, size)
 	}
 	if err == nil {
 		err = file.Sync()
@@ -183,13 +224,44 @@ func (s *Store) AppendArchive(ctx context.Context, actor, key string, offset, si
 	if err = errors.Join(err, file.Close()); err != nil {
 		return nil, err
 	}
+	now := time.Now()
 	next := offset + size
-	u := s.db.ArchiveJob.UpdateOneID(key).Where(archivejob.StateEQ("uploading"), archivejob.ProcessedEQ(offset)).SetUpdatedAt(time.Now().UnixMilli()).SetExpiresAt(time.Now().Add(s.archiveTTL()).UnixMilli()).SetProcessed(next)
+	u := s.db.ArchiveJob.UpdateOneID(key).Where(archivejob.AccountIDEQ(actor), archivejob.StateEQ("uploading"), archivejob.ProcessedEQ(offset)).SetUpdatedAt(now.UnixMilli()).SetExpiresAt(now.Add(s.archiveTTL()).UnixMilli()).SetProcessed(next)
 	if next == job.Bytes {
 		u.SetState("queued").SetProcessed(0)
 	}
 	return u.Save(ctx)
 }
+
+func (s *Store) receivePart(ctx context.Context, key string, size int64, body io.Reader) (*os.File, error) {
+	file, err := os.CreateTemp(s.archiveDir(key), "part-*")
+	if err != nil {
+		return nil, err
+	}
+	if closer, ok := body.(io.ReadCloser); ok {
+		done := make(chan struct{})
+		stop := context.AfterFunc(ctx, func() { defer close(done); _ = closer.Close() })
+		defer func() {
+			if !stop() {
+				<-done
+			}
+		}()
+	}
+	_, err = io.CopyN(file, contextReader{ctx, body}, size)
+	if ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err == nil {
+		_, err = file.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		file.Close()
+		os.Remove(file.Name())
+		return nil, err
+	}
+	return file, nil
+}
+
 func (s *Store) ChangeArchive(ctx context.Context, actor, key, action string) (*ent.ArchiveJob, error) {
 	s.archives.transfer.Lock()
 	defer s.archives.transfer.Unlock()
@@ -224,6 +296,11 @@ func (s *Store) ChangeArchive(ctx context.Context, actor, key, action string) (*
 		return nil, fs.ErrInvalid
 	}
 	row, err := u.Save(ctx)
+	if err == nil && action == "cancel" {
+		for _, cancel := range s.archives.incoming[key] {
+			cancel()
+		}
+	}
 	if ent.IsNotFound(err) {
 		return s.Archive(ctx, actor, key)
 	}
@@ -335,7 +412,7 @@ func (s *Store) CleanArchives(ctx context.Context, now time.Time) error {
 func (s *Store) archiveBusy(key string) bool {
 	s.archives.mu.Lock()
 	defer s.archives.mu.Unlock()
-	return s.archives.readers[key] > 0 || s.archives.cancel[key] != nil
+	return len(s.archives.incoming[key]) > 0 || s.archives.readers[key] > 0 || s.archives.cancel[key] != nil
 }
 
 func (s *Store) removeArchiveCache(ctx context.Context, key string) error {

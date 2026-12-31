@@ -75,3 +75,14 @@ func TestMonitorParentAndCleanup(t *testing.T) {
 		}
 	})
 }
+
+func TestUploadTimeoutScope(t *testing.T) {
+	ctx := WithUploadTimeout(t.Context(), time.Minute)
+	if UploadTimeout(ctx, time.Second) != time.Minute || Timeout(ctx, time.Second) != time.Second {
+		t.Fatal("upload timeout changed an unrelated transfer")
+	}
+	channel := WithTimeout(ctx, 2*time.Minute)
+	if UploadTimeout(channel, time.Second) != 2*time.Minute || UploadTimeout(t.Context(), time.Second) != time.Second {
+		t.Fatal("channel and ordinary requests must keep their own timeout")
+	}
+}

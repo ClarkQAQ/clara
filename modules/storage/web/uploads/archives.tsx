@@ -3,7 +3,7 @@ import { rich, t } from '../../../../web/src/shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileArchive } from 'lucide-react'
 import { uploadRequest } from '../../../../web/src/shared/api/upload-request'
-import { downloadURL } from '../../../../web/src/shared/api/transfers'
+import { downloadURL, reportUploadProgress } from '../../../../web/src/shared/api/transfers'
 import { useErrorReporter } from '../../../../web/src/shared/errors/error-provider'
 import { DisplayError, checkHttpResponse } from '../../../../web/src/shared/errors/errors'
 import { Dialog } from '../../../../web/src/shared/ui/dialog'
@@ -54,16 +54,34 @@ async function upload(job: Job, file: File) {
   try {
     while (job.state === 'uploading') {
       const offset = job.processed || 0
-      const {url, size} = await libraryJSON<{url: string; size: number}>('archives', {id,action:'part'}, {method:'POST',signal})
+      const {url, size, idleTimeoutMs} = await libraryJSON<{url: string; size: number; idleTimeoutMs?: number}>(
+        'archives', {id, action: 'part'}, {method: 'POST', signal})
       const data = file.slice(offset, offset + size)
-      const query = {id, offset:String(offset)}
+      const query: Record<string, string> = {id, offset: String(offset)}
+      const request = {method: 'PUT', body: data, signal, idleTimeoutMs}
       if (url) {
-        const response = checkHttpResponse(await uploadRequest(new URL(url, location.origin), {method:'PUT',body:data,signal}))
+        const progress = reportUploadProgress(data.size, signal, (bytes, timer) =>
+          libraryJSON('archives', {id, action: 'progress'}, {...mutation('POST', {offset, bytes}), signal: timer}), idleTimeoutMs)
+        const response = checkHttpResponse(await uploadRequest(new URL(url, location.origin), request, undefined, progress))
         const etag = response.headers.get('ETag')
         if (!etag) throw new DisplayError(() => t('library.archive.parts'))
-        job = await libraryJSON<Job>('archives', {...query, action:'confirm', etag}, {method:'PUT',signal})
-      } else {
-        job = await libraryJSON<Job>('archives',query,{method:'PUT',body:data,signal})
+        query.action = 'confirm'
+        query.etag = etag
+      }
+      try {
+        job = await libraryJSON<Job>('archives', query, url ? {method: 'PUT', signal} : request)
+      } catch (error) {
+        signal.throwIfAborted()
+        // A lost response can follow a committed part. Never replay it on a guess.
+        const current = await libraryJSON<Job>('archives', {id}, {signal}).catch(() => undefined)
+        signal.throwIfAborted()
+        if (!current || current.id !== id) throw error
+        const next = offset + data.size
+        const committed = next === file.size
+          ? ['queued', 'running', 'waiting', 'done'].includes(current.state)
+          : current.state === 'uploading' && current.processed === next
+        if (!committed) throw error
+        job = current
       }
     }
   } catch (e) {

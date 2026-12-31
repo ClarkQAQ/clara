@@ -50,6 +50,7 @@ type UploadPlan = {
   headers: Record<string, string>
   uploadId?: string
   expiresAt?: number
+  idleTimeoutMs?: number
 }
 
 type UploadOptions = {
@@ -66,23 +67,31 @@ function transferRequest(path: string, body: unknown, signal?: AbortSignal) {
   })
 }
 
+export function uploadStatus(id: string, signal?: AbortSignal) {
+  return authorizedRequest(apiURL('/transfers/uploads/' + encodeURIComponent(id) + '/status'), {signal: requestSignal(signal)})
+}
+
 export async function completeResourceUpload(id: string, revision?: string, signal?: AbortSignal) {
   const path = 'uploads/' + encodeURIComponent(id)
   let response: Response | undefined
-  let failure: unknown
   try {
     response = await transferRequest(path + '/complete', {revision}, signal)
-    if (response.status < 500) return response
-  } catch (error) {
+    // Attachment metadata can be interrupted after the 200 headers arrived.
+    if (response.status === 200) await response.clone().json()
+    if (response.status < 500 && ![408, 499].includes(response.status)) return response
+  } catch {
     signal?.throwIfAborted()
-    failure = error
   }
   // A dropped result may have committed the upload. Check the same ID
   // without issuing a second PUT or another completion.
-  const status = await authorizedRequest(apiURL('/transfers/' + path + '/status'), {signal: requestSignal(signal)})
-  if (status.ok && status.status !== 202) return status
-  if (response) return response
-  throw failure
+  try {
+    const status = await uploadStatus(id, signal)
+    if (status.ok && status.status !== 202) return status
+  } catch {
+    signal?.throwIfAborted()
+  }
+  if (response?.headers.has('Clara-Error-Code')) return response
+  throw new DisplayError(() => t('error.uploadUnconfirmed'))
 }
 
 function requestSignal(signal?: AbortSignal) {
@@ -90,15 +99,21 @@ function requestSignal(signal?: AbortSignal) {
   return signal ? AbortSignal.any([signal, timeout]) : timeout
 }
 
-function reportProgress(id: string, size: number, signal?: AbortSignal) {
+export function reportUploadProgress(
+  size: number, signal: AbortSignal | undefined, send: (bytes: number, signal: AbortSignal) => Promise<unknown>,
+  idleTimeoutMs = webTimeouts.upload_idle_timeout,
+) {
   let last = performance.now()
-  const interval = webTimeouts.http_timeout / 2
+  let highest = 0
+  const interval = Math.min(webTimeouts.http_timeout, idleTimeoutMs) / 2
   return (bytes: number) => {
+    if (bytes <= highest || bytes > size || signal?.aborted) return
+    highest = bytes
     if (bytes < size && performance.now() - last < interval) return
     last = performance.now()
     // An incomplete progress report cannot invalidate a successful PUT.
     // The next higher byte count supersedes it.
-    void transferRequest('uploads/' + encodeURIComponent(id) + '/progress', {bytes}, requestSignal(signal)).catch(() => {})
+    void send(bytes, requestSignal(signal)).catch(() => {})
   }
 }
 
@@ -113,19 +128,20 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
   const plan: UploadPlan = await response.json()
   if (plan.mode === 'relay') {
     const url = sameOriginURL(plan.url)
-    const request = {method: plan.method, headers: plan.headers, body, signal}
+    const request = {method: plan.method, headers: plan.headers, body, signal, idleTimeoutMs: plan.idleTimeoutMs}
     return authorizedUploadRequest(url, request, onProgress)
   }
   if (plan.mode !== 'presigned' || !plan.uploadId || !plan.expiresAt) throw new DisplayError(() => t('shared.invalidUpload'))
   const id = plan.uploadId
   const expiresAt = plan.expiresAt
   const result = await uploadRequest(new URL(plan.url), {
-    method: plan.method, headers: plan.headers, body, signal,
+    method: plan.method, headers: plan.headers, body, signal, idleTimeoutMs: plan.idleTimeoutMs,
   }, value => {
     if (value === 'processing') onDirectUpload?.(id, expiresAt)
     onProgress?.(value)
-  }, reportProgress(id, size, signal))
-  if ([502, 503, 504].includes(result.status)) checkHttpResponse(result, () => t('shared.storageWrite'))
+  }, reportUploadProgress(size, signal, (bytes, timer) =>
+    transferRequest('uploads/' + encodeURIComponent(id) + '/progress', {bytes}, timer), plan.idleTimeoutMs))
+  if (result.headers.has('Clara-Error-Code')) checkHttpResponse(result)
   if (!result.ok) throw new DisplayError(() => t('shared.storageWrite'))
   return completeResourceUpload(plan.uploadId, undefined, signal)
 }

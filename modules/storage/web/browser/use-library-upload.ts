@@ -1,8 +1,9 @@
 import { useEffect, useEffectEvent, useState, type DragEvent } from 'react'
-import { completeResourceUpload, uploadResource } from '../../../../web/src/shared/api/transfers'
+import { completeResourceUpload, uploadResource, uploadStatus } from '../../../../web/src/shared/api/transfers'
 import { useActiveDialog, useErrorReporter } from '../../../../web/src/shared/errors/error-provider'
-import { checkHttpResponse } from '../../../../web/src/shared/errors/errors'
+import { checkHttpResponse, DisplayError } from '../../../../web/src/shared/errors/errors'
 import { transferFiles } from '../../../../web/src/shared/lib/transfer-files'
+import { t } from '../../../../web/src/shared/i18n'
 import { useStartUpload } from '../uploads/upload-tasks'
 import { notifyLibraryChanged, type LibraryNode } from '../library-nodes'
 
@@ -26,12 +27,11 @@ export function useLibraryUpload(parent: LibraryNode | undefined, restoringFolde
           run: async ({ signal, onProgress }) => {
             if (received) {
               onProgress('processing')
-              const response = await completeResourceUpload(received, undefined, signal)
-              if (response.status !== 404) {
-                checkHttpResponse(response)
-                return
-              }
-              received = undefined
+              const status = await uploadStatus(received, signal)
+              const response = status.status === 202 ? await completeResourceUpload(received, undefined, signal) : status
+              if (response.status === 404) throw new DisplayError(() => t('error.uploadUnconfirmed'))
+              checkHttpResponse(response)
+              return
             }
             checkHttpResponse(await uploadResource(target, file, {
               signal,

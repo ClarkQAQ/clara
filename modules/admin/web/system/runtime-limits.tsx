@@ -1,7 +1,7 @@
 import { t } from '../../../../web/src/shared/i18n'
 import { useState, type FormEvent } from 'react'
 import { SettingRow, SettingsGroup } from '../../../../web/src/shared/ui/forms/settings-components'
-import { compactionFields, LimitRow, readLimits, timeoutFields, type Limit } from './limit-fields'
+import { compactionFields, LimitRow, readLimit, readLimits, timeoutFields, type Limit } from './limit-fields'
 import type { RuntimeFieldProps } from './runtime-settings'
 import { ByteSizeInput, IntegerSetting } from './admin-settings-inputs'
 import { byteSizeSetting } from './admin-settings-values'
@@ -13,6 +13,9 @@ const groups = () => {
       ['http_timeout', t('admin.limits.httpTimeout'), 'time', t('admin.limits.httpTimeoutHint')],
       ['tool_timeout', t('admin.limits.toolTimeout'), 'time', t('admin.limits.toolTimeoutHint')],
       timeouts.responsesSocketTimeout,
+    ]},
+    {title: t('admin.limits.uploads'), fields: [
+      ['upload_idle_timeout', t('admin.limits.uploadIdleTimeout'), 'time', t('admin.limits.uploadIdleTimeoutHint')],
     ]},
     {title: t('admin.limits.concurrent'), fields: [
       ['task_concurrency', t('admin.limits.concurrency'), 'int', t('admin.limits.concurrencyHint')],
@@ -82,6 +85,17 @@ export function limitPatch(form: FormData) {
 
 export function RuntimeLimits({settings, disabled}: RuntimeFieldProps) {
   const [fileLimit, setFileLimit] = useState(settings.storage.maxFileBytes)
+  const defaultHTTP = settings.defaultLimits.http_timeout
+  const [httpTimeout, setHttpTimeout] = useState(settings.limitOverrides.http_timeout ?? defaultHTTP)
+
+  function updateHTTP(form: FormData, item: Limit) {
+    try {
+      setHttpTimeout(readLimit(form, item) || defaultHTTP)
+    } catch {
+      // Keep the last valid duration while editing.
+    }
+  }
+
   function updateFileLimit(event: FormEvent<HTMLFieldSetElement>) {
     const input = event.target
     if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement) || !input.form ||
@@ -109,8 +123,9 @@ export function RuntimeLimits({settings, disabled}: RuntimeFieldProps) {
       </>}
       {group.fields.map(item => {
         const [name, , kind] = item
-        const inherited = kind === 'file' ? fileLimit : settings.defaultLimits[name]
-        return <LimitRow key={name} item={item} inherited={inherited} override={settings.limitOverrides[name]} />
+        const inherited = kind === 'file' ? fileLimit : name === 'upload_idle_timeout' ? httpTimeout : settings.defaultLimits[name]
+        return <LimitRow key={name} item={item} inherited={inherited} override={settings.limitOverrides[name]}
+          onMeasure={name === 'http_timeout' ? form => updateHTTP(form, item) : undefined} />
       })}
     </SettingsGroup>)}
   </fieldset>
