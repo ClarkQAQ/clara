@@ -201,7 +201,7 @@ func (c *Conversation) taskSource(ctx context.Context, ref subagent.DecisionSour
 	pos := appwire.MessagePosition{SessionID: c.Store.Meta().ID, TurnID: turn, Sequence: n}
 	var text strings.Builder
 	for {
-		page, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: pos})
+		page, err := c.Store.ReadMessages(ctx, appwire.MessageQuery{Anchor: pos})
 		if err != nil {
 			return out, err
 		}

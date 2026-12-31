@@ -14,18 +14,6 @@ import (
 	"clara/pkg/tool"
 )
 
-func (c *Conversation) Search(ctx context.Context, query appwire.SearchQuery) (appwire.SearchPage, error) {
-	return c.Store.Search(ctx, query)
-}
-
-func (c *Conversation) ReadMessages(ctx context.Context, query appwire.MessageQuery) (appwire.MessagePage, error) {
-	return c.Store.ReadMessages(ctx, query)
-}
-
-func (c *Conversation) LatestUserMessage(ctx context.Context) (appwire.MessagePosition, error) {
-	return c.Store.LatestUserMessage(ctx)
-}
-
 func (c *Conversation) messageRead() tool.Tool {
 	return tool.Func(tool.Definition{
 		Name: "clara__context__read", OutputSchema: tool.UnionSchema(tool.ResultSchema[appwire.MessagePage](), tool.ResultSchema[session.MessageRange]()),
@@ -38,7 +26,7 @@ func (c *Conversation) messageRead() tool.Tool {
 			if query.SessionID != "" || query.Before != 0 || query.After != 0 || query.Limit != 0 {
 				return tool.ErrorResult("Use anchor alone for a single message, or omit it for a range."), nil
 			}
-			page, err = c.ReadMessages(ctx, appwire.MessageQuery{Anchor: *query.Anchor})
+			page, err = c.Store.ReadMessages(ctx, appwire.MessageQuery{Anchor: *query.Anchor})
 		} else {
 			page, err = c.Store.ReadMessageRange(ctx, query)
 		}
@@ -54,7 +42,7 @@ func (c *Conversation) messageSearch() tool.Tool {
 		Name: "clara__context__list", OutputSchema: tool.ResultSchema[appwire.SearchPage](), Description: "List visible messages, or search for literal case-sensitive text. Omit query to list messages. Page by turn with cursor or by occurrence with after. Use clara__context__read to check originals and subsequent corrections. incompleteHistory means older text may be missing.",
 		Effects: []tool.Effect{tool.EffectRead}, ParallelSafe: true,
 	}, func(ctx context.Context, query appwire.SearchQuery) (tool.Result, error) {
-		page, err := c.Search(ctx, query)
+		page, err := c.Store.Search(ctx, query)
 		if err != nil {
 			return tool.ErrorResult(c.Host.Config.Redact(err.Error())), nil
 		}

@@ -167,25 +167,25 @@ func TestSteeringFollowupAndQuestion(t *testing.T) {
 	if counts := c.Store.Meta().Questions; counts == nil || counts.Async != 0 {
 		t.Fatalf("stale summary: %+v", counts)
 	}
-	hits, err := c.Search(ctx, appwire.SearchQuery{Query: "Pick an option", Occurrences: true})
+	hits, err := c.Store.Search(ctx, appwire.SearchQuery{Query: "Pick an option", Occurrences: true})
 	if err != nil || len(hits.Matches) == 0 {
 		t.Fatalf("missing question: %+v, %v", hits, err)
 	}
-	question, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: hits.Matches[0].Position()})
+	question, err := c.Store.ReadMessages(ctx, appwire.MessageQuery{Anchor: hits.Matches[0].Position()})
 	if err != nil || question.Message.Kind != "question" || len(question.Message.QuestionItemIDs) != 1 || question.Next == nil {
 		t.Fatalf("question: %+v, %v", question, err)
 	}
-	reply, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: *question.Next})
+	reply, err := c.Store.ReadMessages(ctx, appwire.MessageQuery{Anchor: *question.Next})
 	if err != nil || reply.Message.Text != "Question answered." || reply.Next == nil {
 		t.Fatalf("in-flight reply: %+v, %v", reply, err)
 	}
-	answer, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: *reply.Next})
+	answer, err := c.Store.ReadMessages(ctx, appwire.MessageQuery{Anchor: *reply.Next})
 	if err != nil || answer.Message.Kind != "answer" || !reflect.DeepEqual(answer.Message.QuestionItemIDs, question.Message.QuestionItemIDs) ||
 		!strings.Contains(answer.Message.Text, "option 1") || strings.Contains(answer.Message.Text, "send_user_message_question_reply") {
 		t.Fatalf("answer: %+v, %v", answer, err)
 	}
 	for _, label := range []string{"steer answer", "follow-up answer"} {
-		page, err := c.Search(ctx, appwire.SearchQuery{Query: label, Occurrences: true})
+		page, err := c.Store.Search(ctx, appwire.SearchQuery{Query: label, Occurrences: true})
 		if err != nil || len(page.Matches) != 1 || page.Matches[0].Role != "user" {
 			t.Fatalf("queued input: %+v, %v", page, err)
 		}

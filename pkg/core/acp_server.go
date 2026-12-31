@@ -329,8 +329,7 @@ func (s *ACPServer) register(ctx context.Context, id sdk.SessionId, binding acpS
 func (s *ACPServer) NewSession(ctx context.Context, req sdk.NewSessionRequest) (sdk.NewSessionResponse, error) {
 	binding, err := s.open(ctx, "", req.Cwd, req.McpServers)
 	if err != nil {
-		var request *sdk.RequestError
-		if errors.As(err, &request) {
+		if request, ok := errors.AsType[*sdk.RequestError](err); ok {
 			return sdk.NewSessionResponse{}, request
 		}
 		return sdk.NewSessionResponse{}, sdk.NewInvalidParams(err.Error())

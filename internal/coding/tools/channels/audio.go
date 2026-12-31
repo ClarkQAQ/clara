@@ -2,6 +2,7 @@ package channels
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -100,9 +101,7 @@ func localSpeech(ctx context.Context, ch *setting.Channel, in media.SpeechInput,
 		if c.Secret == "" {
 			return nil, errors.New("DeepSeek speech requires an API key")
 		}
-		if id == "" {
-			id = "stella"
-		}
+		id = cmp.Or(id, "stella")
 	case "breeze":
 		if id == "" {
 			return nil, errors.New("a voice ID is required for Breeze")

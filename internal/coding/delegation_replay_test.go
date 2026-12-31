@@ -235,7 +235,7 @@ func TestTaskSourceUsesCurrentSession(t *testing.T) {
 	c, _ := testHost(t, t.TempDir(), DemoModel{})
 	const original = "Only change login"
 	finish(t, c, prompt.Execute, original)
-	pos, err := c.LatestUserMessage(t.Context())
+	pos, err := c.Store.LatestUserMessage(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

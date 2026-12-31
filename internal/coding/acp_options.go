@@ -1,6 +1,7 @@
 package coding
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -54,14 +55,8 @@ func optionsView(config setting.Config, selection wire.Selection, setup bool) wi
 		slices.Sort(models)
 		for _, name := range models {
 			m := current.Models[name]
-			label := m.DisplayName
-			if label == "" {
-				label = name
-			}
-			providerLabel := current.Connection().Name
-			if providerLabel == "" {
-				providerLabel = provider
-			}
+			label := cmp.Or(m.DisplayName, name)
+			providerLabel := cmp.Or(current.Connection().Name, provider)
 			levels := []string{""}
 			for _, effort := range m.Levels() {
 				if effort != "" {
@@ -107,7 +102,7 @@ func configSelect(id, name, category, current string, options []acp.SessionConfi
 }
 
 func (e *acpConversation) options() []acp.SessionConfigOption {
-	selection := sessionView(e.chat.Store.Meta()).Selection
+	selection := e.chat.Store.Meta().Selection()
 	data := optionsView(e.chat.CurrentConfig(), selection, false)
 	modes := []acp.SessionConfigSelectOption{{Value: "agent", Name: "Agent"}, {Value: "plan", Name: "Plan"}}
 	out := []acp.SessionConfigOption{configSelect("mode", "Mode", "mode", e.currentMode(), modes)}
@@ -129,10 +124,7 @@ func (e *acpConversation) options() []acp.SessionConfigOption {
 			continue
 		}
 		for _, effort := range m.Efforts {
-			label := m.ReasoningLabels[effort]
-			if label == "" {
-				label = effort
-			}
+			label := cmp.Or(m.ReasoningLabels[effort], effort)
 			if effort == "" {
 				label = "Provider default"
 			}
@@ -219,7 +211,7 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 		if json.Unmarshal(data, &target) != nil {
 			return acp.NewInvalidParams("invalid model")
 		}
-		for _, m := range optionsView(e.chat.CurrentConfig(), sessionView(meta).Selection, false).Models {
+		for _, m := range optionsView(e.chat.CurrentConfig(), meta.Selection(), false).Models {
 			if m.Provider == target[0] && m.ID == target[1] {
 				return e.chat.ChangeReasoningSelection(ctx, m.Provider, m.ID, m.Default, m.DefaultPlan)
 			}
@@ -239,7 +231,7 @@ func (e *acpConversation) setOption(ctx context.Context, req acp.SetSessionConfi
 		meta.PlanModelDefault = false
 		meta.PlanEffort = strings.TrimPrefix(value, "effort:")
 	}
-	return e.chat.ApplySelection(ctx, sessionView(meta).Selection)
+	return e.chat.ApplySelection(ctx, meta.Selection())
 }
 
 func (e *acpConversation) currentMode() string {

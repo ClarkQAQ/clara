@@ -30,8 +30,7 @@ func (m diagnosticModel) safeError(err error) error {
 	if err == nil {
 		return nil
 	}
-	var provider *model.ProviderError
-	if errors.As(err, &provider) {
+	if provider, ok := errors.AsType[*model.ProviderError](err); ok {
 		copy := *provider
 		copy.Message = m.redact(copy.Message)
 		copy.Title = m.redact(copy.Title)

@@ -1,6 +1,7 @@
 package coding
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -34,10 +35,7 @@ func (m unavailableModel) StreamObject(context.Context, model.ObjectCall) (model
 func (c *Conversation) resolveModel(ctx context.Context, config *setting.Config) (model.LanguageModel, error) {
 	meta := c.Store.Meta()
 	if config.UsingCloud() {
-		name := meta.Model
-		if name == "" {
-			name = config.DefaultModel
-		}
+		name := cmp.Or(meta.Model, config.DefaultModel)
 		profile, ok := config.Models[name]
 		if !ok {
 			if config.CloudError == nil {
@@ -47,7 +45,7 @@ func (c *Conversation) resolveModel(ctx context.Context, config *setting.Config)
 		}
 		agent, plan, warning := profile.ResolveEfforts(meta.Effort, meta.PlanEffort)
 		if warning != "" || name != meta.Model {
-			sel := sessionView(meta).Selection
+			sel := meta.Selection()
 			sel.Model, sel.Effort, sel.PlanEffort = name, agent, plan
 			sel.PlanModelDefault = meta.PlanModelDefault || !profile.Allows(model.ReasoningEffort(meta.PlanEffort))
 			if err := c.Store.SetResolvedSelection(sel); err != nil {

@@ -170,7 +170,7 @@ func savedPlanEffort(meta session.Meta) string {
 func (c *Conversation) ChangeSelection(ctx context.Context, provider, name, effort string, mode prompt.Mode) error {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
-	staged, err := c.CurrentConfig().StageSelection(sessionView(c.Store.Meta()).Selection, provider, name, effort, mode == prompt.Plan)
+	staged, err := c.CurrentConfig().StageSelection(c.Store.Meta().Selection(), provider, name, effort, mode == prompt.Plan)
 	if err != nil {
 		return err
 	}

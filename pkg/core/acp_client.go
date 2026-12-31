@@ -78,8 +78,7 @@ func ConnectACPExternal(ctx context.Context, config ACPExternalConfig) (*ACPExte
 	if err != nil {
 		killErr := command.Process.Kill()
 		waitErr := command.Wait()
-		var exit *exec.ExitError
-		if errors.As(waitErr, &exit) {
+		if _, ok := errors.AsType[*exec.ExitError](waitErr); ok {
 			waitErr = nil
 		}
 		return nil, errors.Join(err, killErr, waitErr)
@@ -162,8 +161,7 @@ func (e *ACPExternal) closeSession(ctx context.Context, sessionID acpsdk.Session
 	ctx, cancel := context.WithTimeout(ctx, cmp.Or(e.closeTimeout, ToolLimitsFrom(ctx).Timeout))
 	defer cancel()
 	_, err := e.conn.CloseSession(ctx, acpsdk.CloseSessionRequest{SessionId: sessionID})
-	var requestErr *acpsdk.RequestError
-	if errors.As(err, &requestErr) && requestErr.Code == -32601 {
+	if requestErr, ok := errors.AsType[*acpsdk.RequestError](err); ok && requestErr.Code == -32601 {
 		return nil
 	}
 	return err
@@ -180,8 +178,7 @@ func (e *ACPExternal) Close(ctx context.Context, sessionID acpsdk.SessionId) err
 			killErr = nil
 		}
 		waitErr := e.process.Wait()
-		var exit *exec.ExitError
-		if errors.As(waitErr, &exit) {
+		if _, ok := errors.AsType[*exec.ExitError](waitErr); ok {
 			waitErr = nil
 		}
 		e.closeErr = errors.Join(e.closeErr, killErr, waitErr)

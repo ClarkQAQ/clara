@@ -107,7 +107,7 @@ func TestConversationContextAndSearchAfterFold(t *testing.T) {
 		!strings.Contains(session.Text(history[1]), "Most recent question") {
 		t.Fatalf("unexpected folded context: %+v", history)
 	}
-	page, err := c.Search(t.Context(), appwire.SearchQuery{Query: "旧线索"})
+	page, err := c.Store.Search(t.Context(), appwire.SearchQuery{Query: "旧线索"})
 	if err != nil || len(page.Matches) != 1 || page.Matches[0].Role != "user" {
 		t.Fatalf("folded message cannot be found: %+v, %v", page, err)
 	}
@@ -154,13 +154,13 @@ func TestConversationSearchPagingAndProjectScope(t *testing.T) {
 	finish(t, foreign, prompt.Execute, "shared search phrase in another project")
 
 	query := appwire.SearchQuery{Query: "shared search phrase", Scope: "project"}
-	first, err := c.Search(t.Context(), query)
+	first, err := c.Store.Search(t.Context(), query)
 	if err != nil || len(first.Matches) != 20 || first.Next == nil ||
 		first.Matches[0].SessionID != project.Session.ID() {
 		t.Fatalf("unexpected first page: %+v, %v", first, err)
 	}
 	query.Cursor = first.Next
-	last, err := c.Search(t.Context(), query)
+	last, err := c.Store.Search(t.Context(), query)
 	if err != nil || len(last.Matches) != 2 || last.Next != nil ||
 		!strings.HasSuffix(last.Matches[0].Snippet, "01") || !strings.HasSuffix(last.Matches[1].Snippet, "00") {
 		t.Fatalf("unexpected last page: %+v, %v", last, err)
@@ -229,7 +229,7 @@ func TestTruncatedReplyCoverage(t *testing.T) {
 	if _, err := run.Wait(t.Context()); err == nil {
 		t.Fatal("model truncation was treated as success")
 	}
-	page, err := c.Search(t.Context(), appwire.SearchQuery{Query: "partial output", Occurrences: true})
+	page, err := c.Store.Search(t.Context(), appwire.SearchQuery{Query: "partial output", Occurrences: true})
 	if err != nil || len(page.Matches) != 1 || page.Matches[0].Coverage != "partial" {
 		t.Fatalf("missing truncation marker: %+v, %v", page, err)
 	}
@@ -248,16 +248,16 @@ func TestArchiveExplicitPromptAndOccurrences(t *testing.T) {
 	if _, err := run.Wait(ctx); err != nil {
 		t.Fatal(err)
 	}
-	latest, err := c.LatestUserMessage(ctx)
+	latest, err := c.Store.LatestUserMessage(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: latest})
+	page, err := c.Store.ReadMessages(ctx, appwire.MessageQuery{Anchor: latest})
 	if err != nil || page.Previous != nil || page.Message.Text != call.Prompt {
 		t.Fatalf("supplied history attributed to user: %+v, %v", page, err)
 	}
 	query := appwire.SearchQuery{Query: "actual input", Occurrences: true}
-	hits, err := c.Search(ctx, query)
+	hits, err := c.Store.Search(ctx, query)
 	if err != nil || len(hits.Matches) < 2 || hits.Matches[0].Position() != latest ||
 		hits.Matches[1].Sequence != latest.Sequence || hits.Matches[1].Offset != 13 {
 		t.Fatalf("occurrence search: %+v, %v", hits, err)

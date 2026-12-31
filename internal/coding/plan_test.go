@@ -89,11 +89,11 @@ func TestACPPlanModeAfterApproval(t *testing.T) {
 			if planTime == nil || turnTime == nil || *planTime != *turnTime {
 				t.Fatalf("ACP duration: plan %v, turn %v", planTime, turnTime)
 			}
-			anchor, err := c.LatestUserMessage(ctx)
+			anchor, err := c.Store.LatestUserMessage(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
-			page, err := c.ReadMessages(ctx, appwire.MessageQuery{Anchor: anchor})
+			page, err := c.Store.ReadMessages(ctx, appwire.MessageQuery{Anchor: anchor})
 			if err != nil || page.Message.Kind != "plan_approval" || page.Message.Text != appwire.PlanApprovalPrompt {
 				t.Fatalf("approval action = %+v, %v", page, err)
 			}

@@ -39,17 +39,23 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 	if err := json.Unmarshal(data, &req); err != nil {
 		return nil, acp.NewInvalidParams("invalid extension request")
 	}
-	switch strings.TrimPrefix(method, wire.Prefix) {
-	case "session/terminal":
+
+	op := strings.TrimPrefix(method, wire.Prefix)
+	switch op {
+	case "session/terminal", "session/plan_mode", "session/discard_plan", "session/search", "session/message",
+		"session/context", "session/fold", "session/queue", "session/withdraw", "session/steer", "config/save":
+		if (op == "session/plan_mode" || op == "session/discard_plan") && !hasClaraPlanExtension(server.ClientCapabilities()) {
+			return nil, acp.NewMethodNotFound(method)
+		}
+		if (op == "session/search" || op == "session/message") && server.ClientCapabilities().Meta[wire.MessageCapability] != true {
+			return nil, acp.NewMethodNotFound(method)
+		}
 		value, ok := live.Load(req.SessionID)
 		if !ok {
 			return nil, acpSessionNotFound()
 		}
-		result, err := value.(*acpConversation).chat.TerminalManager.Action(ctx, "view/"+req.Actor, false, req.Terminal)
-		if err != nil {
-			return nil, err
-		}
-		return json.RawMessage(result), nil
+		entry := value.(*acpConversation)
+		return entry.liveExtension(ctx, server.ClientCapabilities(), op, req)
 	case "session/task_history":
 		if value, ok := live.Load(req.SessionID); ok {
 			return value.(*acpConversation).chat.Store.TaskHistory(ctx, req)
@@ -112,87 +118,6 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			result.Pending = nil
 		}
 		return result, err
-	case "session/plan_mode", "session/discard_plan":
-		if !hasClaraPlanExtension(server.ClientCapabilities()) {
-			return nil, acp.NewMethodNotFound(method)
-		}
-		value, ok := live.Load(req.SessionID)
-		if !ok {
-			return nil, acpSessionNotFound()
-		}
-		entry := value.(*acpConversation)
-		if method == wire.Prefix+"session/discard_plan" {
-			return struct{}{}, entry.chat.DiscardPlan(req.RunID)
-		}
-		if req.PlanMode == nil {
-			return nil, acp.NewInvalidParams("planMode is required")
-		}
-		return struct{}{}, entry.setPlanMode(*req.PlanMode)
-	case "session/search", "session/message", "session/context", "session/fold":
-		history := method == wire.Prefix+"session/message" || method == wire.Prefix+"session/search"
-		if history && server.ClientCapabilities().Meta[wire.MessageCapability] != true {
-			return nil, acp.NewMethodNotFound(method)
-		}
-		value, ok := live.Load(req.SessionID)
-		if !ok {
-			return nil, acpSessionNotFound()
-		}
-		entry := value.(*acpConversation)
-		switch method {
-		case wire.Prefix + "session/message":
-			return entry.chat.ReadMessages(ctx, req.Message)
-		case wire.Prefix + "session/search":
-			return entry.chat.Search(ctx, req.Search)
-		case wire.Prefix + "session/context":
-			mode := entry.currentMode()
-			inspectMode := prompt.Execute
-			if mode == "plan" {
-				inspectMode = prompt.Plan
-			}
-			return entry.chat.InspectContext(ctx, inspectMode)
-		case wire.Prefix + "session/fold":
-			return struct{}{}, entry.chat.Fold(ctx)
-		}
-	case "session/queue", "session/withdraw":
-		value, ok := live.Load(req.SessionID)
-		if !ok {
-			return nil, acpSessionNotFound()
-		}
-		chat := value.(*acpConversation).chat
-		if method == wire.Prefix+"session/queue" {
-			return chat.acpQueue()
-		}
-		return chat.acpWithdraw(ctx, req)
-	case "session/steer":
-		value, ok := live.Load(req.SessionID)
-		if !ok {
-			return nil, acpSessionNotFound()
-		}
-		chat := value.(*acpConversation).chat
-		run := chat.Session.Active()
-		if run == nil || (req.RunID != "" && req.RunID != run.ID) {
-			return nil, acp.NewInvalidParams("turn is no longer active")
-		}
-		if req.Question != nil && server.ClientCapabilities().Meta[wire.QuestionCapability] == true {
-			pending, err := questionSubmission(chat.Store, *req.Question)
-			if err != nil {
-				return nil, err
-			}
-			if len(req.Question.Answers) == 0 {
-				return true, chat.Store.SkipQuestions(pending.ID)
-			}
-			if pending.Sync {
-				return nil, acp.NewInvalidParams("send a new prompt after the current turn ends")
-			}
-			if err = run.Steer(pending.Answer(req.Question.Answers)); err != nil {
-				return nil, err
-			}
-			return true, nil
-		}
-		if strings.TrimSpace(req.Text) == "" && len(req.Attachments) == 0 {
-			return nil, acp.NewInvalidParams("invalid steering input")
-		}
-		return chat.QueueAttachments(ctx, run, req.Text, req.FollowUp, attachmentRefs(req.Attachments))
 	case "session/attachment", "session/tool_output":
 		if method == wire.Prefix+"session/tool_output" && server.ClientCapabilities().Meta[wire.ExecutionCapability] != true {
 			return nil, acp.NewMethodNotFound(method)
@@ -214,20 +139,6 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 		return h.acpReadImage(req, turn)
 	case "attachment/read":
 		return h.acpReadImage(req, nil)
-	case "config/save":
-		value, ok := live.Load(req.SessionID)
-		if !ok {
-			return nil, acpSessionNotFound()
-		}
-		chat := value.(*acpConversation).chat
-		chat.startMu.Lock()
-		defer chat.startMu.Unlock()
-		config := chat.CurrentConfig()
-		selection := sessionView(chat.Store.Meta()).Selection
-		if err := config.SaveSelection(ctx, selection); err != nil {
-			return nil, errors.New(config.Redact(err.Error()))
-		}
-		return selection, nil
 	case "config/get":
 		if value, ok := live.Load(req.SessionID); ok {
 			chat := value.(*acpConversation).chat
@@ -246,7 +157,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 				}
 				config = chat.CurrentConfig()
 			}
-			return optionsView(config, sessionView(chat.Store.Meta()).Selection, false), nil
+			return optionsView(config, chat.Store.Meta().Selection(), false), nil
 		}
 	case "project/resolve", "config/setup", "attachment/import":
 	default:
@@ -307,7 +218,7 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			limits = config.ImagesFor(selection.Model)
 		}
 		a, err := LoadAttachment(ctx, config.Home, workspace.Cwd, req.Path, limits)
-		return attachmentView(a), err
+		return a.Reference(), err
 	}
 	return nil, acp.NewMethodNotFound(method)
 }
@@ -398,4 +309,77 @@ func (e *acpConversation) configurePrompt(ctx context.Context, req acp.PromptReq
 		return session.WithPlanning(ctx), e.chat.Call(prompt.Plan), nil
 	}
 	return ctx, e.chat.Call(prompt.Execute), nil
+}
+
+func (entry *acpConversation) liveExtension(ctx context.Context, capabilities acp.ClientCapabilities, op string, req wire.Request) (any, error) {
+	chat := entry.chat
+	switch op {
+	case "session/terminal":
+		result, err := chat.TerminalManager.Action(ctx, "view/"+req.Actor, false, req.Terminal)
+		if err != nil {
+			return nil, err
+		}
+		return json.RawMessage(result), nil
+	case "session/plan_mode", "session/discard_plan":
+		if op == "session/discard_plan" {
+			return struct{}{}, chat.DiscardPlan(req.RunID)
+		}
+		if req.PlanMode == nil {
+			return nil, acp.NewInvalidParams("planMode is required")
+		}
+		return struct{}{}, entry.setPlanMode(*req.PlanMode)
+	case "session/message":
+		return chat.Store.ReadMessages(ctx, req.Message)
+	case "session/search":
+		return chat.Store.Search(ctx, req.Search)
+	case "session/context":
+		mode := entry.currentMode()
+		inspectMode := prompt.Execute
+		if mode == "plan" {
+			inspectMode = prompt.Plan
+		}
+		return chat.InspectContext(ctx, inspectMode)
+	case "session/fold":
+		return struct{}{}, chat.Fold(ctx)
+	case "session/queue", "session/withdraw":
+		if op == "session/queue" {
+			return chat.acpQueue()
+		}
+		return chat.acpWithdraw(ctx, req)
+	case "session/steer":
+		run := chat.Session.Active()
+		if run == nil || (req.RunID != "" && req.RunID != run.ID) {
+			return nil, acp.NewInvalidParams("turn is no longer active")
+		}
+		if req.Question != nil && capabilities.Meta[wire.QuestionCapability] == true {
+			pending, err := questionSubmission(chat.Store, *req.Question)
+			if err != nil {
+				return nil, err
+			}
+			if len(req.Question.Answers) == 0 {
+				return true, chat.Store.SkipQuestions(pending.ID)
+			}
+			if pending.Sync {
+				return nil, acp.NewInvalidParams("send a new prompt after the current turn ends")
+			}
+			if err = run.Steer(pending.Answer(req.Question.Answers)); err != nil {
+				return nil, err
+			}
+			return true, nil
+		}
+		if strings.TrimSpace(req.Text) == "" && len(req.Attachments) == 0 {
+			return nil, acp.NewInvalidParams("invalid steering input")
+		}
+		return chat.QueueAttachments(ctx, run, req.Text, req.FollowUp, attachmentRefs(req.Attachments))
+	case "config/save":
+		chat.startMu.Lock()
+		defer chat.startMu.Unlock()
+		config := chat.CurrentConfig()
+		selection := chat.Store.Meta().Selection()
+		if err := config.SaveSelection(ctx, selection); err != nil {
+			return nil, errors.New(config.Redact(err.Error()))
+		}
+		return selection, nil
+	}
+	return nil, acp.NewMethodNotFound(wire.Prefix + op)
 }

@@ -1,6 +1,7 @@
 package coding
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -14,14 +15,10 @@ import (
 	claraimage "clara/pkg/tool/fs/image"
 )
 
-func attachmentView(a session.Attachment) wire.Attachment {
-	return a.Reference()
-}
-
 func attachmentsView(items []session.Attachment) []wire.Attachment {
 	var out []wire.Attachment
 	for _, item := range items {
-		out = append(out, attachmentView(item))
+		out = append(out, item.Reference())
 	}
 	return out
 }
@@ -45,10 +42,7 @@ func activityView(a session.ToolActivity) *wire.Activity {
 }
 
 func turnView(t session.Turn, redact func(string) string) wire.Turn {
-	status := t.Status
-	if status == "" {
-		status = "completed"
-	}
+	status := cmp.Or(t.Status, "completed")
 	out := wire.Turn{RuntimeMode: t.RuntimeMode, ID: t.ID, Prompt: t.Prompt, Planning: t.Planning, Status: status, Cells: []wire.Cell{}, Attachments: attachmentsView(t.Attachments)}
 	out.PlanDurationMS = t.PlanDurationMS
 	if !t.StartedAt.IsZero() && !t.FinishedAt.IsZero() {
