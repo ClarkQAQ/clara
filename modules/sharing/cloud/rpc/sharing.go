@@ -31,7 +31,20 @@ func Register(h transport.Host, options ...connect.HandlerOption) (string, http.
 var _ cloudv1connect.SharingServiceHandler = (*Handler)(nil)
 
 func shareTarget(value *v1.ShareTarget) sharing.ShareTarget {
-	return sharing.ShareTarget{EntryID: value.GetEntryId()}
+	var target sharing.ShareTarget
+	value.ProtoReflect().Range(func(f protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		if target != (sharing.ShareTarget{}) || f.Kind() != protoreflect.StringKind || f.IsList() {
+			target = sharing.ShareTarget{}
+			return false
+		}
+		if f.Name() == "entry_id" {
+			target.EntryID = v.String()
+		} else {
+			target.Field, target.ID = string(f.Name()), v.String()
+		}
+		return true
+	})
+	return target
 }
 
 func shareOptions(value *v1.ShareLinkOptions) sharing.ShareLinkOptions {
@@ -46,10 +59,18 @@ func shareLink(value sharing.ShareLink) *v1.ShareLink {
 }
 
 func sharePreview(value sharing.ShareLinkPreview) *v1.ShareLinkPreview {
-	return &v1.ShareLinkPreview{
+	out := &v1.ShareLinkPreview{
 		Status: value.Status, Name: value.Name, Kind: value.Kind, OwnerName: value.OwnerName, Role: value.Role,
 		EntryId: value.EntryID,
 	}
+	if value.ID != "" {
+		m := out.ProtoReflect()
+		f := m.Descriptor().Fields().ByName(protoreflect.Name(value.Field))
+		if f != nil && f.Kind() == protoreflect.StringKind && !f.IsList() {
+			m.Set(f, protoreflect.ValueOfString(value.ID))
+		}
+	}
+	return out
 }
 
 func sharingResponse[T any](s *Handler, ctx context.Context, value *T, err error) (*connect.Response[T], error) {

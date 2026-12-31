@@ -1,8 +1,10 @@
 import { t } from '../../../web/src/shared/i18n'
 import { Sparkles } from 'lucide-react'
 import { FileIcon, FolderIcon } from '../../../web/src/shared/ui/openai-icons'
+import type { MessageInitShape } from '@bufbuild/protobuf'
+import type { ShareTargetSchema } from '../../../web/src/rpc/cloud/v1/sharing_pb'
 
-export type ShareTarget = {entryId: string}
+export type ShareTarget = MessageInitShape<typeof ShareTargetSchema>
 export const roleLabel: Record<string, string> = {get owner() { return t('library.owner') }, get editor() { return t('sharing.editor') }, get viewer() { return t('sharing.viewer') }}
 export const shareRoles = ['viewer', 'editor']
 export function storageKindLabel(kind: string) {

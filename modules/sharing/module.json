@@ -15,6 +15,11 @@
       "type": "target",
       "many": true
     },
+    "sharing.presentation": {
+      "web": "web",
+      "name": "presentation",
+      "many": true
+    },
     "sharing.destinations": {
       "web": "web",
       "name": "destinations",

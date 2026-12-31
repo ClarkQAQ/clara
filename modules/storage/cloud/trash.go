@@ -129,6 +129,15 @@ func (s *ScopedStore) removeEntries(ctx context.Context, tx *ent.Tx, account str
 		return err
 	}
 	if s.kind != Space {
+		if scopePolicies[string(s.kind)] != nil {
+			ids := make([]int64, len(entries))
+			for i, entry := range entries {
+				ids[i] = entry.id
+			}
+			if err := purgeNodeLinks(ctx, tx, ids); err != nil {
+				return err
+			}
+		}
 		return s.releaseBlobs(ctx, tx, fileDigests(entries), now.UnixMilli())
 	}
 	return nil

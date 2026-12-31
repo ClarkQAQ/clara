@@ -3,9 +3,9 @@ import { loadWebTimeouts } from '../../../web/src/shared/api/api'
 import { useErrorMessage } from '../../../web/src/shared/errors/use-error-message'
 import { t } from '../../../web/src/shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { appPages } from '../../../web/src/app/routing/app-routes'
-import { destinations } from './modules.gen'
+import { destinations, presentation } from './modules.gen'
 import { LinkIcon, StackIcon } from '../../../web/src/shared/ui/openai-icons'
 import { sharingApi } from './sharing-api'
 import { roleLabel, storageKindIcon } from './share-target'
@@ -25,10 +25,11 @@ const kindLabel: Record<string, string> = {
   get file() { return t('documents.file') }, get folder() { return t('documents.folder') }, get skill() { return t('knowledge.skill') }, get memory() { return t('knowledge.memory') }, get page() { return t('knowledge.page') },
 }
 
+const labels: Record<string, {label: () => string; icon: ComponentType}> = presentation
 const openTarget: Record<string, (preview: Preview) => string | undefined> = destinations
 
 function shareDestination(preview: Preview) {
-  return (openTarget[preview.kind] ?? openTarget.storage)?.(preview)
+  return (openTarget[preview.kind] ?? (preview.entryId ? openTarget.storage : undefined))?.(preview)
 }
 
 export function ShareLanding({token, identity, login, open, onUnauthenticated}: {
@@ -93,8 +94,9 @@ export function ShareLanding({token, identity, login, open, onUnauthenticated}: 
   const canAccept = status === 'active' || status === 'role_changed'
   const hasAccess = status === 'already_joined' || status === 'owner'
   const confirmed = hasAccess && preview ? shareDestination(preview) : undefined
-  const Icon = preview?.kind === 'page' ? StackIcon : preview?.name ? storageKindIcon(preview.kind) : LinkIcon
-  const kind = preview ? kindLabel[preview.kind] : undefined
+  const display = preview && labels[preview.kind]
+  const Icon = display?.icon ?? (preview?.kind === 'page' ? StackIcon : preview?.name ? storageKindIcon(preview.kind) : LinkIcon)
+  const kind = display?.label() ?? (preview ? kindLabel[preview.kind] : undefined)
   const role = preview ? roleLabel[preview.role] : undefined
   const message = status ? unavailable[status] : undefined
 

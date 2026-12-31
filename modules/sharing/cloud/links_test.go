@@ -57,8 +57,17 @@ func TestScopedTargetClaim(t *testing.T) {
 			}
 			reject := true
 			s.targets["scope.sample"] = contract.Target{
-				Summary: func(*ent.File) (string, string, bool) { return "Sample", "record", true },
-				Access:  storage.Access,
+				IDField: "record_id",
+				Resolve: func(ctx context.Context, c *ent.Client, actor, id string) (*ent.File, error) {
+					if id != "record" || actor != "owner" {
+						return nil, fs.ErrPermission
+					}
+					return c.File.Get(ctx, node.ID)
+				},
+				Describe: func(context.Context, *ent.Client, *ent.File) (string, string, string, error) {
+					return "Sample", "record", "record", nil
+				},
+				Access: storage.Access,
 				Grant: func(ctx context.Context, tx *ent.Tx, n *ent.File, actor, role string, now int64) error {
 					if err := storage.Grant(ctx, tx, n, actor, role, now); err != nil {
 						return err
@@ -69,10 +78,23 @@ func TestScopedTargetClaim(t *testing.T) {
 					return nil
 				},
 			}
+			if _, err := s.CreateShareLink(ctx, "owner", key, opts, box); !errors.Is(err, fs.ErrPermission) {
+				t.Fatalf("node bypassed target: %v", err)
+			}
+			key = ShareTarget{Field: "record_id", ID: "record"}
 			link, err := s.CreateShareLink(ctx, "owner", key, opts, box)
 			if err != nil {
 				t.Fatal(err)
 			}
+			if view, err := s.PreviewShareLink(ctx, "", link.Token); err != nil || view.Name != "Sample" || view.ID != "" || view.EntryID != "" {
+				t.Fatalf("public preview %+v %v", view, err)
+			}
+			saved := s.targets["scope.sample"]
+			delete(s.targets, "scope.sample")
+			if view, err := s.PreviewShareLink(ctx, "owner", link.Token); err != nil || view.Status != ShareLinkInvalid {
+				t.Fatalf("detached %+v %v", view, err)
+			}
+			s.targets["scope.sample"] = saved
 			check := func(n int) {
 				t.Helper()
 				if db.StorageGrant.Query().CountX(ctx) != n || db.ShareLinkClaim.Query().CountX(ctx) != n || db.ShareLink.Query().OnlyX(ctx).UsedAccounts != int64(n) {
@@ -86,7 +108,7 @@ func TestScopedTargetClaim(t *testing.T) {
 			reject = false
 			for range 2 {
 				view, err := s.AcceptShareLink(ctx, "recipient", link.Token, opts.Role)
-				if err != nil || view.Status != ShareLinkAlreadyJoined || view.Kind != "record" || view.EntryID != node.PublicID {
+				if err != nil || view.Status != ShareLinkAlreadyJoined || view.Kind != "record" || view.EntryID != "" || view.ID != "record" {
 					t.Fatalf("join %+v: %v", view, err)
 				}
 				check(1)

@@ -4,3 +4,4 @@ import { openPage as item0 } from "@clara/knowledge/web/share-destination"
 import { openStorage as item1 } from "@clara/storage/web/share-destination"
 
 export const destinations = {"page": item0, "storage": item1}
+export const presentation = {}

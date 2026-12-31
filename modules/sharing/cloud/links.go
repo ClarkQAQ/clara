@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"strconv"
 	"time"
@@ -36,14 +37,17 @@ type Service struct {
 func New(db *store.Store, r Resources) *Service {
 	return &Service{db: db, resources: r, targets: targets}
 }
-func (s *Service) target(node *ent.File) (target, bool) {
+func (s *Service) targetKey(node *ent.File) string {
 	key := "storage"
 	if node.Namespace != "" {
 		key = "scope." + node.Namespace
 	} else if _, ok := s.targets["media."+node.MediaClass]; ok {
 		key = "media." + node.MediaClass
 	}
-	t, ok := s.targets[key]
+	return key
+}
+func (s *Service) target(node *ent.File) (target, bool) {
+	t, ok := s.targets[s.targetKey(node)]
 	return t, ok
 }
 
@@ -59,7 +63,7 @@ const (
 	ShareLinkRoleChanged   = "role_changed"
 )
 
-type ShareTarget struct{ EntryID string }
+type ShareTarget struct{ EntryID, Field, ID string }
 
 type ShareLinkOptions struct {
 	Role                   string
@@ -73,6 +77,8 @@ type ShareLink struct {
 
 type ShareLinkPreview struct {
 	Status, Name, Kind, OwnerName, Role, EntryID string
+	Field, ID                                    string
+	destination                                  string
 }
 
 func grantRole(role string) bool { return role == "viewer" || role == "editor" }
@@ -123,7 +129,43 @@ func validShareLinkToken(token string) bool {
 }
 
 func (s *Service) ownedLinkResource(ctx context.Context, client *ent.Client, actor string, target ShareTarget) (*ent.File, error) {
-	if !s.resources.ValidID(target.EntryID) {
+	if target.Field != "" {
+		if target.EntryID != "" || target.ID == "" {
+			return nil, fs.ErrInvalid
+		}
+		if err := s.resources.Active(ctx, client, actor); err != nil {
+			return nil, err
+		}
+		var key string
+		for k, t := range s.targets {
+			if t.IDField == target.Field {
+				if key != "" {
+					return nil, fs.ErrInvalid
+				}
+				key = k
+			}
+		}
+		t := s.targets[key]
+		if key == "" || t.Resolve == nil || t.Describe == nil {
+			return nil, fs.ErrInvalid
+		}
+		node, err := t.Resolve(ctx, client, actor, target.ID)
+		if err != nil {
+			return nil, err
+		}
+		if node == nil || node.AccountID != actor || key != s.targetKey(node) {
+			return nil, fs.ErrPermission
+		}
+		_, _, id, err := t.Describe(ctx, client, node)
+		if err != nil {
+			return nil, err
+		}
+		if id != target.ID {
+			return nil, fs.ErrPermission
+		}
+		return node, nil
+	}
+	if target.ID != "" || !s.resources.ValidID(target.EntryID) {
 		return nil, fs.ErrInvalid
 	}
 	if err := s.resources.Active(ctx, client, actor); err != nil {
@@ -138,6 +180,9 @@ func (s *Service) ownedLinkResource(ctx context.Context, client *ent.Client, act
 	}
 	t, ok := s.target(node)
 	if !ok {
+		return nil, fs.ErrPermission
+	}
+	if t.IDField != "" || t.Summary == nil {
 		return nil, fs.ErrPermission
 	}
 	if _, _, ok = t.Summary(node); !ok {
@@ -267,11 +312,28 @@ func (s *Service) linkedResource(ctx context.Context, client *ent.Client, link *
 	if !ok {
 		return nil, preview, nil
 	}
-	name, kind, ok := t.Summary(node)
-	if !ok {
-		return nil, preview, nil
+	if t.IDField != "" {
+		if t.Describe == nil {
+			return nil, preview, nil
+		}
+		name, kind, id, err := t.Describe(ctx, client, node)
+		if ent.IsNotFound(err) || errors.Is(err, fs.ErrNotExist) {
+			return nil, preview, nil
+		}
+		if err != nil {
+			return nil, preview, err
+		}
+		if id == "" {
+			return nil, preview, nil
+		}
+		preview.Name, preview.Kind, preview.Field, preview.destination = name, kind, t.IDField, id
+	} else {
+		name, kind, ok := t.Summary(node)
+		if !ok {
+			return nil, preview, nil
+		}
+		preview.Name, preview.Kind = name, kind
 	}
-	preview.Name, preview.Kind = name, kind
 	preview.OwnerName = link.Edges.Owner.DisplayName
 	preview.Role = link.Role
 	return node, preview, nil
@@ -279,7 +341,11 @@ func (s *Service) linkedResource(ctx context.Context, client *ent.Client, link *
 
 func openLinkedResource(preview *ShareLinkPreview, node *ent.File, status, role string) {
 	preview.Status, preview.Role = status, role
-	preview.EntryID = node.PublicID
+	if preview.Field != "" {
+		preview.ID = preview.destination
+	} else {
+		preview.EntryID = node.PublicID
+	}
 }
 
 func (s *Service) inspectShareLink(ctx context.Context, client *ent.Client, actor string, link *ent.ShareLink, now int64) (*ent.File, ShareLinkPreview, bool, error) {
@@ -411,6 +477,12 @@ func (s *Service) joinLinkedResource(ctx context.Context, tx *ent.Tx, actor stri
 	t, _ := s.target(node)
 	if err := t.Grant(ctx, tx, node, actor, link.Role, now); err != nil {
 		return err
+	}
+	if t.Changed != nil {
+		return t.Changed(ctx, tx, node, actor)
+	}
+	if t.IDField != "" {
+		return nil
 	}
 	return s.resources.Changed(ctx, tx, node.ID, node.PublicID, actor)
 }
