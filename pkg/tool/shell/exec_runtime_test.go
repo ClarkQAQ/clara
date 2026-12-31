@@ -26,9 +26,8 @@ func (r *timedChild) Start(ctx context.Context, spec Spec) (Process, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	in, stdin := io.Pipe()
 	p := &localProcess{
-		stdin: stdin, started: time.Now(), done: make(chan struct{}),
 		cancel: cancel, kill: func() error { cancel(); return nil },
-		output: newCapture(spec.MaxOutput),
+		processIO: processIO{stdin: stdin, started: time.Now(), done: make(chan struct{}), output: newCapture(spec.MaxOutput)},
 	}
 	p.output.ready = make(chan struct{}, 1)
 	go func() {

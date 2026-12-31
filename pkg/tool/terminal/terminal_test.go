@@ -690,3 +690,37 @@ func TestHostedCloseDoesNotQueueRestartOrDestroy(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestHostedMonitorDetectsExitWithoutViewer(t *testing.T) {
+	exited := make(chan string, 1)
+	m := terminal.NewHostedManager(func(_ context.Context, r terminal.Request) (terminal.Frame, error) {
+		if r.Op == "read" && (!r.Background || !r.Passive) {
+			t.Error("background observation must not take control of the host")
+		}
+		return terminal.Frame{Running: r.Op == "open", Accepted: true}, nil
+	}, func(_ []byte, windows map[string]terminal.Listing) error {
+		for id, w := range windows {
+			if w.Status == "exited" {
+				select {
+				case exited <- id:
+				default:
+				}
+			}
+		}
+		return nil
+	})
+	defer m.Close()
+	m.MonitorHosted()
+	w := terminalAction(t, m, "viewer", `{"op":"open","wait":"none"}`)
+	for _, viewer := range []string{"first", "second"} {
+		terminalAction(t, m, viewer, `{"op":"list"}`)
+	}
+	select {
+	case id := <-exited:
+		if id != w.Terminal || m.RunningWindows() != 0 {
+			t.Fatal("wrong window closed")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("detached shell exit was not observed")
+	}
+}

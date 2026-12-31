@@ -137,6 +137,7 @@ type terminalWindow struct {
 	io        sync.Mutex
 	screen    terminalScreen
 	watching  bool
+	lastRead  time.Time
 }
 
 type terminalReceipt struct {
@@ -164,6 +165,7 @@ type Manager struct {
 	currentDirectory func() string
 	save             func([]byte) error
 	saveHosted       func([]byte, map[string]Listing) error
+	monitorHosted    bool
 	ctx              context.Context
 	cancel           context.CancelFunc
 	pending          map[string]chan struct{}
@@ -193,6 +195,8 @@ func (m *Manager) SetCurrentDirectory(current func() string) {
 // Listing identifies a hosted process without retaining input or output.
 type Listing struct {
 	ID, Cwd, Name, Status string
+	Foreground            string
+	ForegroundUnknown     bool
 	Number                int
 	SSHTarget             SSHTarget
 }
@@ -204,6 +208,21 @@ func NewHostedManager(backend Backend, save func([]byte, map[string]Listing) err
 	m := NewManager(backend, nil)
 	m.saveHosted = save
 	return m
+}
+
+// MonitorHosted collects output from detached hosts once per window, regardless
+// of the number of viewers. Viewer lists can then read the shared snapshot.
+func (m *Manager) MonitorHosted() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.monitorHosted = true
+	for _, w := range m.Windows {
+		// Give an initial foreground read priority when restoring a session.
+		if w.lastRead.IsZero() {
+			w.lastRead = time.Now()
+		}
+		m.startWatch(w)
+	}
 }
 
 func (m *Manager) Restore(data []byte) error {
@@ -255,7 +274,8 @@ func (m *Manager) checkpointClose(pendingID string) error {
 	}
 	list := make(map[string]Listing, len(m.Windows))
 	for id, w := range m.Windows {
-		list[id] = Listing{ID: id, Cwd: w.Cwd, Name: w.Name, Status: w.Status, Number: w.Number, SSHTarget: w.SSHTarget}
+		list[id] = Listing{ID: id, Cwd: w.Cwd, Name: w.Name, Status: w.Status, Number: w.Number, SSHTarget: w.SSHTarget,
+			Foreground: w.Foreground, ForegroundUnknown: w.ForegroundUnknown}
 	}
 	if pendingID != "" {
 		list[pendingID] = Listing{ID: pendingID, Status: "closing"}
@@ -416,6 +436,7 @@ func (m *Manager) exchangeLocked(ctx context.Context, w *terminalWindow, r Reque
 	m.mu.Unlock()
 	frame, err := m.backend(ctx, r)
 	m.mu.Lock()
+	w.lastRead = time.Now()
 	if r.Op == "open" {
 		w.SSHTarget = frame.SSHTarget
 	}
@@ -431,6 +452,7 @@ func (m *Manager) exchangeLocked(ctx context.Context, w *terminalWindow, r Reque
 		} else if w.Running && (ctx.Err() == nil || r.Op == "open") && !errs.IsCode(err, errs.CodeForbidden) && !errs.IsCode(err, errs.CodeUnauthorized) {
 			changed := w.Status != "reconnecting" || w.Error != err.Error()
 			w.Status, w.Error = "reconnecting", err.Error()
+			m.startWatch(w)
 			if r.Op == "read" {
 				err = nil
 				if changed {
@@ -499,33 +521,50 @@ func (m *Manager) exchangeLocked(ctx context.Context, w *terminalWindow, r Reque
 	if changed {
 		err = m.checkpoint()
 	}
-	if frame.Busy && !w.watching && m.ctx.Err() == nil {
-		w.watching = true
-		go m.watch(w)
-	}
+	m.startWatch(w)
 	m.mu.Unlock()
 	return err
 }
 
-// A virtual command can finish with no viewer attached. Persist that boundary
-// independently of browser polling, including output written while it runs.
+func (m *Manager) startWatch(w *terminalWindow) {
+	if (w.Busy || (m.monitorHosted && w.Running)) && !w.watching && m.ctx.Err() == nil {
+		w.watching = true
+		go m.watch(w)
+	}
+}
+
+// Virtual commands need prompt completion checkpoints. For remote PTYs that
+// provide only a read API, reuse the former two-second host sampling cadence
+// and skip reads while a foreground viewer is already consuming output.
 func (m *Manager) watch(w *terminalWindow) {
-	tick := time.NewTicker(50 * time.Millisecond)
-	defer tick.Stop()
 	for {
-		select {
-		case <-m.ctx.Done():
-			return
-		case <-tick.C:
-		}
-		err := m.exchange(m.ctx, w, Request{Op: "read", Passive: true})
 		m.mu.Lock()
-		if err != nil || !w.Busy {
+		if m.Windows[w.ID] != w || (!w.Busy && (!m.monitorHosted || !w.Running)) {
 			w.watching = false
 			m.mu.Unlock()
 			return
 		}
+		interval := 2 * time.Second
+		if w.Busy {
+			interval = 50 * time.Millisecond
+		}
+		delay := interval - time.Since(w.lastRead)
 		m.mu.Unlock()
+		if delay > 0 {
+			select {
+			case <-m.ctx.Done():
+				return
+			case <-time.After(delay):
+				continue
+			}
+		}
+		err := m.exchange(m.ctx, w, Request{Op: "read", Passive: true})
+		if err != nil {
+			m.mu.Lock()
+			w.watching = false
+			m.mu.Unlock()
+			return
+		}
 	}
 }
 
@@ -546,14 +585,17 @@ func (m *Manager) list(ctx context.Context, actor string) ([]byte, error) {
 	m.mu.Lock()
 	windows := slices.Collect(maps.Values(m.Windows))
 	current := m.currentDirectory
+	cached := m.monitorHosted && actor != ""
 	m.mu.Unlock()
 	out := make([]terminalSummary, 0, len(windows))
 	for _, w := range windows {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if err := m.exchange(ctx, w, Request{Op: "read", Passive: true}); err != nil && !errors.Is(err, errs.ErrNotFound) {
-			return nil, err
+		if !cached {
+			if err := m.exchange(ctx, w, Request{Op: "read", Passive: true}); err != nil && !errors.Is(err, errs.ErrNotFound) {
+				return nil, err
+			}
 		}
 		m.mu.Lock()
 		if m.Windows[w.ID] == w {

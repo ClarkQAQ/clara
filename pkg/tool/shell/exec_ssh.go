@@ -86,21 +86,7 @@ func (s *SSH) Start(ctx context.Context, spec Spec) (Process, error) {
 	}
 	process.cancel = cancelRun
 	go func() { process.finish(process.session.Wait()); close(process.done); cancelRun() }()
-	go func() {
-		select {
-		case <-process.done:
-		case <-runCtx.Done():
-			select {
-			case <-process.done:
-				return
-			default:
-			}
-			if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
-				process.markTimedOut()
-			}
-			_ = process.client.Close()
-		}
-	}()
+	go process.watch(runCtx, func() { _ = process.client.Close() })
 	return process, nil
 }
 
@@ -133,8 +119,8 @@ func startSSHProcess(client *ssh.Client, spec Spec, command string) (*sshProcess
 		_ = stdin.Close()
 	}
 	return &sshProcess{
-		session: session, client: client, stdin: stdin, output: output,
-		done: make(chan struct{}), started: started,
+		session: session, client: client,
+		processIO: processIO{stdin: stdin, output: output, done: make(chan struct{}), started: started},
 	}, nil
 }
 
@@ -192,29 +178,13 @@ func WriteQuotedWord(command *strings.Builder, parts ...string) {
 }
 
 type sshProcess struct {
-	closeMu    sync.Mutex
-	closeErr   error
-	writeMu    sync.Mutex
-	session    *ssh.Session
-	client     *ssh.Client
-	stdin      io.WriteCloser
-	output     *capture
-	done       chan struct{}
-	started    time.Time
-	cancel     context.CancelFunc
-	mu         sync.Mutex
-	finished   bool
-	finishedAt time.Time
-	exitCode   int
-	timedOut   bool
-	waitErr    error
-	closed     bool
-}
-
-func (p *sshProcess) markTimedOut() {
-	p.mu.Lock()
-	p.timedOut = true
-	p.mu.Unlock()
+	processIO
+	closeMu  sync.Mutex
+	closeErr error
+	session  *ssh.Session
+	client   *ssh.Client
+	cancel   context.CancelFunc
+	closed   bool
 }
 
 func (p *sshProcess) finish(err error) {
@@ -223,8 +193,7 @@ func (p *sshProcess) finish(err error) {
 		p.finished = true
 		p.finishedAt = time.Now()
 		p.waitErr = err
-		var exit *ssh.ExitError
-		if errors.As(err, &exit) {
+		if exit, ok := errors.AsType[*ssh.ExitError](err); ok {
 			p.exitCode = exit.ExitStatus()
 			p.waitErr = nil
 		}
@@ -232,27 +201,9 @@ func (p *sshProcess) finish(err error) {
 	p.mu.Unlock()
 }
 
-func (p *sshProcess) Write(ctx context.Context, input string) error {
-	return writeProcessInput(ctx, p.stdin, &p.writeMu, input)
-}
-
 func (p *sshProcess) Poll(ctx context.Context, wait time.Duration) (Poll, error) {
-	if wait <= 0 {
-		wait = 5 * time.Second
-	}
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	p.mu.Lock()
-	finished := p.finished
-	p.mu.Unlock()
-	if !finished {
-		select {
-		case <-p.done:
-		case <-p.output.ready:
-		case <-timer.C:
-		case <-ctx.Done():
-			return Poll{}, ctx.Err()
-		}
+	if err := p.waitReady(ctx, wait); err != nil {
+		return Poll{}, err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()

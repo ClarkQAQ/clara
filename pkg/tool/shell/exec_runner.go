@@ -129,32 +129,23 @@ func (l *Local) Start(ctx context.Context, spec Spec) (Process, error) {
 	if spec.OneShot {
 		_ = stdin.Close()
 	}
-	process := &localProcess{kill: kill, stdin: stdin, output: output, done: make(chan struct{}), started: started, cancel: cancel}
+	process := &localProcess{
+		kill: kill, cancel: cancel,
+		processIO: processIO{stdin: stdin, output: output, done: make(chan struct{}), started: started},
+	}
 	go func() {
 		code, err := wait()
 		process.finish(code, err, shellExitAfter)
 		close(process.done)
 		cancel()
 	}()
-	go func() {
-		select {
-		case <-process.done:
-		case <-runCtx.Done():
-			select {
-			case <-process.done:
-				return
-			default:
-			}
-			if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
-				process.markTimedOut()
-			}
-			if err := process.Kill(context.Background()); err != nil {
-				process.mu.Lock()
-				process.killErr = err
-				process.mu.Unlock()
-			}
+	go process.watch(runCtx, func() {
+		if err := process.Kill(context.Background()); err != nil {
+			process.mu.Lock()
+			process.killErr = err
+			process.mu.Unlock()
 		}
-	}()
+	})
 	return process, nil
 }
 
@@ -215,33 +206,34 @@ func (c *capture) drain(finished bool) string {
 	return value
 }
 
+type processIO struct {
+	writeMu    sync.Mutex
+	stdin      io.WriteCloser
+	output     *capture
+	done       chan struct{}
+	started    time.Time
+	mu         sync.Mutex
+	finished   bool
+	finishedAt time.Time
+	exitCode   int
+	timedOut   bool
+	waitErr    error
+}
+
 type localProcess struct {
-	closeMu  sync.Mutex
-	closeErr error
-	writeMu  sync.Mutex
-	killMu   sync.Mutex
-	killSent bool
-	kill     func() error
-	stdin    interface {
-		Write([]byte) (int, error)
-		Close() error
-	}
-	output         *capture
-	done           chan struct{}
-	started        time.Time
+	processIO
+	closeMu        sync.Mutex
+	closeErr       error
+	killMu         sync.Mutex
+	killSent       bool
+	kill           func() error
 	cancel         context.CancelFunc
-	mu             sync.Mutex
-	finished       bool
-	finishedAt     time.Time
 	shellExitAfter time.Duration
-	exitCode       int
-	timedOut       bool
-	waitErr        error
 	killErr        error
 	closed         bool
 }
 
-func (p *localProcess) markTimedOut() {
+func (p *processIO) markTimedOut() {
 	p.mu.Lock()
 	p.timedOut = true
 	p.mu.Unlock()
@@ -259,11 +251,11 @@ func (p *localProcess) finish(code int, err error, shellExitAfter time.Duration)
 	p.mu.Unlock()
 }
 
-func (p *localProcess) Write(ctx context.Context, input string) error {
+func (p *processIO) Write(ctx context.Context, input string) error {
 	return writeProcessInput(ctx, p.stdin, &p.writeMu, input)
 }
 
-func (p *localProcess) Poll(ctx context.Context, wait time.Duration) (Poll, error) {
+func (p *processIO) waitReady(ctx context.Context, wait time.Duration) error {
 	if wait <= 0 {
 		wait = 5 * time.Second
 	}
@@ -278,8 +270,31 @@ func (p *localProcess) Poll(ctx context.Context, wait time.Duration) (Poll, erro
 		case <-p.output.ready:
 		case <-timer.C:
 		case <-ctx.Done():
-			return Poll{}, ctx.Err()
+			return ctx.Err()
 		}
+	}
+	return nil
+}
+
+func (p *processIO) watch(runCtx context.Context, stop func()) {
+	select {
+	case <-p.done:
+	case <-runCtx.Done():
+		select {
+		case <-p.done:
+			return
+		default:
+		}
+		if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+			p.markTimedOut()
+		}
+		stop()
+	}
+}
+
+func (p *localProcess) Poll(ctx context.Context, wait time.Duration) (Poll, error) {
+	if err := p.waitReady(ctx, wait); err != nil {
+		return Poll{}, err
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()

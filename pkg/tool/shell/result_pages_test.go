@@ -33,7 +33,7 @@ func TestCommandBurstRetainsUnreadOutputAndPartialRune(t *testing.T) {
 
 func TestSSHCommandPreservesBurstAndReportsTransportLoss(t *testing.T) {
 	text := strings.Repeat("文", 400000)
-	p := sshProcess{output: newCapture(1024), done: make(chan struct{}), started: time.Now()}
+	p := sshProcess{processIO: processIO{output: newCapture(1024), done: make(chan struct{}), started: time.Now()}}
 	_, _ = p.output.Write([]byte(text))
 	disconnected := errors.New("transport disconnected")
 	p.finish(disconnected)
@@ -60,7 +60,7 @@ func TestCommandsRetainOutputOnDisconnect(t *testing.T) {
 		t.Run(phase, func(t *testing.T) {
 			store := tooltest.Store{}
 			ctx := core.WithToolLimits(t.Context(), core.ToolLimits{Store: store, OutputBytes: 512 << 10})
-			p := &outputRunner{sshProcess: &sshProcess{output: newCapture(1024), done: make(chan struct{}), started: time.Now()}}
+			p := &outputRunner{sshProcess: &sshProcess{processIO: processIO{output: newCapture(1024), done: make(chan struct{}), started: time.Now()}}}
 			commands := NewCommands(p)
 			defer commands.Close()
 			spec := Spec{Command: "fixture"}
@@ -110,7 +110,7 @@ func (failedOutputStore) Put(context.Context, string) (string, error) {
 
 func TestCommandsPreserveStatusOnSaveFailure(t *testing.T) {
 	ctx := core.WithToolLimits(t.Context(), core.ToolLimits{Store: failedOutputStore{}, OutputBytes: 8})
-	p := &outputRunner{sshProcess: &sshProcess{output: newCapture(1024), done: make(chan struct{}), started: time.Now()}}
+	p := &outputRunner{sshProcess: &sshProcess{processIO: processIO{output: newCapture(1024), done: make(chan struct{}), started: time.Now()}}}
 	commands := NewCommands(p)
 	defer commands.Close()
 	_, _ = p.output.Write([]byte(strings.Repeat("文", 100)))
