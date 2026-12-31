@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Files } from 'lucide-react'
@@ -95,31 +96,40 @@ function TaskThread({session,selected,active,fallback,report,close}: Source & {
     return api.getTaskHistory({id:session,taskId:selected.id,before,after},{signal})
   }
 
-  // A fast follow-up can start and finish between two updates of the parent timeline.
-  useEffect(()=>{
+  const refresh = useRef<() => void>(undefined)
+  usePageChange(`tasks:${selected.id}`, () => refresh.current?.(), selected.recorded)
+  useEffect(() => {
     if (!selected.recorded) return
-    const controller=new AbortController()
-    let timer: ReturnType<typeof setTimeout>
+    const controller = new AbortController()
+    let reading = false
+    let pending = false
     async function load() {
-      const after=latest.current
+      pending = true
+      if (reading) return
+      reading = true
       try {
-        const page=await getPage(0n,after,controller.signal)
-        if (controller.signal.aborted) return
-        setLoaded(true)
-        if (!after) setMore(page.more)
-        latest.current=page.events.at(-1)?.sequence ?? after
-        setRows(previous=>mergeTaskRows(previous,page.events))
-        setFailure(undefined)
-        if (after && page.more) {timer=setTimeout(load,0);return}
+        while (pending && !controller.signal.aborted) {
+          pending = false
+          const after = latest.current
+          const page = await getPage(0n, after, controller.signal)
+          if (controller.signal.aborted) return
+          setLoaded(true)
+          if (!after) setMore(page.more)
+          latest.current = page.events.at(-1)?.sequence ?? after
+          setRows(previous => mergeTaskRows(previous, page.events))
+          setFailure(undefined)
+          if (after && page.more) pending = true
+        }
       } catch (reason) {
-        if (controller.signal.aborted) return
-        setFailure({ reason })
+        if (!controller.signal.aborted) setFailure({ reason })
+      } finally {
+        reading = false
       }
-      if (active) timer=setTimeout(load,400)
     }
+    refresh.current = load
     void load()
-    return ()=>{controller.abort();clearTimeout(timer)}
-  },[session,selected.id,selected.recorded,active,retry,fallback.length])
+    return () => controller.abort()
+  }, [session, selected.id, selected.recorded, retry])
   async function loadOlder() {
     if (!rows.length || paging) return
     const controller=new AbortController()

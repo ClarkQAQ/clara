@@ -37,6 +37,7 @@ export function AdminBlobs({heading}: {heading: AdminHeading}) {
   const [deleting, setDeleting] = useState<string[]>()
   const [copied, setCopied] = useState(false)
   const panel = usePagedList({
+    changes: 'admin-blobs',
     key: String(version), first: '',
     load: (cursor, signal) => api.adminListBlobs({...filter, cursor}, {signal}),
     next: page => page.nextCursor,

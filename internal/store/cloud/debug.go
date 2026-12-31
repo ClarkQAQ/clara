@@ -67,6 +67,10 @@ func statementCaller() uintptr {
 	for _, pc := range stack[:n] {
 		frame, _ := runtime.CallersFrames([]uintptr{pc}).Next()
 		name := frame.Function
+		// Page notification hooks wrap the write. Report its original caller.
+		if strings.HasSuffix(frame.File, "/internal/store/cloud/page_changes.go") {
+			continue
+		}
 		if strings.HasPrefix(name, "clara/internal/") || strings.HasPrefix(name, "main.") {
 			return pc
 		}

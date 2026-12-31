@@ -1,3 +1,4 @@
+import { usePageRevision } from '../../../../shared/api/page-events'
 import { t, useLocale } from '../../../../shared/i18n'
 import { useEffect, useState } from 'react'
 import { api } from '../../../../shared/api/api'
@@ -73,7 +74,15 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
   const delay = term ? 180 : 0
   const language = useLocale()
   const needle = term.toLocaleLowerCase(language)
-  const fileResults = useSource(JSON.stringify([projectFolder, term, language]), mode('files', files), delay, async (cursor, limit, signal, append) => {
+  const library = usePageRevision(['library', 'sharing'])
+  const deviceRevision = usePageRevision('devices')
+  const [conversationRevision, changed] = useState(0)
+  useEffect(() => {
+    const refresh = () => changed(n => n + 1)
+    window.addEventListener('clara:conversations-changed', refresh)
+    return () => window.removeEventListener('clara:conversations-changed', refresh)
+  }, [])
+  const fileResults = useSource(JSON.stringify([projectFolder, term, language, library]), mode('files', files), delay, async (cursor, limit, signal, append) => {
     const result = await searchComposerFiles(term, projectFolder, cursor, limit, signal)
     append(result.items.map(file => ({
       kind: 'file', id: 'file:' + file.attachment.path, name: file.title, description: file.description,
@@ -81,7 +90,7 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
     })))
     return result.cursor
   })
-  const chatKey = JSON.stringify([term, chats, excludeConversationId, language])
+  const chatKey = JSON.stringify([term, chats, excludeConversationId, language, conversationRevision])
   const chatResults = useSource(chatKey, mode('chats', !!chats), delay, async (cursor, limit, signal, append) => {
     const result = await api.searchMessages({term, groupByConversation: true, limit, cursor, excludeConversationId}, {signal})
     append(result.hits.map(hit => {
@@ -94,7 +103,7 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
     }))
     return result.nextCursor
   })
-  const pages = useSource(term, mode('pages', knowledge), delay, async (cursor, limit, signal, append) => {
+  const pages = useSource(JSON.stringify([term, library]), mode('pages', knowledge), delay, async (cursor, limit, signal, append) => {
     const result = await knowledgeApi.searchPages({query: term, cursor, limit}, {signal})
     append(result.hits.flatMap(({page}) => page ? [{
       kind: 'wiki' as const, id: 'page:' + page.id, name: page.title, description: page.description,
@@ -102,7 +111,7 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
     }] : []))
     return result.nextCursor
   })
-  const devices = useSource(term, mode('devices'), delay, async (cursor, limit, signal, append) => {
+  const devices = useSource(JSON.stringify([term, deviceRevision]), mode('devices'), delay, async (cursor, limit, signal, append) => {
     const result = await api.searchDevices({query: term, cursor, limit}, {signal})
     append(result.devices.map(({kind, id, name}) => ({
       kind: 'device', id: 'device:' + kind + ':' + id, name, reference: {kind, id, name},
@@ -110,7 +119,7 @@ export function useComposerResults(priority: ComposerSearchPriority, expanded: C
     return result.nextCursor
   })
   const skillQuery = priority === 'commands' && 'skills'.startsWith(needle) ? '' : term
-  const skills = useSource(skillQuery, mode('skills'), delay, async (cursor, limit, signal, append) => {
+  const skills = useSource(JSON.stringify([skillQuery, library]), mode('skills'), delay, async (cursor, limit, signal, append) => {
     let next = ''
     for await (const batch of api.listSkills({query: skillQuery, cursor, limit}, {signal})) {
       if (signal.aborted) break

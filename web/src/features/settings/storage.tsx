@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { useEffect, useState } from 'react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import type { Preferences } from '../../rpc/cloud/v1/preferences_pb'
@@ -34,13 +35,20 @@ function ChatFolderSetting({report}: {report: (reason: unknown) => void}) {
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const label = t('settings.chatFolder')
+  function receive(value?: Preferences) {
+    if (!value) return
+    setFailed(false)
+    setSettings(old => !old || value.chatFolderVersion >= old.chatFolderVersion ? value : old)
+  }
+  usePageChange('preferences', changes => receive(changes?.preferences))
+  usePageChange('library', () => setRetry(v => v + 1))
 
   useEffect(() => {
     const controller = new AbortController()
     const {signal} = controller
     setFailed(false)
     void api.getPreferences({}, {signal}).then(({preferences}) => {
-      if (!signal.aborted) setSettings(preferences)
+      if (!signal.aborted) receive(preferences)
     }).catch(reason => {
       if (signal.aborted) return
       setFailed(true)
@@ -53,7 +61,7 @@ function ChatFolderSetting({report}: {report: (reason: unknown) => void}) {
     if (!settings) return
     try {
       const {preferences} = await api.updateChatFolder({folderId, version: settings.chatFolderVersion})
-      setSettings(preferences)
+      receive(preferences)
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted) setRetry(value => value + 1)
       throw reason

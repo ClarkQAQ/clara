@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { BalanceEntry, BillingOrder } from '../../../rpc/cloud/v1/billing_pb'
@@ -139,13 +140,12 @@ export function BillingHistory({admin = false, accountId = '', code = '', versio
     },
   })
   const {refresh} = panel
+  usePageChange('admin-billing', () => void refresh(true), admin)
   useEffect(() => {
     const reload = () => void refresh(true)
     window.addEventListener('billing-changed', reload)
-    window.addEventListener('focus', reload)
     return () => {
       window.removeEventListener('billing-changed', reload)
-      window.removeEventListener('focus', reload)
     }
   }, [refresh])
 

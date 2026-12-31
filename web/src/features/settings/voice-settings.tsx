@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { t } from '../../shared/i18n'
 import { useEffect, useId, useState } from 'react'
 import { api } from '../../shared/api/api'
@@ -12,13 +13,12 @@ export function VoiceSettings({report}: {report: ErrorHandler}) {
   const [saving, setSaving] = useState(false)
   const speech = panel.data
   const {refresh} = panel
+  usePageChange(['voice', 'models'], () => void refresh(true))
   useEffect(() => {
     const reload = () => void refresh(true)
     window.addEventListener('billing-changed', reload)
-    window.addEventListener('focus', reload)
     return () => {
       window.removeEventListener('billing-changed', reload)
-      window.removeEventListener('focus', reload)
     }
   }, [refresh])
 

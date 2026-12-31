@@ -1,5 +1,5 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { t } from '../../shared/i18n'
-import { useEffect } from 'react'
 import { api } from '../../shared/api/api'
 import { formatAccountTime } from '../../shared/lib/account-time'
 import { usePreferences } from '../../shared/preferences/preferences-context'
@@ -18,16 +18,12 @@ const historyStates: Record<string,string> = {
   get failed() { return t('common.state.failed') },
 }
 
-export function AutomationHistory({ id, latest }: { id: string; latest?: string }) {
+export function AutomationHistory({ id }: { id: string }) {
   const {timezone} = usePreferences()
   const page = usePagination('')
-  const history = usePanel(signal => api.listAutomationRuns({automationId:id,before:page.cursor},{signal}), [id, page.cursor, latest].join('|'))
+  const history = usePanel(signal => api.listAutomationRuns({automationId:id,before:page.cursor},{signal}), [id, page.cursor].join('|'))
   const refresh = history.refresh
-  useEffect(() => {
-    if (page.cursor) return
-    const timer = window.setInterval(() => { if (!document.hidden) void refresh(true) }, 5000)
-    return () => window.clearInterval(timer)
-  }, [refresh,page.cursor])
+  usePageChange(['automation-runs', 'automation-inbox'], () => void refresh(true))
   return <section className="automation-inbox automation-history">
     <h2>{t('automations.history.title')}</h2>
     <PanelStatus busy={history.busy} error={history.error} refresh={() => void refresh()} />

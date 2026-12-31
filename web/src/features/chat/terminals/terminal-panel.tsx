@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { CircleStop, RotateCcw } from 'lucide-react'
 import { api } from '../../../shared/api/api'
@@ -112,28 +113,38 @@ export default function TerminalPanel({id, target, close, report}: Props) {
   }
 
   const openFirst = useEffectEvent((cwd: string) => change('open', {cwd}).catch(report))
+  const refresh = useRef<() => void>(undefined)
+  usePageChange(offline ? ['terminals', 'devices', 'containers'] : 'terminals', () => refresh.current?.())
   useEffect(() => {
     const controller = new AbortController()
     const {signal} = controller
-    let timer: number
     let initial = !target
-    async function poll() {
-      try {
-        const current = version.current
-        const result = await request({op: 'list'}, signal)
-        if (signal.aborted) return
-        if (current === version.current) {
+    let reading = false
+    let pending = false
+    async function load() {
+      pending = true
+      if (reading) return
+      reading = true
+      while (pending && !signal.aborted) {
+        pending = false
+        try {
+          const current = version.current
+          const result = await request({op: 'list'}, signal)
+          if (signal.aborted) return
+          if (current !== version.current) continue
           setOffline(false)
           setWindows(result.windows ?? [])
           setCwd(result.cwd)
-          if (initial && !result.windows?.length && remote(result.cwd)) await openFirst(result.cwd)
+          const shouldOpen = initial && !result.windows?.length && remote(result.cwd)
           initial = false
-        }
-      } catch { if (!signal.aborted) setOffline(true) }
-      if (!signal.aborted) timer = window.setTimeout(poll, 2000)
+          if (shouldOpen) await openFirst(result.cwd)
+        } catch { if (!signal.aborted) setOffline(true) }
+      }
+      reading = false
     }
-    void poll()
-    return () => { controller.abort(); window.clearTimeout(timer) }
+    refresh.current = load
+    void load()
+    return () => controller.abort()
   }, [request, target])
 
   useEffect(() => {

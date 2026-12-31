@@ -1,5 +1,6 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
-import { useEffect, useState, type RefObject } from 'react'
+import { useState, type RefObject } from 'react'
 import { api } from '../../../shared/api/api'
 import { formatAccountTime } from '../../../shared/lib/account-time'
 import { ConfirmAction } from '../../../shared/ui/dialog'
@@ -21,12 +22,7 @@ export function ActivityFollows({draft, setDraft, addFollow}: {
   const [removal, setRemoval] = useState<TickSubscription>()
   const refresh = follows.refresh
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refresh(true)
-    }, 5000)
-    return () => window.clearInterval(timer)
-  }, [refresh])
+  usePageChange('activity', () => void refresh(true))
 
   return <div className="tick-activity-scroll" tabIndex={0} role="region" aria-label={t('personal.follows.title')}>
     <PanelStatus busy={false} error={follows.error} refresh={() => void refresh()} />

@@ -917,6 +917,8 @@ message WatchConversationRequest {
   string id = 1;
   // Receives events after this cursor. Use the cursor returned by GetTimeline.
   int64 after = 2;
+  // Receive only generated answer previews alongside a page subscription.
+  bool answer_only = 3;
 }
 
 // One frame in the conversation stream.

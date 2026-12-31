@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { ModelChannel } from '../../../rpc/cloud/v1/models_pb'
@@ -14,6 +15,7 @@ import { codexKind } from './codex-login'
 
 export function Channels({heading}: {heading: AdminHeading}) {
   const panel=usePanel(signal=>api.listModelChannels({}, {signal}))
+  usePageChange('models', () => void panel.refresh(true))
   const [edit,setEdit]=useState<ModelChannel|'new'>()
   const [remove,setRemove]=useState<ModelChannel>()
   return <>

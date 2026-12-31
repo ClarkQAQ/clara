@@ -2,6 +2,7 @@ package relay
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -101,7 +102,7 @@ func TestCodexBrowserOAuthAndChannelDraft(t *testing.T) {
 		t.Fatalf("callback status %d", response.StatusCode)
 	}
 	for range 2 {
-		got, err := s.FinishCodexLogin(ctx, actor.Identity, login.DraftID, "")
+		got, err := s.AwaitCodexLogin(ctx, actor.Identity, login.DraftID)
 		if err != nil || got.Status != "authorized" || got.AccountID != "workspace" || got.ExpiresAt <= time.Now().UnixMilli() {
 			t.Fatalf("login: %+v %v", got, err)
 		}
@@ -313,5 +314,41 @@ func TestCodexCanceledDeviceFlow(t *testing.T) {
 	_ = s.CancelCodexLogin("admin", login.DraftID)
 	if err := <-done; !errors.Is(err, ErrCodexLoginExpired) {
 		t.Fatalf("pending authorization not canceled: %v", err)
+	}
+}
+
+func TestAwaitCodexLoginCancellation(t *testing.T) {
+	s := backupRelay(t, 1, "USD")
+	mockCodexIssuer(t, s, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/accounts/deviceauth/usercode" {
+			t.Error("unexpected provider check")
+		}
+		_, _ = io.WriteString(w, `{"device_auth_id":"id","user_code":"code","interval":"30"}`)
+	})
+	login, err := s.StartCodexLogin(t.Context(), "admin", "device_code")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.AwaitCodexLogin(ctx, "admin", login.DraftID); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if _, err := s.AwaitCodexLogin(t.Context(), "other", login.DraftID); !errors.Is(err, ErrCodexLoginExpired) {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.AwaitCodexLogin(t.Context(), "admin", login.DraftID)
+		done <- err
+	}()
+	_ = s.CancelCodexLogin("admin", login.DraftID)
+	select {
+	case err := <-done:
+		if !errors.Is(err, ErrCodexLoginExpired) {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("waiter did not stop")
 	}
 }

@@ -1,3 +1,4 @@
+import { usePageChange, watchPage } from '../../shared/api/page-events'
 import { useErrorMessage } from '../../shared/errors/use-error-message'
 import { t } from '../../shared/i18n'
 import { MessageCircle, Send } from 'lucide-react'
@@ -59,26 +60,25 @@ export function ChannelBindings({report,initialPlatform,onChannelsChange}: {
   useEffect(() => {
     loadChannels()
   }, [loadChannels])
+  usePageChange('channels', () => void refreshChannels().catch(reportError))
   useEffect(() => {
     if (!qr || qrState === 'need_verifycode') return
     const controller = new AbortController()
-    async function poll() {
+    async function watch(id: string) {
       try {
-        const result = await api.checkWeChat({id:qr!.id}, {signal:controller.signal})
-        setQRState(result.status)
-        if (result.status === 'confirmed' || result.status === 'expired') {
-          setQR(undefined)
-          if (result.status === 'confirmed') await refreshChannels()
-          return
+        for await (const {status} of watchPage('wechatId', id, controller.signal)) {
+          setQRState(status)
+          if (status === 'confirmed' || status === 'expired') {
+            setQR(undefined)
+            if (status === 'confirmed') await refreshChannels()
+            return
+          }
         }
-        if (result.status !== 'need_verifycode' && !controller.signal.aborted) setTimeout(() => {
-          if (!controller.signal.aborted) void poll()
-        }, 1200)
       } catch (reason) {
         if (!controller.signal.aborted) {reportError(reason);setQR(undefined)}
       }
     }
-    void poll()
+    void watch(qr.id)
     return () => controller.abort()
   }, [qr, qrState === 'need_verifycode'])
   return <>

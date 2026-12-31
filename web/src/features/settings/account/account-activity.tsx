@@ -37,6 +37,7 @@ const dateStyle: Intl.DateTimeFormatOptions = {dateStyle: 'long'}
 export function AccountSecurityHistory() {
   const {timezone} = usePreferences()
   const history = usePagedList({
+    changes: 'security-history',
     key: '', first: '',
     load: (cursor, signal) => api.listSecurityHistory({cursor, limit: 40}, {signal}),
     next: page => page.nextCursor,

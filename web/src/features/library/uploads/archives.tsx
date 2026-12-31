@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { rich, t } from '../../../shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileArchive } from 'lucide-react'
@@ -189,6 +190,7 @@ export function useArchiveJobs() {
   const [cursor,setCursor] = useState('')
   const [pages,setPages] = useState(1)
   const previous = useRef(new Map<string,string>())
+  usePageChange('archives', () => setVersion(v => v + 1))
   useEffect(() => {
     function update(event: Event) {
       // A small archive can finish before the first list request.
@@ -205,9 +207,7 @@ export function useArchiveJobs() {
   useEffect(() => {
     const controller = new AbortController()
     const {signal} = controller
-    let timer: number
     async function load() {
-      let active = true
       try {
         let after = ''
         const rows: Job[] = []
@@ -221,17 +221,15 @@ export function useArchiveJobs() {
         if (rows.some(job => job.operation !== 'export' && job.state === 'done' &&
           previous.current.has(job.id) && previous.current.get(job.id) !== 'done')) notifyLibraryChanged()
         previous.current = new Map(rows.map(job => [job.id,job.state]))
-        active = rows.some(job => ['uploading','queued','running'].includes(job.state))
         setLoadError(false)
         setCursor(after)
         setJobs(rows)
       } catch {
         if (!signal.aborted) setLoadError(true)
       }
-      if (active && !signal.aborted) timer = window.setTimeout(load,1500)
     }
     void load()
-    return () => {controller.abort();window.clearTimeout(timer)}
+    return () => controller.abort()
   }, [version, pages])
 
   const finishedCount = jobs.filter(finished).length

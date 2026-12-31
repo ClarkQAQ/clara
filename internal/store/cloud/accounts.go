@@ -22,6 +22,7 @@ type AccountProfile struct {
 	DisplayName string
 	DetailsLive bool
 	SpeechVoice string
+	Admin       bool
 	Disabled    bool
 	CreatedAt   int64
 }
@@ -93,7 +94,7 @@ func (c accountCaches) close() {
 func profileFromAccount(row *ent.Account) AccountProfile {
 	return AccountProfile{
 		ID: row.ID, Email: row.Email, NostrPubkey: row.NostrPubkey, DisplayName: row.DisplayName, DetailsLive: row.DetailsLive,
-		SpeechVoice: row.SpeechVoice, Disabled: row.Disabled, CreatedAt: row.CreatedAt,
+		Admin: row.Admin, SpeechVoice: row.SpeechVoice, Disabled: row.Disabled, CreatedAt: row.CreatedAt,
 	}
 }
 
@@ -101,7 +102,7 @@ func (s *Store) AccountProfile(ctx context.Context, id string) (AccountProfile, 
 	return s.accounts.profiles.Get(ctx, id, func(ctx context.Context, id string) (AccountProfile, error) {
 		row, err := s.Account.Query().Where(account.IDEQ(id)).Select(
 			account.FieldID, account.FieldEmail, account.FieldNostrPubkey, account.FieldDisplayName, account.FieldDetailsLive,
-			account.FieldSpeechVoice, account.FieldDisabled, account.FieldCreatedAt,
+			account.FieldSpeechVoice, account.FieldAdmin, account.FieldDisabled, account.FieldCreatedAt,
 		).Only(ctx)
 		if err != nil {
 			return AccountProfile{}, err
@@ -165,7 +166,7 @@ func (c accountCaches) accountMutation(next ent.Mutator) ent.Mutator {
 
 func isAccountProfileField(field string) bool {
 	switch field {
-	case account.FieldEmail, account.FieldNostrPubkey, account.FieldDisplayName, account.FieldDetailsLive, account.FieldSpeechVoice, account.FieldDisabled, account.FieldCreatedAt:
+	case account.FieldEmail, account.FieldNostrPubkey, account.FieldDisplayName, account.FieldDetailsLive, account.FieldSpeechVoice, account.FieldAdmin, account.FieldDisabled, account.FieldCreatedAt:
 		return true
 	}
 	return false
@@ -205,7 +206,7 @@ func invalidateMutationAfterCommit[V any](entries *cache.Cache[string, V], mutat
 	invalidateAfterCommit(mutation, entries.InvalidateAll)
 }
 
-func invalidateAfterCommit(mutation cachedMutation, invalidate func()) {
+func invalidateAfterCommit(mutation interface{ Tx() (*ent.Tx, error) }, invalidate func()) {
 	tx, err := mutation.Tx()
 	if err != nil {
 		invalidate()

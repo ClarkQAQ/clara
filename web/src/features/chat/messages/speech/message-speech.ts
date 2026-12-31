@@ -1,3 +1,4 @@
+import { usePageRevision } from '../../../../shared/api/page-events'
 import { t } from '../../../../shared/i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, streamMessageSpeechRPC } from '../../../../shared/api/api'
@@ -15,6 +16,7 @@ type SpeechRequest = {
 }
 
 export function useMessageSpeech(conversationId: string, cache: MessageSpeechCache, report: (reason: unknown) => void, chatOpen: boolean) {
+  const revision = usePageRevision(['voice', 'models'], chatOpen)
   const [enabled, setEnabled] = useState(false)
   const [active, setActive] = useState<ActiveMessageSpeech>()
   const current = useRef<SpeechRequest | undefined>(undefined)
@@ -33,13 +35,11 @@ export function useMessageSpeech(conversationId: string, cache: MessageSpeechCac
     }
     refresh()
     window.addEventListener('billing-changed', refresh)
-    window.addEventListener('focus', refresh)
     return () => {
       latest?.abort()
       window.removeEventListener('billing-changed', refresh)
-      window.removeEventListener('focus', refresh)
     }
-  }, [chatOpen, conversationId])
+  }, [chatOpen, conversationId, revision])
 
   const release = useCallback(() => {
     const request = current.current

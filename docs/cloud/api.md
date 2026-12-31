@@ -65,6 +65,38 @@ Both preference updates return `preferences` and advance only their respective v
 
 `GetHomeGreetings` returns lines in file order. Translate by index only when `usesDefaults` is true. Otherwise show each line as saved, including individual lines matching a built-in greeting. See [greeting storage](storage.md#account-language-and-home-greetings).
 
+## Page events
+
+Open one [`CloudService.WatchPageEvents`](../../proto/cloud/v1/page_events.proto) stream per signed-in browser tab with an empty request. Cloud registers the account listener before sending the connection ID and a versioned preferences snapshot. Notifications originate in the Cloud process that owns the database. Writes publish after commit. A `changes` frame can combine several topics and repeated changes to one topic.
+
+Call `SetPageSubscriptions` with the connection ID and the complete set of active views. For example, a tab displaying a conversation can send the following request.
+
+```json
+{
+  "connectionId": "page_…",
+  "subscriptions": [
+    {"key": "sidebar", "workspace": true},
+    {"key": "chat-1", "timeline": {"id": "chat_…", "after": "123"}}
+  ]
+}
+```
+
+Keep the key of an unchanged view. Omit a key to stop its subscription and use a new key when changing its arguments. Serialize these calls. Responses carry the matching key. A keyed `end` carries a Connect code and an optional error detail. It ends only that view. Existing standalone watch RPCs remain available.
+
+- **State.** Apply preferences by group version. Refresh visible data on connection and on matching topics. Keep filters and reload the visible pages in cursor order so removed rows and rows that leave a filter disappear. A topic identifies a snapshot to refresh. Its presence conveys no edit count.
+- **Account.** Listen for `profile`, `preferences`, `voice`, `greetings`, `security`, `security-history`, `api-key`, `sessions`, `billing` and `usage`. Key rotation sends only an invalidation. Request start, completion and deletion invalidate the affected account's usage. A tier change can also change model visibility and storage quota.
+- **Workspace.** Topics include `calendar`, `automations`, `automation-runs`, `automation-inbox`, `activity`, `tasks:<task-id>`, `library`, `sharing`, `archives`, `devices`, `containers`, `terminals`, `channels`, `pairing`, `models` and `config`.
+- **Administration.** Admin pages also receive `admin-accounts`, `admin-audit`, `admin-feedback`, `admin-blobs`, `admin-retention`, `admin-redemptions`, `admin-billing` and `admin-devices`. Lists that include the signed-in administrator also listen to the corresponding personal topics. Use the authorized read RPCs for records and details.
+- **Answers.** On `answerAfter`, open `WatchConversation` with the same conversation ID, `answerOnly=true` and that exclusive cursor as `after`. This stream supplies `text.delta` and `reasoning.preview`. Match previews by conversation, turn and sequence. Stop accepting them when the final message arrives on the page timeline. Queue, plan, feedback and run state also arrive on the page stream.
+- **Other views.** Use `document`, `shares`, `entry` and `logs` with their existing request messages and individual cursors. See [collaborative editing](collaboration.md). For WeChat and Codex authorization, use `wechatId` and `loginId`. Tabs viewing the same attempt share one Cloud worker. Cloud waits 1.2 seconds between pending WeChat checks. Codex device login follows the provider interval and browser login waits for its callback. The worker stops when the last subscriber leaves.
+- **Recovery.** Cloud sends a heartbeat every 15 seconds. The WebUI reconnects after 45 seconds without a frame so a stalled link cannot leave views silently out of date. On reconnect, use the new connection ID and the last applied cursor for each view. Reload the affected snapshot when a cursor can no longer be used. Keep 64-bit cursors as strings in JSON.
+
+Cloud refreshes channel workers after binding and tier changes and at subscription boundaries. Queue inserts, retries and removal of a blocking delivery wake the sender after commit. A temporarily unavailable adapter retries after one second. A failed binding lookup retries after two seconds. Idle queues do not read the database on a timer. Receipt waits observe committed delivery and timeline changes until cancellation or the configured channel receipt timeout.
+
+A request waiting for a container start observes the same committed container changes as the page. Grant expiration and cancellation can interrupt the wait. Node sampling and job scheduling continue independently of open pages.
+
+Terminal output and audio keep their own transports. For hosted terminals with a read-only sampling interface, Cloud checks an idle running window every two seconds to detect exit and foreground changes without a viewer. Foreground reads postpone this check. Opening more tabs does not multiply the sampling rate.
+
 ## Messages, search and pages
 
 - **Send.** Reuse `request_id` for retries of `SendMessage` and `SendClaraMessage`. For plain text omit an identical `draft`. For inline references send `composer_content` alone. Older clients may include both. `message_bytes` and `answer_bytes` count decoded UTF-8, excluding JSON overhead, attachment paths and generated skill instructions.
@@ -184,7 +216,7 @@ After compaction, start a new chain with the returned `output` items followed by
 
 ### Administrator authorization
 
-Call `StartCodexLogin` with `method` set to `browser` or `device_code`. Keep the returned `draftId` and poll `FinishCodexLogin` at the returned `interval` in seconds. For remote browser login, pass the callback URL in `callbackUrl`. When the status is `authorized`, send the draft ID as `keys[].oauthDraft` in `PutModelChannel` with `kind: "openai-codex"`. Keep an existing key ID when reauthorizing. Omit the draft to retain a saved grant. Use `CancelCodexLogin` to discard an unsaved authorization. The administrator editor reads status and account identifiers. The [v1 transfer](upgrades.md#transfer-codex-authorizations) carries the complete credentials.
+Call `StartCodexLogin` with `method` set to `browser` or `device_code`. Subscribe to the returned `draftId` as `loginId` on the [page event stream](#page-events). For remote browser login, submit the callback URL in `FinishCodexLogin.callbackUrl`. Clients without a subscription can still call `FinishCodexLogin` at the returned `interval` in seconds. When the status is `authorized`, send the draft ID as `keys[].oauthDraft` in `PutModelChannel` with `kind: "openai-codex"`. Keep an existing key ID when reauthorizing. Omit the draft to retain a saved grant. Use `CancelCodexLogin` to discard an unsaved authorization. The administrator editor reads status and account identifiers. The [v1 transfer](upgrades.md#transfer-codex-authorizations) carries the complete credentials.
 
 ## Tool channels
 

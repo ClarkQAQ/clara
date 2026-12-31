@@ -1,8 +1,8 @@
+import { watchPage } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useEffect, useRef, useState } from 'react'
 import type { ListRequestLogsResponse, RequestLog } from '../../../rpc/cloud/v1/observability_pb'
-import { api } from '../../../shared/api/api'
 
 export const streamLabels = {
   get connecting() { return t('admin.logs.connecting') },
@@ -46,7 +46,7 @@ export function useRequestStream(
     async function watch() {
       while (!controller.signal.aborted) {
         try {
-          for await (const event of api.watchRequestLogs({ after: cursor }, { signal: controller.signal })) {
+          for await (const event of watchPage('logs', { after: cursor }, controller.signal)) {
             setStreamState('live')
             retryDelay = 500
             cursor = event.cursor

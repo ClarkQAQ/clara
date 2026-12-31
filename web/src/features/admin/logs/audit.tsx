@@ -19,6 +19,7 @@ import { exportLog, Retention, useLogFilters } from './log-controls'
 export function Audit({heading}: {heading: AdminHeading}) {
   const {timezone,filter,key,apply}=useLogFilters()
   const panel = usePagedList({
+    changes: 'admin-audit',
     key, first: 0n,
     load: (before, signal) => api.listAudit({filter, before}, {signal}),
     next: page => page.nextBefore,

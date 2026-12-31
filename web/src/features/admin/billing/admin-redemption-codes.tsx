@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { RedemptionCode } from '../../../rpc/cloud/v1/billing_pb'
@@ -53,7 +54,9 @@ export function AdminRedemptionCodes({heading}: {heading: AdminHeading}) {
   const [history, setHistory] = useState<RedemptionCode>()
   const {timezone} = usePreferences()
   const catalog = usePanel(readBillingCatalog)
+  usePageChange('billing', () => void catalog.refresh(true))
   const panel = usePagedList({
+    changes: 'admin-redemptions',
     key: search, first: 0n,
     load: (before, signal) => api.listRedemptionCodes({search, before}, {signal}),
     next: page => page.nextBefore,

@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { LogFilter } from '../../../rpc/cloud/v1/observability_pb'
@@ -42,6 +43,7 @@ export function useLogFilters() {
 
 export function Retention({kind,close,refresh}: {kind:'requests'|'audit';close:()=>void;refresh:()=>Promise<void>}) {
   const panel=usePanel(signal=>api.getLogRetention({}, {signal}))
+  usePageChange('admin-retention', () => void panel.refresh(true))
   if (!panel.data) return <Dialog title={t('admin.logs.retention')} close={close}><PanelStatus {...panel} /></Dialog>
   const data=panel.data
   return <EditDialog title={t('admin.logs.retention')} close={close} save={async form=>{

@@ -68,7 +68,13 @@ type codexDraft struct {
 	ctx                                                  context.Context
 	cancel                                               context.CancelFunc
 	listener                                             *http.Server
+	changed                                              chan struct{}
 	expiry                                               *time.Timer
+}
+
+func (d *codexDraft) notify() {
+	close(d.changed)
+	d.changed = make(chan struct{})
 }
 
 func (s *Service) StartCodexLogin(ctx context.Context, owner, method string) (CodexLogin, error) {
@@ -76,7 +82,7 @@ func (s *Service) StartCodexLogin(ctx context.Context, owner, method string) (Co
 }
 
 func (s *Service) StartCodexLoginWithLimits(ctx context.Context, owner, method string, limits runtimesettings.ChannelLimits) (CodexLogin, error) {
-	draft := &codexDraft{limits: limits, owner: owner, login: CodexLogin{DraftID: rand.Text(), Status: "pending"}}
+	draft := &codexDraft{changed: make(chan struct{}), limits: limits, owner: owner, login: CodexLogin{DraftID: rand.Text(), Status: "pending"}}
 	switch method {
 	case "browser":
 		draft.verifier, draft.state = oauth2.GenerateVerifier(), rand.Text()
@@ -159,6 +165,7 @@ func (s *Service) listenCodexCallback(ctx context.Context, draft *codexDraft) {
 		s.codex.mu.Lock()
 		if draft.callback == "" {
 			draft.callback = r.URL.RawQuery
+			draft.notify()
 		}
 		s.codex.mu.Unlock()
 		_, _ = io.WriteString(w, "Return to Clara to finish signing in.")
@@ -234,6 +241,7 @@ func (s *Service) FinishCodexLogin(ctx context.Context, owner, draftID, callback
 	s.codex.mu.Lock()
 	defer s.codex.mu.Unlock()
 	d.busy = false
+	defer d.notify()
 	if s.codex.drafts[draftID] != d {
 		return CodexLogin{}, ErrCodexLoginExpired
 	}
@@ -373,6 +381,48 @@ func (s *Service) releaseCodexDrafts(drafts []*codexDraft, saved bool) {
 		d.claimed = false
 		if saved || d.login.ExpiresAt <= time.Now().UnixMilli() {
 			s.discardCodexDraft(d)
+		}
+	}
+}
+
+// AwaitCodexLogin waits for the local callback or the provider's next device-code check.
+func (s *Service) AwaitCodexLogin(ctx context.Context, owner, id string) (CodexLogin, error) {
+	for {
+		s.codex.mu.Lock()
+		d := s.codex.drafts[id]
+		if d == nil || d.owner != owner {
+			s.codex.mu.Unlock()
+			return CodexLogin{}, ErrCodexLoginExpired
+		}
+		login, done, changed := d.login, d.ctx.Done(), d.changed
+		browser, busy, callback := d.deviceID == "", d.busy, d.callback != ""
+		next := d.nextPoll
+		s.codex.mu.Unlock()
+		if login.Status == "authorized" {
+			return login, nil
+		}
+		if busy || !browser || !callback {
+			var poll <-chan time.Time
+			if !browser && !busy {
+				delay := time.Duration(login.Interval) * time.Second
+				if !next.IsZero() {
+					delay = time.Until(next)
+				}
+				poll = time.After(delay)
+			}
+			select {
+			case <-ctx.Done():
+				return CodexLogin{}, ctx.Err()
+			case <-done:
+				return CodexLogin{}, ErrCodexLoginExpired
+			case <-changed:
+				continue
+			case <-poll:
+			}
+		}
+		value, err := s.FinishCodexLogin(ctx, owner, id, "")
+		if err != nil || value.Status == "authorized" {
+			return value, err
 		}
 	}
 }

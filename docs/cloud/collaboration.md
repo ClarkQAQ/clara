@@ -18,7 +18,9 @@ A manifest can also omit its type when it has a title or name. Editing it keeps 
 
 1. Fetch `GetPage({pageId})`. Keep `sessionId`, body `revision` and `metadataRevision` together. The snapshot supplies `markdown`, the ProseMirror `documentJson`, header fields, `role` and `canRename`.
 2. Give each tab a separate `clientId`. Append a colon and 10–64 ASCII letters, digits, underscores or hyphens to the account ID. A new watch using the same ID replaces the old watch.
-3. Call `WatchPage` with `pageId`, `clientId`, `sessionId`, `afterRevision` and `afterMetadataRevision`. Resume from the last applied revisions or send an empty session ID for a full snapshot. Preserve 64-bit numbers when decoding JSON.
+3. Register a `document` subscription on the [page event stream](api.md#page-events), or call `WatchPage` directly, with `pageId`, `clientId`, `sessionId`, `afterRevision` and `afterMetadataRevision`. Resume from the last applied revisions or send an empty session ID for a full snapshot. Preserve 64-bit numbers when decoding JSON.
+
+The WebUI uses the same connection for `shares` and `entry` subscriptions. The `sharing` topic refreshes the owner's member list and share links. Joining, leaving and permission changes also advance the recipient's share cursor. Moving, trashing or restoring a folder advances that cursor for recipients of directly shared descendants. Inside a shared folder the WebUI watches the grant root for changes to its contents. Keep their storage sequences separate from document revisions and presence. On reconnect, restore each view from its own cursor. When a grant is revoked, stop showing the affected content on its subscription error. Other views stay connected.
 
 | Watch frame | Client action |
 | --- | --- |
@@ -57,7 +59,7 @@ Before committing, Cloud rechecks access, identity, path, type, modification tim
 
 `UpdatePagePresence` targets the active watch by `pageId`, `clientId` and `sessionId`. Send the displayed body `revision`, `field`, `mode`, `anchor` and `head`. Use ProseMirror positions in `rich` mode and UTF-16 offsets in `source` mode. The `markdown` field excludes the header. Display positions only for a matching revision. A peer with revision `-1` has no current selection. The optional `draft` previews values for `title`, `description`, `tags` or `frontmatter` without saving them.
 
-Owners and editors can save. Check `canRename` independently because a directly shared root can have a fixed name. Viewers can publish cursors only. Access is checked on activity and every 500 ms.
+Owners and editors can save. Check `canRename` independently because a directly shared root can have a fixed name. Viewers can publish cursors only. Cloud rechecks access on document, presence, storage and sharing changes.
 
 - On a downgrade to `viewer` stop writing and keep the local draft. Rename permission changes also send a snapshot.
 - On `not_found` check revocation, deletion or a change of document type. Reauthenticate an expired session.
@@ -82,6 +84,6 @@ An external save sends a fresh snapshot. Conditional writes detect intervening s
 
 ## Other formats
 
-1. Subscribe to [`AccountStorageService.WatchStorageEntry`](../../proto/cloud/v1/account_storage.proto) with the owned or directly shared `entryId`. For inherited access, watch the parent share and filter by file ID. Start at `after: 0`, process in order, reload on `reset` and reconnect with the last `sequence`.
+1. Register an `entry` subscription or call [`AccountStorageService.WatchStorageEntry`](../../proto/cloud/v1/account_storage.proto) with the owned or directly shared `entryId`. For inherited access, watch the parent share and filter by file ID. Start at `after: 0`, process in order, reload on `reset` and reconnect with the last `sequence`.
 2. Fetch `GET /api/library/content?id=<fileId>` and keep the quoted `ETag`.
 3. If `canEditContent` permits, `PUT` replacement bytes at that URL with `If-Match` set to the tag. A 204 returns the new tag. On 412 `version_conflict` fetch again. The format-specific editor handles merging and selections.

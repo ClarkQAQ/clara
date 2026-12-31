@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { t } from '../../shared/i18n'
 import { roleLabel, shareRoles, storageKindLabel, storageKindIcon, type ShareTarget } from './share-target'
 import { ShareLinksPanel } from './share-links'
@@ -24,6 +25,7 @@ export function ResourceMembersDialog({target, name, label, icon: Icon, owner, c
 }) {
   const report = useErrorReporter()
   const {data, busy, error, refresh} = usePanel(list)
+  usePageChange('sharing', () => void refresh(true))
   const [tab, setTab] = useState('members')
   const [acting, setActing] = useState(false)
   const [confirm, setConfirm] = useState<ConfirmActionOptions>()

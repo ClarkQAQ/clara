@@ -50,11 +50,21 @@ func checkCalendarConnect(t *testing.T, db *store.Store) {
 		t.Fatalf("isolated settings: %v, %v", otherSettings, err)
 	}
 
+	page := db.WatchPageChanges(owner.ID)
+	defer page.Close()
 	const taskKind = v1.CalendarEntryKind_CALENDAR_ENTRY_KIND_TASK
 	draft := &v1.CreateCalendarEntryRequest{OperationId: "same-create", Data: &v1.CalendarEntryData{Kind: taskKind, Title: "\u51c6\u5907\u53d1\u5e03"}}
 	created, err := client.CreateCalendarEntry(ctx, preferenceRequest(draft, ownerToken))
 	if err != nil {
 		t.Fatal(err)
+	}
+	select {
+	case <-page.Ready():
+		if got := page.Take(); len(got) != 1 || got[0] != "calendar" {
+			t.Fatalf("calendar notification: %v", got)
+		}
+	default:
+		t.Fatal("calendar creation was not published")
 	}
 	entryID, version := created.Msg.Id, created.Msg.Version
 	if entryID == "" || version != 1 {

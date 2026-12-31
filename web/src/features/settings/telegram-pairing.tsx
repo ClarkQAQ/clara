@@ -1,3 +1,4 @@
+import { usePageRevision } from '../../shared/api/page-events'
 import { rich, t } from '../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { ChannelBot, CreateChannelPairingResponse } from '../../rpc/cloud/v1/integrations_pb'
@@ -17,8 +18,9 @@ export function TelegramPairing({bot, loading, onPaired}: {
   const [copied, setCopied] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<unknown>()
-  const [pollError, setPollError] = useState<unknown>()
-  const issue = error || pollError
+  const revision = usePageRevision('pairing', !!pairing)
+  const [checkError, setCheckError] = useState<unknown>()
+  const issue = error || checkError
   const creation = useRef<AbortController | undefined>(undefined)
 
   useEffect(() => () => creation.current?.abort(), [])
@@ -27,7 +29,6 @@ export function TelegramPairing({bot, loading, onPaired}: {
     const controller = new AbortController()
     const {signal} = controller
     const id = pairing.id
-    let timer: number
     const clock = window.setInterval(() => setNow(Date.now()), 1000)
     async function check() {
       try {
@@ -35,24 +36,26 @@ export function TelegramPairing({bot, loading, onPaired}: {
         if (signal.aborted) return
         if (result.status === 'confirmed') await onPaired()
         if (signal.aborted) return
-        setPollError(undefined)
+        setCheckError(undefined)
         setChecked({id, status:result.status})
         if (result.status === 'confirmed' || result.status === 'expired') {
           window.clearInterval(clock)
+          window.clearTimeout(timer)
           return
         }
       } catch (reason) {
-        if (!signal.aborted) setPollError(reason)
+        if (!signal.aborted) setCheckError(reason)
       }
-      if (!signal.aborted) timer = window.setTimeout(() => void check(), 1200)
     }
+    const delay = Number(pairing.expiresAt) - Date.now()
+    const timer = delay > 0 ? window.setTimeout(() => void check(), delay + 100) : undefined
     void check()
     return () => {
       controller.abort()
       window.clearInterval(clock)
       window.clearTimeout(timer)
     }
-  }, [pairing, onPaired])
+  }, [pairing, onPaired, revision])
 
   async function create() {
     if (creation.current) return
@@ -64,7 +67,7 @@ export function TelegramPairing({bot, loading, onPaired}: {
       const result = await api.createChannelPairing({platform:'telegram'}, {signal:request.signal})
       if (request.signal.aborted) return
       setNow(Date.now())
-      setPollError(undefined)
+      setCheckError(undefined)
       setPairing(result)
     } catch (reason) {
       if (!request.signal.aborted) setError(reason)

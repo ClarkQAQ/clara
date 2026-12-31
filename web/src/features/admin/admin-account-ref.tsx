@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { t } from '../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../shared/api/api'
@@ -27,6 +28,7 @@ export function AccountInfo({account,close}: {account:AccountReference;close:()=
       throw reason
     }
   },account.id)
+  usePageChange(['profile', 'admin-accounts', 'billing', 'admin-billing'], () => void panel.refresh(true))
   const current=panel.data
   return <Dialog title={t('admin.account.info')} close={close} className="admin-detail">
     <PanelStatus {...panel} />

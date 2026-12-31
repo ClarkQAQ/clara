@@ -1,3 +1,4 @@
+import { watchPage } from '../../shared/api/page-events'
 import { useEffect } from 'react'
 import { Code, ConnectError, createClient } from '@connectrpc/connect'
 import { rpcTransport } from '../../shared/api/api'
@@ -10,15 +11,16 @@ export function refreshSharedFiles(entryId: string) {
   window.dispatchEvent(new CustomEvent(sharedFileUploaded, {detail:entryId}))
 }
 
-export function useStorageWatch(entryId: string | undefined, refresh: (quiet: boolean) => Promise<void>) {
+export function useStorageWatch(entryId: string | undefined, refresh: (quiet: boolean) => void, enabled = true) {
   useEffect(() => {
+    if (!enabled) return
     const controller = new AbortController()
     const {signal} = controller
     async function watch() {
       let after = 0n
       while (!signal.aborted) {
         try {
-          const events = entryId ? storageApi.watchStorageEntry({entryId,after},{signal}) : storageApi.watchStorageShares({after},{signal})
+          const events = entryId ? watchPage('entry', {entryId,after},signal) : watchPage('shares',{after},signal)
           for await (const event of events) {
             if (event.sequence === after && !('reset' in event && event.reset)) continue
             after = event.sequence
@@ -44,5 +46,5 @@ export function useStorageWatch(entryId: string | undefined, refresh: (quiet: bo
       controller.abort()
       window.removeEventListener(sharedFileUploaded, uploaded)
     }
-  },[entryId,refresh])
+  },[entryId, refresh, enabled])
 }

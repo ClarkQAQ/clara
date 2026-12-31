@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import { SessionClientType, type Session } from '../../../rpc/cloud/v1/accounts_pb'
@@ -18,6 +19,7 @@ export function AccountSessions({accountId, revokeCurrent}: {
 }) {
   const {timezone} = usePreferences()
   const result = usePanel(signal => api.listSessions({}, {signal}), accountId)
+  usePageChange('sessions', () => void result.refresh(true))
   const [action, setAction] = useState<SessionAction>()
   const [trust, setTrust] = useState(false)
   const sessions = (result.data?.sessions ?? []).toSorted((a, b) => Number(b.current) - Number(a.current) || Number(b.signedInAt - a.signedInAt))

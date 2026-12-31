@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -44,14 +45,29 @@ func TestAccountSettingsTools(t *testing.T) {
 		"timezone":    {"timezone": "America/New_York"},
 		"chat_folder": {"folder_id": "root"},
 	}
+	page := s.DB.WatchPageChanges("one")
+	defer page.Close()
 	for group, changes := range groups {
 		version := initial[group].Version
 		result := agenttest.ProjectToolValue[preferenceView](t, patch(group, version, changes))
 		if len(result) != 1 || result[group].Version != version+1 {
 			t.Fatalf("%s revision: %v", group, result)
 		}
+		select {
+		case <-page.Ready():
+			if !slices.Contains(page.Take(), "preferences") {
+				t.Fatalf("missing %s notification", group)
+			}
+		default:
+			t.Fatalf("agent did not publish %s", group)
+		}
 		if stale := patch(group, version, changes); !stale.IsError || !strings.Contains(stale.Content, "another device") {
 			t.Fatalf("stale %s accepted: %+v", group, stale)
+		}
+		select {
+		case <-page.Ready():
+			t.Fatalf("rejected %s published %v", group, page.Take())
+		default:
 		}
 	}
 	current := get("")

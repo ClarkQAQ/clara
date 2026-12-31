@@ -1,10 +1,12 @@
+import { usePageRevision } from '../../../shared/api/page-events'
 import { useErrorMessage } from '../../../shared/errors/use-error-message'
 import { t } from '../../../shared/i18n'
 import { exportArchive } from '../uploads/archives'
 import { LibraryFileDetails } from './library-file-details'
 import type { useFileConversations, useLibraryViewer } from './use-library-viewer'
 import { DocumentWorkspace } from '../../documents/document-workspace'
-import { useEffect, useRef, useState } from 'react'
+import { useStorageWatch } from '../../sharing/storage-sharing-data'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, Download, Info, Share2, Star, X } from 'lucide-react'
 import { downloadResource } from '../../../shared/api/transfers'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
@@ -30,6 +32,10 @@ export function LibraryFileView({
   const [issue, setIssue] = useErrorMessage()
   const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
+  const refresh = useCallback(() => setAttempt(n => n + 1), [])
+  const revision = usePageRevision(['sharing', 'library'])
+  const editing = viewer.dirty || saving
+  useStorageWatch(node?.shareId, refresh, !!node?.shareId)
   const [skillSize,setSkillSize]=useState<number>()
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
   const [editActions, setEditActions] = useState<HTMLSpanElement | null>(null)
@@ -43,7 +49,7 @@ export function LibraryFileView({
   const detailsLabel = memory ? t('library.memoryDetails') : t('library.details')
   const shareLabel = libraryShareLabel(node)
   useEffect(() => {
-    if (node) return
+    if (editing) return
     const controller = new AbortController()
     setIssue(undefined)
     void libraryJSON<LibraryNode>('entry', { id }, { signal: controller.signal })
@@ -51,10 +57,14 @@ export function LibraryFileView({
         if (!controller.signal.aborted) setNode(n)
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setIssue(e)
+        if (controller.signal.aborted) return
+        if (e?.status === 403 || e?.status === 404) {
+          close()
+          report(e)
+        } else setIssue(e)
       })
     return () => controller.abort()
-  }, [id, node, attempt, setNode])
+  }, [id, attempt, setNode, revision, editing, close, report])
   function closeDetails() {
     setDetails(false)
     titleButton.current?.focus({preventScroll: true})
@@ -147,6 +157,7 @@ export function LibraryFileView({
             </div>
           ) : (
             <InlineFilePreview
+              key={node.modifiedAt}
               initialGrant={viewer.grant}
               toolbar={toolbar}
               saving={saving}

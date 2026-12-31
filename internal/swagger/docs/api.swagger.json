@@ -1625,7 +1625,7 @@
     },
     "/cloud.v1.CloudService/ContainerAction": {
       "post": {
-        "summary": "ContainerAction manages containers, pools and remote workspaces.",
+        "summary": "ContainerAction manages containers, nodes and remote workspaces.",
         "operationId": "CloudService_ContainerAction",
         "responses": {
           "200": {
@@ -5977,6 +5977,34 @@
         ]
       }
     },
+    "/cloud.v1.CloudService/SetPageSubscriptions": {
+      "post": {
+        "summary": "SetPageSubscriptions replaces the active views on the signed-in page connection.",
+        "operationId": "CloudService_SetPageSubscriptions",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v1SetPageSubscriptionsResponse"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "description": "The full set replaces the previous set on this connection. Reuse a key\nwhile its request is unchanged. A new key starts a new cursor.",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1SetPageSubscriptionsRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ]
+      }
+    },
     "/cloud.v1.CloudService/SetPlanMode": {
       "post": {
         "summary": "SetPlanMode enables or disables plan mode for an ordinary conversation.",
@@ -6864,6 +6892,43 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v1WatchConversationWorkspaceRequest"
+            }
+          }
+        ],
+        "tags": [
+          "CloudService"
+        ],
+        "consumes": [
+          "application/connect+json",
+          "application/connect+proto"
+        ],
+        "produces": [
+          "application/connect+json",
+          "application/connect+proto"
+        ]
+      }
+    },
+    "/cloud.v1.CloudService/WatchPageEvents": {
+      "post": {
+        "summary": "WatchPageEvents opens a single event stream for the signed-in page.",
+        "description": "Each frame carries a WatchPageEventsResponse. The first supplies a connection ID for SetPageSubscriptions.\nEmpty frames are heartbeats. Reconnect with fresh subscriptions and the last applied cursors.",
+        "operationId": "CloudService_WatchPageEvents",
+        "responses": {
+          "200": {
+            "description": "Connect streaming envelope. The documented request and response message types describe the payloads inside the envelopes.",
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v1WatchPageEventsRequest"
             }
           }
         ],
@@ -9832,6 +9897,13 @@
       "properties": {
         "resultJson": {
           "type": "string"
+        },
+        "accounts": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/v1AccountReference"
+          },
+          "description": "Container owners keyed by account ID. Only returned by administrative list requests."
         }
       },
       "description": "ContainerActionResponse carries the operation result. Artifacts use the streaming transfer endpoint."
@@ -15414,6 +15486,69 @@
         }
       }
     },
+    "v1PageChanges": {
+      "type": "object",
+      "properties": {
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "preferences": {
+          "$ref": "#/definitions/v1Preferences"
+        }
+      },
+      "description": "Invalidations are coalescible. Clients read the current state for the topics\nthey display. The first frame also establishes a snapshot boundary."
+    },
+    "v1PageSubscription": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "boolean"
+        },
+        "timeline": {
+          "$ref": "#/definitions/v1WatchConversationRequest"
+        },
+        "document": {
+          "$ref": "#/definitions/v1WatchKnowledgePageRequest"
+        },
+        "shares": {
+          "$ref": "#/definitions/v1WatchStorageSharesRequest"
+        },
+        "entry": {
+          "$ref": "#/definitions/v1WatchStorageEntryRequest"
+        },
+        "logs": {
+          "$ref": "#/definitions/v1WatchRequestLogsRequest"
+        },
+        "wechatId": {
+          "type": "string"
+        },
+        "loginId": {
+          "type": "string"
+        }
+      }
+    },
+    "v1PageSubscriptionEnd": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32",
+          "description": "Connect code, or zero for a normal end."
+        },
+        "message": {
+          "type": "string"
+        },
+        "detail": {
+          "$ref": "#/definitions/v1ErrorDetail"
+        }
+      }
+    },
     "v1Passkey": {
       "type": "object",
       "properties": {
@@ -17741,6 +17876,25 @@
       },
       "description": "Latest feedback state and version."
     },
+    "v1SetPageSubscriptionsRequest": {
+      "type": "object",
+      "properties": {
+        "connectionId": {
+          "type": "string"
+        },
+        "subscriptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v1PageSubscription"
+          }
+        }
+      },
+      "description": "The full set replaces the previous set on this connection. Reuse a key\nwhile its request is unchanged. A new key starts a new cursor."
+    },
+    "v1SetPageSubscriptionsResponse": {
+      "type": "object"
+    },
     "v1SetPlanModeRequest": {
       "type": "object",
       "properties": {
@@ -19601,6 +19755,10 @@
           "type": "string",
           "format": "int64",
           "description": "Receives events after this cursor. Use the cursor returned by GetTimeline."
+        },
+        "answerOnly": {
+          "type": "boolean",
+          "description": "Receive only generated answer previews alongside a page subscription."
         }
       },
       "description": "Subscribes to timeline events for the specified conversation."
@@ -19705,6 +19863,56 @@
         },
         "presence": {
           "$ref": "#/definitions/v1KnowledgePagePresenceList"
+        }
+      }
+    },
+    "v1WatchPageEventsRequest": {
+      "type": "object"
+    },
+    "v1WatchPageEventsResponse": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "description": "Empty for page-wide frames and heartbeats."
+        },
+        "connectionId": {
+          "type": "string"
+        },
+        "changes": {
+          "$ref": "#/definitions/v1PageChanges"
+        },
+        "workspace": {
+          "$ref": "#/definitions/v1WatchConversationWorkspaceResponse"
+        },
+        "timeline": {
+          "$ref": "#/definitions/v1Event"
+        },
+        "document": {
+          "$ref": "#/definitions/v1WatchKnowledgePageResponse"
+        },
+        "shares": {
+          "$ref": "#/definitions/v1StorageShareActivity"
+        },
+        "entry": {
+          "$ref": "#/definitions/v1StorageEntryChanges"
+        },
+        "logs": {
+          "$ref": "#/definitions/v1WatchRequestLogsResponse"
+        },
+        "wechat": {
+          "$ref": "#/definitions/v1CheckWeChatResponse"
+        },
+        "login": {
+          "$ref": "#/definitions/v1CodexLogin"
+        },
+        "end": {
+          "$ref": "#/definitions/v1PageSubscriptionEnd"
+        },
+        "answerAfter": {
+          "type": "string",
+          "format": "int64",
+          "description": "Resume the independent live answer after this exclusive cursor."
         }
       }
     },

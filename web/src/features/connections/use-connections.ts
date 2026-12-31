@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { useErrorMessage } from '../../shared/errors/use-error-message'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DesktopDevice, Device, ListDevicesResponse } from '../../rpc/cloud/v1/workspace_pb'
@@ -24,7 +25,7 @@ function connectionClient(accountId?: string): ConnectionClient {
   }
 }
 
-export function useConnections(accountId?: string, poll = true) {
+export function useConnections(accountId?: string, live = true) {
   const client = useMemo(() => connectionClient(accountId), [accountId])
   const request = useRef<AbortController>(undefined)
   const changing = useRef(false)
@@ -53,21 +54,15 @@ export function useConnections(accountId?: string, poll = true) {
     }
   }, [client])
 
-  const paused = !poll && !!snapshot
+  const paused = !live && !!snapshot
+  function refresh() {
+    if (!changing.current) void read(true)
+  }
+  usePageChange(accountId ? ['devices', 'terminals', 'admin-devices'] : ['devices', 'terminals'], refresh, !paused)
   useEffect(() => {
     if (paused) return
-    let stopped = false
-    let timer: ReturnType<typeof setTimeout>
-    async function refresh() {
-      if (!changing.current) await read(true)
-      if (!stopped) timer = setTimeout(refresh, 5000)
-    }
-    void refresh()
-    return () => {
-      stopped = true
-      request.current?.abort()
-      clearTimeout(timer)
-    }
+    void read(true)
+    return () => request.current?.abort()
   }, [read, paused])
 
   async function change(label: string, mutate: () => Promise<unknown>) {

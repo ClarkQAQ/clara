@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { locale, t } from '../../../shared/i18n'
 import { getLimits } from '../../../shared/api/limits'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -120,7 +121,7 @@ export function ActivityRuns({active, filter, hideScheduled}: {active: boolean; 
   const moreRequest = useRef<AbortController>(null)
 
   const refreshHead = useCallback(async (retry = false) => {
-    if (headRequest.current) return
+    headRequest.current?.abort()
     const request = new AbortController()
     headRequest.current = request
     if (retry) setHeadFailed(false)
@@ -136,17 +137,11 @@ export function ActivityRuns({active, filter, hideScheduled}: {active: boolean; 
     }
   }, [filter, hideScheduled])
 
+  usePageChange(['activity', 'config'], () => void refreshHead(), active)
   useEffect(() => {
     if (!active) return
-    function poll() {
-      if (!document.hidden) void refreshHead()
-    }
-    poll()
-    const timer = window.setInterval(poll, 5000)
-    document.addEventListener('visibilitychange', poll)
+    void refreshHead()
     return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', poll)
       headRequest.current?.abort()
       headRequest.current = null
     }

@@ -11,6 +11,7 @@ import "cloud/v1/admin_blobs.proto";
 import "cloud/v1/billing.proto";
 import "cloud/v1/resident.proto";
 import "cloud/v1/preferences.proto";
+import "cloud/v1/page_events.proto";
 import "cloud/v1/conversations.proto";
 import "cloud/v1/containers.proto";
 import "cloud/v1/feedback.proto";
@@ -22,7 +23,14 @@ import "cloud/v1/workspace.proto";
 
 // CloudService provides account, conversation, workspace, integration, and administration APIs.
 service CloudService {
-  // ContainerAction manages containers, pools and remote workspaces.
+  // WatchPageEvents opens a single event stream for the signed-in page.
+  //
+  // Each frame carries a WatchPageEventsResponse. The first supplies a connection ID for SetPageSubscriptions.
+  // Empty frames are heartbeats. Reconnect with fresh subscriptions and the last applied cursors.
+  rpc WatchPageEvents(WatchPageEventsRequest) returns (stream WatchPageEventsResponse);
+  // SetPageSubscriptions replaces the active views on the signed-in page connection.
+  rpc SetPageSubscriptions(SetPageSubscriptionsRequest) returns (SetPageSubscriptionsResponse);
+  // ContainerAction manages containers, nodes and remote workspaces.
   rpc ContainerAction(ContainerActionRequest) returns (ContainerActionResponse);
   // TerminalAction controls a shared terminal or reads its output at a byte offset.
   rpc TerminalAction(TerminalActionRequest) returns (TerminalActionResponse);

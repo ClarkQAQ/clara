@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t, type PlainTag } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
 import type { Account } from '../../../rpc/cloud/v1/accounts_pb'
@@ -28,6 +29,7 @@ export function useSecurityActions({account, updateAccount, securityReturn, cons
   const [noticeError, setNoticeError] = useState(() => !!securityReturn && !['linked', 'verified'].includes(securityReturn.status))
   const trigger = useRef<HTMLButtonElement>(null)
   const methods = security.data
+  usePageChange(['security', 'profile'], () => void security.refresh(true))
 
   useEffect(() => {
     if (securityReturn) consumeSecurityReturn()

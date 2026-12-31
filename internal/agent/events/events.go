@@ -69,6 +69,11 @@ func InsertEvent(ctx context.Context, db *store.Store, tx *ent.Tx, conversation,
 				SetKind("team.detail").SetBody(body).SetCreatedAt(record.At).Exec(ctx); err != nil {
 				return err
 			}
+			account, err := tx.Conversation.Query().Where(conv.IDEQ(conversation)).Select(conv.FieldAccountID).String(ctx)
+			if err != nil {
+				return err
+			}
+			db.NotifyPageAfterCommit(tx, account, "tasks:"+record.ID)
 			summary, visible := record.Summary()
 			if !visible {
 				return nil

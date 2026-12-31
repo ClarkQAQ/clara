@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { t } from '../../shared/i18n'
 import { useState } from 'react'
 import { MessageFeedback } from '../../rpc/cloud/v1/conversations_pb'
@@ -40,6 +41,7 @@ export function AdminFeedback({heading}: {heading: AdminHeading}) {
   const [selection, setSelection] = useState<{id: bigint; executionError: boolean}>()
   const [account, setAccount] = useState<AccountReference>()
   const panel = usePagedList({
+    changes: 'admin-feedback',
     key: String(version), first: '',
     load: (cursor, signal) => api.listAdminMessageFeedback({...filter, cursor}, {signal}),
     next: page => page.nextCursor,
@@ -94,6 +96,7 @@ function FeedbackDetail({id, executionError, account, close}: {
 }) {
   const {timezone} = usePreferences()
   const panel = usePanel(signal => api.getAdminMessageFeedback({id}, {signal}))
+  usePageChange('admin-feedback', () => void panel.refresh(true))
   const data = panel.data
   const entry = data?.entry
   const failure = data && storedErrorMessage(data.errorDetail, data.executionError, t('admin.feedback.incomplete'), entry?.turnId)

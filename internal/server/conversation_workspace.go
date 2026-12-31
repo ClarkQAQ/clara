@@ -13,6 +13,10 @@ import (
 )
 
 func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Request[v1.WatchConversationWorkspaceRequest], stream *connect.ServerStream[v1.WatchConversationWorkspaceResponse]) error {
+	return s.watchConversationWorkspace(ctx, req, stream.Send)
+}
+
+func (s *Server) watchConversationWorkspace(ctx context.Context, req *connect.Request[v1.WatchConversationWorkspaceRequest], send func(*v1.WatchConversationWorkspaceResponse) error) error {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {
 		return err
@@ -39,7 +43,7 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 	if err != nil {
 		return s.rpcError(ctx, err)
 	}
-	if err := stream.Send(&v1.WatchConversationWorkspaceResponse{
+	if err := send(&v1.WatchConversationWorkspaceResponse{
 		Update: &v1.WatchConversationWorkspaceResponse_Snapshot{Snapshot: previous},
 	}); err != nil {
 		return err
@@ -60,13 +64,13 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 			stopTimeline()
 			stopTimeline = nil
 		}
-		return stream.Send(&v1.WatchConversationWorkspaceResponse{
+		return send(&v1.WatchConversationWorkspaceResponse{
 			Update: &v1.WatchConversationWorkspaceResponse_TimelineError{TimelineError: &v1.TimelineSubscriptionError{Code: code}},
 		})
 	}
 	sendTimeline := func() error {
 		err := s.drainTimelineEvents(ctx, account.ID, timelineID, &cursor, func(event *v1.Event) error {
-			return stream.Send(&v1.WatchConversationWorkspaceResponse{
+			return send(&v1.WatchConversationWorkspaceResponse{
 				Update: &v1.WatchConversationWorkspaceResponse_TimelineEvent{TimelineEvent: event},
 			})
 		})
@@ -90,7 +94,7 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 		if changes == nil {
 			return nil
 		}
-		return stream.Send(&v1.WatchConversationWorkspaceResponse{
+		return send(&v1.WatchConversationWorkspaceResponse{
 			Update: &v1.WatchConversationWorkspaceResponse_Changes{Changes: changes},
 		})
 	}
@@ -105,15 +109,7 @@ func (s *Server) WatchConversationWorkspace(ctx context.Context, req *connect.Re
 			if _, err := s.account(ctx, req.Header()); err != nil {
 				return err
 			}
-			if timelineChanges != nil {
-				if err := sendTimeline(); err != nil {
-					return err
-				}
-			}
-			if err := sendChanges(); err != nil {
-				return err
-			}
-			if err := stream.Send(&v1.WatchConversationWorkspaceResponse{}); err != nil {
+			if err := send(&v1.WatchConversationWorkspaceResponse{}); err != nil {
 				return err
 			}
 		case <-timelineChanges:

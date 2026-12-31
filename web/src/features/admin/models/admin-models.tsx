@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { ManagedModel } from '../../../rpc/cloud/v1/models_pb'
@@ -35,6 +36,7 @@ function ActiveUpstream({model,refresh}: {model:ManagedModel;refresh:()=>Promise
 
 export function Models({heading}: {heading: AdminHeading}) {
   const panel=usePanel(signal=>api.listManagedModels({}, {signal}))
+  usePageChange('models', () => void panel.refresh(true))
   const [edit,setEdit]=useState<ManagedModel|'new'>()
   const [remove,setRemove]=useState<ManagedModel>()
   return <>

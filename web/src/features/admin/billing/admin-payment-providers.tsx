@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import type { PaymentApplication } from '../../../rpc/cloud/v1/billing_pb'
@@ -15,6 +16,7 @@ import { AdminEntityButton, AdminRefreshButton, type AdminHeading } from '../adm
 
 export function AdminPaymentProviders({heading}: {heading: AdminHeading}) {
   const panel = usePanel(signal => api.listPaymentApplications({}, {signal}))
+  usePageChange('billing', () => void panel.refresh(true))
   const [edit, setEdit] = useState<PaymentApplication | 'new'>()
   const report = useErrorReporter()
   const data = panel.data

@@ -119,6 +119,10 @@ func asRequestStats(data requestlog.Snapshot) *v1.RequestStats {
 }
 
 func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.WatchRequestLogsRequest], stream *connect.ServerStream[v1.WatchRequestLogsResponse]) error {
+	return s.watchRequestLogs(ctx, req, stream.Send)
+}
+
+func (s *Server) watchRequestLogs(ctx context.Context, req *connect.Request[v1.WatchRequestLogsRequest], send func(*v1.WatchRequestLogsResponse) error) error {
 	if _, err := s.admin(ctx, req.Header()); err != nil {
 		return err
 	}
@@ -127,18 +131,18 @@ func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.W
 		return s.rpcError(ctx, host.ErrInvalid)
 	}
 	logs := requestlog.New(s.Auth.DB)
-	if err := stream.Send(&v1.WatchRequestLogsResponse{Cursor: cursor}); err != nil {
+	if err := send(&v1.WatchRequestLogsResponse{Cursor: cursor}); err != nil {
 		return err
 	}
-	tick := time.NewTicker(250 * time.Millisecond)
-	defer tick.Stop()
-	speeds := time.NewTicker(time.Second)
-	defer speeds.Stop()
+	wake, stop := s.Auth.DB.WatchRequestChanges()
+	defer stop()
+	var speeds <-chan time.Time
+	var hadSpeeds bool
 	heartbeat := time.NewTicker(10 * time.Second)
 	defer heartbeat.Stop()
-	pollCtx := store.WithoutDebugLogging(ctx)
+	readCtx := store.WithoutDebugLogging(ctx)
 	for {
-		changes, err := logs.Updates(pollCtx, cursor)
+		changes, err := logs.Updates(readCtx, cursor)
 		if err != nil {
 			return s.rpcError(ctx, err)
 		}
@@ -157,7 +161,7 @@ func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.W
 			if change.Entry != nil {
 				msg.Entry = asRequest(*change.Entry, labels)
 			}
-			if err := stream.Send(msg); err != nil {
+			if err := send(msg); err != nil {
 				return err
 			}
 			cursor = change.Cursor
@@ -165,27 +169,44 @@ func (s *Server) WatchRequestLogs(ctx context.Context, req *connect.Request[v1.W
 				return nil
 			}
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-heartbeat.C:
-			if _, err := s.admin(ctx, req.Header()); err != nil {
-				return err
-			}
-			if err := stream.Send(&v1.WatchRequestLogsResponse{Cursor: cursor}); err != nil {
-				return err
-			}
-		case <-speeds.C:
-			if s.Relay != nil {
-				msg := &v1.WatchRequestLogsResponse{Cursor: cursor, SpeedSample: true}
-				for seq, rate := range s.Relay.LiveRequestSpeeds() {
-					msg.Speeds = append(msg.Speeds, &v1.RequestLogSpeed{Sequence: seq, Cps: rate})
-				}
-				if err := stream.Send(msg); err != nil {
+		if len(changes) > 0 {
+			continue
+		}
+		if speeds == nil && s.Relay != nil {
+			speeds = time.After(time.Second)
+		}
+	wait:
+		for {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-heartbeat.C:
+				if _, err := s.admin(ctx, req.Header()); err != nil {
 					return err
 				}
+				if err := send(&v1.WatchRequestLogsResponse{Cursor: cursor}); err != nil {
+					return err
+				}
+			case <-speeds:
+				speeds = nil
+				rates := s.Relay.LiveRequestSpeeds()
+				if len(rates) == 0 && !hadSpeeds {
+					continue
+				}
+				hadSpeeds = len(rates) > 0
+				if hadSpeeds {
+					speeds = time.After(time.Second)
+				}
+				msg := &v1.WatchRequestLogsResponse{Cursor: cursor, SpeedSample: true}
+				for seq, rate := range rates {
+					msg.Speeds = append(msg.Speeds, &v1.RequestLogSpeed{Sequence: seq, Cps: rate})
+				}
+				if err := send(msg); err != nil {
+					return err
+				}
+			case <-wake:
+				break wait
 			}
-		case <-tick.C:
 		}
 	}
 }

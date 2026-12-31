@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { locale, t } from '../../shared/i18n'
 import type { MessageInitShape } from '@bufbuild/protobuf'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -23,7 +24,6 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
   const [failure, setFailure] = useState<{ reason: unknown }>()
   const loadError = failure ? errorMessage(failure.reason) : ''
   const [confirmation, setConfirmation] = useState<ConfirmActionOptions>()
-  const [latestRun, setLatestRun] = useState<{ rule: string; id: string }>()
   const pending = useRef(false)
   const runRequests = useRef(new Map<string, string>())
   const revision = useRef(0)
@@ -44,6 +44,8 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
   useEffect(() => {
     if (enabled) void refresh().catch(report)
   }, [enabled, refresh, report])
+
+  usePageChange('automations', () => void refresh().catch(report), enabled)
 
   function put(item: Automation) {
     revision.current++
@@ -77,9 +79,8 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
     return perform(async () => {
       const requestId = runRequests.current.get(item.id) ?? crypto.randomUUID()
       runRequests.current.set(item.id, requestId)
-      const result = await api.runAutomationNow({ automationId: item.id, requestId })
+      await api.runAutomationNow({ automationId: item.id, requestId })
       runRequests.current.delete(item.id)
-      setLatestRun({ rule: item.id, id: result.id })
     })
   }
 
@@ -101,7 +102,7 @@ export function useAutomations(enabled: boolean, onDelete: (id: string) => void)
     })
   }
 
-  return { items, loaded, loadError, refresh, put, remove, toggle, run, busy, latestRun, confirmation, setConfirmation }
+  return { items, loaded, loadError, refresh, put, remove, toggle, run, busy, confirmation, setConfirmation }
 }
 
 export type AutomationStore = ReturnType<typeof useAutomations>

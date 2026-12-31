@@ -6,7 +6,7 @@ import type { ComposerLibrarySelection } from '../chat/composer/attachments/comp
 import { SharedFileActions } from './shared-file-actions'
 import { openLibraryFile } from '../library/library-nodes'
 import { LibraryName } from '../library/library-name'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Unlink2 } from 'lucide-react'
 import { RemoveLibraryShareDialog } from '../library/library-share'
 import { UsersIcon } from '../../shared/ui/openai-icons'
@@ -44,11 +44,6 @@ export function SharedStoragePage({accountId, entryId, openEntry, returnToLibrar
   const [leavingShare, setLeavingShare] = useState<StorageShare>()
   const refresh = shares.refresh
   useStorageWatch(undefined,refresh)
-  useEffect(() => {
-    const onFocus = () => void refresh(true)
-    window.addEventListener('focus',onFocus)
-    return () => window.removeEventListener('focus',onFocus)
-  },[refresh])
 
   function openResource(entry: StorageShare) {
     if (entry.kind === 'page') navigate({pageId: entry.entryId})
@@ -60,6 +55,7 @@ export function SharedStoragePage({accountId, entryId, openEntry, returnToLibrar
   const returnToShared = () => openEntry()
   const navigation = {returnToLibrary, returnToShared}
   const shared = shares.error ? undefined : selected
+  useStorageWatch(shared?.entryId, refresh, shared?.kind === 'file')
   const breadcrumbs = <SharedBreadcrumbs {...navigation} trail={entryId ? [{id:entryId, label:shared?.name || t('sharing.sharedItems')}] : undefined} />
   if (shared?.kind === 'folder') return <LibraryBrowser key={shared.entryId} accountId={accountId} initialFolder={shared.entryId}
     navigate={navigate} trash={() => navigate({view:'trash'})} openShared={returnToShared} startChat={startChat} />

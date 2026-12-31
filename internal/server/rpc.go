@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,22 +48,23 @@ import (
 )
 
 type Server struct {
-	Containers     *container.Service
-	Billing        *billing.Service
+	Containers     *container.Service `do:""`
+	Billing        *billing.Service   `do:""`
 	requestExports exportTickets
 	pagePresence   pagePresenceHub
+	pageEvents     pageConnections
 	Relay          *relay.Service
-	OIDC           *auth.OIDC
-	Passkeys       *auth.Passkeys
-	EmailChanges   *auth.EmailChanges
-	Channels       *channel.Service
-	Agents         *agent.Service
-	Auth           auth.Service
-	Blobs          *blob.Store
-	Calendar       *calendar.Service
-	Devices        *device.Service
-	Knowledge      *knowledge.Service
-	Log            *slog.Logger
+	OIDC           *auth.OIDC         `do:""`
+	Passkeys       *auth.Passkeys     `do:""`
+	EmailChanges   *auth.EmailChanges `do:""`
+	Channels       *channel.Service   `do:""`
+	Agents         *agent.Service     `do:""`
+	Auth           auth.Service       `do:""`
+	Blobs          *blob.Store        `do:""`
+	Calendar       *calendar.Service  `do:""`
+	Devices        *device.Service    `do:""`
+	Knowledge      *knowledge.Service `do:""`
+	Log            *slog.Logger       `do:""`
 }
 
 var _ cloudv1connect.CloudServiceHandler = (*Server)(nil)
@@ -70,6 +72,21 @@ var _ cloudv1connect.CloudServiceHandler = (*Server)(nil)
 func (s *Server) account(ctx context.Context, header http.Header) (store.AccountProfile, error) {
 	account, err := s.Auth.AuthenticateSession(ctx, header.Get("Authorization"))
 	return account, s.rpcError(ctx, err)
+}
+
+func accountRPC[T any](ctx context.Context, s *Server, header http.Header, run func(string) (*T, error)) (*connect.Response[T], error) {
+	account, err := s.account(ctx, header)
+	if err != nil {
+		return nil, err
+	}
+	msg, err := run(account.ID)
+	return response(msg, s.rpcError(ctx, err))
+}
+
+func accountAction[T any](ctx context.Context, s *Server, header http.Header, run func(string) error) (*connect.Response[T], error) {
+	return accountRPC(ctx, s, header, func(id string) (*T, error) {
+		return new(T), run(id)
+	})
 }
 
 func (s *Server) liveAccount(ctx context.Context, header interface{ Get(string) string }) (*ent.Account, error) {
@@ -137,7 +154,7 @@ func (s *Server) rpcError(ctx context.Context, err error) error {
 		if s.Log != nil {
 			s.Log.ErrorContext(ctx, "request failed", "error_type", errorType(err))
 		}
-		return connect.NewError(connect.CodeInternal, errors.New("Internal server error"))
+		return connect.NewError(connect.CodeInternal, rpcErrorMessage{message: "Internal server error"})
 	}
 	return connectError(code, err)
 }
@@ -336,36 +353,28 @@ func (s *Server) GetAccount(ctx context.Context, req *connect.Request[v1.GetAcco
 }
 
 func (s *Server) GetHomeGreetings(ctx context.Context, req *connect.Request[v1.GetHomeGreetingsRequest]) (*connect.Response[v1.GetHomeGreetingsResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	greetings, err := s.Blobs.ReadHomeGreetings(ctx, account.ID)
-	return response(&v1.GetHomeGreetingsResponse{
-		Greetings: greetings, UsesDefaults: blob.UsesDefaultHomeGreetings(greetings),
-	}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.GetHomeGreetingsResponse, error) {
+		greetings, err := s.Blobs.ReadHomeGreetings(ctx, accountID)
+		return &v1.GetHomeGreetingsResponse{
+			Greetings: greetings, UsesDefaults: blob.UsesDefaultHomeGreetings(greetings),
+		}, err
+	})
 }
 
 func (s *Server) UpdateAccount(ctx context.Context, req *connect.Request[v1.UpdateAccountRequest]) (*connect.Response[v1.UpdateAccountResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	updated, err := s.Auth.DB.Account.UpdateOneID(account.ID).SetDetailsLive(req.Msg.DetailsLive).Save(ctx)
-	return response(&v1.UpdateAccountResponse{Account: asAccount(updated)}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.UpdateAccountResponse, error) {
+		updated, err := s.Auth.DB.Account.UpdateOneID(accountID).SetDetailsLive(req.Msg.DetailsLive).Save(ctx)
+		return &v1.UpdateAccountResponse{Account: asAccount(updated)}, err
+	})
 }
 
 func (s *Server) ListConversations(ctx context.Context, req *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	items, err := listedConversations(ctx, s.Auth.DB.Client, account.ID)
-	msg := &v1.ListConversationsResponse{}
-	for _, item := range items {
-		msg.Conversations = append(msg.Conversations, asConversation(item))
-	}
-	return response(msg, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.ListConversationsResponse, error) {
+		items, err := listedConversations(ctx, s.Auth.DB.Client, accountID)
+		msg := &v1.ListConversationsResponse{}
+		msg.Conversations = appendMapped(msg.Conversations, items, asConversation)
+		return msg, err
+	})
 }
 
 func (s *Server) CreateConversation(ctx context.Context, req *connect.Request[v1.CreateConversationRequest]) (*connect.Response[v1.CreateConversationResponse], error) {
@@ -399,11 +408,9 @@ func (s *Server) UpdateConversation(ctx context.Context, req *connect.Request[v1
 }
 
 func (s *Server) DeleteConversation(ctx context.Context, req *connect.Request[v1.DeleteConversationRequest]) (*connect.Response[v1.DeleteConversationResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	return response(&v1.DeleteConversationResponse{}, s.rpcError(ctx, s.Agents.Conversations.DeleteConversation(ctx, account.ID, req.Msg.Id, req.Msg.DeleteFiles)))
+	return accountAction[v1.DeleteConversationResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Agents.Conversations.DeleteConversation(ctx, accountID, req.Msg.Id, req.Msg.DeleteFiles)
+	})
 }
 
 func asModelSelection(selection *v1.ModelSelection) *composer.ModelSelection {
@@ -453,16 +460,19 @@ func (s *Server) StopTurn(ctx context.Context, req *connect.Request[v1.StopTurnR
 }
 
 func (s *Server) GetTimeline(ctx context.Context, req *connect.Request[v1.GetTimelineRequest]) (*connect.Response[v1.GetTimelineResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	msg, err := s.getTimeline(ctx, account.ID, req.Msg, nil)
-	return response(msg, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.GetTimelineResponse, error) {
+		msg, err := s.getTimeline(ctx, accountID, req.Msg, nil)
+		return msg, err
+	})
 }
 
 func (s *Server) WatchConversation(ctx context.Context, req *connect.Request[v1.WatchConversationRequest], stream *connect.ServerStream[v1.WatchConversationResponse]) error {
-	return s.watchTimeline(ctx, req.Header(), req.Msg.Id, req.Msg.After, func(event *v1.Event) error { return stream.Send(&v1.WatchConversationResponse{Event: event}) })
+	return s.watchTimeline(ctx, req.Header(), req.Msg.Id, req.Msg.After, func(event *v1.Event) error {
+		if req.Msg.AnswerOnly && event != nil && !answerPreview(event) {
+			return nil
+		}
+		return stream.Send(&v1.WatchConversationResponse{Event: event})
+	})
 }
 
 func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner string, after int64, send func(*v1.Event) error) error {
@@ -495,9 +505,6 @@ func (s *Server) watchTimeline(ctx context.Context, headers http.Header, owner s
 			}
 		case <-revalidate.C:
 			if _, err := s.account(ctx, headers); err != nil {
-				return err
-			}
-			if err := s.drainTimelineEvents(ctx, account.ID, owner, &cursor, send); err != nil {
 				return err
 			}
 			if err := send(nil); err != nil {
@@ -579,10 +586,7 @@ func (s *Server) ListFiles(ctx context.Context, req *connect.Request[v1.ListFile
 	if err != nil {
 		return nil, err
 	}
-	path := req.Msg.Path
-	if path == "" {
-		path = "/"
-	}
+	path := cmp.Or(req.Msg.Path, "/")
 	list, next, err := s.Blobs.SearchFiles(ctx, account.ID, path, req.Msg.Term, req.Msg.Cursor, int(req.Msg.Limit))
 	msg := &v1.ListFilesResponse{NextCursor: next}
 	for _, value := range list {
@@ -638,16 +642,13 @@ func (s *Server) GetDiagnostics(ctx context.Context, req *connect.Request[v1.Get
 }
 
 func (s *Server) AnswerQuestion(ctx context.Context, req *connect.Request[v1.AnswerQuestionRequest]) (*connect.Response[v1.AnswerQuestionResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	msg := req.Msg
-	err = s.Agents.Conversations.Answer(ctx, account.ID, msg.Id, msg.TurnId, msg.QuestionSequence, msg.Answers, chats.QuestionAnswerOptions{
-		SkippedIDs: msg.SkippedQuestionIds,
-		Dismiss:    msg.Dismiss,
+	return accountAction[v1.AnswerQuestionResponse](ctx, s, req.Header(), func(accountID string) error {
+		msg := req.Msg
+		return s.Agents.Conversations.Answer(ctx, accountID, msg.Id, msg.TurnId, msg.QuestionSequence, msg.Answers, chats.QuestionAnswerOptions{
+			SkippedIDs: msg.SkippedQuestionIds,
+			Dismiss:    msg.Dismiss,
+		})
 	})
-	return response(&v1.AnswerQuestionResponse{}, s.rpcError(ctx, err))
 }
 
 func (s *Server) GetSpeech(ctx context.Context, req *connect.Request[v1.GetSpeechRequest]) (*connect.Response[v1.GetSpeechResponse], error) {
@@ -691,4 +692,11 @@ func (s *Server) SynthesizeSpeech(ctx context.Context, req *connect.Request[v1.S
 	}
 	path, err := s.Agents.Speech.Synthesize(ctx, account.ID, req.Msg.ConversationId, "", req.Msg.Text)
 	return response(&v1.SynthesizeSpeechResponse{Path: path}, s.speechError(ctx, err))
+}
+
+func appendMapped[S, T any](dst []T, values []S, convert func(S) T) []T {
+	for _, v := range values {
+		dst = append(dst, convert(v))
+	}
+	return dst
 }

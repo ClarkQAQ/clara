@@ -1,3 +1,4 @@
+import { watchPage } from '../../../shared/api/page-events'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { CodexLogin } from '../../../rpc/cloud/v1/models_pb'
 import { api } from '../../../shared/api/api'
@@ -58,6 +59,14 @@ export function CodexLoginDialog({close, authorized, limits}: {limits: () => Rec
     }
   }
 
+  function fail(reason: unknown) {
+    setError(reason)
+    if (['codex_login_expired', 'codex_login_denied'].includes(errorReason(reason))) {
+      draft.current = ''
+      setLogin(undefined)
+    }
+  }
+
   async function finish(callbackUrl = '') {
     if (!login || busy) return
     const request = new AbortController()
@@ -75,21 +84,30 @@ export function CodexLoginDialog({close, authorized, limits}: {limits: () => Rec
       }
     } catch (reason) {
       if (request.signal.aborted) return
-      setError(reason)
-      if (['codex_login_expired', 'codex_login_denied'].includes(errorReason(reason))) {
-        draft.current = ''
-        setLogin(undefined)
-      }
+      fail(reason)
     } finally {
       if (!request.signal.aborted) setBusy(false)
     }
   }
 
-  const poll = useEffectEvent(() => void finish())
+  const complete = useEffectEvent((result: CodexLogin) => {
+    draft.current = ''
+    authorized(result)
+  })
   useEffect(() => {
-    if (!login || busy || error || !login.interval) return
-    const timer = window.setTimeout(poll, login.interval * 1000)
-    return () => window.clearTimeout(timer)
+    if (!login || busy || error) return
+    const controller = new AbortController()
+    async function watch(id: string) {
+      try {
+        for await (const result of watchPage('loginId', id, controller.signal)) {
+          if (!controller.signal.aborted && result.status === 'authorized') complete(result)
+        }
+      } catch (reason) {
+        if (!controller.signal.aborted) fail(reason)
+      }
+    }
+    void watch(login.draftId)
+    return () => controller.abort()
   }, [login, busy, error])
 
   return <Dialog title={t('admin.codex.authorize')} close={close} className="codex-login">

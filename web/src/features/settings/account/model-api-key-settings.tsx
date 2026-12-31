@@ -1,3 +1,4 @@
+import { usePageRevision } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { RotateAPIKeyResponse } from '../../../rpc/cloud/v1/accounts_pb'
@@ -43,6 +44,7 @@ export function ModelAPIKeySettings() {
   const report = useErrorReporter()
   const [key, setKey] = useState<Pick<RotateAPIKeyResponse, 'token' | 'lastFour'> | null>()
   const [confirmRotation, setConfirmRotation] = useState(false)
+  const revision = usePageRevision('api-key')
   const activeVisit = useRef<AbortSignal>(null)
 
   const loadKey = useCallback(async (signal: AbortSignal) => {
@@ -62,7 +64,7 @@ export function ModelAPIKeySettings() {
     activeVisit.current = controller.signal
     void loadKey(controller.signal)
     return () => controller.abort()
-  }, [loadKey])
+  }, [loadKey, revision])
 
   async function rotateKey() {
     const signal = activeVisit.current

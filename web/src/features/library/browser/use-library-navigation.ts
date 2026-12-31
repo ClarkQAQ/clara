@@ -4,7 +4,8 @@ import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useErrorReporter } from '../../../shared/errors/error-provider'
 import { libraryEntriesQuery, useLibraryPreferences, type LibraryCategory } from './library-filters'
 import { libraryFileID } from '../library-id'
-import { libraryTrail, openLibraryFile, type LibraryNode } from '../library-nodes'
+import { useStorageWatch } from '../../sharing/storage-sharing-data'
+import { libraryTrail, notifyLibraryChanged, openLibraryFile, type LibraryNode } from '../library-nodes'
 import type { KnowledgeRoute } from '../../knowledge/knowledge-route'
 
 export function useLibraryNavigation({
@@ -18,6 +19,7 @@ export function useLibraryNavigation({
   const report = useErrorReporter()
   const [trail, setTrail] = useState<LibraryNode[]>([])
   const parent = trail.at(-1)
+  useStorageWatch(parent?.shareId, notifyLibraryChanged, !!parent?.shareId)
   const [view, setView] = useState<'all' | 'favorites'>('all')
   const favorites = !parent && view === 'favorites'
   const { category, setCategory, sort, setSort, layout, changeLayout } = useLibraryPreferences(accountId, initialCategory)
@@ -107,6 +109,18 @@ export function useLibraryNavigation({
       if (!controller.signal.aborted) setRestoringFolder(false)
     }
   }
+  useEffect(() => {
+    if (!parent || !entries.revision || restoringFolder) return
+    const controller = new AbortController()
+    void libraryTrail(parent.id, controller.signal).then(chain => {
+      if (!controller.signal.aborted) setTrail(chain)
+    }, reason => {
+      if (controller.signal.aborted) return
+      if (reason?.status === 403 || reason?.status === 404) enterFolder([], false)
+      else report(reason)
+    })
+    return () => controller.abort()
+  }, [parent?.id, entries.revision, restoringFolder])
   const pop = useEffectEvent(() => {
     const id = libraryFileID(new URLSearchParams(location.search).get('folder')) || initialFolder
     if (id === (parent?.id ?? '')) return

@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { locale, t } from '../../shared/i18n'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { CalendarEntry, CalendarSettings } from '../../rpc/cloud/v1/calendar_pb'
@@ -159,26 +160,14 @@ export function useCalendarData(section: CalendarSection, selection: string | un
 
   const refreshList = list.refresh
   const refreshSettings = settingsPanel.refresh
-  useEffect(() => {
-    let last = 0
-    function refresh() {
-      if (document.visibilityState !== 'visible' || Date.now() - last < 1000) return
-      last = Date.now()
-      setNow(last)
-      void refreshSettings(true)
+  usePageChange(['calendar', 'preferences'], changes => {
+    const settingsChanged = !changes || (changes.preferences && changes.preferences.timezoneVersion !== settings?.version)
+    if (settingsChanged) void refreshSettings(true)
+    if (settingsChanged || changes?.topics.includes('calendar')) {
+      setNow(Date.now())
       void refreshList(true)
     }
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    const timer = window.setInterval(() => {
-      if (readingDepth.current.pages === 1 && !moreRequest.current) refresh()
-    }, 15_000)
-    return () => {
-      window.removeEventListener('focus', refresh)
-      document.removeEventListener('visibilitychange', refresh)
-      window.clearInterval(timer)
-    }
-  }, [refreshList, refreshSettings])
+  })
 
   function saveSettings(value: CalendarSettings) {
     applyCalendarTimezone(value)

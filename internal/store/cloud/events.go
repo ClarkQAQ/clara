@@ -8,6 +8,10 @@ import (
 )
 
 type eventTopic struct {
+	pageTopic        string
+	deliveryID       string
+	requestLogs      bool
+	deviceTargets    bool
 	accountID        string
 	conversationID   string
 	storageOwnerID   string
@@ -19,25 +23,29 @@ type eventWatches struct {
 	listeners map[eventTopic]map[chan struct{}]struct{}
 }
 
-func (w *eventWatches) subscribe(topic eventTopic) (<-chan struct{}, func()) {
+func (w *eventWatches) subscribe(topics ...eventTopic) (<-chan struct{}, func()) {
 	wake := make(chan struct{}, 1)
 	w.mu.Lock()
 	if w.listeners == nil {
 		w.listeners = make(map[eventTopic]map[chan struct{}]struct{})
 	}
-	if w.listeners[topic] == nil {
-		w.listeners[topic] = make(map[chan struct{}]struct{})
+	for _, topic := range topics {
+		if w.listeners[topic] == nil {
+			w.listeners[topic] = make(map[chan struct{}]struct{})
+		}
+		w.listeners[topic][wake] = struct{}{}
 	}
-	w.listeners[topic][wake] = struct{}{}
 	w.mu.Unlock()
 
 	return wake, func() {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		listeners := w.listeners[topic]
-		delete(listeners, wake)
-		if len(listeners) == 0 {
-			delete(w.listeners, topic)
+		for _, topic := range topics {
+			listeners := w.listeners[topic]
+			delete(listeners, wake)
+			if len(listeners) == 0 {
+				delete(w.listeners, topic)
+			}
 		}
 	}
 }
@@ -53,6 +61,22 @@ func (w *eventWatches) notify(topic eventTopic) {
 	}
 }
 
+func (s *Store) WatchContainerChanges() (<-chan struct{}, func()) {
+	return s.watches.subscribe(eventTopic{pageTopic: "containers"})
+}
+
+func (s *Store) WatchChannelBindings() (<-chan struct{}, func()) {
+	return s.watches.subscribe(eventTopic{pageTopic: "channels"})
+}
+
+func (s *Store) WatchDelivery(id string) (<-chan struct{}, func()) {
+	return s.watches.subscribe(eventTopic{deliveryID: id})
+}
+
+func (s *Store) WatchDeviceTargets() (<-chan struct{}, func()) {
+	return s.watches.subscribe(eventTopic{deviceTargets: true})
+}
+
 func (s *Store) WatchAccountActivity(accountID string) (<-chan struct{}, func()) {
 	return s.watches.subscribe(eventTopic{accountID: accountID})
 }
@@ -66,8 +90,12 @@ func (s *Store) WatchTimeline(conversationID string) (<-chan struct{}, func()) {
 	return s.watches.subscribe(eventTopic{conversationID: conversationID})
 }
 
-func (s *Store) WatchStorage(owner string) (<-chan struct{}, func()) {
-	return s.watches.subscribe(eventTopic{storageOwnerID: owner})
+func (s *Store) WatchStorage(owners ...string) (<-chan struct{}, func()) {
+	topics := make([]eventTopic, len(owners))
+	for i, owner := range owners {
+		topics[i] = eventTopic{storageOwnerID: owner}
+	}
+	return s.watches.subscribe(topics...)
 }
 
 func (s *Store) WatchChannelOutbox(bindingID string) (<-chan struct{}, func()) {
@@ -76,6 +104,7 @@ func (s *Store) WatchChannelOutbox(bindingID string) (<-chan struct{}, func()) {
 
 func (s *Store) NotifyStorageAfterCommit(tx *ent.Tx, owner string) {
 	s.notifyAfterCommit(tx, eventTopic{storageOwnerID: owner})
+	s.NotifyPageAfterCommit(tx, owner, "library")
 }
 
 func (s *Store) NotifyAccountActivityAfterCommit(tx *ent.Tx, accountID string) {

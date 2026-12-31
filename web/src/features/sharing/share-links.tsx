@@ -1,3 +1,4 @@
+import { usePageChange } from '../../shared/api/page-events'
 import { t } from '../../shared/i18n'
 import { roleLabel, shareRoles, type ShareTarget } from './share-target'
 import { useState, type FormEvent } from 'react'
@@ -19,6 +20,7 @@ type LinkOptions = Pick<ShareLinkOptions, 'role' | 'maxAccounts' | 'expiresAt'>
 export function ShareLinksPanel({target, changed}: {target: ShareTarget; changed?: () => void}) {
   const {timezone} = usePreferences()
   const {data, busy, error, refresh} = usePanel(signal => sharingApi.listShareLinks(target, {signal}))
+  usePageChange('sharing', () => void refresh(true))
   const [editing, setEditing] = useState<ShareLink | 'new'>()
   const [revoking, setRevoking] = useState<ShareLink>()
   const links = data?.links ?? []

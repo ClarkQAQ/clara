@@ -44,6 +44,7 @@ export function BlobPreview({blob, close}: {blob: AdminBlob; close: () => void})
 export function BlobReferences({blob, close}: {blob: AdminBlob; close: () => void}) {
   const [account, setAccount] = useState<AccountReference>()
   const panel = usePagedList({
+    changes: 'admin-blobs',
     key: blob.digest, first: '',
     load: (cursor, signal) => api.adminListBlobReferences({digest: blob.digest, cursor}, {signal}),
     next: page => page.nextCursor,

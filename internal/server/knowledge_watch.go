@@ -129,6 +129,10 @@ func (h *pagePresenceHub) update(msg *v1.UpdateKnowledgePagePresenceRequest) {
 }
 
 func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKnowledgePageRequest], stream *connect.ServerStream[v1.WatchKnowledgePageResponse]) error {
+	return s.watchPage(ctx, req, stream.Send)
+}
+
+func (s *Server) watchPage(ctx context.Context, req *connect.Request[v1.WatchKnowledgePageRequest], send func(*v1.WatchKnowledgePageResponse) error) error {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {
 		return err
@@ -140,15 +144,13 @@ func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKno
 	if !pageClientID(account.ID, msg.ClientId) || msg.AfterRevision < 0 || msg.AfterMetadataRevision < 0 {
 		return s.rpcError(ctx, fs.ErrInvalid)
 	}
-	if err := s.Knowledge.AuthorizeReference(ctx, s.Knowledge.DB.Client, account.ID, msg.PageId, false); err != nil {
+	files, stop, err := s.Knowledge.WatchPageStorage(ctx, account.ID, msg.PageId)
+	if err != nil {
 		return s.rpcError(ctx, err)
 	}
 	peer, leave := s.pagePresence.join(msg.PageId, msg.ClientId, account.EffectiveDisplayName())
 	defer leave()
-	// Agent and Web saves wake the stream directly. Poll for other file
-	// clients and permission changes, including moves and revocations.
-	ticker := time.NewTicker(500 * time.Millisecond)
-	defer ticker.Stop()
+	defer stop()
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
 	session, revision, metadata := msg.SessionId, msg.AfterRevision, msg.AfterMetadataRevision
@@ -173,42 +175,50 @@ func (s *Server) WatchPage(ctx context.Context, req *connect.Request[v1.WatchKno
 		edit := changes.LastAgent
 		if previous != nil && page.SessionID != session && edit.SessionID == session && edit.Revision == revision && edit.ID != observedAgent {
 			previous = &v1.KnowledgePagePresenceList{Viewers: append(slices.Clone(previous.Viewers), agentPresence(edit)), Role: page.Role}
-			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Presence{Presence: previous}}); err != nil {
+			if err := send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Presence{Presence: previous}}); err != nil {
 				return err
 			}
 		}
 		observedAgent = edit.ID
 		for _, batch := range changes.Batches {
-			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Batch{Batch: asKnowledgeBatch(batch)}}); err != nil {
+			if err := send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Batch{Batch: asKnowledgeBatch(batch)}}); err != nil {
 				return err
 			}
 		}
 		if changes.Reset || previous != nil && canRename != page.CanRename {
-			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Page{Page: asKnowledgePage(page)}}); err != nil {
+			if err := send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Page{Page: asKnowledgePage(page)}}); err != nil {
 				return err
 			}
 		}
 		session, revision, metadata = page.SessionID, page.Revision, page.MetadataRevision
 		canRename = page.CanRename
-		for _, edit := range changes.Agents {
-			viewers = append(viewers, agentPresence(edit))
-		}
+		viewers = appendMapped(viewers, changes.Agents, agentPresence)
 		presence := &v1.KnowledgePagePresenceList{Viewers: viewers, Role: page.Role}
 		if !proto.Equal(previous, presence) {
-			if err := stream.Send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Presence{Presence: presence}}); err != nil {
+			if err := send(&v1.WatchKnowledgePageResponse{Update: &v1.WatchKnowledgePageResponse_Presence{Presence: presence}}); err != nil {
 				return err
 			}
 			previous = presence
 		}
-		select {
-		case <-changed:
-		case <-changes.Changed:
-		case <-ticker.C:
-		case <-heartbeat.C:
-			if err := stream.Send(&v1.WatchKnowledgePageResponse{}); err != nil {
-				return err
+	wait:
+		for {
+			select {
+			case <-changed:
+				break wait
+			case <-changes.Changed:
+				break wait
+			case <-files:
+				break wait
+			case <-heartbeat.C:
+				if _, err := s.account(ctx, req.Header()); err != nil {
+					return err
+				}
+				if err := send(&v1.WatchKnowledgePageResponse{}); err != nil {
+					return err
+				}
+			case <-ctx.Done():
+				return ctx.Err()
 			}
-		case <-ctx.Done():
 		}
 	}
 	return ctx.Err()

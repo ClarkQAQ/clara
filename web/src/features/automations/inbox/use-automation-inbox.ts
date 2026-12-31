@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { webTimeouts } from '../../../shared/api/timeouts'
 import { t } from '../../../shared/i18n'
 import { useEffect, useRef, useState } from 'react'
@@ -10,21 +11,18 @@ export function useAutomationInbox(automationId: string, before: bigint) {
   const [snapshot, setSnapshot] = useState<{ before: bigint; value: ListAutomationMessagesResponse }>()
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(true)
-  const refresh = useRef<() => void>(undefined)
+  const refresh = useRef<(quiet?: boolean) => void>(undefined)
 
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    let timer: number | undefined
     let pending = false
     let refreshQueued = false
-    let unread = false
 
     async function load(quiet = false) {
-      window.clearTimeout(timer)
       if (signal.aborted) return
       if (pending) {
-        if (!quiet) refreshQueued = true
+        refreshQueued = true
         return
       }
       pending = true
@@ -35,7 +33,6 @@ export function useAutomationInbox(automationId: string, before: bigint) {
       try {
         const value = await api.listAutomationMessages({ automationId, before }, { signal, timeoutMs: webTimeouts.http_timeout })
         if (!signal.aborted) {
-          unread = value.messages.some(message => !message.readByClara)
           setSnapshot({ before, value })
           setFailed(false)
         }
@@ -52,26 +49,17 @@ export function useAutomationInbox(automationId: string, before: bigint) {
             void load()
           } else {
             if (!quiet) setBusy(false)
-            if (unread && !document.hidden) timer = window.setTimeout(() => void load(true), 2000)
           }
         }
       }
     }
 
-    function onVisibilityChange() {
-      if (document.hidden) window.clearTimeout(timer)
-      else if (unread) void load(true)
-    }
-
-    refresh.current = () => void load()
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    refresh.current = load
     void load()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
+    return () => controller.abort()
   }, [automationId, before, report])
+
+  usePageChange('automation-inbox', () => refresh.current?.(true))
 
   return {
     data: snapshot?.before === before ? snapshot.value : undefined,

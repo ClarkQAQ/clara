@@ -1,4 +1,7 @@
 import { t } from '../shared/i18n'
+import { notifyLibraryChanged } from '../features/library/library-nodes'
+import { refreshKnowledgeDirectory } from '../features/knowledge/knowledge-data'
+import { usePageChange, usePageConnection } from '../shared/api/page-events'
 import { useLayoutEffect } from 'react'
 import { applyLocale, browserLocale } from '../shared/i18n/locale'
 import { PreferencesProvider } from '../shared/preferences/preferences'
@@ -35,6 +38,12 @@ function App(startup: AppStartup) {
     account, setAccount, securityReturn, consumeSecurityReturn, loading, restoreFailure, pendingGrant,
     restoreNotice, disconnected, retryRestore, switchAccount, pendingMfa, linkError, setLinkError, signedIn,
   } = useSession(startup)
+  usePageConnection(account?.id)
+  usePageChange(['library', 'sharing'], () => {
+    notifyLibraryChanged()
+    refreshKnowledgeDirectory()
+  }, !!account)
+  usePageChange('billing', () => window.dispatchEvent(new Event('billing-changed')), !!account)
   const {
     path, setPath, inviteToken, workspaceHash, inAdmin, section, settings, sharedRoute, spaceRoute,
     navigateManagement, returnToWorkspace, leaveManagement, updateSpaceRoute, updateSharedStorage,

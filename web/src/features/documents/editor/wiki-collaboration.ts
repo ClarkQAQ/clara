@@ -1,3 +1,4 @@
+import { watchPage } from '../../../shared/api/page-events'
 import { webTimeouts } from '../../../shared/api/timeouts'
 import { t } from '../../../shared/i18n'
 import { changedRange, mergeSource } from './merge-source'
@@ -370,7 +371,7 @@ export class WikiCollaboration {
       this.watchRequest = controller
       try {
         const afterRevision = BigInt(getVersion(this.view.state))
-        for await (const {update} of knowledgeApi.watchPage({...this.page,afterRevision,afterMetadataRevision:this.metadataRevision,clientId:this.clientId}, {signal:controller.signal})) {
+        for await (const {update} of watchPage('document',{...this.page,afterRevision,afterMetadataRevision:this.metadataRevision,clientId:this.clientId}, controller.signal)) {
           if (signal.aborted || controller.signal.aborted) break
           if (this.connection !== 'live') this.schedulePresence()
           this.connection = 'live'

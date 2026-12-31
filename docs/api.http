@@ -406,8 +406,32 @@ Authorization: Bearer {{token}}
 
 # CloudService provides account, conversation, workspace, integration, and administration APIs.
 
+### WatchPageEvents (streaming)
+# WatchPageEvents opens a single event stream for the signed-in page.
+# Each frame carries a WatchPageEventsResponse. The first supplies a connection ID for SetPageSubscriptions.
+# Empty frames are heartbeats. Reconnect with fresh subscriptions and the last applied cursors.
+# /api/rpc/cloud.v1.CloudService/WatchPageEvents
+# The request type is cloud.v1.WatchPageEventsRequest and the response type is cloud.v1.WatchPageEventsResponse.
+# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
+
+### SetPageSubscriptions
+# SetPageSubscriptions replaces the active views on the signed-in page connection.
+# connectionId (string)
+# subscriptions (repeated cloud.v1.PageSubscription)
+# @name SetPageSubscriptions
+POST {{host}}/cloud.v1.CloudService/SetPageSubscriptions
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "connectionId": "<connectionId>",
+  "subscriptions": []
+}
+
 ### ContainerAction
-# ContainerAction manages containers, pools and remote workspaces.
+# ContainerAction manages containers, nodes and remote workspaces.
 # action (string)
 # id (string)
 # bodyJson (string)

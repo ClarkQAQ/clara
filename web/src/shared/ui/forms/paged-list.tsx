@@ -1,3 +1,4 @@
+import { usePageChange, type Topic } from '../../api/page-events'
 import { t } from '../../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useScrollContinuation } from '../../lib/use-scroll-continuation'
@@ -8,6 +9,7 @@ type MergeMode = 'append' | 'refresh'
 type ListOptions<T, C extends Cursor> = {
   key: string
   first: C
+  changes?: Topic | Topic[]
   load: (cursor: C, signal: AbortSignal, current?: NoInfer<T>) => Promise<T>
   next: (page: T) => C
   merge: (current: T, page: T, mode: MergeMode) => T
@@ -35,6 +37,7 @@ function initialList<T, C extends Cursor>(key: string): ListState<T, C> {
 
 export function createPagedList<T, C extends Cursor>(read: () => ListOptions<T, C>, publish: (state: ListState<T, C>) => void) {
   let state = initialList<T, C>(read().key)
+  let loadedPages = 1
   let controller = new AbortController()
   let active: Promise<void> | undefined
   let queuedRefresh: Promise<void> | undefined
@@ -66,6 +69,7 @@ export function createPagedList<T, C extends Cursor>(read: () => ListOptions<T, 
     const options = read()
     if (!quiet || state.key !== options.key) {
       cancel()
+      loadedPages = 1
       state = initialList<T, C>(options.key)
       publish(state)
     }
@@ -75,9 +79,22 @@ export function createPagedList<T, C extends Cursor>(read: () => ListOptions<T, 
       queuedRefresh = undefined
       const current = quiet ? state.data : undefined
       try {
-        const page = await options.load(options.first, signal, current)
+        let page: T = await options.load(options.first, signal, current)
+        // Rebuild visible pages so deletions and rows leaving a filter disappear.
+        if (options.changes) {
+          let depth = 1
+          while (!signal.aborted && depth < loadedPages) {
+            const cursor = options.next(page)
+            if (!cursor) break
+            const batch = await options.load(cursor, signal)
+            page = options.merge(page, batch, 'append')
+            depth++
+            if (options.next(batch) === cursor) break
+          }
+          if (!signal.aborted) loadedPages = depth
+        }
         if (signal.aborted || options.key !== read().key) return
-        const data = current === undefined ? page : options.merge(current, page, 'refresh')
+        const data = current === undefined || options.changes ? page : options.merge(current, page, 'refresh')
         update({data, cursor: options.next(data), busy: false, failed: false})
       } catch {
         if (!signal.aborted) update({busy: false, failed: true})
@@ -100,6 +117,7 @@ export function createPagedList<T, C extends Cursor>(read: () => ListOptions<T, 
       try {
         const page = await options.load(cursor, signal)
         if (signal.aborted || options.key !== read().key) return
+        loadedPages++
         const next = options.next(page)
         update({data: options.merge(data, page, 'append'), cursor: next === cursor ? undefined : next, loadingMore: false})
       } catch {
@@ -122,6 +140,7 @@ export function usePagedList<T, C extends Cursor>(options: ListOptions<T, Cursor
     void list.refresh()
     return list.cancel
   }, [list, options.key])
+  usePageChange(options.changes ?? [], () => void list.refresh(true), !!options.changes)
   const {data, cursor, busy, failed, loadingMore, moreFailed} = snapshot.key === options.key ? snapshot : initialList<T, CursorValue<C>>(options.key)
   return {data, busy, cursor, loadingMore, hasMore: !!cursor, refresh: list.refresh, more: list.more,
     error: failed ? t('common.loadFailed') : '', moreError: moreFailed ? t('shared.loadMoreError') : ''}

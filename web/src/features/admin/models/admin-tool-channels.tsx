@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { create } from '@bufbuild/protobuf'
 import { useId, useRef, useState } from 'react'
@@ -38,6 +39,7 @@ export function ToolChannels({heading}: {heading: AdminHeading}) {
   const [edit, setEdit] = useState<ToolChannel | 'new'>()
   const [remove, setRemove] = useState<ToolChannel>()
   const panel = usePanel(signal => api.listToolChannels({}, {signal}))
+  usePageChange('models', () => void panel.refresh(true))
   const data = panel.data
   const title = tabs.find(item => item.id === tab)!.label
   async function refresh() {

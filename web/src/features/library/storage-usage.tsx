@@ -1,3 +1,4 @@
+import { usePageRevision } from '../../shared/api/page-events'
 import { t } from '../../shared/i18n'
 import { useEffect, useState } from 'react'
 import type { GetUsageResponse } from '../../rpc/cloud/v1/accounts_pb'
@@ -7,6 +8,7 @@ import { formatBytes } from '../../shared/lib/format-bytes'
 type Report = (reason: unknown) => void
 
 export function useStorageUsage(revision: number, report?: Report) {
+  const change = usePageRevision('library')
   const [usage, setUsage] = useState<GetUsageResponse>()
   useEffect(() => {
     const controller = new AbortController()
@@ -20,7 +22,7 @@ export function useStorageUsage(revision: number, report?: Report) {
       }
     })
     return () => controller.abort()
-  }, [revision, report])
+  }, [revision, report, change])
   if (!usage) return
   const {storageBytes, storageQuota, storageDisabled} = usage
   const quota = storageDisabled ? t('library.unavailable') : storageQuota ? formatBytes(storageQuota) : t('library.unlimited')

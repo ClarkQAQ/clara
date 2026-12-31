@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { create } from '@bufbuild/protobuf'
 import { useState } from 'react'
@@ -29,7 +30,11 @@ export function useRightsOptions() {
     }))
   })
   const channels = usePanel(signal => api.listToolChannels({}, {signal}))
-  const containers = useContainers(true, false)
+  usePageChange('models', () => {
+    void models.refresh(true)
+    void channels.refresh(true)
+  })
+  const containers = useContainers(true)
   return {models, channels, containers}
 }
 

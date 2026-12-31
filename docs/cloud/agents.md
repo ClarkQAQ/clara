@@ -75,6 +75,8 @@ return await tools.clara__settings__configure({
 })
 ```
 
+Settings tools and WebUI saves publish the same versioned [page events](api.md#page-events) after the transaction commits. Connected tabs apply the saved preference without another write. A rejected or rolled-back edit publishes no change.
+
 The groups are `appearance`, `sidebar`, `composer`, `locale`, `timezone` and `chat_folder`. Appearance supports shared or separate light and dark profiles. A nested edit changes only the specified profile fields. For the chat attachment directory, set `folder_id` to an account folder ID or `root`. The time zone uses an IANA location and shares its version with reminder settings.
 
 `clara__billing__read` returns the account balance, active subscription or default plan, account rights, quota windows with remaining percentages and reset times, storage use in bytes and tokens used this UTC month. `clara__billing__list_requests` accepts `from` (inclusive) and `until` (exclusive) in Unix milliseconds, plus `model`, `source`, `kind` and `state`. The first page includes active requests and up to 50 completed records, using the Cloud request history page size. Pass `next_before` as `before` to read older records. `cache_hit_rate` is the fraction of input tokens served from cache when reported. `balance_amount` records the actual balance debit.

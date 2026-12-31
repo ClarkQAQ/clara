@@ -1,6 +1,7 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { Code, ConnectError } from '@connectrpc/connect'
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { usePwaUpdateGuard } from '../../../app/pwa/pwa-context'
 import { NostrAdmission } from '../../../rpc/cloud/v1/runtime_settings_pb'
 import { api } from '../../../shared/api/api'
@@ -27,6 +28,7 @@ type RuntimePage = {section: RuntimeSection; title: string}
 
 export function AdminRuntimeSettings(props: RuntimePage) {
   const panel = usePanel(readSettings)
+  usePageChange('config', () => void panel.refresh(true))
   return <>
     <PanelStatus busy={panel.busy} error={panel.error} refresh={() => void panel.refresh()} />
     {panel.data && <RuntimeEditor {...props} initial={panel.data} />}
@@ -45,6 +47,15 @@ function RuntimeEditor({section, title, initial}: RuntimePage & {initial: Return
   const [confirmation, setConfirmation] = useState<RuntimePatch>()
   const Fields = section === 'limits' ? RuntimeLimits : RuntimeFields
   usePwaUpdateGuard({dirty, busy: !!busy})
+
+  useEffect(() => {
+    if (busy || initial.revision <= settings.revision) return
+    if (dirty) setConflict(true)
+    else {
+      setSettings(initial)
+      setReset(value => value + 1)
+    }
+  }, [initial, busy, dirty, settings.revision])
 
   async function save(patch: RuntimePatch) {
     setBusy('save')

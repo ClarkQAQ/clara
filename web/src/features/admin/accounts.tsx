@@ -41,6 +41,7 @@ export function Accounts({currentAccount,onAccount,heading}: {currentAccount:str
   const [filter,setFilter]=useState({search:'',role:'',status:'',oldestFirst:false,from:0n,until:0n})
   const [version,setVersion]=useState(0)
   const panel = usePagedList({
+    changes: ['admin-accounts', 'profile', 'billing', 'admin-billing'],
     key: String(version), first: '',
     load: (cursor, signal) => api.listAccounts({
       search: filter.search, admin: filter.role ? filter.role === 'admin' : undefined,

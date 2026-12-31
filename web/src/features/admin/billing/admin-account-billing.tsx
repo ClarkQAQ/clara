@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { quota } from '../../containers/model'
 import { t } from '../../../shared/i18n'
 import { toolLabels } from '../../billing/tool-rights'
@@ -46,6 +47,7 @@ export function AccountBillingDialog(props: AccountBillingProps) {
     if (!overview?.billing) throw new DisplayError(() => t('admin.subscription.unavailable'))
     return {overview, tiers: catalogTiers(catalog).filter(tier => !tier.archived)}
   }, accountId)
+  usePageChange(['billing', 'admin-billing'], () => void panel.refresh(true))
   const attempt = useRef<{input: string; id: string}>(null)
   async function save(change: SubscriptionChange | {balanceDelta: string}) {
     const input = JSON.stringify(change)

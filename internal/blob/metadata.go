@@ -64,6 +64,9 @@ func (s *ScopedStore) patchMeta(ctx context.Context, tx *ent.Tx, account, name s
 }
 
 func (s *ScopedStore) recordChange(ctx context.Context, tx *ent.Tx, account, operation string, entry *ent.File, oldPath string, changed bool) error {
+	if s.kind == HomeGreetings && changed {
+		s.db.NotifyPageAfterCommit(tx, account, "greetings")
+	}
 	if entry.LibraryHidden {
 		return nil
 	}

@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { equals } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../../shared/api/api'
-import { ConversationActivitySchema, TimelineSubscriptionCode, type Conversation, type ConversationActivity, type ConversationWorkspaceSidebarSettings } from '../../../rpc/cloud/v1/conversations_pb'
+import { ConversationActivitySchema, type Conversation, type ConversationActivity, type ConversationWorkspaceSidebarSettings } from '../../../rpc/cloud/v1/conversations_pb'
 import type { SidebarState } from '../../../rpc/cloud/v1/preferences_pb'
 import './conversation-activity.css'
 import { matchesItem, pendingItems, type PendingItem } from './pending-items'
 import { type ReplyNotice } from './reply-notices'
-import { timelineSubscription, type TimelineSubscriber, watchWithHeartbeat, retryAfter } from './timeline-subscription'
+import { subscribeTimeline } from './timeline-subscription'
+import { watchPage } from '../../../shared/api/page-events'
+import { retryAfter } from '../../../shared/api/stream'
 
 type Workspace = {
   ready: boolean
@@ -30,36 +32,6 @@ export function useConversationWorkspace() {
   const [foreground, setForeground] = useState(() => !document.hidden)
   const latest = useRef(workspace)
   const active = useRef('')
-  const timeline = useRef<ReturnType<typeof timelineSubscription>>(undefined)
-  const reopen = useRef<() => void>(undefined)
-
-  const subscribeTimeline = useCallback<TimelineSubscriber>(async function* (id, after, signal) {
-    if (signal.aborted) return
-    const subscription = timelineSubscription(id, after)
-    const reader = subscription.events.getReader()
-    function unsubscribe() {
-      if (timeline.current === subscription) {
-        timeline.current = undefined
-        reopen.current?.()
-      }
-      subscription.close()
-    }
-    timeline.current?.close()
-    timeline.current = subscription
-    reopen.current?.()
-    signal.addEventListener('abort', unsubscribe, {once: true})
-    try {
-      while (!signal.aborted) {
-        const event = await reader.read()
-        if (event.done) return
-        yield event.value
-      }
-    } finally {
-      signal.removeEventListener('abort', unsubscribe)
-      unsubscribe()
-      reader.releaseLock()
-    }
-  }, [])
 
   const setCurrentChat = useCallback((id: string) => {
     active.current = id
@@ -74,38 +46,12 @@ export function useConversationWorkspace() {
     async function watch() {
       let delay = 500
       while (!signal.aborted) {
-        const selected = timeline.current
-        const request = new AbortController()
-        const disconnect = () => request.abort()
-        signal.addEventListener('abort', disconnect, {once: true})
-        reopen.current = disconnect
         let failure: ConnectError | undefined
-        function finishTimeline(error?: ConnectError) {
-          if (selected && timeline.current === selected) {
-            timeline.current = undefined
-            selected.close(error)
-          }
-        }
         try {
-          const payload = {conversationId: selected?.id, timelineAfter: selected?.after}
-          for await (const {update} of watchWithHeartbeat(signal => api.watchConversationWorkspace(payload, {signal}), request.signal)) {
-            if (request.signal.aborted) break
+          for await (const {update} of watchPage('workspace', true, signal)) {
+            if (signal.aborted) return
             delay = 500
-            if (!update.case) continue
-            if (update.case === 'timelineEvent') {
-              if (selected && timeline.current === selected && !selected.push(update.value)) {
-                finishTimeline(new ConnectError('The timeline needs to be reloaded', Code.Unavailable))
-                disconnect()
-              }
-              continue
-            }
-            if (update.case === 'timelineError') {
-              const code = update.value.code === TimelineSubscriptionCode.NOT_FOUND ? Code.NotFound
-                : update.value.code === TimelineSubscriptionCode.CURSOR_EXPIRED ? Code.FailedPrecondition : Code.Unknown
-              finishTimeline(new ConnectError('The timeline subscription cannot continue', code))
-              continue
-            }
-
+            if (update.case !== 'snapshot' && update.case !== 'changes') continue
             const previous = latest.current
             const snapshot = update.case === 'snapshot'
             const entries = update.case === 'snapshot' ? update.value.entries : update.value.upserts
@@ -149,6 +95,9 @@ export function useConversationWorkspace() {
             }
             latest.current = next
             setWorkspace(next)
+            if (snapshot || entries.length || (update.case === 'changes' && update.value.removedIds.length)) {
+              window.dispatchEvent(new Event('clara:conversations-changed'))
+            }
             setNotices(current => {
               if (!current.length && !replies.size) return current
               // Coalesce by conversation without losing a second decision or failure
@@ -178,13 +127,8 @@ export function useConversationWorkspace() {
           }
         } catch (reason) {
           failure = ConnectError.from(reason)
-        } finally {
-          reopen.current = undefined
-          signal.removeEventListener('abort', disconnect)
         }
         if (signal.aborted) return
-        if (request.signal.aborted) continue
-        finishTimeline(failure)
         if (failure?.code === Code.Unauthenticated || failure?.code === Code.PermissionDenied) return
         await retryAfter(signal, delay)
         delay = Math.min(delay * 2, 8000)
@@ -198,8 +142,6 @@ export function useConversationWorkspace() {
     void watch()
     return () => {
       controller.abort()
-      timeline.current?.close()
-      timeline.current = undefined
       document.removeEventListener('visibilitychange', visibilityChanged)
     }
   }, [])

@@ -67,6 +67,16 @@ func (s *Service) pageNode(ctx context.Context, c *ent.Client, actor, pageID str
 	return item, err
 }
 
+// WatchPageStorage follows the owner's file mutations and the reader's grant changes.
+func (s *Service) WatchPageStorage(ctx context.Context, actor, pageID string) (<-chan struct{}, func(), error) {
+	item, err := s.pageNode(ctx, s.DB.Client, actor, pageID, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	changes, stop := s.DB.WatchStorage(item.OwnerID, actor)
+	return changes, stop, nil
+}
+
 func (s *Service) AuthorizeReference(ctx context.Context, c *ent.Client, actor, pageID string, write bool) error {
 	_, err := s.pageNode(ctx, c, actor, pageID, write)
 	return err

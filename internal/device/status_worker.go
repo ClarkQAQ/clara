@@ -83,10 +83,12 @@ func (s *Service) statusTargets(ctx context.Context) (map[statusTarget]statusSou
 }
 
 func (s *Service) RunStatusMonitor(ctx context.Context, log *slog.Logger) {
-	s.monitor.run(store.WithoutDebugLogging(ctx), log, s.statusTargets, s.CollectStatus)
+	changes, stop := s.DB.WatchDeviceTargets()
+	defer stop()
+	s.monitor.run(store.WithoutDebugLogging(ctx), log, changes, s.statusTargets, s.CollectStatus)
 }
 
-func (m *statusMonitor) run(ctx context.Context, log *slog.Logger,
+func (m *statusMonitor) run(ctx context.Context, log *slog.Logger, changes <-chan struct{},
 	discover func(context.Context) (map[statusTarget]statusSource, error),
 	collect func(context.Context, string, string, string) (Status, error),
 ) {
@@ -132,9 +134,7 @@ func (m *statusMonitor) run(ctx context.Context, log *slog.Logger,
 		})
 	}
 
-	// Rediscover changes made outside the device service, including account access.
-	ticker := time.NewTicker(statusInterval)
-	defer ticker.Stop()
+	var retry <-chan time.Time
 	m.wake()
 	var targets map[statusTarget]statusSource
 	for ctx.Err() == nil {
@@ -148,11 +148,14 @@ func (m *statusMonitor) run(ctx context.Context, log *slog.Logger,
 				start(target, source)
 			}
 			continue
-		case <-ticker.C:
+		case <-changes:
+		case <-retry:
 		case <-m.changed:
 		}
+		retry = nil
 		next, err := discover(ctx)
 		if err != nil {
+			retry = time.After(statusInterval)
 			if ctx.Err() == nil {
 				log.WarnContext(ctx, "device status discovery failed", "error_type", fmt.Sprintf("%T", err))
 			}

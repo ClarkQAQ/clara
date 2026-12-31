@@ -55,6 +55,8 @@ openapi_options:
               json_schema:
                 type: [STRING]
                 format: binary
+    - method: cloud.v1.CloudService.WatchPageEvents
+      option: *server_stream
     - method: cloud.v1.CloudService.WatchConversationWorkspace
       option: *server_stream
     - method: cloud.v1.CloudService.WatchConversation

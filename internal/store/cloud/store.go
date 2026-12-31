@@ -50,6 +50,7 @@ type Store struct {
 	dialect      string
 	accounts     accountCaches
 	watches      eventWatches
+	pages        pageWatchers
 	serverLock   *sql.Conn
 	sqliteWrites chan struct{}
 	sqlite       *sqliteConnector
@@ -97,6 +98,7 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 	store.Client = ent.NewClient(ent.Driver(driver))
 	store.dialect = backend
 	store.initAccountCaches()
+	store.initPageChanges()
 	if backend == dialect.SQLite {
 		store.sqliteWrites = make(chan struct{}, 1)
 	}
@@ -274,6 +276,9 @@ func (s *Store) seed(ctx context.Context) error {
 		}
 		if err := tx.ContainerState.Create().SetID(1).SetData([]byte("{}")).OnConflictColumns(containerstate.FieldID).Ignore().Exec(ctx); err != nil {
 			return err
+		}
+		if err := migrateContainerNodes(ctx, tx); err != nil {
+			return fmt.Errorf("migrate container nodes: %w", err)
 		}
 		if err := tx.AuditSetting.Create().SetID(1).OnConflictColumns(auditsetting.FieldID).Ignore().Exec(ctx); err != nil {
 			return err

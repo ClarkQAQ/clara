@@ -87,7 +87,7 @@ export function useChatResults(conversations: readonly Conversation[] | undefine
     if (!enabled) return {items: [], cursor: ''}
     const {hits, nextCursor} = await api.searchMessages({term, cursor, groupByConversation: true}, {signal})
     return {items: hits, cursor: nextCursor}
-  }, enabled ? 180 : 0)
+  }, enabled ? 180 : 0, enabled ? 'clara:conversations-changed' : undefined)
   const items = useMemo(() => valid && conversations ? matchChats(conversations, term, messages.items) : [],
     [conversations, term, valid, messages.items, language])
   return {items, busy: enabled && messages.busy, error: !!messages.error, retry: messages.refresh, cursor: messages.cursor, more: messages.more, valid}

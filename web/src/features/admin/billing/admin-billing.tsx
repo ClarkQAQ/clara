@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { useState } from 'react'
 import { AdminRefreshButton, type AdminHeading } from '../admin-components'
@@ -23,6 +24,7 @@ export async function readBillingCatalog(signal: AbortSignal) {
 
 export function useAdminCatalog() {
   const panel = usePanel(readBillingCatalog)
+  usePageChange('billing', () => void panel.refresh(true))
   async function save(catalog: BillingCatalog) {
     await api.updateBillingCatalog({catalog})
     window.dispatchEvent(new Event('billing-changed'))

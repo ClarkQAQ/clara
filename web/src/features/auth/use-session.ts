@@ -1,3 +1,4 @@
+import { usePageRevision } from '../../shared/api/page-events'
 import { webTimeouts } from '../../shared/api/timeouts'
 import { t } from '../../shared/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -49,23 +50,27 @@ export function useSession({loginGrant, oidcToken, initialAuthError, initialSecu
     setAttempt(value => value + 1)
   }, [])
 
+  const profile = usePageRevision('profile', !!account)
+  useEffect(() => {
+    if (!profile || !account?.id) return
+    const controller = new AbortController()
+    void api.getAccount({}, {signal: controller.signal}).then(({account: current}) => {
+      if (!controller.signal.aborted && current?.id === account.id) setAccount(current)
+    }).catch(reason => {
+      if (!isCanceled(reason) && !isConnectionFailure(reason)) report(reason)
+    })
+    return () => controller.abort()
+  }, [profile, account?.id, report])
+
+  const config = usePageRevision('config', !!account)
   useEffect(() => {
     if (!account?.id) return
     const controller = new AbortController()
-    function reload() {
-      void refreshLimits(controller.signal).catch(reason => {
-        if (!isCanceled(reason) && !isConnectionFailure(reason)) report(reason)
-      })
-    }
-    reload()
-    window.addEventListener('focus', reload)
-    window.addEventListener('online', reload)
-    return () => {
-      controller.abort()
-      window.removeEventListener('focus', reload)
-      window.removeEventListener('online', reload)
-    }
-  }, [account?.id, report])
+    void refreshLimits(controller.signal).catch(reason => {
+      if (!isCanceled(reason) && !isConnectionFailure(reason)) report(reason)
+    })
+    return () => controller.abort()
+  }, [account?.id, report, config])
 
   function switchAccount() {
     try {

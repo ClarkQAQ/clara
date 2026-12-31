@@ -24,6 +24,7 @@ type activityTarget struct{ kind, id string }
 type runActivity struct {
 	activityID
 	registry *activityRegistry
+	notify   func()
 	done     <-chan struct{}
 	targets  map[activityTarget]map[string]struct{}
 }
@@ -41,6 +42,11 @@ func (s *Service) TrackActivity(ctx context.Context, account, conversation, turn
 	id := activityID{account, conversation, turn}
 	r := &s.activity
 	run := &runActivity{activityID: id, registry: r, done: ctx.Done(), targets: make(map[activityTarget]map[string]struct{})}
+	run.notify = func() {
+		if s.DB != nil {
+			s.DB.NotifyPage(account, "devices")
+		}
+	}
 	r.mu.Lock()
 	if r.runs == nil {
 		r.runs = make(map[activityID]*runActivity)
@@ -52,6 +58,9 @@ func (s *Service) TrackActivity(ctx context.Context, account, conversation, turn
 		defer r.mu.Unlock()
 		if r.runs[id] == run {
 			delete(r.runs, id)
+			if len(run.targets) > 0 {
+				run.notify()
+			}
 		}
 	}
 }
@@ -90,6 +99,7 @@ func recordActivity(ctx context.Context, account, kind, id, directory string) {
 	}
 	target := activityTarget{kind, id}
 	dirs := run.targets[target]
+	first, before := dirs == nil, len(dirs)
 	if dirs == nil {
 		dirs = make(map[string]struct{})
 		run.targets[target] = dirs
@@ -99,6 +109,9 @@ func recordActivity(ctx context.Context, account, kind, id, directory string) {
 	}
 	if cwd.Scheme == kind && cwd.Alias == id {
 		dirs[cwd.Path] = struct{}{}
+	}
+	if first || len(dirs) != before {
+		run.notify()
 	}
 }
 

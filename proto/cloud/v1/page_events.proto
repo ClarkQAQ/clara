@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+import "cloud/v1/account_storage.proto";
+import "cloud/v1/conversations.proto";
+import "cloud/v1/errors.proto";
+import "cloud/v1/integrations.proto";
+import "cloud/v1/models.proto";
+import "cloud/v1/observability.proto";
+import "cloud/v1/pages.proto";
+import "cloud/v1/preferences.proto";
+
+message WatchPageEventsRequest {}
+
+// The full set replaces the previous set on this connection. Reuse a key
+// while its request is unchanged. A new key starts a new cursor.
+message SetPageSubscriptionsRequest {
+  string connection_id = 1;
+  repeated PageSubscription subscriptions = 2;
+}
+
+message SetPageSubscriptionsResponse {}
+
+message PageSubscription {
+  string key = 1;
+  oneof source {
+    bool workspace = 2;
+    WatchConversationRequest timeline = 3;
+    WatchKnowledgePageRequest document = 4;
+    WatchStorageSharesRequest shares = 5;
+    WatchStorageEntryRequest entry = 6;
+    WatchRequestLogsRequest logs = 7;
+    string wechat_id = 8;
+    string login_id = 9;
+  }
+}
+
+// Invalidations are coalescible. Clients read the current state for the topics
+// they display. The first frame also establishes a snapshot boundary.
+message PageChanges {
+  repeated string topics = 1;
+  Preferences preferences = 2;
+}
+
+message PageSubscriptionEnd {
+  // Connect code, or zero for a normal end.
+  int32 code = 1;
+  string message = 2;
+  ErrorDetail detail = 3;
+}
+
+message WatchPageEventsResponse {
+  // Empty for page-wide frames and heartbeats.
+  string key = 1;
+  oneof update {
+    string connection_id = 2;
+    PageChanges changes = 3;
+    WatchConversationWorkspaceResponse workspace = 4;
+    Event timeline = 5;
+    WatchKnowledgePageResponse document = 6;
+    StorageShareActivity shares = 7;
+    StorageEntryChanges entry = 8;
+    WatchRequestLogsResponse logs = 9;
+    CheckWeChatResponse wechat = 10;
+    CodexLogin login = 11;
+    PageSubscriptionEnd end = 12;
+    // Resume the independent live answer after this exclusive cursor.
+    int64 answer_after = 13;
+  }
+}

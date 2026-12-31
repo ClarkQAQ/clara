@@ -152,6 +152,7 @@ func (s *Service) SetDesktopEnabled(ctx context.Context, account, id string, ena
 			link.setEnabled(enabled)
 		}
 		s.DB.NotifyAccountActivity(account)
+		s.DB.NotifyPage(account, "devices")
 		s.monitor.wake()
 	}
 	return err
@@ -193,6 +194,7 @@ func (s *Service) register(ctx context.Context, key desktopKey, name string, lin
 		old.cancel()
 	}
 	s.DB.NotifyAccountActivity(key.account)
+	s.DB.NotifyPage(key.account, "devices")
 	s.monitor.wake()
 	return nil
 }
@@ -209,6 +211,7 @@ func (s *Service) disconnect(key desktopKey, link *desktopLink) {
 	now := time.Now().UnixMilli()
 	h.mu.Unlock()
 	s.DB.NotifyAccountActivity(key.account)
+	s.DB.NotifyPage(key.account, "devices")
 	s.monitor.wake()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(link.ctx), s.Settings.Limits().PersistTimeout)
 	defer cancel()

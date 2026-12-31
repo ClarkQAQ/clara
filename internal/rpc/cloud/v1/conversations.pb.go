@@ -5631,7 +5631,9 @@ type WatchConversationRequest struct {
 	// Target conversation ID.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Receives events after this cursor. Use the cursor returned by GetTimeline.
-	After         int64 `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
+	After int64 `protobuf:"varint,2,opt,name=after,proto3" json:"after,omitempty"`
+	// Receive only generated answer previews alongside a page subscription.
+	AnswerOnly    bool `protobuf:"varint,3,opt,name=answer_only,json=answerOnly,proto3" json:"answer_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5678,6 +5680,13 @@ func (x *WatchConversationRequest) GetAfter() int64 {
 		return x.After
 	}
 	return 0
+}
+
+func (x *WatchConversationRequest) GetAnswerOnly() bool {
+	if x != nil {
+		return x.AnswerOnly
+	}
+	return false
 }
 
 // One frame in the conversation stream.
@@ -9270,10 +9279,12 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x120\n" +
 	"\x14context_operation_id\x18\x03 \x01(\tR\x12contextOperationId\"\x12\n" +
-	"\x10StopTurnResponse\"@\n" +
+	"\x10StopTurnResponse\"a\n" +
 	"\x18WatchConversationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05after\x18\x02 \x01(\x03R\x05after\"B\n" +
+	"\x05after\x18\x02 \x01(\x03R\x05after\x12\x1f\n" +
+	"\vanswer_only\x18\x03 \x01(\bR\n" +
+	"answerOnly\"B\n" +
 	"\x19WatchConversationResponse\x12%\n" +
 	"\x05event\x18\x01 \x01(\v2\x0f.cloud.v1.EventR\x05event\"\xc5\x01\n" +
 	"\x15SearchMessagesRequest\x12\x12\n" +

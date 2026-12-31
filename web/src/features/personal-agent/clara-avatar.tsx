@@ -1,3 +1,4 @@
+import { usePageRevision } from '../../shared/api/page-events'
 import { webTimeouts } from '../../shared/api/timeouts'
 import { t } from '../../shared/i18n'
 import { useEffect, useState, type ComponentProps } from 'react'
@@ -71,20 +72,26 @@ const greetingTags = [
 export function HomeGreeting({ avatar = defaultPersonalAgentAvatarPath, color, name, inputActive = false, visible = true }: {
   avatar?: string; color?: string; name?: string; inputActive?: boolean; visible?: boolean
 }) {
+  const revision = usePageRevision('greetings', visible)
   const [selection, setSelection] = useState<number | string>('')
   const greeting = typeof selection === 'number' ? t(greetingTags[selection]) : selection
   const {reducedMotion} = usePreferences()
   useEffect(() => {
     const controller = new AbortController()
+    if (!visible) return
     void api.getHomeGreetings({}, {signal: controller.signal, timeoutMs: webTimeouts.http_timeout}).then(({greetings, usesDefaults}) => {
       if (controller.signal.aborted) return
       const index = Math.floor(Math.random() * greetings.length)
-      setSelection(usesDefaults && greetingTags[index] ? index : greetings[index] ?? 1)
+      setSelection(current => {
+        if (usesDefaults && typeof current === 'number') return current
+        if (!usesDefaults && typeof current === 'string' && greetings.includes(current)) return current
+        return usesDefaults && greetingTags[index] ? index : greetings[index] ?? 1
+      })
     }, () => {
       if (!controller.signal.aborted) setSelection(1)
     })
     return () => controller.abort()
-  }, [])
+  }, [revision, visible])
   return <div className="home-greeting">
     <ClaraAvatar path={avatar} color={color} name={name} size="welcome-avatar" face={{interactive: true, reducedMotion, inputActive, visible}} />
     <h1 aria-hidden={!greeting}>{greeting}</h1>

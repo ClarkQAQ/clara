@@ -27,6 +27,7 @@ export function UsageAnalysis() {
   const {timezone} = usePreferences()
   const key = [timezone, filter.from, filter.until, filter.model, filter.state, filter.source, filter.kind, version, calendarEnd].join('\u0000')
   const panel = usePagedList<ListMyRequestLogsResponse, bigint>({
+    changes: 'usage',
     key, first: 0n,
     load: (before, signal) => api.listMyRequestLogs({filter, before, timezone, calendarEnd, historyOnly: !!before}, {signal}),
     next: page => page.nextBefore,

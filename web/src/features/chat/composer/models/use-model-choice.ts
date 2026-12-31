@@ -1,3 +1,4 @@
+import { usePageChange } from '../../../../shared/api/page-events'
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../../../../shared/api/api'
 import { useErrorReporter } from '../../../../shared/errors/error-provider'
@@ -63,12 +64,11 @@ export function useModelChoice(accountId: string, chat: Conversation | undefined
       if(!signal.aborted)setCatalog(value)
     }).catch(reason=>{if(!signal.aborted)report(reason)})
   }
+  usePageChange('models', refreshCatalog, !showingAdmin)
   useEffect(()=>{
     if (showingAdmin) return
     refreshCatalog()
-    window.addEventListener('focus', refreshCatalog)
     return () => {
-      window.removeEventListener('focus', refreshCatalog)
       catalogRequest.current?.abort()
     }
   },[showingAdmin, modelAccess])

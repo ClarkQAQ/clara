@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -59,9 +60,7 @@ func (s *Server) ListStorageMembers(ctx context.Context, req *connect.Request[v1
 	result := &v1.ListStorageMembersResponse{Members: []*v1.StorageMember{{
 		AccountId: account.ID, Name: account.EffectiveDisplayName(), Email: account.Email, Role: "owner",
 	}}}
-	for _, member := range members {
-		result.Members = append(result.Members, storageMember(member))
-	}
+	result.Members = appendMapped(result.Members, members, storageMember)
 	return connect.NewResponse(result), nil
 }
 
@@ -82,19 +81,14 @@ func (s *Server) ListSharedStorage(ctx context.Context, req *connect.Request[v1.
 	return storageCall(s, ctx, req, func(actor string, _ *v1.StorageEmpty) (*v1.ListSharedStorageResponse, error) {
 		items, err := s.Blobs.ListShared(ctx, actor)
 		result := &v1.ListSharedStorageResponse{}
-		for _, item := range items {
-			result.Entries = append(result.Entries, storageShare(item))
-		}
+		result.Entries = appendMapped(result.Entries, items, storageShare)
 		return result, err
 	})
 }
 
 func (s *Server) ListSharedStorageChildren(ctx context.Context, req *connect.Request[v1.SharedStoragePath]) (*connect.Response[v1.ListSharedStorageChildrenResponse], error) {
 	return storageCall(s, ctx, req, func(actor string, msg *v1.SharedStoragePath) (*v1.ListSharedStorageChildrenResponse, error) {
-		name := msg.Path
-		if name == "" {
-			name = "/"
-		}
+		name := cmp.Or(msg.Path, "/")
 		entries, err := s.Blobs.SharedList(ctx, actor, msg.EntryId, name)
 		result := &v1.ListSharedStorageChildrenResponse{}
 		for _, entry := range entries {
@@ -108,6 +102,10 @@ func (s *Server) ListSharedStorageChildren(ctx context.Context, req *connect.Req
 }
 
 func (s *Server) WatchStorageShares(ctx context.Context, req *connect.Request[v1.WatchStorageSharesRequest], stream *connect.ServerStream[v1.StorageShareActivity]) error {
+	return s.watchStorageShares(ctx, req, stream.Send)
+}
+
+func (s *Server) watchStorageShares(ctx context.Context, req *connect.Request[v1.WatchStorageSharesRequest], send func(*v1.StorageShareActivity) error) error {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {
 		return err
@@ -120,12 +118,16 @@ func (s *Server) WatchStorageShares(ctx context.Context, req *connect.Request[v1
 		if err := validate(); err != nil {
 			return err
 		}
-		return stream.Send(&v1.StorageShareActivity{Sequence: sequence})
+		return send(&v1.StorageShareActivity{Sequence: sequence})
 	})
 	return s.storageRPCError(ctx, err)
 }
 
 func (s *Server) WatchStorageEntry(ctx context.Context, req *connect.Request[v1.WatchStorageEntryRequest], stream *connect.ServerStream[v1.StorageEntryChanges]) error {
+	return s.watchStorageEntry(ctx, req, stream.Send)
+}
+
+func (s *Server) watchStorageEntry(ctx context.Context, req *connect.Request[v1.WatchStorageEntryRequest], send func(*v1.StorageEntryChanges) error) error {
 	account, err := s.account(ctx, req.Header())
 	if err != nil {
 		return err
@@ -145,7 +147,7 @@ func (s *Server) WatchStorageEntry(ctx context.Context, req *connect.Request[v1.
 				Operation: change.Operation, Revision: change.Revision, MetaRevision: change.MetaRevision,
 			})
 		}
-		return stream.Send(result)
+		return send(result)
 	})
 	return s.storageRPCError(ctx, err)
 }
@@ -160,8 +162,7 @@ func (s *Server) storageRPCError(ctx context.Context, err error) error {
 	if errors.Is(err, blob.ErrVersionConflict) {
 		return publicConnectError(connect.CodeAborted, "file_conflict", "The content has changed. Reload it and try again")
 	}
-	var rpcErr *connect.Error
-	if errors.As(err, &rpcErr) {
+	if _, ok := errors.AsType[*connect.Error](err); ok {
 		return err
 	}
 	return s.rpcError(ctx, err)
@@ -172,10 +173,7 @@ func (s *Server) sharedStorageFile(c *echo.Context) error {
 	s.libraryAuth(func(w http.ResponseWriter, r *http.Request, actor string) {
 		ctx := r.Context()
 		args := r.URL.Query()
-		name := args.Get("path")
-		if name == "" {
-			name = "/"
-		}
+		name := cmp.Or(args.Get("path"), "/")
 		var err error
 		switch r.Method {
 		case http.MethodGet, http.MethodHead:

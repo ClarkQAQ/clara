@@ -4,7 +4,9 @@ import { api } from '../../../shared/api/api'
 import { type ChatMessage, type Event, type Turn, type MessageQueue, type MessageFeedback } from '../../../rpc/cloud/v1/conversations_pb'
 import { isActiveContextOperation } from './process/agent-execution'
 import { updatePendingQuestions } from './plan/question-events'
-import { retryAfter, type TimelineSubscriber } from './timeline-subscription'
+import type { TimelineSubscriber } from './timeline-subscription'
+import { waitForPage } from '../../../shared/api/page-events'
+import { retryAfter, watchWithHeartbeat } from '../../../shared/api/stream'
 import { type TimelineTitle, type FeedbackState, type ClaraReactionState, type Timeline, type ExecutionSnapshot, type TimelineRefresh, mergeMessageFeedback, mergeTurnFiles, mergeEvents, mergeContextOperations, isDraftEvent } from './timeline-state'
 
 export function useTimeline(id: string, smooth: boolean, resident: boolean, subscribe: TimelineSubscriber,
@@ -100,8 +102,39 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
       if (!queued.length) return
       const batch = queued
       queued = []
-      if (!signal.aborted) setTimeline(previous => ({...previous, events: [...previous.events, ...batch]}))
+      if (!signal.aborted) setTimeline(previous => ({...previous, events: mergeEvents(previous.events, batch)}))
     }
+    let answer: AbortController | undefined
+    let textFloor = 0n
+    let reasoningFloor = 0n
+
+    async function watchAnswer(after: bigint, request: AbortController) {
+      const lifetime = request.signal
+      while (!lifetime.aborted) {
+        try {
+          for await (const {event} of watchWithHeartbeat(signal => api.watchConversation({id, after, answerOnly: true}, {signal}), lifetime)) {
+            if (lifetime.aborted) return
+            if (!event || event.sequence <= after) continue
+            after = event.sequence
+            if (after <= snapshotCursor || after <= (event.kind === 'reasoning.preview' ? reasoningFloor : textFloor)) continue
+            if (event.kind === 'reasoning.preview') {
+              flush()
+              setTimeline(previous => ({...previous, events: mergeEvents(previous.events.filter(item =>
+                item.turnId !== event.turnId || item.kind !== 'reasoning.preview'), [event])}))
+            } else {
+              queued.push(event)
+              if (smooth) flushTimer ??= window.setTimeout(flush, 33)
+              else flush()
+            }
+          }
+        } catch (reason) {
+          const code = ConnectError.from(reason).code
+          if ([Code.NotFound, Code.FailedPrecondition, Code.Unauthenticated, Code.PermissionDenied].includes(code)) return
+        }
+        await retryAfter(lifetime, 600)
+      }
+    }
+
     async function snapshot(live: boolean, newSubscription = false, cursorExpired = false, changedBatch?: string) {
       const value = await (resident
         ? api.getClaraTimeline({id, reactionsAfter: subscribed ? snapshotCursor : undefined}, {signal})
@@ -177,7 +210,7 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
         }
         const queueAhead = !!(previous.queue && value.queue && previous.queue.version > value.queue.version)
         return {messages: [...older, ...messages], turns: [...value.turns, ...olderTurns], feedbackUpdates,
-          events: mergeEvents(oldEvents, value.process), hasOlder: older.length ? previous.hasOlder : value.hasOlder,
+          events: mergeEvents([...oldEvents, ...previous.events.filter(item => isDraftEvent(item) && item.sequence > value.cursor)], value.process), hasOlder: older.length ? previous.hasOlder : value.hasOlder,
           pendingQuestions: 'pendingQuestions' in value ? value.pendingQuestions : [],
           promptSuggestion: 'promptSuggestion' in value ? value.promptSuggestion : undefined,
           contextOperations: mergeContextOperations(oldOperations, value.contextOperations),
@@ -212,6 +245,18 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
           let lastFaceSequence = snapshotCursor
           for await (const event of subscribe(id, cursor, signal)) {
             if (signal.aborted) continue
+            if (typeof event === 'bigint') {
+              answer?.abort()
+              answer = new AbortController()
+              void watchAnswer(event > snapshotCursor ? event : snapshotCursor, answer)
+              continue
+            }
+            if (event.kind === 'state' || event.kind === 'message') answer?.abort()
+            const clearsDraft = (event.kind === 'step' && event.text !== 'final') ||
+              ['state', 'message', 'progress', 'resume', 'model.start'].includes(event.kind)
+            const clearsPreview = ['state', 'message', 'reasoning.summary', 'reasoning.text', 'model.start', 'model.end', 'resume'].includes(event.kind)
+            if (clearsDraft) textFloor = event.sequence
+            if (clearsPreview) reasoningFloor = event.sequence
             if (event.kind === 'face.expression') {
               if (event.sequence <= lastFaceSequence) continue
               lastFaceSequence = event.sequence
@@ -240,11 +285,6 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
               )) await snapshot(true, false, false, event.text)
               continue
             }
-            if (smooth && event.kind === 'text.delta') {
-              queued.push(event)
-              flushTimer ??= window.setTimeout(flush, 33)
-              continue
-            }
             flush()
             const metadata = event.kind === 'conversation.title' || event.kind === 'prompt.suggestion'
             if (metadata || (!resident && event.kind === 'tool.boundary') ||
@@ -253,14 +293,11 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
               if (!resident || event.kind !== 'lock') await snapshot(true, false, false, event.kind === 'message' ? event.text : undefined)
             } else {
               setTimeline(previous => {
-                const clearsDraft = (event.kind === 'step' && event.text !== 'final') ||
-                  event.kind === 'progress' || event.kind === 'resume' || event.kind === 'model.start'
-                const clearsPreview = ['reasoning.preview', 'reasoning.summary', 'reasoning.text', 'model.start', 'model.end', 'resume'].includes(event.kind)
                 const finished = event.kind === 'tool.result' && event.tool?.callSequence
-                const events = clearsDraft || clearsPreview || finished ? previous.events.filter(item => item.turnId !== event.turnId ||
+                const events = clearsDraft || clearsPreview || finished ? previous.events.filter(item => item.turnId !== event.turnId || item.sequence > event.sequence ||
                   !((clearsDraft && item.kind === 'text.delta') || (clearsPreview && item.kind === 'reasoning.preview') ||
                   (finished && item.kind === 'tool.output' && item.tool?.callSequence === finished))) : previous.events
-                return {...previous, events: [...events, event], pendingQuestions: updatePendingQuestions(previous.pendingQuestions, event)}
+                return {...previous, events: mergeEvents(events, [event]), pendingQuestions: updatePendingQuestions(previous.pendingQuestions, event)}
               })
             }
           }
@@ -284,15 +321,18 @@ export function useTimeline(id: string, smooth: boolean, resident: boolean, subs
             return
           }
         } finally {
+          answer?.abort()
           if (!signal.aborted) faceEvents.current?.()
         }
         flush()
         await retryAfter(signal, 600)
+        await waitForPage(signal)
       }
     }
     void watch()
     return () => {
       controller.abort()
+      answer?.abort()
       loading.current?.abort()
       window.clearTimeout(flushTimer)
     }

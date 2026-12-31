@@ -70,7 +70,7 @@ Removing a channel removes all of its candidates. Removing a model ID or credent
 
 ### Model prompts
 
-In **Manage models**, edit a model and fill in **Additional prompts**. Both fields are optional and apply to everyone using that managed model, including connected Clara Code clients. Clear either field and save to remove it. Switching upstream candidates keeps the same prompts.
+In **Manage models**, open a model and expand **Additional prompts**. Both fields are optional and apply to everyone using that managed model, including connected Clara Code clients. Clear either field and save to remove it. Switching upstream candidates keeps the same prompts.
 
 | Field | Where Clara uses it |
 | --- | --- |
@@ -94,7 +94,7 @@ An administrator authorizes each upstream account for Cloud. Built-in agents and
 
 Cloud uses the Pi 1.12.0 binary's client headers for Codex model requests, including WebSocket handshakes, HTTP fallback and compaction. The defaults are `Originator: pi` and `User-Agent: pi/1.12.0 (<platform>; bun/1.4.4; <arch>)`. Platform and architecture come from the Cloud host. Channel headers override either default. Browser authorization uses `originator=pi`. Device login, token exchange and refresh use `User-Agent: Bun/1.4.4`.
 
-Cloud keeps each login draft in memory for the initiating administrator. While browser sign-in is pending, the dialog polls once per second. Each poll renews Clara's five-minute OIDC login window. If polling stops, the draft expires and Cloud releases the local port after that window.
+Cloud keeps each login draft in memory for the initiating administrator. The dialog receives the result on the [page event stream](api.md#page-events). Browser sign-in waits for a callback or a manually submitted code. If neither arrives within the five-minute login window, Cloud discards the draft and releases the local port.
 
 Device codes follow the provider's expiry and polling interval. When the provider omits either value, Cloud uses the Codex default lifetime of 15 minutes or the RFC 8628 polling interval of 5 seconds. Each `slow_down` response adds 5 seconds to the interval. Start a new sign-in if the code expires.
 

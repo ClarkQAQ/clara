@@ -13,5 +13,5 @@ export function useKnowledgeSearch(query: string) {
     if (!term) return {items: [], cursor: ''}
     const result = await knowledgeApi.searchPages({query:term, cursor, limit:30}, {signal})
     return {items:result.hits, cursor:result.nextCursor}
-  })
+  }, 0, term ? knowledgeDirectoryChanged : undefined)
 }

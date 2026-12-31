@@ -33,6 +33,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// CloudServiceWatchPageEventsProcedure is the fully-qualified name of the CloudService's
+	// WatchPageEvents RPC.
+	CloudServiceWatchPageEventsProcedure = "/cloud.v1.CloudService/WatchPageEvents"
+	// CloudServiceSetPageSubscriptionsProcedure is the fully-qualified name of the CloudService's
+	// SetPageSubscriptions RPC.
+	CloudServiceSetPageSubscriptionsProcedure = "/cloud.v1.CloudService/SetPageSubscriptions"
 	// CloudServiceContainerActionProcedure is the fully-qualified name of the CloudService's
 	// ContainerAction RPC.
 	CloudServiceContainerActionProcedure = "/cloud.v1.CloudService/ContainerAction"
@@ -700,7 +706,14 @@ const (
 
 // CloudServiceClient is a client for the cloud.v1.CloudService service.
 type CloudServiceClient interface {
-	// ContainerAction manages containers, pools and remote workspaces.
+	// WatchPageEvents opens a single event stream for the signed-in page.
+	//
+	// Each frame carries a WatchPageEventsResponse. The first supplies a connection ID for SetPageSubscriptions.
+	// Empty frames are heartbeats. Reconnect with fresh subscriptions and the last applied cursors.
+	WatchPageEvents(context.Context, *connect.Request[v1.WatchPageEventsRequest]) (*connect.ServerStreamForClient[v1.WatchPageEventsResponse], error)
+	// SetPageSubscriptions replaces the active views on the signed-in page connection.
+	SetPageSubscriptions(context.Context, *connect.Request[v1.SetPageSubscriptionsRequest]) (*connect.Response[v1.SetPageSubscriptionsResponse], error)
+	// ContainerAction manages containers, nodes and remote workspaces.
 	ContainerAction(context.Context, *connect.Request[v1.ContainerActionRequest]) (*connect.Response[v1.ContainerActionResponse], error)
 	// TerminalAction controls a shared terminal or reads its output at a byte offset.
 	TerminalAction(context.Context, *connect.Request[v1.TerminalActionRequest]) (*connect.Response[v1.TerminalActionResponse], error)
@@ -1297,6 +1310,18 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	cloudServiceMethods := v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService").Methods()
 	return &cloudServiceClient{
+		watchPageEvents: connect.NewClient[v1.WatchPageEventsRequest, v1.WatchPageEventsResponse](
+			httpClient,
+			baseURL+CloudServiceWatchPageEventsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("WatchPageEvents")),
+			connect.WithClientOptions(opts...),
+		),
+		setPageSubscriptions: connect.NewClient[v1.SetPageSubscriptionsRequest, v1.SetPageSubscriptionsResponse](
+			httpClient,
+			baseURL+CloudServiceSetPageSubscriptionsProcedure,
+			connect.WithSchema(cloudServiceMethods.ByName("SetPageSubscriptions")),
+			connect.WithClientOptions(opts...),
+		),
 		containerAction: connect.NewClient[v1.ContainerActionRequest, v1.ContainerActionResponse](
 			httpClient,
 			baseURL+CloudServiceContainerActionProcedure,
@@ -2676,6 +2701,8 @@ func NewCloudServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // cloudServiceClient implements CloudServiceClient.
 type cloudServiceClient struct {
+	watchPageEvents                      *connect.Client[v1.WatchPageEventsRequest, v1.WatchPageEventsResponse]
+	setPageSubscriptions                 *connect.Client[v1.SetPageSubscriptionsRequest, v1.SetPageSubscriptionsResponse]
 	containerAction                      *connect.Client[v1.ContainerActionRequest, v1.ContainerActionResponse]
 	terminalAction                       *connect.Client[v1.TerminalActionRequest, v1.TerminalActionResponse]
 	getClara                             *connect.Client[v1.GetClaraRequest, v1.GetClaraResponse]
@@ -2905,6 +2932,16 @@ type cloudServiceClient struct {
 	exportRequestLogs                    *connect.Client[v1.ExportRequestLogsRequest, v1.ExportRequestLogsResponse]
 	exportAudit                          *connect.Client[v1.ExportAuditRequest, v1.ExportAuditResponse]
 	getConversationContext               *connect.Client[v1.GetConversationContextRequest, v1.GetConversationContextResponse]
+}
+
+// WatchPageEvents calls cloud.v1.CloudService.WatchPageEvents.
+func (c *cloudServiceClient) WatchPageEvents(ctx context.Context, req *connect.Request[v1.WatchPageEventsRequest]) (*connect.ServerStreamForClient[v1.WatchPageEventsResponse], error) {
+	return c.watchPageEvents.CallServerStream(ctx, req)
+}
+
+// SetPageSubscriptions calls cloud.v1.CloudService.SetPageSubscriptions.
+func (c *cloudServiceClient) SetPageSubscriptions(ctx context.Context, req *connect.Request[v1.SetPageSubscriptionsRequest]) (*connect.Response[v1.SetPageSubscriptionsResponse], error) {
+	return c.setPageSubscriptions.CallUnary(ctx, req)
 }
 
 // ContainerAction calls cloud.v1.CloudService.ContainerAction.
@@ -4055,7 +4092,14 @@ func (c *cloudServiceClient) GetConversationContext(ctx context.Context, req *co
 
 // CloudServiceHandler is an implementation of the cloud.v1.CloudService service.
 type CloudServiceHandler interface {
-	// ContainerAction manages containers, pools and remote workspaces.
+	// WatchPageEvents opens a single event stream for the signed-in page.
+	//
+	// Each frame carries a WatchPageEventsResponse. The first supplies a connection ID for SetPageSubscriptions.
+	// Empty frames are heartbeats. Reconnect with fresh subscriptions and the last applied cursors.
+	WatchPageEvents(context.Context, *connect.Request[v1.WatchPageEventsRequest], *connect.ServerStream[v1.WatchPageEventsResponse]) error
+	// SetPageSubscriptions replaces the active views on the signed-in page connection.
+	SetPageSubscriptions(context.Context, *connect.Request[v1.SetPageSubscriptionsRequest]) (*connect.Response[v1.SetPageSubscriptionsResponse], error)
+	// ContainerAction manages containers, nodes and remote workspaces.
 	ContainerAction(context.Context, *connect.Request[v1.ContainerActionRequest]) (*connect.Response[v1.ContainerActionResponse], error)
 	// TerminalAction controls a shared terminal or reads its output at a byte offset.
 	TerminalAction(context.Context, *connect.Request[v1.TerminalActionRequest]) (*connect.Response[v1.TerminalActionResponse], error)
@@ -4648,6 +4692,18 @@ type CloudServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	cloudServiceMethods := v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService").Methods()
+	cloudServiceWatchPageEventsHandler := connect.NewServerStreamHandler(
+		CloudServiceWatchPageEventsProcedure,
+		svc.WatchPageEvents,
+		connect.WithSchema(cloudServiceMethods.ByName("WatchPageEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	cloudServiceSetPageSubscriptionsHandler := connect.NewUnaryHandler(
+		CloudServiceSetPageSubscriptionsProcedure,
+		svc.SetPageSubscriptions,
+		connect.WithSchema(cloudServiceMethods.ByName("SetPageSubscriptions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	cloudServiceContainerActionHandler := connect.NewUnaryHandler(
 		CloudServiceContainerActionProcedure,
 		svc.ContainerAction,
@@ -6024,6 +6080,10 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 	)
 	return "/cloud.v1.CloudService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case CloudServiceWatchPageEventsProcedure:
+			cloudServiceWatchPageEventsHandler.ServeHTTP(w, r)
+		case CloudServiceSetPageSubscriptionsProcedure:
+			cloudServiceSetPageSubscriptionsHandler.ServeHTTP(w, r)
 		case CloudServiceContainerActionProcedure:
 			cloudServiceContainerActionHandler.ServeHTTP(w, r)
 		case CloudServiceTerminalActionProcedure:
@@ -6490,6 +6550,14 @@ func NewCloudServiceHandler(svc CloudServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedCloudServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedCloudServiceHandler struct{}
+
+func (UnimplementedCloudServiceHandler) WatchPageEvents(context.Context, *connect.Request[v1.WatchPageEventsRequest], *connect.ServerStream[v1.WatchPageEventsResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.WatchPageEvents is not implemented"))
+}
+
+func (UnimplementedCloudServiceHandler) SetPageSubscriptions(context.Context, *connect.Request[v1.SetPageSubscriptionsRequest]) (*connect.Response[v1.SetPageSubscriptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.SetPageSubscriptions is not implemented"))
+}
 
 func (UnimplementedCloudServiceHandler) ContainerAction(context.Context, *connect.Request[v1.ContainerActionRequest]) (*connect.Response[v1.ContainerActionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("cloud.v1.CloudService.ContainerAction is not implemented"))

@@ -163,6 +163,7 @@ func TestStatusMonitor(t *testing.T) {
 		fast := statusTarget{"two", "ssh", "work"}
 		targets := map[statusTarget]statusSource{slow: {id: 1}, fast: {id: 2}}
 		discover := func(context.Context) (map[statusTarget]statusSource, error) { return maps.Clone(targets), nil }
+		changes := make(chan struct{}, 1)
 		var slowCalls, fastCalls atomic.Int32
 		release := make(chan struct{})
 		collect := func(task context.Context, owner, kind, id string) (Status, error) {
@@ -184,7 +185,7 @@ func TestStatusMonitor(t *testing.T) {
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			monitor.run(ctx, slog.New(slog.DiscardHandler), discover, collect)
+			monitor.run(ctx, slog.New(slog.DiscardHandler), changes, discover, collect)
 		}()
 		check := func(wantSlow, wantFast int32) {
 			t.Helper()
@@ -213,6 +214,8 @@ func TestStatusMonitor(t *testing.T) {
 		// Account access can change outside the device service.
 		targets[fast] = statusSource{id: 2}
 		time.Sleep(statusInterval)
+		check(2, 2)
+		changes <- struct{}{}
 		check(2, 3)
 		cancel()
 		<-done
@@ -240,7 +243,7 @@ func TestStatusMonitorConcurrentChecks(t *testing.T) {
 			}
 			return Status{}, nil
 		}
-		go monitor.run(ctx, slog.New(slog.DiscardHandler), discover, collect)
+		go monitor.run(ctx, slog.New(slog.DiscardHandler), nil, discover, collect)
 		synctest.Wait()
 		if int(started.Load()) != slots {
 			t.Fatalf("initial checks: %d, want %d", started.Load(), slots)

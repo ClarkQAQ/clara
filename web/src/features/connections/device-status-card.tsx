@@ -1,3 +1,4 @@
+import { usePageRevision } from '../../shared/api/page-events'
 import { ChevronDown, ChevronRight, Clock3, Cpu, HardDrive, Layers, MemoryStick, MessagesSquare, Monitor, Power, Server, Terminal, type LucideIcon } from 'lucide-react'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { DeviceActivity, GetDeviceStatusResponse } from '../../rpc/cloud/v1/workspace_pb'
@@ -17,8 +18,8 @@ export type DeviceTarget = {kind: 'desktop' | 'ssh'; id: string; name: string; a
 function useDeviceStatus({kind, id, accountId}: DeviceTarget) {
   const [status, setStatus] = useState<GetDeviceStatusResponse>()
   const [issue, setIssue] = useErrorMessage()
+  const revision = usePageRevision(accountId ? ['devices', 'terminals', 'admin-devices'] : ['devices', 'terminals'])
   useEffect(() => {
-    let timer: number
     let controller: AbortController | undefined
     async function refresh() {
       controller = new AbortController()
@@ -36,11 +37,9 @@ function useDeviceStatus({kind, id, accountId}: DeviceTarget) {
           setIssue(error)
         }
       }
-      if (!signal.aborted) timer = window.setTimeout(refresh, 5000)
     }
     function stop() {
       controller?.abort()
-      window.clearTimeout(timer)
     }
     function visibility() {
       stop()
@@ -52,7 +51,7 @@ function useDeviceStatus({kind, id, accountId}: DeviceTarget) {
       stop()
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [kind, id, accountId])
+  }, [kind, id, accountId, revision])
   return {status, issue}
 }
 
