@@ -256,3 +256,71 @@ func TestAccountStorageSearchScale(t *testing.T) {
 		t.Logf("10,000-node search P95 %v", p95)
 	}
 }
+
+func TestPageShareChangesFollowNestedEntries(t *testing.T) {
+	s, db := testLibrary(t, 0)
+	ctx := t.Context()
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(s.Write(ctx, "one", "/folder/shared.txt", []byte("test"), 0600, true, false))
+	node, err := s.Stat(ctx, "one", "/folder/shared.txt")
+	check(err)
+	owner := db.WatchPageChanges("one")
+	defer owner.Close()
+	guest := db.WatchPageChanges("two")
+	defer guest.Close()
+	link := createTestShareLink(t, ctx, s, node.ID, ShareViewer)
+	if !slices.Contains(owner.Take(), "sharing") || len(guest.Take()) != 0 {
+		t.Fatal("new link did not notify just the owner")
+	}
+	checkShare := func() {
+		t.Helper()
+		if !slices.Contains(owner.Take(), "sharing") || !slices.Contains(guest.Take(), "library") {
+			t.Fatal("missing membership change")
+		}
+	}
+	acceptTestShareLink(t, ctx, s, link)
+	checkShare()
+	_, err = s.UpdateMember(ctx, "one", node.ID, "two", ShareEditor)
+	check(err)
+	checkShare()
+	cursor := int64(0)
+	checkCursor := func() {
+		t.Helper()
+		stop := errors.New("done")
+		err := s.WatchShareActivity(ctx, "two", cursor, nil, func(seq int64) error {
+			if seq <= cursor {
+				t.Fatalf("stale share cursor %d, previous %d", seq, cursor)
+			}
+			cursor = seq
+			return stop
+		})
+		if !errors.Is(err, stop) {
+			t.Fatal(err)
+		}
+	}
+	checkCursor()
+	check(s.Rename(ctx, "one", "/folder", "/moved"))
+	checkCursor()
+	check(s.Remove(ctx, "one", "/moved", true))
+	checkCursor()
+	trash, err := s.ListTrash(ctx, "one", "", 1)
+	check(err)
+	if len(trash) != 1 {
+		t.Fatalf("trash: %v", trash)
+	}
+	check(s.RestoreTrash(ctx, "one", trash[0].ID))
+	checkCursor()
+	owner.Take()
+	guest.Take()
+	check(s.RemoveMember(ctx, "two", node.ID, "two"))
+	checkShare()
+	check(s.Scope(HomeGreetings).Write(ctx, "one", HomeGreetingsPath, []byte("hello"), 0600, true, true))
+	if !slices.Contains(owner.Take(), "greetings") || len(guest.Take()) != 0 {
+		t.Fatal("greeting notification leaked or missing")
+	}
+}

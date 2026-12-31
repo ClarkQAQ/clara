@@ -243,9 +243,8 @@ func shareEntry(grant *ent.StorageGrant, node *ent.File) ShareEntry {
 		Role: grant.Role}
 }
 
-func (s *Store) ListShared(ctx context.Context, actor string) ([]ShareEntry, error) {
-	var out []ShareEntry
-	err := s.db.Read(ctx, func(tx *ent.Tx) error {
+func (s *Store) eachSharedNode(ctx context.Context, actor string, visit func(shareAccess)) error {
+	return s.db.Read(ctx, func(tx *ent.Tx) error {
 		rows, err := s.recipientShares(ctx, tx.Client(), actor)
 		if err != nil {
 			return err
@@ -258,9 +257,16 @@ func (s *Store) ListShared(ctx context.Context, actor string) ([]ShareEntry, err
 			if err != nil {
 				return err
 			}
-			out = append(out, shareEntry(grant, node))
+			visit(shareAccess{node: node, grant: grant})
 		}
 		return nil
+	})
+}
+
+func (s *Store) ListShared(ctx context.Context, actor string) ([]ShareEntry, error) {
+	var out []ShareEntry
+	err := s.eachSharedNode(ctx, actor, func(item shareAccess) {
+		out = append(out, shareEntry(item.grant, item.node))
 	})
 	return out, err
 }

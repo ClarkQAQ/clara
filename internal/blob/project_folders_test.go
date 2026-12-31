@@ -32,8 +32,11 @@ func TestCreateProjectFolderUsesUniqueRootAndRollsBack(t *testing.T) {
 				return err
 			}
 			folder, err := ProjectFolder(ctx, tx.Client(), "one", id)
-			if err != nil || folder != want {
-				return fmt.Errorf("folder %q: %q, %v, want %q", title, folder, err, want)
+			if err != nil {
+				return err
+			}
+			if folder != want {
+				return fmt.Errorf("folder %q: %q, want %q", title, folder, want)
 			}
 			return result
 		})

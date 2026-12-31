@@ -154,6 +154,7 @@ func (s *Store) OpenScanFile(ctx context.Context, content DownloadContent) (io.R
 	}
 	buffer := bufio.NewReader(reader)
 	prefix, err := buffer.Peek(512)
+	//nolint:errorlint // Only a clean EOF allows Peek to return a short file prefix.
 	if err != nil && err != io.EOF {
 		_ = reader.Close()
 		return nil, err

@@ -42,7 +42,7 @@ func (s *ScopedStore) DownloadMetadata(ctx context.Context, account, name string
 	var content DownloadContent
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
 		entry, err := s.findFile(ctx, tx.Client(), account, name)
-		if err == fs.ErrNotExist && s.kind.virtualTextFile() {
+		if isFileLookupMiss(err) && s.kind.virtualTextFile() {
 			content = EmptyDocument(name)
 			return nil
 		}

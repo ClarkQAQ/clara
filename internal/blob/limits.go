@@ -88,6 +88,7 @@ func OfficeFormat(reader io.ReaderAt, size int64) string {
 		}
 		return nil
 	})
+	//nolint:errorlint // Only the visitor's exact stop signal confirms the format.
 	if err == io.EOF {
 		return format
 	}

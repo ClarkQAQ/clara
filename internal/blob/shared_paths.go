@@ -239,23 +239,10 @@ func (s *Store) SharedPatchMeta(ctx context.Context, actor, id, name string, pat
 
 func (s *Store) SharedRoots(ctx context.Context, actor string) ([]SearchRoot, error) {
 	var roots []SearchRoot
-	err := s.db.Read(ctx, func(tx *ent.Tx) error {
-		rows, err := s.recipientShares(ctx, tx.Client(), actor)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			node, err := loadShareNode(ctx, tx.Client(), row.NodeID)
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			roots = append(roots, SearchRoot{Account: node.AccountID, Scope: Scope(node.Namespace), Path: string(node.Path),
-				Virtual: path.Join(sharedMount, node.PublicID), Name: path.Base(string(node.Path))})
-		}
-		return nil
+	err := s.eachSharedNode(ctx, actor, func(item shareAccess) {
+		node := item.node
+		roots = append(roots, SearchRoot{Account: node.AccountID, Scope: Scope(node.Namespace), Path: string(node.Path),
+			Virtual: path.Join(sharedMount, node.PublicID), Name: path.Base(string(node.Path))})
 	})
 	return roots, err
 }

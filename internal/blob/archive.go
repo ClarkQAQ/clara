@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/archivejob"
-	"clara/ent/cloud/file"
 	"clara/internal/runtimesettings"
 	store "clara/internal/store/cloud"
 	"clara/pkg/util/zipstream"
@@ -185,30 +184,6 @@ func eachArchiveItem(ctx context.Context, db archiveSQL, visit func(string, arch
 	}
 }
 
-func walkArchiveNodes(ctx context.Context, q *ent.FileQuery, yield func(*ent.File) error) error {
-	q.WithBlob().Order(ent.Asc(file.FieldPath)).Limit(fileBatchSize)
-	var after []byte
-	for {
-		page := q.Clone()
-		if after != nil {
-			page.Where(file.PathGT(after))
-		}
-		rows, err := page.All(ctx)
-		if err != nil {
-			return err
-		}
-		for _, n := range rows {
-			if err := yield(n); err != nil {
-				return err
-			}
-		}
-		if len(rows) < fileBatchSize {
-			return nil
-		}
-		after = rows[len(rows)-1].Path
-	}
-}
-
 func (t *archiveTask) verifySources(ctx context.Context) error {
 	rows, err := t.index.QueryContext(ctx, "SELECT id,location,version FROM roots WHERE version IS NOT NULL")
 	if err != nil {
@@ -319,7 +294,7 @@ func (t *archiveTask) export(ctx context.Context) error {
 					return putArchiveItem(ctx, snapshot, name, item, false)
 				}
 				q := scope.nodes(tx.Client(), root.OwnerID).Where(pathTree(root.Path))
-				err = walkArchiveNodes(ctx, q, func(n *ent.File) error {
+				err = visitFileRows(ctx, q.WithBlob(), fileBatchSize, func(n *ent.File) error {
 					name := base + strings.TrimPrefix(string(n.Path), root.Path)
 					return save(name, n)
 				})

@@ -84,6 +84,7 @@ func scanContent(ctx context.Context, reader io.Reader, limit int64, dst io.Writ
 	}
 	var prefix [512]byte
 	n, err := io.ReadFull(contextReader{ctx, reader}, prefix[:])
+	//nolint:errorlint // ReadFull reports short prefixes directly. A wrapped error can also carry a read failure.
 	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
 		return contentMeta{}, err
 	}
@@ -220,9 +221,10 @@ func (s *storage) scanStoredContent(ctx context.Context, key string, size int64,
 
 func contentDigest(key string) (hash.Hash, error) {
 	for _, char := range key {
-		if !(char >= '0' && char <= '9' || char >= 'a' && char <= 'f') {
-			return nil, fmt.Errorf("invalid blob digest")
+		if char >= '0' && char <= '9' || char >= 'a' && char <= 'f' {
+			continue
 		}
+		return nil, fmt.Errorf("invalid blob digest")
 	}
 	switch len(key) {
 	case sha512.Size * 2:

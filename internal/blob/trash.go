@@ -150,7 +150,7 @@ func (s *ScopedStore) trashTree(ctx context.Context, tx *ent.Tx, account string,
 	if err := s.saveTrashFiles(ctx, tx, key, entries); err != nil {
 		return err
 	}
-	return nil
+	return s.recordSharedTreeActivity(ctx, tx, entries)
 }
 
 func (s *ScopedStore) saveTrashFiles(ctx context.Context, tx *ent.Tx, key string, entries []fileEntry) error {
@@ -301,6 +301,9 @@ func (s *Store) RestoreTrash(ctx context.Context, account, key string) error {
 			entries = append(entries, entry)
 		}
 		if err := s.createFiles(ctx, tx, account, entries); err != nil {
+			return err
+		}
+		if err := s.recordSharedTreeActivity(ctx, tx, entries); err != nil {
 			return err
 		}
 		if item.Directory {

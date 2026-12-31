@@ -204,14 +204,15 @@ func (s *ScopedStore) subtreeFiles(ctx context.Context, client *ent.Client, acco
 // Paths are unique in each account and scope. Use the last byte path as the
 // cursor so every page has the same order on SQLite and PostgreSQL.
 func visitFilesByPath(ctx context.Context, query *ent.FileQuery, visit func(fileEntry)) error {
-	return visitFileRows(ctx, query.WithBlob(), func(row *ent.File) error {
+	return visitFileRows(ctx, query.WithBlob(), fileQueryPageSize, func(row *ent.File) error {
 		visit(nodeEntry(row))
 		return nil
 	})
 }
 
-func visitFileRows(ctx context.Context, query *ent.FileQuery, visit func(*ent.File) error) error {
-	const pageSize = 1000
+const fileQueryPageSize = 1000
+
+func visitFileRows(ctx context.Context, query *ent.FileQuery, pageSize int, visit func(*ent.File) error) error {
 	query.Order(ent.Asc(file.FieldPath)).Limit(pageSize)
 	var after []byte
 	for {

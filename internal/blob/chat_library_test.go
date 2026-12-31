@@ -214,11 +214,11 @@ func TestLegacyImportantMemoryAttachmentRequiresSavedReference(t *testing.T) {
 	if err := db.Read(ctx, func(tx *ent.Tx) error {
 		files, err := store.ConversationWorkspaceFiles(ctx, tx, "one", ownerChat.ID, LibraryFileRoot)
 		if err != nil || len(files) != 1 || files[0].Path != legacyPath {
-			return fmt.Errorf("legacy attachment missing from its own chat: %+v, %v", files, err)
+			t.Fatalf("legacy attachment missing from its own chat: %+v, %v", files, err)
 		}
 		files, err = store.ConversationWorkspaceFiles(ctx, tx, "one", otherChat.ID, LibraryFileRoot)
 		if err != nil || len(files) != 0 {
-			return fmt.Errorf("legacy attachment listed in an unrelated chat: %+v, %v", files, err)
+			t.Fatalf("legacy attachment listed in an unrelated chat: %+v, %v", files, err)
 		}
 		_, err = store.ConversationWorkspaceFiles(ctx, tx, "one", otherChat.ID, legacyPath)
 		return err

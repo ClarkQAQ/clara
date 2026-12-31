@@ -3,6 +3,7 @@ package blob
 import (
 	"context"
 	"crypto/sha512"
+	"errors"
 	"fmt"
 	"io/fs"
 	"sync"
@@ -14,6 +15,15 @@ import (
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 )
+
+func TestFileLookupMiss(t *testing.T) {
+	if !isFileLookupMiss(fs.ErrNotExist) {
+		t.Fatal("missing file was not recognized")
+	}
+	if isFileLookupMiss(errors.Join(fs.ErrNotExist, errors.New("rollback failed"))) {
+		t.Fatal("lookup miss masked a failed rollback")
+	}
+}
 
 func TestFileRevisionMatchesContent(t *testing.T) {
 	store, _ := testLibrary(t, 0)
@@ -73,7 +83,7 @@ func TestDedupAndCleanup(t *testing.T) {
 	if count() != 1 {
 		t.Fatal("shared blob was removed")
 	}
-	if _, err := store.Read(ctx, "a", "/a"); err != fs.ErrNotExist {
+	if _, err := store.Read(ctx, "a", "/a"); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("unexpected access after unlink: %v", err)
 	}
 	if err := store.Remove(ctx, "b", "/a", false); err != nil {

@@ -49,17 +49,10 @@ func (s objectStore) presignAtEndpoint(endpoint url.URL, host, method, key strin
 	if err != nil {
 		return "", err
 	}
-	req, err := http.NewRequest(method, address.String(), nil)
-	if err != nil {
-		return "", err
-	}
 	if host == "" {
 		host = s3RequestHost(address)
 	}
-	req.Host = host
-	if headers != nil {
-		req.Header = headers.Clone()
-	}
+	req := &http.Request{Method: method, URL: &address, Host: host, Header: headers}
 	return presignS3Request(req, query, expiry, s.credentials, s.region, now)
 }
 

@@ -231,12 +231,17 @@ func (s *ScopedStore) Stat(ctx context.Context, account, name string) (Entry, er
 	return entry, err
 }
 
+func isFileLookupMiss(err error) bool {
+	//nolint:errorlint // A joined error can include a failed transaction rollback.
+	return err == fs.ErrNotExist
+}
+
 func (s *ScopedStore) stat(ctx context.Context, client *ent.Client, account, name string) (Entry, error) {
 	if name == "/" {
 		return Entry{Path: "/", Mode: fs.ModeDir | 0755}, nil
 	}
 	entry, err := s.findFile(ctx, client, account, name)
-	if err == fs.ErrNotExist && s.kind.virtualTextFile() {
+	if isFileLookupMiss(err) && s.kind.virtualTextFile() {
 		return Entry{Path: name, Mode: 0600, Modified: time.UnixMilli(0)}, nil
 	}
 	return s.entryView(entry), err
@@ -300,7 +305,7 @@ func (s *ScopedStore) Revision(ctx context.Context, account, name string) (strin
 		case err == nil && entry.digest != nil:
 			digest = *entry.digest
 			return nil
-		case err != nil && err != fs.ErrNotExist:
+		case err != nil && !isFileLookupMiss(err):
 			return err
 		case s.kind.virtualTextFile() && name != "/":
 			digest = emptyDigest
@@ -325,7 +330,7 @@ func (s *ScopedStore) ReadChanged(ctx context.Context, account, name, previousDi
 		entry, err = s.findFile(ctx, tx.Client(), account, name)
 		return err
 	})
-	if err == fs.ErrNotExist || err == nil && entry.digest == nil {
+	if isFileLookupMiss(err) || err == nil && entry.digest == nil {
 		if s.kind.virtualTextFile() && name != "/" {
 			if previousDigest == emptyDigest {
 				return nil, emptyDigest, nil
@@ -535,7 +540,7 @@ func (s *ScopedStore) writeSource(ctx context.Context, account, name string, sou
 			return err
 		}
 		previous, err := s.findFile(ctx, client, account, name)
-		if err != nil && err != fs.ErrNotExist {
+		if err != nil && !isFileLookupMiss(err) {
 			return err
 		}
 		existing := err == nil
@@ -688,6 +693,9 @@ func (s *ScopedStore) renameTree(ctx context.Context, tx *ent.Tx, account, from,
 			return err
 		}
 	}
+	if err := s.recordSharedTreeActivity(ctx, tx, entries); err != nil {
+		return err
+	}
 	return s.syncMovedTitles(ctx, tx, account, entries, uploads)
 }
 
@@ -770,6 +778,9 @@ func (s *ScopedStore) copyEntries(ctx context.Context, tx *ent.Tx, account strin
 		return err
 	}
 	if err := s.createFiles(ctx, tx, account, entries); err != nil {
+		return err
+	}
+	if err := s.recordSharedTreeActivity(ctx, tx, entries); err != nil {
 		return err
 	}
 	return s.syncMovedTitles(ctx, tx, account, entries, uploads)

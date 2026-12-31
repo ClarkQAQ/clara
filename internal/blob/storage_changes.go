@@ -3,17 +3,51 @@ package blob
 import (
 	"context"
 	"io/fs"
+	"slices"
 	"time"
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/storagechange"
+	"clara/ent/cloud/storagegrant"
 
 	"entgo.io/ent/dialect/sql"
 )
 
 const shareActivity = "share_activity"
 
-func (s *Store) recordShareActivity(ctx context.Context, tx *ent.Tx, nodeID int64, publicID, recipient string) error {
+// A tree operation can change a directly shared descendant even when the
+// root itself has no grants. One cursor advance per recipient is sufficient.
+func (s *ScopedStore) recordSharedTreeActivity(ctx context.Context, tx *ent.Tx, entries []fileEntry) error {
+	if s.kind != Space {
+		return nil
+	}
+	notified := make(map[string]bool)
+	for batch := range slices.Chunk(entries, fileBatchSize) {
+		ids := make([]int64, len(batch))
+		names := make(map[int64]string, len(batch))
+		for i, entry := range batch {
+			ids[i] = entry.id
+			names[entry.id] = entry.ID
+		}
+		grants, err := tx.StorageGrant.Query().Where(storagegrant.NodeIDIn(ids...), storagegrant.JoinedAtGT(0)).
+			Select(storagegrant.FieldNodeID, storagegrant.FieldAccountID).All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, grant := range grants {
+			if notified[grant.AccountID] {
+				continue
+			}
+			if err := s.recordShareActivity(ctx, tx, grant.NodeID, names[grant.NodeID], grant.AccountID); err != nil {
+				return err
+			}
+			notified[grant.AccountID] = true
+		}
+	}
+	return nil
+}
+
+func (s *ScopedStore) recordShareActivity(ctx context.Context, tx *ent.Tx, nodeID int64, publicID, recipient string) error {
 	if err := tx.StorageChange.Create().SetAccountID(recipient).SetScope(shareActivity).SetOperation("share").
 		SetNodeID(nodeID).SetPublicID(publicID).SetPath([]byte("/")).SetCreatedAt(time.Now().UnixMilli()).Exec(ctx); err != nil {
 		return err
@@ -28,8 +62,6 @@ func (s *Store) WatchShareActivity(ctx context.Context, actor string, after int6
 	}
 	wake, stop := s.db.WatchStorage(actor)
 	defer stop()
-	tick := time.NewTicker(time.Second)
-	defer tick.Stop()
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
 	first := true
@@ -55,15 +87,8 @@ func (s *Store) WatchShareActivity(ctx context.Context, actor string, after int6
 			}
 			first, after = false, latest
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-wake:
-		case <-tick.C:
-		case <-heartbeat.C:
-			if err := validate(); err != nil {
-				return err
-			}
+		if err := waitForStorage(ctx, wake, heartbeat.C, validate); err != nil {
+			return err
 		}
 	}
 }
@@ -91,10 +116,8 @@ func (s *Store) WatchNode(ctx context.Context, actor, rawID string, after int64,
 	if err != nil {
 		return fileError(err)
 	}
-	wake, stop := s.db.WatchStorage(node.AccountID)
+	wake, stop := s.db.WatchStorage(node.AccountID, actor)
 	defer stop()
-	tick := time.NewTicker(time.Second)
-	defer tick.Stop()
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
 	initial := after == 0
@@ -113,15 +136,8 @@ func (s *Store) WatchNode(ctx context.Context, actor, rawID string, after int64,
 		if len(changes.Changes) == 100 {
 			continue
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-wake:
-		case <-tick.C:
-		case <-heartbeat.C:
-			if err := validate(); err != nil {
-				return err
-			}
+		if err := waitForStorage(ctx, wake, heartbeat.C, validate); err != nil {
+			return err
 		}
 	}
 }
@@ -196,4 +212,19 @@ func (s *Store) readNodeChanges(ctx context.Context, actor string, id, after int
 		return nil
 	})
 	return page, err
+}
+
+func waitForStorage(ctx context.Context, wake <-chan struct{}, heartbeat <-chan time.Time, validate func() error) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-wake:
+			return nil
+		case <-heartbeat:
+			if err := validate(); err != nil {
+				return err
+			}
+		}
+	}
 }

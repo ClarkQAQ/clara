@@ -104,7 +104,7 @@ func (t *TransferSource) scan(ctx context.Context, visit func(string, transferVe
 		})
 		q.Select(file.FieldID, file.FieldPublicID, file.FieldPath, file.FieldLibraryParentID, file.FieldLibraryHidden,
 			file.FieldMode, file.FieldModifiedAt, file.FieldMetaRevision, file.FieldDigest)
-		return visitFileRows(ctx, q, func(row *ent.File) error {
+		return visitFileRows(ctx, q, fileQueryPageSize, func(row *ent.File) error {
 			e := nodeEntry(row)
 			return visit(viewPath("/", t.root, e.Path), sourceVersion(e))
 		})
@@ -194,7 +194,7 @@ func (t *TransferSource) Remove(ctx context.Context) error {
 			q.ForUpdate()
 		}
 		entries := make([]fileEntry, 0, len(t.entries))
-		err := visitFileRows(ctx, q, func(row *ent.File) error {
+		err := visitFileRows(ctx, q, fileQueryPageSize, func(row *ent.File) error {
 			entry := nodeEntry(row)
 			if t.entries[viewPath("/", t.root, entry.Path)] != sourceVersion(entry) {
 				return ErrVersionConflict

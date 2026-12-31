@@ -164,8 +164,8 @@ func validS3BrowserHost(address url.URL) bool {
 		return true
 	}
 	return host != "" && strings.IndexFunc(host, func(char rune) bool {
-		return !(char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9' ||
-			char == '.' || char == '-' || char == '_')
+		alphanumeric := char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9'
+		return !alphanumeric && !strings.ContainsRune(".-_", char)
 	}) < 0
 }
 
@@ -241,9 +241,10 @@ func isS3DNSLabel(value string) bool {
 		return false
 	}
 	for _, char := range value {
-		if !(char >= 'a' && char <= 'z' || char >= '0' && char <= '9' || char == '-') {
-			return false
+		if char >= 'a' && char <= 'z' || char >= '0' && char <= '9' || char == '-' {
+			continue
 		}
+		return false
 	}
 	return true
 }

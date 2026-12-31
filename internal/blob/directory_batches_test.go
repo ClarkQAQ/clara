@@ -85,12 +85,18 @@ func TestDirectoryListingsPastTenThousandEntries(t *testing.T) {
 	}
 	if err := db.Read(ctx, func(tx *ent.Tx) error {
 		folder, err := store.ListChatFolder(ctx, tx, "one", chat.ID, attachment.Path)
-		if err != nil || len(folder) != count {
-			return fmt.Errorf("folder contains %d files: %v", len(folder), err)
+		if err != nil {
+			return err
+		}
+		if len(folder) != count {
+			return fmt.Errorf("folder contains %d files", len(folder))
 		}
 		files, err := store.ConversationWorkspaceFiles(ctx, tx, "one", chat.ID, LibraryFileRoot)
-		if err != nil || len(files) != count+1 {
-			return fmt.Errorf("conversation contains %d files: %v", len(files), err)
+		if err != nil {
+			return err
+		}
+		if len(files) != count+1 {
+			return fmt.Errorf("conversation contains %d files", len(files))
 		}
 		byID := make(map[string]DownloadContent, len(files))
 		for _, file := range files {

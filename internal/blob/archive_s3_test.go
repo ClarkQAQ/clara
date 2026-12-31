@@ -299,7 +299,7 @@ func TestArchiveS3(t *testing.T) {
 	}
 	pending := queueZip(t, store, raw)
 	check(store.runArchive(ctx, pending))
-	pending, err = store.ChangeArchive(ctx, "one", pending.ID, "cancel")
+	_, err = store.ChangeArchive(ctx, "one", pending.ID, "cancel")
 	check(err)
 	check(store.CleanArchives(ctx, time.Now().Add(48*time.Hour)))
 	if _, err = os.Stat(store.archiveDir(export.ID)); !os.IsNotExist(err) {
