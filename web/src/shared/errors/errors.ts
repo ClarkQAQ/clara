@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { ErrorDetailSchema, type ErrorDetail } from '../../rpc/cloud/v1/errors_pb'
 import { t } from '../i18n'
-import errors from '../i18n/messages/errors'
+import { messages as errors } from '../i18n/catalog'
 
 type ErrorTag = keyof typeof errors
 type ReasonTag = Extract<ErrorTag, `error.reason.${string}`>

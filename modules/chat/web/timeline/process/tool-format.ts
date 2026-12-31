@@ -1,5 +1,13 @@
-import chat from '../../messages'
+import { messages as chat } from '../../../../../web/src/shared/i18n/catalog'
+import { toolActivity } from './modules.gen'
+import type { toolCategories } from './process-items'
 import { t, type PlainTag } from '../../../../../web/src/shared/i18n'
+
+type ToolActivity = {label?: () => string; category?: keyof typeof toolCategories}
+const activities: Record<string, ToolActivity> = toolActivity
+export function moduleActivity(name: string) {
+  return activities[name]
+}
 
 export function isTerminalTool(name?: string) {
   return name?.startsWith('clara__terminal__') ?? false
@@ -30,6 +38,8 @@ export function prettyInput(input: string, shell: boolean) {
 }
 
 export function actionName(name: string) {
+  const custom = moduleActivity(name)?.label
+  if (custom) return custom()
   const key = 'chat.actionName.' + name
   return Object.hasOwn(chat, key) ? t(key as PlainTag) : undefined
 }

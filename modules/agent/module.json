@@ -5,6 +5,12 @@
     "runs"
   ],
   "points": {
+    "agent.storageTools": {
+      "go": "cloud",
+      "name": "storageToolProviders",
+      "type": "storageToolFactory",
+      "many": true
+    },
     "agent.tools": {
       "go": "cloud",
       "name": "toolProviders",

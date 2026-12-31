@@ -4,4 +4,5 @@ package agent
 
 import item0 "clara/internal/selected/calendar/agent"
 
+var storageToolProviders = map[string]storageToolFactory{}
 var toolProviders = map[string]toolFactory{"reminders": item0.New}

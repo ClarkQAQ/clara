@@ -16,6 +16,11 @@
     }
   },
   "points": {
+    "chat.toolActivity": {
+      "web": "web/timeline/process",
+      "name": "toolActivity",
+      "many": true
+    },
     "agent.category": {
       "go": "cloud/activity",
       "name": "categories",

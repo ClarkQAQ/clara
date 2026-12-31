@@ -1,3 +1,4 @@
+import { moduleActivity } from './tool-format'
 import { type ReactNode } from 'react'
 import { Code, Mic, ScanText, Volume2, Wrench } from 'lucide-react'
 import { teamControl } from '../../tasks/team-activity'
@@ -21,6 +22,8 @@ export const toolCategories = {
 
 type Category = keyof typeof toolCategories
 export function toolCategory(event: Event): Category {
+  const category = event.tool && moduleActivity(event.tool.name)?.category
+  if (category) return category
   if (event.tool?.name === 'codemode') return 'script'
   const name = event.tool?.category
   return name && Object.hasOwn(toolCategories, name) ? name as Category : 'tool'

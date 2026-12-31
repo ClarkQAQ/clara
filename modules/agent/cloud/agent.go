@@ -95,6 +95,9 @@ func registerRuntime(i do.Injector) {
 		for _, key := range slices.Sorted(maps.Keys(toolProviders)) {
 			groups = append(groups, toolProviders[key](db))
 		}
+		for _, key := range slices.Sorted(maps.Keys(storageToolProviders)) {
+			groups = append(groups, storageToolProviders[key](db, do.MustInvoke[*host.Storage](i).Blobs))
+		}
 		return groups, nil
 	})
 	do.Provide(i, do.InvokeStruct[*automationtools.Service])
@@ -127,3 +130,4 @@ func registerRuntime(i do.Injector) {
 }
 
 type toolFactory = extension.Factory
+type storageToolFactory func(*store.Store, *blob.Store) extension.Group
