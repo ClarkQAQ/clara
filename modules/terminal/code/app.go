@@ -27,6 +27,7 @@ import (
 )
 
 type Options struct {
+	Catalog       *CatalogRequest
 	Input, Output *os.File
 	Host          coding.Host      `do:""`
 	Workspace     coding.Workspace `do:""`
@@ -121,6 +122,7 @@ type rewindPrompt struct {
 }
 
 type operationResult struct {
+	catalogDone  func()
 	cloudCommand string
 	search       *searchState
 	picker       *picker
@@ -180,7 +182,11 @@ func Run(ctx context.Context, options Options) (err error) {
 	a.view.SetCursorVisible(false)
 	a.view.Buffer.WriteString(enableKeys)
 	a.view.Buffer.WriteString("\x1b[?2004h")
-	if !options.PickSession && options.Resume == "" && a.host.Models == nil && a.host.Config.NeedsSetup() {
+	if options.Catalog != nil {
+		if err := a.openCatalog(*options.Catalog, false); err != nil {
+			return err
+		}
+	} else if !options.PickSession && options.Resume == "" && a.host.Models == nil && a.host.Config.NeedsSetup() {
 		a.openSetup()
 	} else {
 		a.startup()
@@ -231,7 +237,10 @@ func Run(ctx context.Context, options Options) (err error) {
 				if a.handleSetup(input) {
 					return nil
 				}
-				if a.setup == nil && a.picker == nil {
+				if a.setup == nil && a.picker == nil && a.conv == nil {
+					if a.options.Catalog != nil {
+						return nil
+					}
 					a.startup()
 				}
 			} else if a.handle(input) {
@@ -278,7 +287,9 @@ func Run(ctx context.Context, options Options) (err error) {
 			if result.search != nil {
 				a.historySearch = *result.search
 			}
-			if a.compaction != nil {
+			if result.catalogDone != nil {
+				result.catalogDone()
+			} else if a.compaction != nil {
 				a.finishCompaction(result.err)
 			} else if result.cloudCommand != "" {
 				a.finishCloudCommand(result)
@@ -1041,6 +1052,8 @@ func (a *app) pane() tui.Layout {
 		}
 		help := "↑/↓ Select   Enter Confirm   Esc Back"
 		switch a.picker.kind {
+		case "setup":
+			help = "↑/↓ Select   Enter Continue   Esc Exit"
 		case "config":
 			help = "↑/↓ Select   Enter Edit   Esc Close"
 		case "config-value":

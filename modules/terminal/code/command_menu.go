@@ -32,8 +32,22 @@ var commands = []commandSpec{
 	{name: "/model swarm", description: "toggle Swarm reasoning with parallel agents"},
 	{name: "/model persistent", description: "toggle Persistent reasoning with independent checks and fixes"},
 
+	{name: "/model list", description: "list models [--provider ID] [--project]", kind: optionalArgs},
+	{name: "/model show", description: "show model details [ALIAS]", kind: optionalArgs},
+	{name: "/model add", description: "add models [--provider ID] [ALIAS...]", kind: optionalArgs},
+	{name: "/model edit", description: "edit model mapping and parameters [ALIAS]", kind: optionalArgs},
+	{name: "/model remove", description: "remove a model [ALIAS]", kind: optionalArgs},
+	{name: "/model fetch", description: "fetch and select models [--provider ID]", kind: optionalArgs},
+
 	{name: "/status", description: "show session configuration and token usage", busy: true},
 	{name: "/config", description: "edit global and project settings"},
+	{name: "/provider", description: "manage model providers", kind: actionGroup},
+	{name: "/provider list", description: "list providers [--project]", kind: optionalArgs},
+	{name: "/provider show", description: "show provider details [ID]", kind: optionalArgs},
+	{name: "/provider add", description: "add a provider [ID]", kind: optionalArgs},
+	{name: "/provider edit", description: "edit a provider [ID]", kind: optionalArgs},
+	{name: "/provider remove", description: "remove a provider and its models [ID]", kind: optionalArgs},
+
 	{name: "/new", description: "start a new chat"},
 	{name: "/resume", description: "resume a saved chat [ID]", kind: optionalArgs},
 	{name: "/fork", description: "fork the current chat"},

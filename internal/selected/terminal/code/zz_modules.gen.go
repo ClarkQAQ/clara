@@ -4,7 +4,9 @@ package terminal
 
 import impl "clara/modules/terminal/code"
 
+type CatalogRequest = impl.CatalogRequest
 type Options = impl.Options
 
+var ParseCatalog = impl.ParseCatalog
 var PromptTips = impl.PromptTips
 var Run = impl.Run

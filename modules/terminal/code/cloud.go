@@ -56,7 +56,7 @@ func (a *app) handleLogin(input tui.Key) {
 
 func (a *app) startCloudCommand(command, arg, method string) {
 	home, conv, timeouts := a.host.Config.Home, a.conv, a.host.Config.Timeouts
-	label := "Refreshing Cloud models"
+	label := "Refreshing models"
 	switch command {
 	case "/cloud login":
 		label = "Signing in to Clara Cloud"

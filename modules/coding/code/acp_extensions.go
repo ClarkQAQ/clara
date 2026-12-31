@@ -144,10 +144,10 @@ func (h Host) acpExtension(ctx context.Context, server *core.ACPServer, live *sy
 			chat := value.(*acpConversation).chat
 			chat.startMu.Lock()
 			defer chat.startMu.Unlock()
-			config := chat.CurrentConfig()
+			var config setting.Config
 			if chat.Session.Active() != nil {
 				var err error
-				config, err = config.RefreshCloud(ctx)
+				config, err = chat.catalogConfig(ctx, true)
 				if err != nil {
 					return nil, err
 				}

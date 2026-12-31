@@ -129,3 +129,41 @@ func (c Config) Redact(text string) string {
 	}
 	return text
 }
+
+type ModelCandidate struct {
+	ID                   string
+	Configured, Repeated bool
+}
+
+func (p Provider) configuredIDs() map[string]bool {
+	configured := map[string]bool{}
+	for alias, profile := range p.Models {
+		configured[alias], configured[profile.ID] = true, true
+	}
+	return configured
+}
+
+// FetchModels keeps one row per upstream ID and separates existing mappings.
+func (p Provider) FetchModels(ctx context.Context) ([]ModelCandidate, error) {
+	client, err := provider.New(provider.WithBaseURL(p.BaseURL), provider.WithAPIKey(p.APIKey),
+		provider.WithHeaders(resolveHeaders(p.HTTPHeaders, p.EnvHTTPHeaders)), provider.WithHTTPClient(p.requestClient("")))
+	if err != nil {
+		return nil, err
+	}
+	ids, err := client.ModelIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	configured := p.configuredIDs()
+	index := make(map[string]int)
+	var candidates []ModelCandidate
+	for _, id := range ids {
+		if i, ok := index[id]; ok {
+			candidates[i].Repeated = true
+			continue
+		}
+		index[id] = len(candidates)
+		candidates = append(candidates, ModelCandidate{ID: id, Configured: configured[id]})
+	}
+	return candidates, nil
+}

@@ -62,6 +62,8 @@ func ValidEffort(e model.ReasoningEffort) bool {
 }
 
 type Provider struct {
+	implicitModels      bool
+	implicitAlias       string
 	Name                string            `json:"name"`
 	BaseURL             string            `json:"base_url"`
 	WireAPI             string            `json:"wire_api"`

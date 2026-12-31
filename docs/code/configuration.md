@@ -4,9 +4,39 @@ Use `/config` to change saved preferences. Use `/status` to see the active setti
 
 ## First launch
 
-Choose **Sign in with Clara Cloud** to open a browser and load your account's [available models](#clara-cloud-models). To connect directly, choose **Configure a model provider** and enter its ID, protocol, base URL and model ID. Supply a key and token limits if needed. Shift+Tab goes back and Esc returns to the menu.
+Choose **Sign in with Clara Cloud** to load your account's [available models](#clara-cloud-models). For a direct connection, choose **Configure a model provider**. Select an existing provider or enter its ID, protocol, base URL and optional API key. Choose **Fetch models** or **Enter model ID**. Expand **Model parameters** to set the context window and maximum output in tokens.
 
-The last step saves your choice in `settings.json`, your provider in `models.json` and its API key in `auth.json`. Existing interface preferences stay in place. Demo, resume and ACP sessions skip this menu.
+Use ↑/↓ to move, Enter to confirm and Esc to go back. The first model becomes the default. If you select several, choose one default before saving. The last step saves the provider and its models together and opens the conversation. Existing interface preferences stay in place. Demo, resume and ACP sessions skip this menu.
+
+## Manage providers and models
+
+Run these commands from a shell without starting a conversation. In an interactive terminal, `clara-code provider` opens the same form as [`/provider`](usage.md#manage-direct-providers). A provider can be saved before it has any models.
+
+```sh
+clara-code provider add gateway --base-url https://gateway.example/v1 --protocol responses
+clara-code model add --provider gateway coding fast --default coding
+clara-code provider list
+clara-code provider show gateway
+clara-code model list --provider gateway
+clara-code model show --provider gateway coding
+clara-code provider edit gateway --name "Work gateway" --protocol completions
+clara-code model edit --provider gateway coding --id org/model-v2 --name "Coding" --context-window 128000 --max-output-tokens 8192
+```
+
+An alias belongs to one provider. Use `--id` to map a single alias to an upstream ID. A batch uses each ID as its alias. The first batch needs `--default ALIAS` in a script. Later additions keep the saved default, active session and reasoning settings. Specify `--provider ID` when the provider is ambiguous. Missing required values in a script return an error.
+
+`clara-code model fetch --provider gateway` queries `GET <base_url>/models` with the provider's headers, authentication and [request timeout](#requests-and-retries). It reads `data[].id` and follows `has_more` pages using `last_id` or the last listed ID as `after`. The picker marks repeated IDs and labels configured aliases and their upstream IDs. Only new IDs can be selected. Redirect or pipe the output to get candidate IDs, one per line, without changing the catalog. Pass the desired IDs to `model add`.
+
+Commands operate on the global files unless you pass `--project`. Use `--cwd DIR` to select the working directory. Project reads include global entries. Editing an inherited entry writes only the changed fields. Removing a project override restores the global entry. Global keys go in `auth.json`. A project inherits the global key unless you set an explicit `api_key` in the project's `models.json`. Use the hidden key field or the standalone provider option `--api-key KEY`.
+
+```sh
+clara-code model edit coding --provider gateway --project --id org/project-model
+clara-code model remove coding --provider gateway --project
+clara-code model remove fast --provider gateway --replace coding
+clara-code provider remove gateway --replace-provider backup --replace alternate
+```
+
+To remove an entry directly, omit the replacement. Interactive removal asks for a choice unless you supply a replacement or `--yes`. Only affected defaults change. A removed model stays visible in past conversations. When its mapping is unavailable, choose a model before sending another message. Removing the last model enables setup again. Cloud entries are read-only in Code. Manage them in the Cloud WebUI.
 
 ## Edit saved preferences
 
@@ -100,7 +130,7 @@ Set either or both fields on a model in `models.json`. Each provider and alias h
 - `all_requests_prompt` applies to every language model request, including compaction summaries.
 - `agent_prompt` applies to Agent, Plan and Clara subagents, including reviewers. Each subagent uses its selected model. Next-message suggestions reuse the original request prefix, including both prompts.
 
-Project configuration can override either field independently. Set a field to `""` to clear an inherited prompt. Clara skips whitespace-only values. Reopen the session to load edited local files. Switching to another configured model changes the [request prefix](prompts.md#request-composition) on the next turn.
+Project configuration can override either field independently. Set a field to `""` to clear an inherited prompt. Clara skips whitespace-only values. Open `/model` to refresh the local catalog. Switching to another configured model changes the [request prefix](prompts.md#request-composition) on the next turn.
 
 ### Requests and retries
 

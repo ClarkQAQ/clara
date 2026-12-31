@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"reflect"
 
 	"clara/internal/selected/coding/code/tools/channels"
 	"clara/internal/selected/settings/code"
@@ -54,8 +55,11 @@ func (c *Conversation) resolveModel(ctx context.Context, config *setting.Config)
 			config.CloudWarning = warning
 			meta = c.Store.Meta()
 		}
-	} else if (meta.Model == "" || meta.Provider == "") && len(config.Providers) > 0 {
-		return unavailableModel{meta.Provider, "", errors.New("choose a model with /model")}, nil
+	} else if len(config.Providers) > 0 || config.Options.Reload {
+		_, configured := config.Models[meta.Model]
+		if !configured || meta.Model == "" || meta.Provider == "" || c.Host.Models == nil && config.Connection().BaseURL == "" {
+			return unavailableModel{meta.Provider, meta.Model, errors.New("choose a model with /model")}, nil
+		}
 	}
 	h := c.Host
 	h.Config = *config
@@ -72,17 +76,75 @@ func (c *Conversation) refreshCloud(ctx context.Context) error {
 	if c.Session.Active() != nil {
 		return errors.New("finish or cancel the current turn before refreshing models")
 	}
-	config, err := c.CurrentConfig().RefreshCloud(ctx)
+	config, err := c.catalogConfig(ctx, true)
 	if err != nil {
 		return err
 	}
+	return c.installCatalog(ctx, config, true)
+}
+
+func (c *Conversation) catalogConfig(ctx context.Context, all bool) (setting.Config, error) {
+	cfg := c.CurrentConfig()
+	if !cfg.Options.Reload {
+		return cfg.RefreshCloud(ctx)
+	}
+	next, err := cfg.Reload(ctx, c.Workspace.Cwd, c.Workspace.Root)
+	if err != nil {
+		return setting.Config{}, err
+	}
+	if !all && cfg.UsingCloud() && cfg.CloudProvider == next.CloudProvider && !cfg.CloudChanged() {
+		// A local edit should not wait on Cloud or replace its active catalog.
+		next.Providers[cfg.CloudProvider] = cfg.Providers[cfg.CloudProvider]
+		cfg.Providers = next.Providers
+		return cfg, nil
+	}
+	return next.ForSession(ctx, c.Store.Meta().Selection(), all)
+}
+
+// ReloadCatalog keeps an existing session's selection independent of file defaults.
+func (c *Conversation) ReloadCatalog(ctx context.Context, change setting.CatalogChange) error {
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	if c.Session.Active() != nil {
+		return errors.New("finish or cancel the current turn before refreshing models")
+	}
+	cfg, err := c.catalogConfig(ctx, false)
+	if err != nil {
+		return err
+	}
+	sel := c.Store.Meta().Selection()
+	if change.Action == "remove" && change.Replacement != "" && !sel.Cloud && sel.Provider == change.Provider && (change.Kind == "provider" || sel.Model == change.Model) {
+		sel.Provider, sel.Model = cmp.Or(change.ReplaceProvider, change.Provider), change.Replacement
+		cfg, err = cfg.SelectProvider(sel.Provider)
+		if err != nil {
+			return err
+		}
+		profile, ok := cfg.Models[sel.Model]
+		if !ok {
+			return errors.New("replacement model is unavailable")
+		}
+		sel.Effort, sel.PlanEffort, _ = profile.ResolveEfforts(sel.Effort, sel.PlanEffort)
+		sel.PlanModelDefault = false
+		if err := c.Store.SetResolvedSelection(sel); err != nil {
+			return err
+		}
+	}
+	return c.installCatalog(ctx, cfg, false)
+}
+
+func (c *Conversation) installCatalog(ctx context.Context, config setting.Config, refreshTools bool) error {
 	next, err := c.resolveModel(ctx, &config)
 	if err != nil {
 		return err
 	}
-	if err := c.refreshChannels(ctx, config); err != nil {
-		return err
+	if refreshTools {
+		if err := c.refreshChannels(ctx, config); err != nil {
+			return err
+		}
+	} else {
+		c.refreshed.Store(&config)
 	}
+	c.cancelSuggestion()
 	c.model = next
 	return nil
 }
@@ -110,6 +172,17 @@ func (c *Conversation) ensureModel(ctx context.Context) error {
 				return err
 			}
 			if err := c.refreshChannels(ctx, updated); err != nil {
+				return err
+			}
+		}
+	}
+	if cfg.Options.Reload && !cfg.UsingCloud() && c.Session.Active() == nil {
+		next, err := c.catalogConfig(ctx, false)
+		if err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(next.Providers, c.CurrentConfig().Providers) {
+			if err := c.installCatalog(ctx, next, false); err != nil {
 				return err
 			}
 		}

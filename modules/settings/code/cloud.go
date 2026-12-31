@@ -267,19 +267,29 @@ func (c Config) ForSession(ctx context.Context, selection appwire.Selection, lis
 			c.ModelProvider = c.availableCloudID(provider)
 			c.DefaultModel = alias
 			c.ReasoningEffort, c.PlanEffort = model.ReasoningEffort(selection.Effort), model.ReasoningEffort(selection.PlanEffort)
-		} else if c.virtualProvider(provider) {
-			return Config{}, fmt.Errorf("local model provider %q is no longer configured", provider)
-		} else if len(c.Providers) > 0 {
-			// A former local default may have been declared only by the root
-			// model key. Keep that implicit alias when defaults change.
-			if p, found := c.Providers[provider]; found && alias != "" {
-				if _, exists := p.Models[alias]; !exists {
-					c.Providers = maps.Clone(c.Providers)
-					models := map[string]Model{alias: {}}
-					maps.Copy(models, p.Models)
-					p.Models = models
-					c.Providers[provider] = p
+		} else {
+			p, found := c.Providers[provider]
+			if !found || provider == c.CloudProvider {
+				// Keep the old local identity separate from a virtual Cloud
+				// provider that may now be using its ID.
+				c.Providers = maps.Clone(c.Providers)
+				if c.Providers == nil {
+					c.Providers = map[string]Provider{}
 				}
+				c.Providers[provider] = Provider{}
+				if provider == c.CloudProvider {
+					c.CloudProvider = ""
+					c.CloudProvider = c.availableCloudID(provider)
+					c.Providers[c.CloudProvider] = p
+				}
+			} else if alias != "" && (p.Models == nil || p.implicitModels) {
+				// Older providers used only the root model key. An explicit
+				// models object, even an empty one, is authoritative.
+				c.Providers = maps.Clone(c.Providers)
+				models := map[string]Model{alias: {}}
+				maps.Copy(models, p.Models)
+				p.Models = models
+				c.Providers[provider] = p
 			}
 			var err error
 			c, err = c.SelectProvider(provider)

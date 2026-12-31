@@ -56,21 +56,21 @@ func TestFirstRunSetup(t *testing.T) {
 		p.send(t, keys)
 		p.await(t, at, next)
 	}
-	step("test.gateway\r", "API protocol")
-	step("\x1b[B\r", "Provider base URL")
+	step("test.gateway\r\r", "API protocol")
+	step("\x1b[B\r", "❯ Base URL")
 	step("invalid\r", "Enter an HTTP(S) base URL")
 	step("\x15"+server.URL+"/v1\r", "API key")
 	step(secret, strings.Repeat("*", len(secret)))
-	step("\r", "Default model ID")
-	step("\x1b[Z", "API key")
-	step("\r", "Default model ID")
-	step(modelID+"\r", "Model context window")
-	step("64000\r", "Model max output tokens")
+	step("\r\x1b[B\r", "❯ Model ID")
+	step("\x1b", "API key")
+	step("\r", "❯ Model ID")
+	step(modelID+"\r\r\r\r", "❯ Context window")
+	step("64000\r", "❯ Max output")
 	step("-1\r", "Enter a positive token count")
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("unfinished setup wrote a configuration: %v", err)
 	}
-	step("\x154096\r", "Ready")
+	step("\x154096\r\r", "Ready")
 	if promptTip(p.output()) == "" {
 		t.Fatal("missing prompt tip after setup")
 	}
@@ -97,5 +97,83 @@ func TestFirstRunSetup(t *testing.T) {
 	reopened.await(t, 0, "Ready")
 	if strings.Contains(reopened.output(), "First-time setup") {
 		t.Fatal("existing configuration started setup again")
+	}
+}
+
+func TestCatalogCrossEntryPTY(t *testing.T) {
+	home, cwd := isolatedCatalog(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/custom/models" {
+			t.Errorf("model list path %q", r.URL.Path)
+		}
+		if r.URL.Query().Has("after") {
+			fmt.Fprint(w, `{"data":[{"id":"last"},{"id":"fast"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"data":[{"id":"initial"},{"id":"fast"},{"id":"middle"}],"has_more":true,"last_id":"middle"}`)
+	}))
+	defer server.Close()
+	catalogCLI(t, cwd, "provider", "add", "gateway", "--base-url", server.URL+"/custom")
+	catalogCLI(t, cwd, "model", "add", "--provider", "gateway", "initial")
+	p := startConfiguredPTY(t, home, "--cwd", cwd)
+	p.await(t, 0, "Ready")
+	step := func(keys, needle string) {
+		t.Helper()
+		at := len(p.output())
+		p.send(t, keys)
+		p.await(t, at, needle)
+	}
+	step("/provider\r", "[Global]")
+	step("\t", "[Project]")
+	step("\x1b", "Ready")
+	step("/model fetch --provider gateway --project\r", "[ ] last")
+	p.await(t, 0, "[–] initial · configured")
+	step(" ", "[x] fast · duplicate")
+	step("last ", "Enter Add (2)")
+	step("\r", "Saved gateway")
+	got := catalogCLI(t, cwd, "model", "list", "--project")
+	if strings.Contains(got, "middle") || !strings.Contains(got, "last") || !strings.Contains(got, "fast") || !strings.Contains(got, "initial\tinitial\t\tdefault") {
+		t.Fatal(got)
+	}
+	if other := catalogCLI(t, t.TempDir(), "model", "list", "--project"); strings.Contains(other, "last") {
+		t.Fatal("wrong project", other)
+	}
+	catalogCLI(t, cwd, "model", "edit", "last", "--provider", "gateway", "--project", "--name", "Last mapping", "--id", "new-remote")
+	step("/model\r", "Last mapping")
+	step("\x1b", "Ready")
+	step("/model set last low\r", "Current session only")
+	step("\r", "last low · gateway")
+	step("/model remove last --provider gateway --project\r", "Replace with another model")
+	step("\r", "Replace with")
+	step("\r", "Saved gateway")
+	step("/status\r", "Model  fast")
+	step("/model remove fast --provider gateway --project\r", "Remove without replacement")
+	step("\x1b[B\r", "Choose a model with /model")
+	step("/model set initial\r", "Current session only")
+	step("\r", "initial")
+}
+
+func TestCatalogFirstBatchPTY(t *testing.T) {
+	home, cwd := isolatedCatalog(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[{"id":"first"},{"id":"second"}]}`)
+	}))
+	defer server.Close()
+	catalogCLI(t, cwd, "provider", "add", "gateway", "--base-url", server.URL)
+	p := startConfiguredPTY(t, home, "--cwd", cwd)
+	p.await(t, 0, "Configure a model provider")
+	p.send(t, "\x1b[B\r")
+	p.await(t, 0, "❯ gateway")
+	p.send(t, "\r\r")
+	p.await(t, 0, "[ ] second")
+	p.send(t, " \x1b[B \r")
+	p.await(t, 0, "Select default model")
+	if _, err := os.Stat(filepath.Join(home, "settings.json")); !os.IsNotExist(err) {
+		t.Fatal("published before confirmation")
+	}
+	p.send(t, "\x1b[B\r")
+	p.await(t, 0, "Ready")
+	if got := catalogCLI(t, cwd, "model", "list"); !strings.Contains(got, "second\tsecond\t\tdefault") {
+		t.Fatal(got)
 	}
 }

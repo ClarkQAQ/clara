@@ -25,27 +25,25 @@ func New(instance, method string) *Form {
 const Help = "↑/↓ Method · Enter Continue · Esc Cancel"
 
 func (f *Form) Layout(p *tui.Screen, help string) tui.Layout {
-	width := max(1, p.Width)
-	label := func(s, style string) string { return p.Style(style, tui.Truncate(s, width)) }
-	rows, cursor := tui.InputRows(f.Instance, f.at, width, max(1, p.ContentHeight()-5))
-	view := tui.Layout{Rows: p.HighlightRows(rows, nil, width), Cursor: &cursor}
-	if f.Instance == "" {
-		view.Rows = []string{label("https://cloud.example.com", tui.Dim)}
+	width := p.BoxWidth()
+	rows, cursor := tui.InputRows(f.Instance, f.at, width, max(1, p.ContentHeight()-6))
+	cursor.Row++
+	box := tui.Box{Title: "Sign in to Clara Cloud", Help: help, Error: f.validation, Cursor: &cursor, Focus: cursor.Row}
+	box.Rows = append(box.Rows, tui.BoxRow{Text: "Cloud URL", Style: tui.Dim})
+	for _, row := range rows {
+		box.Rows = append(box.Rows, tui.BoxRow{Text: row.Text})
 	}
-	view = view.Prepend([]string{label("Sign in to Clara Cloud", tui.Bold), label("Cloud URL", tui.Dim)})
+	if f.Instance == "" {
+		box.Rows[1] = tui.BoxRow{Text: "https://cloud.example.com", Style: tui.Dim}
+	}
 	for _, option := range []struct{ method, title string }{{deviceagent.DeviceCode, "Device code"}, {deviceagent.Browser, "Browser"}} {
 		prefix, style := "  ", ""
 		if option.method == f.Method {
 			prefix, style = "❯ ", tui.Accent
 		}
-		view.Rows = append(view.Rows, label(prefix+option.title, style))
+		box.Rows = append(box.Rows, tui.BoxRow{Text: prefix + option.title, Style: style})
 	}
-	if f.validation != "" {
-		view.Rows = append(view.Rows, label(f.validation, tui.Red))
-	} else if help != "" {
-		view.Rows = append(view.Rows, label(help, tui.Dim))
-	}
-	return view
+	return p.InfoBox(box)
 }
 
 func (f *Form) Key(k tui.Key) (bool, error) {

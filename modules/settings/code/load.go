@@ -130,19 +130,10 @@ func loadWith(ctx context.Context, o LoadOptions, home string) (Config, error) {
 	if c.virtualProvider(c.ModelProvider) {
 		c.CloudProvider = c.ModelProvider
 	} else if c.ModelProvider != "" {
-		p, ok := c.Providers[c.ModelProvider]
-		if !ok {
+		if _, ok := c.Providers[c.ModelProvider]; !ok {
 			return Config{}, c.invalid("model_provider", "provider is not configured")
 		}
-		if p.Models == nil {
-			p.Models = map[string]Model{}
-		}
-		if c.DefaultModel != "" {
-			if _, ok := p.Models[c.DefaultModel]; !ok {
-				p.Models[c.DefaultModel] = Model{}
-			}
-		}
-		c.Providers[c.ModelProvider] = p
+		c.includeImplicitModel()
 	}
 	if err := c.validate(); err != nil {
 		return Config{}, err
@@ -166,6 +157,23 @@ func loadWith(ctx context.Context, o LoadOptions, home string) (Config, error) {
 	}
 	return c, nil
 }
+
+func (c *Config) includeImplicitModel() {
+	p, ok := c.Providers[c.ModelProvider]
+	if !ok || c.DefaultModel == "" {
+		return
+	}
+	if p.Models == nil {
+		p.implicitModels = true
+		p.Models = map[string]Model{}
+	}
+	if _, exists := p.Models[c.DefaultModel]; !exists {
+		p.Models[c.DefaultModel] = Model{}
+		p.implicitAlias = c.DefaultModel
+	}
+	c.Providers[c.ModelProvider] = p
+}
+
 func canonical(path string) (string, error) {
 	path = cmp.Or(path, ".")
 	path, err := filepath.Abs(path)

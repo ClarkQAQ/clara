@@ -286,3 +286,8 @@ func (p *Provider) clientOptions() []openai.RequestOption {
 
 	return append(opts, p.options.requestOptions...)
 }
+
+// ModelIDs lists all model IDs advertised by the configured endpoint.
+func (p *Provider) ModelIDs(ctx context.Context) ([]string, error) {
+	return openai.NewClient(p.clientOptions()...).ModelIDs(ctx)
+}

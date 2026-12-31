@@ -83,10 +83,13 @@ Treat each model option value as opaque. The `dev.claracode/` metadata includes 
 
 | Method | Request and result |
 | --- | --- |
-| `_dev.claracode/config/get` | Pass an open `sessionId`, or an absolute `cwd` and optionally a persisted `sessionId`. Refreshes the Cloud catalog and returns the active selection, provider labels, context and output token limits, input modalities, effort values and `reasoningLabels`. Optional `theme` and `resources` expose the preferred theme and paths indexed by kind and name, such as `resources.prompts.build`. `cloudLoggedIn`, `cloudProvider`, `cloudError` and `cloudWarning` report availability and fallback. |
+| `_dev.claracode/config/get` | Pass an open `sessionId`, or an absolute `cwd` and optionally a persisted `sessionId`. Refreshes the local and Cloud catalogs and returns the active selection, provider labels, context and output token limits, input modalities, effort values and `reasoningLabels`. Optional `theme` and `resources` expose the preferred theme and paths indexed by kind and name, such as `resources.prompts.build`. `cloudLoggedIn`, `cloudProvider`, `cloudError` and `cloudWarning` report availability and fallback. |
+| `_dev.claracode/config/setup` | Pass an absolute `cwd` and a `setup` object containing `providerId`, `baseUrl`, `wireApi`, `modelId` and optional `apiKey`, `contextWindow` and `maxOutputTokens`. Saves the initial global provider and model when setup is needed and returns the updated options. |
 | `_dev.claracode/config/save` | Pass an open `sessionId` after an explicit user action. Saves its provider, model, Agent effort, Plan effort and runtime mode as user defaults. Returns the saved selection. Project-only providers and mappings cannot be saved. Failure leaves the current session selection in place. |
 
 A Cloud selection follows the current login. If its alias disappears, select another model. A removed reasoning level falls back to the model default. A session with `planModelDefault` set uses the model default independently of the Agent effort. Selecting **Same as Agent** restores inheritance.
+
+Use the [provider and model commands](configuration.md#manage-providers-and-models) for subsequent local edits. A refresh leaves an active request on its original model. A later turn uses the updated mapping. If an entry has been removed, the session can still open for history and reselection.
 
 ### Selection changes and activity
 

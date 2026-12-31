@@ -171,11 +171,15 @@ func (c Client) doRequest(ctx context.Context, path string, params any, stream b
 	}
 	baseURL := cmp.Or(config.baseURL, DefaultBaseURL)
 	url := strings.TrimSuffix(baseURL, "/") + "/" + path
+	return c.sendRequest(ctx, http.MethodPost, url, body, config)
+}
+
+func (c Client) sendRequest(ctx context.Context, method, url string, body []byte, config requestConfig) (*http.Response, error) {
 	send := config.transport()
 
 	var response *http.Response
 	for attempt := 0; ; attempt++ {
-		request, err := c.newRequest(ctx, url, body, config)
+		request, err := c.newRequest(ctx, method, url, body, config)
 		if err != nil {
 			return nil, err
 		}
@@ -231,17 +235,14 @@ func (c Client) withOptions(opts []RequestOption) requestConfig {
 	return config
 }
 
-func (c Client) newRequest(ctx context.Context, url string, body []byte, config requestConfig) (*http.Request, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, url, nil)
+func (c Client) newRequest(ctx context.Context, method, url string, body []byte, config requestConfig) (*http.Request, error) {
+	request, err := http.NewRequestWithContext(ctx, method, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-	request.GetBody = func() (io.ReadCloser, error) {
-		return io.NopCloser(bytes.NewReader(body)), nil
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
 	}
-	request.Body, _ = request.GetBody()
-	request.ContentLength = int64(len(body))
-	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 	if config.apiKey != "" {
 		request.Header.Set("Authorization", "Bearer "+config.apiKey)

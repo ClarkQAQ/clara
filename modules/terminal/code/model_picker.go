@@ -14,7 +14,7 @@ import (
 
 func (a *app) chooseModel(arg string) {
 	c := a.host.Config
-	if c.Options.SkipCloud || !c.CloudLoggedIn() && c.CloudProvider == "" && !c.CloudChanged() {
+	if !c.Options.Reload && (c.Options.SkipCloud || !c.CloudLoggedIn() && c.CloudProvider == "" && !c.CloudChanged()) {
 		a.modelPicker(arg)
 		return
 	}
@@ -75,7 +75,7 @@ func (a *app) modelPicker(arg string) {
 		if len(config.Providers) == 0 && len(config.Models) > 0 {
 			a.showModels(config.ModelProvider)
 		} else if config.CloudError == nil {
-			a.notice(errors.New("no models available · use /cloud login or configure a local provider"))
+			a.notice(errors.New("no models available · use /cloud login or /provider"))
 		}
 	case 1:
 		a.showModels(providers[0])

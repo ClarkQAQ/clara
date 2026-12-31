@@ -272,7 +272,10 @@ func TestTransientViewsShareOneBottomBlankLine(t *testing.T) {
 	assertBottom("Enter Confirm")
 	tooltips := false
 	a.host.Config.TUI.ShowTooltips = &tooltips
-	assertBottom("demo")
+	assertBottom("╰─")
+	if !strings.Contains(strings.Join(screen.lines(), "\n"), "demo") {
+		t.Fatal("hidden tooltips removed model choice")
+	}
 	a.skillsMenu()
 	assertBottom("Enable/Disable Skills")
 	a.picker = nil

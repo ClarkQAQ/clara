@@ -189,6 +189,10 @@ func (a *app) submit(line string) bool {
 	if arg != "" {
 		line += " " + arg
 	}
+	if strings.HasPrefix(spec.name, "/provider") && strings.Contains(arg, "--api-key") {
+		a.notice(errors.New("use the hidden API key field"))
+		return false
+	}
 	a.recordInput(line)
 	if spec.name == "/exit" {
 		return true
@@ -271,6 +275,15 @@ func (a *app) submit(line string) bool {
 			a.notice(err)
 		} else {
 			a.clearSuggestion()
+		}
+	case "/provider", "/provider list", "/provider show", "/provider add", "/provider edit", "/provider remove",
+		"/model list", "/model show", "/model add", "/model edit", "/model remove", "/model fetch":
+		req, err := ParseCatalog(strings.Fields(line[1:]), false)
+		if err == nil {
+			err = a.openCatalog(*req, false)
+		}
+		if err != nil {
+			a.notice(err)
 		}
 	case "/model", "/model set":
 		a.chooseModel(arg)

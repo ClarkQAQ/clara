@@ -5,6 +5,8 @@ package setting
 import impl "clara/modules/settings/code"
 
 type ACP = impl.ACP
+type Catalog = impl.Catalog
+type CatalogChange = impl.CatalogChange
 type Channel = impl.Channel
 
 const CloudProviderID = impl.CloudProviderID
@@ -34,6 +36,7 @@ var LoadWith = impl.LoadWith
 
 type MCP = impl.MCP
 type Model = impl.Model
+type ModelCandidate = impl.ModelCandidate
 
 var OpenEditor = impl.OpenEditor
 

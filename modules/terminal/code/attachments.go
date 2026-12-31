@@ -167,7 +167,7 @@ func (a *app) replayAttachments(items []session.Attachment) {
 	}
 }
 func (a *app) keyContext() string {
-	if a.loginForm != nil || a.setup != nil && a.setup.step == setupProtocol {
+	if a.loginForm != nil || a.setup != nil {
 		return "picker"
 	}
 	if a.question != nil {

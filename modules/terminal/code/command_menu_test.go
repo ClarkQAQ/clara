@@ -27,7 +27,7 @@ func TestCommandMenuLevels(t *testing.T) {
 		}
 	}
 	want := []string{
-		"/model", "/status", "/config", "/new", "/resume", "/fork", "/search", "/clear",
+		"/model", "/status", "/config", "/provider", "/new", "/resume", "/fork", "/search", "/clear",
 		"/plan", "/run", "/queue", "/context", "/compact", "/fold", "/pwd",
 		"/terminal", "/cloud", "/skills", "/mcp", "/attach", "/help", "/exit",
 	}

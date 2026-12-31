@@ -46,15 +46,18 @@ func (p *picker) rows(view *painter, help string) []string {
 	if p.kind == "effort" {
 		return p.effortRows(view, help)
 	}
-	if p.kind == "save-model" && p.preview != "" {
-		rows := listRows(view, p.title, p.items, p.selected, "", 1)
-		for _, line := range tui.Wrap(p.preview, max(1, view.Width-4)) {
-			rows = append(rows, view.Style(tui.Dim, tui.Truncate("    "+line.Text, view.Width)))
+	switch p.kind {
+	case "setup", "provider", "model", "save-model":
+		box := tui.Box{Title: p.title, Help: help, Focus: p.selected}
+		for i, item := range p.items {
+			box.Rows = append(box.Rows, menuRow(tui.SingleLine(item.label), i == p.selected))
 		}
-		if help != "" {
-			rows = append(rows, view.Style(tui.Dim, tui.Truncate(help, view.Width)))
+		if p.preview != "" {
+			for _, line := range tui.Wrap(tui.SingleLine(p.preview), view.BoxWidth()) {
+				box.Rows = append(box.Rows, tui.BoxRow{Text: line.Text, Style: tui.Dim})
+			}
 		}
-		return rows
+		return view.InfoBox(box).Rows
 	}
 	return listRows(view, p.title, p.items, p.selected, help, 0)
 }
@@ -191,7 +194,10 @@ func (a *app) handlePicker(input tui.Key) bool {
 			if selected.id == "cloud" {
 				a.cloudCommand("/cloud login", "")
 			} else {
-				a.setup = newSetupForm(a.host.Config)
+				if err := a.openCatalog(CatalogRequest{}, true); err != nil {
+					a.notice(err)
+					a.openSetup()
+				}
 			}
 		case "provider":
 			a.showModels(selected.id)

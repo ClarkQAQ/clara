@@ -37,6 +37,8 @@ To view the execution checklist, type `/pl`, press Tab, type `ch` and press Tab 
 | Find a saved message and read later corrections | `/search TEXT`, Enter, then ←/→ |
 | View usage and configuration | `/status` |
 | [Edit saved preferences](configuration.md#edit-saved-preferences) | `/config`, then Tab to switch between Global and Project |
+| [Manage direct providers](#manage-direct-providers) | `/provider` or `/provider list\|show\|add\|edit\|remove` |
+| List or change configured models | `/model list\|show\|add\|edit\|remove\|fetch` with optional `--provider ID` |
 | Select a provider, model and reasoning effort | `/model` or `/model set [--provider ID] MODEL [EFFORT]` |
 | Toggle Swarm or Persistent reasoning | `/model swarm` or `/model persistent` |
 | Switch between Agent and Plan | Shift+Tab, or `/plan off` and `/plan` |
@@ -121,6 +123,24 @@ For a [Codex subscription managed by Cloud](../cloud/configuration.md#codex-oaut
 Code sends model inputs and tool results to Cloud and runs tools locally. Signing in alone leaves the computer offline in Cloud. To let Cloud agents access the machine, [run the device connector](../device-agent/README.md).
 
 The terminal, CLI, ACP and device process share a login per data directory. Signing out through any of them or revoking the session in Cloud ends both types of access. If Cloud is unreachable, Code clears the local credentials and reports the remote failure. Your own providers remain available.
+
+## Manage direct providers
+
+Open `/provider` to browse providers and their models. Use Tab where the scope tabs are visible to switch between **Global** and **Project**. Enter opens details or confirms the selected action. Esc goes back. You can also open a specific form directly.
+
+```text
+/provider add
+/provider edit gateway
+/model fetch --provider gateway --project
+/model add --provider gateway coding fast
+/model edit --provider gateway coding
+/model remove --provider gateway fast
+/provider remove gateway
+```
+
+For **Fetch models**, type to filter, press Space to toggle each ID and press Enter to add the selection. Checked items survive filtering. Esc cancels a request or returns to the provider draft. Choose **Enter model ID** if the endpoint has no model list. Enter credentials in the masked field.
+
+Adding models keeps your current selection. Use `/model` to switch or see edits from another process. If you remove a provider or model used by this conversation or its default, choose a replacement or remove it directly. Direct removal keeps the conversation history and lets you select again. See the [standalone commands and file scopes](configuration.md#manage-providers-and-models).
 
 ## Model and reasoning selection
 

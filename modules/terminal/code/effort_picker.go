@@ -129,36 +129,20 @@ func reasoningChoice(level string) (string, string) {
 }
 
 func (p *picker) effortRows(v *painter, help string) []string {
-	rows := []string{v.Style(tui.Bold, tui.Truncate(p.title, v.Width))}
-	limit := min(8, max(1, v.ContentHeight()-2))
-	start := min(max(0, p.selected-limit+1), max(0, len(p.items)-limit))
+	box := tui.Box{Title: p.title, Help: help, Focus: p.selected}
 	leftWidth := 0
 	for i, item := range p.items {
-		leftWidth = max(leftWidth, tui.Width(fmt.Sprintf("  %d. %s", i+1, tui.SingleLine(item.label))))
+		label := fmt.Sprintf("%d. %s", i+1, tui.SingleLine(item.label))
+		row := menuRow(label, i == p.selected)
+		leftWidth = max(leftWidth, tui.Width(row.Text)+2)
+		box.Rows = append(box.Rows, row)
 	}
-	leftWidth = min(leftWidth+2, max(12, v.Width*3/5))
-	for i := start; i < min(len(p.items), start+limit); i++ {
-		item := p.items[i]
-		prefix, style := "  ", ""
-		if i == p.selected {
-			prefix, style = "❯ ", tui.Accent+tui.Bold
-		}
-		left := fmt.Sprintf("%s%d. %s", prefix, i+1, tui.SingleLine(item.label))
-		if v.Width < 45 {
-			rows = append(rows, v.Style(style, tui.Truncate(left, v.Width)))
-			continue
-		}
-		left = tui.Truncate(left, leftWidth)
-		left += strings.Repeat(" ", max(1, leftWidth-tui.Width(left)))
-		description := tui.Truncate(tui.SingleLine(item.description), max(0, v.Width-tui.Width(left)))
-		if i == p.selected {
-			rows = append(rows, v.Style(style, left+description))
-		} else {
-			rows = append(rows, left+v.Style(tui.Dim, description))
+	if v.Width >= 45 {
+		leftWidth = min(leftWidth, v.BoxWidth()*3/5)
+		for i, row := range box.Rows {
+			label := tui.Truncate(row.Text, leftWidth)
+			box.Rows[i].Text = label + strings.Repeat(" ", max(1, leftWidth-tui.Width(label))) + tui.SingleLine(p.items[i].description)
 		}
 	}
-	if help != "" && v.ContentHeight() > 2 {
-		rows = append(rows, v.Style(tui.Dim, tui.Truncate(help, v.Width)))
-	}
-	return rows
+	return v.InfoBox(box).Rows
 }

@@ -115,7 +115,7 @@ func (h Host) sessionHost(ctx context.Context, workspace Workspace, store *sessi
 	if err != nil {
 		return Host{}, err
 	}
-	if h.listModels && h.Models == nil && h.Config.NeedsSetup() {
+	if meta.ID == "" && h.listModels && h.Models == nil && h.Config.NeedsSetup() {
 		return Host{}, setting.ErrCloudLogin
 	}
 	if meta.ID == "" {

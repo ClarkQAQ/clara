@@ -26,6 +26,7 @@ type terminalRunner func(context.Context, terminal.Options) error
 type deviceRunner func(context.Context, *deviceagent.Connector, io.Writer) error
 
 type arguments struct {
+	catalog                 *terminal.CatalogRequest
 	cwd, command, id, model string
 	login                   deviceagent.LoginOptions
 	overrides               []string
@@ -55,6 +56,20 @@ func parse(args []string, stderr io.Writer) (arguments, error) {
 	for len(args) > 0 {
 		arg := args[0]
 		args = args[1:]
+		if len(rest) == 0 && (arg == "provider" || arg == "model") {
+			req, err := terminal.ParseCatalog(append([]string{arg}, args...), true)
+			if err != nil {
+				return options, err
+			}
+			options.command, options.catalog = arg, req
+			if req.Cwd != "" {
+				options.cwd = req.Cwd
+			}
+			if req.Help {
+				options.help = true
+			}
+			return options, nil
+		}
 		if arg == "--" {
 			rest = append(rest, args...)
 			break
@@ -129,6 +144,8 @@ func Run(ctx context.Context, args []string, input, output, stderr *os.File, ver
 Usage:
   clara-code [--cwd DIR] [--demo]
   clara-code resume [ID] [--cwd DIR] [--demo]
+  clara-code provider [list|show|add|edit|remove] [ID] [--project]
+  clara-code model [list|show|add|edit|remove|fetch] [--provider ID] [ALIAS...] [--project]
   clara-code acp [--demo]
   clara-code login [CLOUD_ORIGIN] [--method browser|device-code]
   clara-code logout
@@ -138,6 +155,15 @@ Usage:
 Options:
   -c, --config KEY=VALUE  Override configuration (repeatable)
   -m, --model ID          Select model
+
+Catalog options:
+  --cwd DIR               Use DIR as the current project
+  --project               Edit DIR/.clara instead of global files
+  provider add|edit ID    --base-url URL [--protocol responses|completions] [--name NAME] [--api-key KEY]
+  model add|edit ALIAS    [--id UPSTREAM_ID] [--name NAME] [--context-window N] [--max-output-tokens N]
+  model add ALIAS...      --default ALIAS for the first batch
+  model fetch             Select models interactively or pipe candidate IDs
+  remove                  [--replace ALIAS] [--replace-provider ID] [--yes]
 `)
 		return err
 	}
@@ -185,6 +211,9 @@ Options:
 	ui.Resume, ui.PickSession = options.id, options.command == "resume" && options.id == ""
 	// MCP and ACP SDK diagnostics must not write over the inline composer.
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if options.catalog != nil {
+		return runCatalog(ctx, ui, options.catalog, stderr)
+	}
 	return runTerminal(ctx, ui)
 }
 

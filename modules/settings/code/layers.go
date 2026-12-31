@@ -153,14 +153,24 @@ func (l *configLayers) apply(fields map[string]any, path string) {
 
 // A pending edit replaces one document in the last scope before any layers are merged.
 func readLayers(ctx context.Context, dirs []string, name string, replacement map[string]any) (*configLayers, error) {
+	var edits configDocuments
+	if replacement != nil {
+		edits = configDocuments{name: replacement}
+	}
+	return stagedLayers(ctx, dirs, edits)
+}
+
+func stagedLayers(ctx context.Context, dirs []string, edits configDocuments) (*configLayers, error) {
 	l := &configLayers{fields: make(map[string]any), origins: make(map[string]string)}
 	for i, dir := range dirs {
 		docs, err := readDocuments(ctx, dir, i == 0)
 		if err != nil {
 			return nil, err
 		}
-		if i == len(dirs)-1 && replacement != nil {
-			docs[name] = replacement
+		if i == len(dirs)-1 {
+			for file, doc := range edits {
+				docs[file] = doc
+			}
 		}
 		if err := docs.load(dir, l.apply); err != nil {
 			return nil, err
