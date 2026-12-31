@@ -38,6 +38,7 @@ const httpMessages: Partial<Record<number, StatusTag>> = {
   415: 'error.http.unsupportedFormat',
   428: 'error.http.reloadRequired',
   429: 'error.http.tooManyRequests',
+  502: 'error.http.gateway',
   503: connectMessages[Code.Unavailable],
   504: connectMessages[Code.DeadlineExceeded],
   507: 'error.reason.storage_quota_exceeded',

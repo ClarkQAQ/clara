@@ -123,6 +123,8 @@ func databaseConfig(cfg config.Env) store.Config {
 	return store.Config{DataRoot: cfg.DataRoot, DatabaseURL: cfg.DatabaseURL}
 }
 
+type bodyTimeoutPolicy func(*http.Request, time.Duration) time.Duration
+
 type idleBody struct {
 	io.ReadCloser
 	control *http.ResponseController
@@ -153,7 +155,11 @@ func withBodyTimeout(next http.Handler, settings *runtimesettings.Store) http.Ha
 		owned := path == "/api/desktop/tools" || path == "/api/desktop/responses" ||
 			strings.HasPrefix(path, "/api/v1/") || strings.HasSuffix(path, "/RecognizeSpeech")
 		if !owned && r.Body != nil && r.Body != http.NoBody {
-			r.Body = &idleBody{r.Body, http.NewResponseController(w), settings.Limits().HTTPTimeout}
+			timeout := settings.Limits().HTTPTimeout
+			if bodyTimeout != nil {
+				timeout = bodyTimeout(r, timeout)
+			}
+			r.Body = &idleBody{r.Body, http.NewResponseController(w), timeout}
 		}
 		next.ServeHTTP(w, r)
 	})

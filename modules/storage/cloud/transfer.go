@@ -175,6 +175,16 @@ func (s *storage) lockUpload(ctx context.Context, tx *ent.Tx, account, id string
 // ReportUploadProgress never extends a signed URL. Only a strictly increasing
 // count within this upload's declared size can extend its confirmation window.
 func (s *Store) ReportUploadProgress(ctx context.Context, account, id string, received int64) error {
+	return s.updateUploadProgress(ctx, account, id, received, false)
+}
+
+// RenewUpload supports clients that cannot report byte counts. It never
+// changes the measured byte count, signed URL or completion state.
+func (s *Store) RenewUpload(ctx context.Context, account, id string) error {
+	return s.updateUploadProgress(ctx, account, id, 0, true)
+}
+
+func (s *Store) updateUploadProgress(ctx context.Context, account, id string, received int64, heartbeat bool) error {
 	if received < 0 {
 		return fs.ErrInvalid
 	}
@@ -186,6 +196,9 @@ func (s *Store) ReportUploadProgress(ctx context.Context, account, id string, re
 		}
 		if received > row.Size {
 			return fs.ErrInvalid
+		}
+		if heartbeat && !row.Completed {
+			return tx.BlobTransfer.UpdateOneID(id).SetCleanupAt(max(row.CleanupAt, s.uploadCleanup(now))).Exec(ctx)
 		}
 		if row.Completed || received <= row.ProgressBytes {
 			return nil

@@ -14,6 +14,11 @@
     "settings"
   ],
   "points": {
+    "cloud.bodyTimeout": {
+      "go": "../../cmd/clara-cloud",
+      "name": "bodyTimeout",
+      "type": "bodyTimeoutPolicy"
+    },
     "cloud.services": {
       "go": "../../internal/server",
       "name": "serviceInstallers",

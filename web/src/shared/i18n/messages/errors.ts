@@ -1,4 +1,7 @@
 export default {
+  'error.http.gateway': ['网关未收到有效响应，请核对操作结果。', 'The gateway received an invalid response. Check the result.'],
+  'error.reason.transfer_interrupted': ['文件传输中断，未收到完整内容。', 'The transfer ended before all bytes were received.'],
+  'error.reason.transfer_timeout': ['文件传输超时。', 'The file transfer timed out.'],
   'error.requestFailed': ['请求失败，请重试', 'Request failed. Try again.'],
   'error.networkFailure': ['网络连接失败，请检查网络后重试', 'Connection failed. Check your network and try again.'],
 

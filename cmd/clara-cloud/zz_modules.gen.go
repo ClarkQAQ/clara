@@ -5,4 +5,5 @@ package main
 import item0 "clara/modules/agent/cloud"
 
 var enableAgent agentInstaller = item0.Enable
+var bodyTimeout bodyTimeoutPolicy
 var maintenanceTasks = map[string]maintenanceTask{}

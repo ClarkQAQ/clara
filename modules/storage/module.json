@@ -73,6 +73,15 @@
     }
   ],
   "points": {
+    "storage.legacyHeartbeat": {
+      "go": "cloud/api",
+      "name": "legacyHeartbeat",
+      "type": "heartbeatPolicy"
+    },
+    "web.uploadTimeout": {
+      "web": "../../web/src/shared/api",
+      "name": "uploadTimeout"
+    },
     "storage.defaults": {
       "go": "cloud",
       "name": "accountTemplates",

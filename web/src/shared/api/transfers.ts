@@ -125,6 +125,7 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
     if (value === 'processing') onDirectUpload?.(id, expiresAt)
     onProgress?.(value)
   }, reportProgress(id, size, signal))
+  if ([502, 503, 504].includes(result.status)) checkHttpResponse(result, () => t('shared.storageWrite'))
   if (!result.ok) throw new DisplayError(() => t('shared.storageWrite'))
   return completeResourceUpload(plan.uploadId, undefined, signal)
 }

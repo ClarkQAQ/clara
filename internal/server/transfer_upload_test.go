@@ -325,6 +325,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	progress := route + "/" + plan.UploadID + "/progress"
 	status := route + "/" + plan.UploadID + "/status"
 	fixture.request(t, "two", http.MethodGet, status, nil, http.StatusNotFound)
+	fixture.request(t, "one", http.MethodPost, progress, nil, http.StatusBadRequest)
 	fixture.request(t, "two", http.MethodPost, progress, []byte(`{"bytes":1}`), http.StatusNotFound)
 	fixture.request(t, "one", http.MethodPost, progress, []byte(`{"bytes":8}`), http.StatusBadRequest)
 	fixture.request(t, "one", http.MethodPost, progress, []byte(`{"bytes":4}`), http.StatusNoContent)

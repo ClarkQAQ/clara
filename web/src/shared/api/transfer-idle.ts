@@ -2,10 +2,9 @@ import { webTimeouts } from './timeouts'
 
 // Browsers use a signed 32-bit delay. Recheck the remaining time rather than
 // truncating a longer timeout or restarting the timer for every chunk.
-export function transferIdle(parent?: AbortSignal | null) {
+export function transferIdle(parent?: AbortSignal | null, timeout = webTimeouts.http_timeout) {
   const controller = new AbortController()
   const signal = parent ? AbortSignal.any([parent, controller.signal]) : controller.signal
-  const timeout = webTimeouts.http_timeout
   let last = performance.now()
   let timer: ReturnType<typeof setTimeout>
 

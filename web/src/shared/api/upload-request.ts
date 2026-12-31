@@ -1,10 +1,14 @@
 import { transferIdle } from './transfer-idle'
+import { webTimeouts } from './timeouts'
+import { uploadTimeout } from './modules.gen'
+
+const timeoutFor: (url: URL, milliseconds: number) => number = uploadTimeout ?? ((_, value) => value)
 
 export type UploadProgress = (progress: number | 'processing' | undefined) => void
 
 export async function uploadRequest(url: URL, options: RequestInit, onProgress?: UploadProgress, onBytes?: (loaded: number) => void): Promise<Response> {
   const {method = 'POST', headers, body} = options
-  const idle = transferIdle(options.signal)
+  const idle = transferIdle(options.signal, timeoutFor(url, webTimeouts.http_timeout))
   const {signal} = idle
   try {
     if (body instanceof ReadableStream) {

@@ -128,6 +128,13 @@ func TestS3UploadProgressOutlivesSignature(t *testing.T) {
 		if err != nil || unchanged.CleanupAt != effective.CleanupAt {
 			t.Fatal("duplicate progress kept an upload alive")
 		}
+		if err := store.RenewUpload(ctx, "one", grant.ID); err != nil {
+			t.Fatal(err)
+		}
+		renewed, err := store.uploadRow(ctx, "one", grant.ID)
+		if err != nil || renewed.ProgressBytes != effective.ProgressBytes || renewed.CleanupAt <= effective.CleanupAt || renewed.ExpiresAt != effective.ExpiresAt {
+			t.Fatal("legacy heartbeat changed progress or failed to renew", err)
+		}
 		session, reader, err := store.OpenUpload(ctx, "one", grant.ID)
 		if err != nil {
 			t.Fatal(err)

@@ -152,15 +152,21 @@ func (i transferUploadIntent) expectedRevision() (string, error) {
 	return "", nil
 }
 
+type heartbeatPolicy func(*http.Request) bool
+
 func (s StorageAPI) TransferUploadProgress(w http.ResponseWriter, r *http.Request, account string) {
 	var req struct {
 		Bytes *int64 `json:"bytes"`
 	}
-	if err := decodeTransferJSON(r, &req, false); err != nil || req.Bytes == nil {
-		s.TransferUploadError(w, r, fs.ErrInvalid)
-		return
+	var err error
+	if legacyHeartbeat != nil && legacyHeartbeat(r) && (r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0) {
+		err = s.Blobs.RenewUpload(r.Context(), account, r.PathValue("id"))
+	} else if decodeTransferJSON(r, &req, false) != nil || req.Bytes == nil {
+		err = fs.ErrInvalid
+	} else {
+		err = s.Blobs.ReportUploadProgress(r.Context(), account, r.PathValue("id"), *req.Bytes)
 	}
-	if err := s.Blobs.ReportUploadProgress(r.Context(), account, r.PathValue("id"), *req.Bytes); err != nil {
+	if err != nil {
 		s.TransferUploadError(w, r, err)
 		return
 	}
