@@ -62,14 +62,14 @@ func TestUploadReadDeadline(t *testing.T) {
 			empty := true
 			r.Body = io.NopCloser(readFunc(func(p []byte) (int, error) {
 				if empty {
-					if w.deadline.Sub(time.Now()) != want {
+					if time.Until(w.deadline) != want {
 						t.Fatalf("deadline %v, want %v", w.deadline, want)
 					}
 					time.Sleep(time.Second)
 					empty = false
 					return 0, nil
 				}
-				if w.deadline.Sub(time.Now()) != want-time.Second {
+				if time.Until(w.deadline) != want-time.Second {
 					t.Fatal("empty read renewed deadline")
 				}
 				time.Sleep(2 * time.Second)
@@ -141,7 +141,8 @@ func TestStalledUpload(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	conn, err := net.DialTimeout("tcp", server.Listener.Addr().String(), 5*time.Second)
+	dialer := net.Dialer{Timeout: 5 * time.Second}
+	conn, err := dialer.DialContext(t.Context(), "tcp", server.Listener.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}

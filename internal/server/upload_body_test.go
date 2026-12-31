@@ -49,20 +49,20 @@ func TestInterruptedUpload(t *testing.T) {
 		f.request(t, "one", "POST", archive+"&action=progress", []byte(body), http.StatusBadRequest)
 	}
 	f.request(t, "one", "POST", archive+"&action=progress", []byte(`{"offset":0,"bytes":5}`), http.StatusPreconditionFailed)
-	folder, err := f.app.Blobs.CreateLibraryNode(ctx, "two", "folder", "Uploads", "root")
+	folder, err := f.app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Uploads", "root")
 	if err != nil {
 		t.Fatal(err)
 	}
 	share := modulerpc.New(f.app.endpoints().rpcHost())
 	invite := createTestShareLink(t, share, f, &v1.ShareTarget{EntryId: folder.ID}, blob.ShareEditor)
-	acceptTestShareLink(t, share, f, invite, "one")
+	acceptTestShareLink(t, share, f, invite, "two")
 	const path = "/api/files?path=/interrupted.txt"
-	for _, route := range []string{
-		path,
-		"/api/storage/shared/" + folder.ID + "?path=/interrupted.txt",
-		"/api/transfers/conversation-upload?path=/files/4115adc6-4d3f-489a-a3fd-38de653774a0/report.txt",
-		"/api/library/instructions",
-		archive + "&offset=0",
+	for _, target := range []struct{ actor, route string }{
+		{"one", path},
+		{"two", "/api/storage/shared/" + folder.ID + "?path=/interrupted.txt"},
+		{"one", "/api/transfers/conversation-upload?path=/files/4115adc6-4d3f-489a-a3fd-38de653774a0/report.txt"},
+		{"one", "/api/library/instructions"},
+		{"one", archive + "&offset=0"},
 	} {
 		for _, tc := range []struct {
 			err    error
@@ -72,19 +72,19 @@ func TestInterruptedUpload(t *testing.T) {
 			{io.EOF, 400, "transfer_interrupted"},
 			{os.ErrDeadlineExceeded, 408, "upload_idle_timeout"},
 		} {
-			r := httptest.NewRequestWithContext(ctx, "PUT", route, io.MultiReader(strings.NewReader("part"), iotest.ErrReader(tc.err)))
+			r := httptest.NewRequestWithContext(ctx, "PUT", target.route, io.MultiReader(strings.NewReader("part"), iotest.ErrReader(tc.err)))
 			r.ContentLength = 10
-			r.Header.Set("Authorization", "Bearer "+f.token["one"])
+			r.Header.Set("Authorization", "Bearer "+f.token[target.actor])
 			out := httptest.NewRecorder()
 			transport.LimitBody(out, r, time.Second, nil)
 			handler.ServeHTTP(out, r)
 			if out.Code != tc.status || out.Header().Get(apperror.HTTPCodeHeader) != tc.reason {
-				t.Errorf("%s: %d %s (%s)", route, out.Code, out.Body, out.Header())
+				t.Errorf("%s: %d %s (%s)", target.route, out.Code, out.Body, out.Header())
 			}
 		}
 	}
 	f.request(t, "one", "GET", path, nil, http.StatusNotFound)
-	f.request(t, "two", "GET", "/api/files?path=/Uploads/interrupted.txt", nil, http.StatusNotFound)
+	f.request(t, "one", "GET", "/api/files?path=/Uploads/interrupted.txt", nil, http.StatusNotFound)
 	if current, err := f.app.Blobs.Archive(ctx, "one", job.ID); err != nil || current.Processed != 0 || current.State != "uploading" {
 		t.Fatalf("short part advanced job: %+v %v", current, err)
 	}
