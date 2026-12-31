@@ -1,0 +1,41 @@
+import "cloud/v1/admin_blobs.proto";
+import "cloud/v1/workspace.proto";
+
+  // CreateDownload issues short-lived credentials for a workspace file download.
+  rpc CreateDownload(CreateDownloadRequest) returns (CreateDownloadResponse);
+  // MakeDirectory creates a directory in the workspace.
+  rpc MakeDirectory(MakeDirectoryRequest) returns (MakeDirectoryResponse);
+  // MoveFile moves a file or directory to the specified path.
+  rpc MoveFile(MoveFileRequest) returns (MoveFileResponse);
+  // CopyFile copies a file or directory to the specified path.
+  rpc CopyFile(CopyFileRequest) returns (CopyFileResponse);
+  // DeleteFile deletes a workspace file or directory.
+  rpc DeleteFile(DeleteFileRequest) returns (DeleteFileResponse);
+  // DeleteFiles moves selected workspace or conversation entries to the trash.
+  rpc DeleteFiles(DeleteFilesRequest) returns (DeleteFilesResponse);
+  // ListTrash lists restorable files and directories in the trash.
+  rpc ListTrash(ListTrashRequest) returns (ListTrashResponse);
+  // RestoreTrash restores the specified trash entries.
+  rpc RestoreTrash(RestoreTrashRequest) returns (RestoreTrashResponse);
+  // PurgeTrash permanently deletes the specified trash entries.
+  rpc PurgeTrash(PurgeTrashRequest) returns (PurgeTrashResponse);
+  // ClearTrash permanently deletes every entry in the trash.
+  rpc ClearTrash(ClearTrashRequest) returns (ClearTrashResponse);
+  // ListFiles lists entries in the specified workspace directory.
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  // ListConversationFiles lists files sent or received in conversations.
+  rpc ListConversationFiles(ListConversationFilesRequest) returns (ListConversationFilesResponse);
+  // ListSkills streams accessible skills.
+  //
+  // Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
+  rpc ListSkills(ListSkillsRequest) returns (stream ListSkillsResponse);
+  // AdminListBlobs lists stored objects across all accounts. Requires administrator privileges.
+  rpc AdminListBlobs(AdminListBlobsRequest) returns (AdminListBlobsResponse);
+  // AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.
+  rpc AdminListBlobReferences(AdminListBlobReferencesRequest) returns (AdminListBlobReferencesResponse);
+  // AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.
+  rpc AdminCreateBlobDownload(AdminCreateBlobDownloadRequest) returns (AdminCreateBlobDownloadResponse);
+  // AdminPreviewBlobDeletion calculates the impact of permanent removal. Requires administrator privileges.
+  rpc AdminPreviewBlobDeletion(AdminPreviewBlobDeletionRequest) returns (AdminPreviewBlobDeletionResponse);
+  // AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
+  rpc AdminDeleteBlobs(AdminDeleteBlobsRequest) returns (AdminDeleteBlobsResponse);

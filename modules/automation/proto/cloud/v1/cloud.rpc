@@ -1,0 +1,22 @@
+import "cloud/v1/integrations.proto";
+
+  // ListAutomations lists the current account's automation rules.
+  rpc ListAutomations(ListAutomationsRequest) returns (ListAutomationsResponse);
+  // PutAutomation creates or updates an automation rule on the current account.
+  rpc PutAutomation(PutAutomationRequest) returns (PutAutomationResponse);
+  // DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
+  rpc DeleteAutomation(DeleteAutomationRequest) returns (DeleteAutomationResponse);
+  // ListAutomationRuns reads the run history of a single automation.
+  rpc ListAutomationRuns(ListAutomationRunsRequest) returns (ListAutomationRunsResponse);
+  // ListAutomationMessages paginates messages in an automation rule's inbox.
+  rpc ListAutomationMessages(ListAutomationMessagesRequest) returns (ListAutomationMessagesResponse);
+  // AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
+  rpc AddAutomationMessage(AddAutomationMessageRequest) returns (AddAutomationMessageResponse);
+  // DeleteAutomationMessage deletes the specified automation inbox message.
+  rpc DeleteAutomationMessage(DeleteAutomationMessageRequest) returns (DeleteAutomationMessageResponse);
+  // RunAutomationNow immediately triggers a cron rule that supports manual execution.
+  rpc RunAutomationNow(RunAutomationNowRequest) returns (RunAutomationNowResponse);
+  // GetAutomationInboxToken reads an HTTP automation inbox's address and any retrievable token.
+  rpc GetAutomationInboxToken(GetAutomationInboxTokenRequest) returns (GetAutomationInboxTokenResponse);
+  // RotateAutomationInboxToken rotates an HTTP automation inbox token.
+  rpc RotateAutomationInboxToken(RotateAutomationInboxTokenRequest) returns (RotateAutomationInboxTokenResponse);

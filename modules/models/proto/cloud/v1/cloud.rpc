@@ -1,0 +1,61 @@
+import "cloud/v1/models.proto";
+
+  // ListModels lists model and reasoning options available to the current account.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+  // StartCodexLogin begins an administrator's Codex channel authorization.
+  //
+  // Requires administrator privileges.
+  rpc StartCodexLogin(StartCodexLoginRequest) returns (CodexLogin);
+  // FinishCodexLogin polls or completes an administrator's Codex authorization.
+  //
+  // Requires administrator privileges.
+  rpc FinishCodexLogin(FinishCodexLoginRequest) returns (CodexLogin);
+  // CancelCodexLogin discards an administrator's unsaved Codex authorization.
+  //
+  // Requires administrator privileges.
+  rpc CancelCodexLogin(CancelCodexLoginRequest) returns (CancelCodexLoginResponse);
+  // RevealModelChannelValue reads a protected configuration value for a model channel.
+  //
+  // Requires administrator privileges.
+  rpc RevealModelChannelValue(RevealModelChannelValueRequest) returns (RevealModelChannelValueResponse);
+  // RevealModelChannelValues reads a channel's saved keys and custom request headers.
+  //
+  // Requires administrator privileges.
+  rpc RevealModelChannelValues(RevealModelChannelValuesRequest) returns (RevealModelChannelValuesResponse);
+  // SwitchManagedModelUpstream changes a managed model's upstream selection mode or active candidate.
+  //
+  // Requires administrator privileges.
+  rpc SwitchManagedModelUpstream(SwitchManagedModelUpstreamRequest) returns (SwitchManagedModelUpstreamResponse);
+  // ListRoutingOptions lists upstream choices for model routing.
+  //
+  // Requires administrator privileges.
+  rpc ListRoutingOptions(ListRoutingOptionsRequest) returns (ListRoutingOptionsResponse);
+  // DiscoverChannelModels discovers upstream models and returns them in pages for the specified channel.
+  //
+  // Requires administrator privileges.
+  rpc DiscoverChannelModels(DiscoverChannelModelsRequest) returns (DiscoverChannelModelsResponse);
+
+  // ListModelChannels lists model channels and their configuration summaries.
+  //
+  // Requires administrator privileges.
+  rpc ListModelChannels(ListModelChannelsRequest) returns (ListModelChannelsResponse);
+  // PutModelChannel creates or updates a model channel and its model configuration.
+  //
+  // Requires administrator privileges.
+  rpc PutModelChannel(PutModelChannelRequest) returns (PutModelChannelResponse);
+  // DeleteModelChannel deletes the specified model channel.
+  //
+  // Requires administrator privileges.
+  rpc DeleteModelChannel(DeleteModelChannelRequest) returns (DeleteModelChannelResponse);
+  // ListManagedModels lists managed models and their current routing configurations.
+  //
+  // Requires administrator privileges.
+  rpc ListManagedModels(ListManagedModelsRequest) returns (ListManagedModelsResponse);
+  // PutManagedModel creates or updates a managed model.
+  //
+  // Requires administrator privileges.
+  rpc PutManagedModel(PutManagedModelRequest) returns (PutManagedModelResponse);
+  // DeleteManagedModel deletes the specified managed model.
+  //
+  // Requires administrator privileges.
+  rpc DeleteManagedModel(DeleteManagedModelRequest) returns (DeleteManagedModelResponse);

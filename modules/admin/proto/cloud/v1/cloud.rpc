@@ -1,0 +1,15 @@
+import "cloud/v1/feedback.proto";
+import "cloud/v1/observability.proto";
+
+  // ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
+  //
+  // Requires administrator privileges.
+  rpc ListAdminMessageFeedback(ListAdminMessageFeedbackRequest) returns (ListAdminMessageFeedbackResponse);
+  // GetAdminMessageFeedback reads the snapshot for manual feedback or details of an execution error.
+  //
+  // Requires administrator privileges.
+  rpc GetAdminMessageFeedback(GetAdminMessageFeedbackRequest) returns (GetAdminMessageFeedbackResponse);
+  // GetDiagnostics reads account, execution turn, and blob storage statistics for the deployment.
+  //
+  // Requires administrator privileges.
+  rpc GetDiagnostics(GetDiagnosticsRequest) returns (GetDiagnosticsResponse);

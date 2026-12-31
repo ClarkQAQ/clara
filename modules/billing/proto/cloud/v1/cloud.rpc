@@ -1,0 +1,44 @@
+import "cloud/v1/billing.proto";
+
+  // GetBillingCatalog reads the storefront or the administrative catalog.
+  rpc GetBillingCatalog(GetBillingCatalogRequest) returns (GetBillingCatalogResponse);
+  // UpdateBillingCatalog saves the administrative catalog.
+  rpc UpdateBillingCatalog(UpdateBillingCatalogRequest) returns (UpdateBillingCatalogResponse);
+  // ListBalanceEntries reads account balance changes.
+  rpc ListBalanceEntries(ListBalanceEntriesRequest) returns (ListBalanceEntriesResponse);
+  // CreateRedemptionCode creates a subscription or balance code.
+  rpc CreateRedemptionCode(CreateRedemptionCodeRequest) returns (CreateRedemptionCodeResponse);
+  // SetRedemptionCodeStatus enables or disables a code.
+  rpc SetRedemptionCodeStatus(SetRedemptionCodeStatusRequest) returns (SetRedemptionCodeStatusResponse);
+  // ListRedemptionCodes lists codes and their usage.
+  rpc ListRedemptionCodes(ListRedemptionCodesRequest) returns (ListRedemptionCodesResponse);
+  // ListBillingOrders lists purchases and redemptions.
+  rpc ListBillingOrders(ListBillingOrdersRequest) returns (ListBillingOrdersResponse);
+  // PreviewBillingOrder quotes a purchase or redemption.
+  rpc PreviewBillingOrder(PreviewBillingOrderRequest) returns (PreviewBillingOrderResponse);
+  // CreateBillingOrder places an order using a confirmed quote.
+  rpc CreateBillingOrder(CreateBillingOrderRequest) returns (CreateBillingOrderResponse);
+  // ListPaymentApplications lists merchant applications for administrators.
+  rpc ListPaymentApplications(ListPaymentApplicationsRequest) returns (ListPaymentApplicationsResponse);
+  // PutPaymentApplication creates or updates a merchant application.
+  rpc PutPaymentApplication(PutPaymentApplicationRequest) returns (PutPaymentApplicationResponse);
+  // ManageBillingPayment checks, resumes or cancels the caller's order.
+  rpc ManageBillingPayment(ManageBillingPaymentRequest) returns (ManageBillingPaymentResponse);
+  // ResolveDebugPayment simulates a payment outcome.
+  rpc ResolveDebugPayment(ResolveDebugPaymentRequest) returns (ResolveDebugPaymentResponse);
+  // GetBillingPreferences lists available payment methods and automatic charges.
+  rpc GetBillingPreferences(GetBillingPreferencesRequest) returns (GetBillingPreferencesResponse);
+  // UpdateBillingPreferences configures automatic billing.
+  rpc UpdateBillingPreferences(UpdateBillingPreferencesRequest) returns (UpdateBillingPreferencesResponse);
+  // GetMyBillingOverview reads the current account's subscription, remaining quota percentages, and balance.
+  rpc GetMyBillingOverview(GetMyBillingOverviewRequest) returns (GetMyBillingOverviewResponse);
+  // ListMyRequestLogs paginates model request usage and balance charges for the current account.
+  rpc ListMyRequestLogs(ListMyRequestLogsRequest) returns (ListMyRequestLogsResponse);
+  // GetAccountBilling reads a specified account's subscription, quotas, and balance.
+  //
+  // Requires administrator privileges.
+  rpc GetAccountBilling(GetAccountBillingRequest) returns (GetAccountBillingResponse);
+  // UpdateAccountBilling changes a specified account's subscription or adjusts its balance.
+  //
+  // Requires administrator privileges.
+  rpc UpdateAccountBilling(UpdateAccountBillingRequest) returns (UpdateAccountBillingResponse);

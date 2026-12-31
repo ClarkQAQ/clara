@@ -1,0 +1,91 @@
+import "cloud/v1/conversations.proto";
+import "cloud/v1/preferences.proto";
+
+  // TerminalAction controls a shared terminal or reads its output at a byte offset.
+  rpc TerminalAction(TerminalActionRequest) returns (TerminalActionResponse);
+  // GetMessageQueue reads the specified conversation's queued messages, pause flag, and queue version.
+  rpc GetMessageQueue(GetMessageQueueRequest) returns (GetMessageQueueResponse);
+  // UpdateMessageQueue changes pending messages, resumes a paused queue, or claims draft inputs returned by Stop.
+  rpc UpdateMessageQueue(UpdateMessageQueueRequest) returns (UpdateMessageQueueResponse);
+  // GetSidebar reads the current account's sidebar groups and their version.
+  rpc GetSidebar(GetSidebarRequest) returns (GetSidebarResponse);
+  // PutSidebarGroup creates or updates a sidebar group using the current version.
+  rpc PutSidebarGroup(PutSidebarGroupRequest) returns (PutSidebarGroupResponse);
+  // DeleteSidebarGroup deletes a sidebar group using the current version and moves its conversations to the ungrouped list.
+  rpc DeleteSidebarGroup(DeleteSidebarGroupRequest) returns (DeleteSidebarGroupResponse);
+  // ReorderSidebar saves sidebar group and conversation order using the current version.
+  rpc ReorderSidebar(ReorderSidebarRequest) returns (ReorderSidebarResponse);
+  // MoveSidebarConversation moves a conversation to a group with an optional order for the destination list, using the current version.
+  rpc MoveSidebarConversation(MoveSidebarConversationRequest) returns (MoveSidebarConversationResponse);
+  // SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
+  rpc SetConversationPresentation(SetConversationPresentationRequest) returns (SetConversationPresentationResponse);
+  // ControlClara pauses, resumes, resets, or clears messages for the current account's personal Agent.
+  rpc ControlClara(ControlClaraRequest) returns (ControlClaraResponse);
+  // ListConversations lists conversations visible to the current account.
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+  // ListConversationActivity reads conversation execution states, unread progress, and latest reply previews for the current account.
+  rpc ListConversationActivity(ListConversationActivityRequest) returns (ListConversationActivityResponse);
+  // WatchConversationWorkspace subscribes to the conversation workspace snapshot, updates, and optional timeline events.
+  //
+  // Each data frame carries a WatchConversationWorkspaceResponse. The first frame is a workspace snapshot. Empty messages are heartbeats.
+  // Timeline subscription errors are reported within the stream. Workspace updates can continue.
+  rpc WatchConversationWorkspace(WatchConversationWorkspaceRequest) returns (stream WatchConversationWorkspaceResponse);
+  // MarkConversationRead advances the specified conversation's read-through reply position.
+  rpc MarkConversationRead(MarkConversationReadRequest) returns (MarkConversationReadResponse);
+  // CreateConversation creates a conversation with an optional project, temporary status, and idempotency key. It can also get or initialize the account's personal Agent conversation.
+  rpc CreateConversation(CreateConversationRequest) returns (CreateConversationResponse);
+  // SaveTemporaryConversation saves a temporary ordinary conversation as a persistent conversation.
+  rpc SaveTemporaryConversation(SaveTemporaryConversationRequest) returns (SaveTemporaryConversationResponse);
+  // DiscardTemporaryConversation discards a temporary ordinary conversation.
+  rpc DiscardTemporaryConversation(DiscardTemporaryConversationRequest) returns (DiscardTemporaryConversationResponse);
+  // UpdateConversation changes a conversation's name, ordinary conversation archive state, or personal Agent execution detail setting.
+  rpc UpdateConversation(UpdateConversationRequest) returns (UpdateConversationResponse);
+  // SetConversationLocked locks or unlocks an ordinary conversation.
+  rpc SetConversationLocked(SetConversationLockedRequest) returns (SetConversationLockedResponse);
+  // BranchConversation branches from an ordinary conversation and can copy history through a specified message.
+  rpc BranchConversation(BranchConversationRequest) returns (BranchConversationResponse);
+  // CompressConversation uses a model to compress a conversation's working context.
+  rpc CompressConversation(CompressConversationRequest) returns (CompressConversationResponse);
+  // SetPlanMode enables or disables plan mode for an ordinary conversation.
+  rpc SetPlanMode(SetPlanModeRequest) returns (SetPlanModeResponse);
+  // ApprovePlan approves the latest valid plan in a conversation and starts an execution turn.
+  rpc ApprovePlan(ApprovePlanRequest) returns (ApprovePlanResponse);
+  // ControlPlan proposes the latest reply as a plan, resumes a plan, or discards it.
+  rpc ControlPlan(ControlPlanRequest) returns (ControlPlanResponse);
+  // SetMessageFeedback sets or clears current-account feedback on an assistant reply.
+  rpc SetMessageFeedback(SetMessageFeedbackRequest) returns (SetMessageFeedbackResponse);
+  // GetTaskHistory reads a page of a delegated agent transcript.
+  rpc GetTaskHistory(GetTaskHistoryRequest) returns (GetTaskHistoryResponse);
+  // GetToolCallDetails reads tool call arguments, results, and truncation information in the current conversation.
+  rpc GetToolCallDetails(GetToolCallDetailsRequest) returns (GetToolCallDetailsResponse);
+  // DeleteConversation deletes the specified ordinary conversation.
+  rpc DeleteConversation(DeleteConversationRequest) returns (DeleteConversationResponse);
+  // GetTimeline paginates conversation messages, turns, execution events, and queue state.
+  rpc GetTimeline(GetTimelineRequest) returns (GetTimelineResponse);
+  // SendMessage sends or queues a message in an ordinary conversation or adds it to an active turn.
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse);
+  // RegenerateReply regenerates a reply from a turn or reply message that is currently eligible for retry.
+  rpc RegenerateReply(RegenerateReplyRequest) returns (RegenerateReplyResponse);
+  // ContinueTurn resumes an eligible failed turn from its saved checkpoint.
+  rpc ContinueTurn(ContinueTurnRequest) returns (ContinueTurnResponse);
+  // AnswerQuestion answers or skips pending questions for a turn.
+  rpc AnswerQuestion(AnswerQuestionRequest) returns (AnswerQuestionResponse);
+  // ConfirmInterruptedTurn confirms that uncertain external operations have been reviewed and clears the turn's pending confirmation.
+  rpc ConfirmInterruptedTurn(ConfirmInterruptedTurnRequest) returns (ConfirmInterruptedTurnResponse);
+  // RetryChannelDelivery retries delivery of a turn's reply to an external channel.
+  rpc RetryChannelDelivery(RetryChannelDeliveryRequest) returns (RetryChannelDeliveryResponse);
+  // Records user-confirmed receipt of one interrupted batch.
+  rpc ConfirmChannelDelivery(ConfirmChannelDeliveryRequest) returns (ConfirmChannelDeliveryResponse);
+  // StopTurn stops an execution turn or context operation in the specified ordinary conversation.
+  rpc StopTurn(StopTurnRequest) returns (StopTurnResponse);
+  // WatchConversation resumes the conversation timeline event stream after the given event cursor.
+  //
+  // Each data frame carries a WatchConversationResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
+  // The subscription continues until the client cancels or the server ends it.
+  rpc WatchConversation(WatchConversationRequest) returns (stream WatchConversationResponse);
+  // SearchMessages searches messages visible to the current account.
+  rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse);
+  // ResolveComposerReferences looks up display metadata for selected library references.
+  rpc ResolveComposerReferences(ResolveComposerReferencesRequest) returns (ResolveComposerReferencesResponse);
+  // GetConversationContext reads a conversation's working context snapshot and model runtime metrics, with message pagination.
+  rpc GetConversationContext(GetConversationContextRequest) returns (GetConversationContextResponse);

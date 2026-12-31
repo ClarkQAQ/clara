@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package cloud.v1;
+
+option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
+
+{{.Imports}}
+// CloudService provides account, conversation, workspace, integration, and administration APIs.
+service CloudService {
+{{.Methods}}}

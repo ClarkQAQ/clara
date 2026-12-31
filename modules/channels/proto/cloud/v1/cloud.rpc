@@ -1,0 +1,27 @@
+import "cloud/v1/integrations.proto";
+import "cloud/v1/runtime_settings.proto";
+
+  // ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
+  rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse);
+  // PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.
+  rpc PutChannel(PutChannelRequest) returns (PutChannelResponse);
+  // DeleteChannel deletes the specified external messaging channel.
+  rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse);
+  // CreateChannelPairing issues a Telegram pairing code for the current account.
+  rpc CreateChannelPairing(CreateChannelPairingRequest) returns (CreateChannelPairingResponse);
+  // CheckChannelPairing gets the status of a pairing code issued for the current account.
+  rpc CheckChannelPairing(CheckChannelPairingRequest) returns (CheckChannelPairingResponse);
+  // StartWeChat starts QR sign-in for a WeChat channel.
+  rpc StartWeChat(StartWeChatRequest) returns (StartWeChatResponse);
+  // CheckWeChat checks WeChat QR sign-in progress and saves the channel when confirmed.
+  rpc CheckWeChat(CheckWeChatRequest) returns (CheckWeChatResponse);
+  // DiscoverAudioModels lists audio.cpp models and optional voice suggestions for administrators.
+  rpc DiscoverAudioModels(DiscoverAudioModelsRequest) returns (DiscoverAudioModelsResponse);
+  // DiscoverMCPTools tests an administrator's draft connection or returns its complete tool catalog without publishing.
+  rpc DiscoverMCPTools(DiscoverMCPToolsRequest) returns (DiscoverMCPToolsResponse);
+  // ListToolChannels lists tool provider instances for administrators.
+  rpc ListToolChannels(ListToolChannelsRequest) returns (ListToolChannelsResponse);
+  // PutToolChannel creates or updates a priced provider instance.
+  rpc PutToolChannel(PutToolChannelRequest) returns (PutToolChannelResponse);
+  // DeleteToolChannel deletes an unreferenced instance.
+  rpc DeleteToolChannel(DeleteToolChannelRequest) returns (DeleteToolChannelResponse);

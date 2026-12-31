@@ -1,0 +1,27 @@
+import "cloud/v1/preferences.proto";
+import "cloud/v1/runtime_settings.proto";
+
+  // UpdateComposerSettings updates the current account's composer settings using the current version.
+  rpc UpdateComposerSettings(UpdateComposerSettingsRequest) returns (UpdateComposerSettingsResponse);
+  // GetPreferences reads account settings and their independent versions.
+  rpc GetPreferences(GetPreferencesRequest) returns (GetPreferencesResponse);
+  // UpdateChatFolder selects the library destination for new chat attachments.
+  rpc UpdateChatFolder(UpdateChatFolderRequest) returns (UpdateChatFolderResponse);
+  // UpdateLocale updates the current account's language using the current version.
+  rpc UpdateLocale(UpdateLocaleRequest) returns (UpdateLocaleResponse);
+  // UpdateTimezone updates the current account's time zone using the current version.
+  rpc UpdateTimezone(UpdateTimezoneRequest) returns (UpdateTimezoneResponse);
+  // UpdateAppearance updates the current account's appearance settings using the current version.
+  rpc UpdateAppearance(UpdateAppearanceRequest) returns (UpdateAppearanceResponse);
+  // UpdateSidebarSettings updates the current account's sidebar settings using the current version.
+  rpc UpdateSidebarSettings(UpdateSidebarSettingsRequest) returns (UpdateSidebarSettingsResponse);
+  // GetClientLimits reads signed-in client limits or only public browser timeouts.
+  rpc GetClientLimits(GetClientLimitsRequest) returns (GetClientLimitsResponse);
+  // GetRuntimeSettings reads current runtime settings and their revision.
+  //
+  // Requires administrator privileges.
+  rpc GetRuntimeSettings(GetRuntimeSettingsRequest) returns (GetRuntimeSettingsResponse);
+  // UpdateRuntimeSettings saves settings against the supplied revision and returns the complete settings. Multiple supplied groups are committed together.
+  //
+  // Requires administrator privileges.
+  rpc UpdateRuntimeSettings(UpdateRuntimeSettingsRequest) returns (UpdateRuntimeSettingsResponse);

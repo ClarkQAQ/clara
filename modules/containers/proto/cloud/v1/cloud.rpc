@@ -1,0 +1,4 @@
+import "cloud/v1/containers.proto";
+
+  // ContainerAction manages containers, nodes and remote workspaces.
+  rpc ContainerAction(ContainerActionRequest) returns (ContainerActionResponse);

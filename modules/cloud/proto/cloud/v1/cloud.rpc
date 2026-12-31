@@ -1,0 +1,9 @@
+import "cloud/v1/page_events.proto";
+
+  // WatchPageEvents opens a single event stream for the signed-in page.
+  //
+  // Each frame carries a WatchPageEventsResponse. The first supplies a connection ID for SetPageSubscriptions.
+  // Empty frames are heartbeats. Reconnect with fresh subscriptions and the last applied cursors.
+  rpc WatchPageEvents(WatchPageEventsRequest) returns (stream WatchPageEventsResponse);
+  // SetPageSubscriptions replaces the active views on the signed-in page connection.
+  rpc SetPageSubscriptions(SetPageSubscriptionsRequest) returns (SetPageSubscriptionsResponse);

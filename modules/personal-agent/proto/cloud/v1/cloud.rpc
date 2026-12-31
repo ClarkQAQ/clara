@@ -1,0 +1,30 @@
+import "cloud/v1/integrations.proto";
+import "cloud/v1/resident.proto";
+
+  // GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
+  rpc GetClara(GetClaraRequest) returns (GetClaraResponse);
+  // SendClaraMessage sends or queues a message for the personal Agent and returns the message and execution state.
+  rpc SendClaraMessage(SendClaraMessageRequest) returns (SendClaraMessageResponse);
+  // GetClaraTimeline paginates the personal Agent's timeline, context operations, and message reactions.
+  rpc GetClaraTimeline(GetClaraTimelineRequest) returns (GetClaraTimelineResponse);
+  // SetClaraMessageReaction sets the current account's reaction to a personal Agent message. An empty string removes it.
+  rpc SetClaraMessageReaction(SetClaraMessageReactionRequest) returns (SetClaraMessageReactionResponse);
+  // WatchClara resumes the personal Agent's timeline event stream after the given event cursor.
+  //
+  // Each data frame carries a WatchClaraResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
+  // The subscription continues until the client cancels or the server ends it.
+  rpc WatchClara(WatchClaraRequest) returns (stream WatchClaraResponse);
+  // StopClaraRun stops the specified personal Agent turn or context operation.
+  rpc StopClaraRun(StopClaraRunRequest) returns (StopClaraRunResponse);
+  // RewriteClaraContext folds or compresses the personal Agent's working context.
+  rpc RewriteClaraContext(RewriteClaraContextRequest) returns (RewriteClaraContextResponse);
+  // FoldConversation folds older exchanges in an ordinary conversation's working context while keeping recent exchanges.
+  rpc FoldConversation(FoldConversationRequest) returns (FoldConversationResponse);
+  // ListAgentTicks reads the personal Agent's schedule and a page of background runs.
+  rpc ListAgentTicks(ListAgentTicksRequest) returns (ListAgentTicksResponse);
+  // ListTickSubscriptions lists the current account's topics and links to monitor.
+  rpc ListTickSubscriptions(ListTickSubscriptionsRequest) returns (ListTickSubscriptionsResponse);
+  // PutTickSubscription saves a subscription and schedules it for checking.
+  rpc PutTickSubscription(PutTickSubscriptionRequest) returns (PutTickSubscriptionResponse);
+  // DeleteTickSubscription removes the specified subscription from future checks.
+  rpc DeleteTickSubscription(DeleteTickSubscriptionRequest) returns (DeleteTickSubscriptionResponse);

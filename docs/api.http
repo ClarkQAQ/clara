@@ -406,506 +406,6 @@ Authorization: Bearer {{token}}
 
 # CloudService provides account, conversation, workspace, integration, and administration APIs.
 
-### WatchPageEvents (streaming)
-# WatchPageEvents opens a single event stream for the signed-in page.
-# Each frame carries a WatchPageEventsResponse. The first supplies a connection ID for SetPageSubscriptions.
-# Empty frames are heartbeats. Reconnect with fresh subscriptions and the last applied cursors.
-# /api/rpc/cloud.v1.CloudService/WatchPageEvents
-# The request type is cloud.v1.WatchPageEventsRequest and the response type is cloud.v1.WatchPageEventsResponse.
-# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
-
-### SetPageSubscriptions
-# SetPageSubscriptions replaces the active views on the signed-in page connection.
-# connectionId (string)
-# subscriptions (repeated cloud.v1.PageSubscription)
-# @name SetPageSubscriptions
-POST {{host}}/cloud.v1.CloudService/SetPageSubscriptions
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "connectionId": "<connectionId>",
-  "subscriptions": []
-}
-
-### ContainerAction
-# ContainerAction manages containers, nodes and remote workspaces.
-# action (string)
-# id (string)
-# bodyJson (string)
-# admin (bool)
-# requestId (string)
-# @name ContainerAction
-POST {{host}}/cloud.v1.CloudService/ContainerAction
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "action": "<action>",
-  "id": "<id>",
-  "bodyJson": "<bodyJson>",
-  "admin": false,
-  "requestId": "<requestId>"
-}
-
-### TerminalAction
-# TerminalAction controls a shared terminal or reads its output at a byte offset.
-# id (string) — Conversation ID.
-# actor (string) — Viewing window ID used for unread state and resize ownership.
-# actionJson (string) — Terminal action, including op and the request ID for a mutation.
-# @name TerminalAction
-POST {{host}}/cloud.v1.CloudService/TerminalAction
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "actor": "<actor>",
-  "actionJson": "<actionJson>"
-}
-
-### GetClara
-# GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
-# @name GetClara
-POST {{host}}/cloud.v1.CloudService/GetClara
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### SendClaraMessage
-# SendClaraMessage sends or queues a message for the personal Agent and returns the message and execution state.
-# id (string) — Target personal Agent conversation ID.
-# text (string) — Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment.
-# replyTo (string) — ID of a message to quote from the same conversation. Empty when there is no quote.
-# requestId (string) — Client idempotency key. Reuse it when retrying the same submission.
-# attachmentPaths (repeated string) — File paths to send with the message.
-# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this submission. Omit to use the conversation settings.
-# mode (string) — Submission mode, steer or queue. Empty uses steer.
-# queueAction (string) — Optional queue action when steering, keep or clear.
-# queueVersion (int64) — Current queue version required for the queue action.
-# draft (optional string) — Draft text to restore when the message is withdrawn to the composer. Omit to use the message body.
-# skills (repeated cloud.v1.ComposerSkill) — Skills selected for this message.
-# knowledgeReferences (repeated cloud.v1.KnowledgeReference) — Knowledge sources explicitly selected for this message.
-# knowledgeContext (cloud.v1.KnowledgeReference) — Page context captured at submission. An empty message clears the default context.
-# composerContent (cloud.v1.ComposerContent) — When present, determines text, draft, skills and explicit knowledge references.
-# @name SendClaraMessage
-POST {{host}}/cloud.v1.CloudService/SendClaraMessage
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "text": "<text>",
-  "replyTo": "<replyTo>",
-  "requestId": "<requestId>",
-  "attachmentPaths": [],
-  "modelSelection": {
-    "alias": "<alias>",
-    "effort": "<effort>",
-    "runtimeMode": "<runtimeMode>"
-  },
-  "mode": "<mode>",
-  "queueAction": "<queueAction>",
-  "queueVersion": "0",
-  "skills": [],
-  "knowledgeReferences": [],
-  "knowledgeContext": {
-    "pageId": "<pageId>"
-  },
-  "composerContent": {
-    "parts": []
-  }
-}
-
-### GetClaraTimeline
-# GetClaraTimeline paginates the personal Agent's timeline, context operations, and message reactions.
-# id (string) — Personal Agent conversation ID.
-# after (int64) — Exclusive lower bound for message sequence numbers. Zero sets no lower bound.
-# before (int64) — Exclusive upper bound for message sequence numbers. Zero sets no upper bound.
-# reactionsAfter (optional int64) — Also retrieves reaction changes with a version above this value. Omit to return reactions for the current message page only.
-# @name GetClaraTimeline
-POST {{host}}/cloud.v1.CloudService/GetClaraTimeline
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "after": "0",
-  "before": "0"
-}
-
-### SetClaraMessageReaction
-# SetClaraMessageReaction sets the current account's reaction to a personal Agent message. An empty string removes it.
-# id (string) — Personal Agent conversation ID.
-# messageId (string) — ID of the message to react to.
-# emoji (string) — Supported emoji. An empty string removes the current account's reaction.
-# @name SetClaraMessageReaction
-POST {{host}}/cloud.v1.CloudService/SetClaraMessageReaction
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "messageId": "<messageId>",
-  "emoji": "<emoji>"
-}
-
-### WatchClara (streaming)
-# WatchClara resumes the personal Agent's timeline event stream after the given event cursor.
-# Each data frame carries a WatchClaraResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
-# The subscription continues until the client cancels or the server ends it.
-# /api/rpc/cloud.v1.CloudService/WatchClara
-# The request type is cloud.v1.WatchClaraRequest and the response type is cloud.v1.WatchClaraResponse.
-# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
-
-### StopClaraRun
-# StopClaraRun stops the specified personal Agent turn or context operation.
-# id (string) — Personal Agent conversation ID.
-# turnId (string) — Turn ID to stop. Empty matches the active turn.
-# contextOperationId (string) — ID of the context operation to stop. When supplied, it takes precedence.
-# @name StopClaraRun
-POST {{host}}/cloud.v1.CloudService/StopClaraRun
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "turnId": "<turnId>",
-  "contextOperationId": "<contextOperationId>"
-}
-
-### RewriteClaraContext
-# RewriteClaraContext folds or compresses the personal Agent's working context.
-# id (string) — Personal Agent conversation ID.
-# action (string) — Either fold or compress. fold removes older exchanges from the working context, and compress summarizes the context with a model.
-# @name RewriteClaraContext
-POST {{host}}/cloud.v1.CloudService/RewriteClaraContext
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "action": "<action>"
-}
-
-### FoldConversation
-# FoldConversation folds older exchanges in an ordinary conversation's working context while keeping recent exchanges.
-# id (string) — ID of the ordinary conversation whose context to fold.
-# @name FoldConversation
-POST {{host}}/cloud.v1.CloudService/FoldConversation
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### UpdateComposerSettings
-# UpdateComposerSettings updates the current account's composer settings using the current version.
-# composer (cloud.v1.ComposerSettings) — Composer preferences to save.
-# version (int64) — Composer preference version read by the client. A mismatch returns ABORTED.
-# @name UpdateComposerSettings
-POST {{host}}/cloud.v1.CloudService/UpdateComposerSettings
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "composer": {
-    "followupMode": "<followupMode>"
-  },
-  "version": "0"
-}
-
-### GetMessageQueue
-# GetMessageQueue reads the specified conversation's queued messages, pause flag, and queue version.
-# id (string) — Target conversation ID.
-# @name GetMessageQueue
-POST {{host}}/cloud.v1.CloudService/GetMessageQueue
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### UpdateMessageQueue
-# UpdateMessageQueue changes pending messages, resumes a paused queue, or claims draft inputs returned by Stop.
-# id (string) — Target conversation ID.
-# messageId (string) — Target input ID. Omit for resume and take_all.
-# action (string) — Queue action, one of steer, remove, withdraw, take, take_all, or resume.
-# version (int64) — Queue version read before this action. A mismatch returns ABORTED.
-# requestId (string) — Client idempotency key. Reuse it when retrying the same action.
-# @name UpdateMessageQueue
-POST {{host}}/cloud.v1.CloudService/UpdateMessageQueue
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "messageId": "<messageId>",
-  "action": "<action>",
-  "version": "0",
-  "requestId": "<requestId>"
-}
-
-### GetPreferences
-# GetPreferences reads account settings and their independent versions.
-# @name GetPreferences
-POST {{host}}/cloud.v1.CloudService/GetPreferences
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### UpdateChatFolder
-# UpdateChatFolder selects the library destination for new chat attachments.
-# folderId (string) — Library folder ID, root for the library root, or empty to restore the default.
-# version (int64) — Chat folder version read by the client. A mismatch returns ABORTED.
-# @name UpdateChatFolder
-POST {{host}}/cloud.v1.CloudService/UpdateChatFolder
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "folderId": "<folderId>",
-  "version": "0"
-}
-
-### UpdateLocale
-# UpdateLocale updates the current account's language using the current version.
-# locale (string) — Account language, either en or zh-CN. Send an empty value to clear the preference.
-# version (int64) — Language preference version read by the client. A mismatch returns ABORTED.
-# @name UpdateLocale
-POST {{host}}/cloud.v1.CloudService/UpdateLocale
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "locale": "<locale>",
-  "version": "0"
-}
-
-### UpdateTimezone
-# UpdateTimezone updates the current account's time zone using the current version.
-# timezone (string) — IANA time zone identifier.
-# version (int64) — Time zone and calendar settings version read by the client. A mismatch returns ABORTED.
-# @name UpdateTimezone
-POST {{host}}/cloud.v1.CloudService/UpdateTimezone
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "timezone": "<timezone>",
-  "version": "0"
-}
-
-### UpdateAppearance
-# UpdateAppearance updates the current account's appearance settings using the current version.
-# appearance (cloud.v1.AppearanceSettings) — Complete appearance settings, including shared, light, and dark configurations.
-# version (int64) — Appearance settings version read by the client. A mismatch returns ABORTED.
-# @name UpdateAppearance
-POST {{host}}/cloud.v1.CloudService/UpdateAppearance
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "appearance": {
-    "mode": "<mode>",
-    "separateModes": false,
-    "shared": {
-      "preset": "<preset>",
-      "accent": "<accent>",
-      "lightBackground": "<lightBackground>",
-      "lightForeground": "<lightForeground>",
-      "darkBackground": "<darkBackground>",
-      "darkForeground": "<darkForeground>",
-      "interfaceSize": 0,
-      "contentSize": 0,
-      "codeSize": 0,
-      "contrast": 0
-    },
-    "light": {
-      "preset": "<preset>",
-      "accent": "<accent>",
-      "lightBackground": "<lightBackground>",
-      "lightForeground": "<lightForeground>",
-      "darkBackground": "<darkBackground>",
-      "darkForeground": "<darkForeground>",
-      "interfaceSize": 0,
-      "contentSize": 0,
-      "codeSize": 0,
-      "contrast": 0
-    },
-    "dark": {
-      "preset": "<preset>",
-      "accent": "<accent>",
-      "lightBackground": "<lightBackground>",
-      "lightForeground": "<lightForeground>",
-      "darkBackground": "<darkBackground>",
-      "darkForeground": "<darkForeground>",
-      "interfaceSize": 0,
-      "contentSize": 0,
-      "codeSize": 0,
-      "contrast": 0
-    },
-    "reducedMotion": "<reducedMotion>",
-    "smartPunctuation": false,
-    "fullWidth": false,
-    "diffStyle": "<diffStyle>",
-    "separateInitialized": false
-  },
-  "version": "0"
-}
-
-### UpdateSidebarSettings
-# UpdateSidebarSettings updates the current account's sidebar settings using the current version.
-# sidebar (cloud.v1.SidebarSettings) — Sidebar settings to save.
-# version (int64) — Sidebar settings version read by the client. A mismatch returns ABORTED.
-# @name UpdateSidebarSettings
-POST {{host}}/cloud.v1.CloudService/UpdateSidebarSettings
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "sidebar": {
-    "sort": "<sort>",
-    "showPinned": false,
-    "showGroups": false,
-    "showEmptyGroups": false,
-    "manualInitialized": false,
-    "hideProjectChats": false,
-    "chatType": "<chatType>",
-    "destinationOrder": [],
-    "hiddenDestinations": []
-  },
-  "version": "0"
-}
-
-### GetSidebar
-# GetSidebar reads the current account's sidebar groups and their version.
-# @name GetSidebar
-POST {{host}}/cloud.v1.CloudService/GetSidebar
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### PutSidebarGroup
-# PutSidebarGroup creates or updates a sidebar group using the current version.
-# group (cloud.v1.SidebarGroup) — Group details to save.
-# version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
-# @name PutSidebarGroup
-POST {{host}}/cloud.v1.CloudService/PutSidebarGroup
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "group": {
-    "id": "<id>",
-    "title": "<title>",
-    "collapsed": false,
-    "folderPath": "<folderPath>"
-  },
-  "version": "0"
-}
-
-### DeleteSidebarGroup
-# DeleteSidebarGroup deletes a sidebar group using the current version and moves its conversations to the ungrouped list.
-# id (string) — Group ID to delete.
-# version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
-# @name DeleteSidebarGroup
-POST {{host}}/cloud.v1.CloudService/DeleteSidebarGroup
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "version": "0"
-}
-
-### ReorderSidebar
-# ReorderSidebar saves sidebar group and conversation order using the current version.
-# groupIds (repeated string) — Group IDs in the desired order.
-# conversationIds (repeated string) — Conversation IDs in the desired order.
-# version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
-# @name ReorderSidebar
-POST {{host}}/cloud.v1.CloudService/ReorderSidebar
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "groupIds": [],
-  "conversationIds": [],
-  "version": "0"
-}
-
-### MoveSidebarConversation
-# MoveSidebarConversation moves a conversation to a group with an optional order for the destination list, using the current version.
-# id (string) — Conversation ID to move.
-# groupId (string) — Destination group ID. An empty string leaves the conversation ungrouped.
-# version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
-# conversationIds (repeated string) — Optional order of the destination list. A nonempty list must include the moved conversation.
-# @name MoveSidebarConversation
-POST {{host}}/cloud.v1.CloudService/MoveSidebarConversation
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "groupId": "<groupId>",
-  "version": "0",
-  "conversationIds": []
-}
-
 ### GetAuthMethods
 # GetAuthMethods lists the deployment's registration and sign-in methods.
 # This method requires no session token.
@@ -1396,32 +896,6 @@ Authorization: Bearer {{token}}
   "id": "<id>"
 }
 
-### ListAudit
-# ListAudit paginates audit records.
-# Requires administrator privileges.
-# filter (cloud.v1.LogFilter) — Time, initiator, and operation filters.
-# before (int64) — Returns records with sequence numbers strictly below this value. Zero reads the newest page.
-# @name ListAudit
-POST {{host}}/cloud.v1.CloudService/ListAudit
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "filter": {
-    "from": "0",
-    "until": "0",
-    "account": "<account>",
-    "model": "<model>",
-    "state": "<state>",
-    "actor": "<actor>",
-    "action": "<action>",
-    "kind": "<kind>"
-  },
-  "before": "0"
-}
-
 ### Register
 # Register creates an account with an email address and password and returns a sign-in session.
 # This method requires no session token. Password registration must be enabled.
@@ -1481,6 +955,351 @@ Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {}
+
+### GetAccount
+# GetAccount reads the signed-in account profile.
+# @name GetAccount
+POST {{host}}/cloud.v1.CloudService/GetAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### GetHomeGreetings
+# GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.
+# @name GetHomeGreetings
+POST {{host}}/cloud.v1.CloudService/GetHomeGreetings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### UpdateAccount
+# UpdateAccount updates whether the current account shows execution details in real time.
+# detailsLive (bool) — Whether to show execution details in real time.
+# @name UpdateAccount
+POST {{host}}/cloud.v1.CloudService/UpdateAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "detailsLive": false
+}
+
+### UpdateAccountName
+# UpdateAccountName sets the current account's display name.
+# displayName (string) — Display name. An empty value restores the default.
+# @name UpdateAccountName
+POST {{host}}/cloud.v1.CloudService/UpdateAccountName
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "displayName": "<displayName>"
+}
+
+### DeleteOwnAccount
+# DeleteOwnAccount permanently deletes the currently verified account.
+# @name DeleteOwnAccount
+POST {{host}}/cloud.v1.CloudService/DeleteOwnAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### GetAdminAccount
+# GetAdminAccount reads the specified account's profile.
+# Requires administrator privileges.
+# id (string) — ID of the account to look up.
+# @name GetAdminAccount
+POST {{host}}/cloud.v1.CloudService/GetAdminAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### EditAccount
+# EditAccount edits the specified account's profile, role, active state, or password.
+# Requires administrator privileges.
+# id (string) — ID of the account to edit.
+# email (string) — Updated sign-in email address.
+# admin (bool) — Updated administrator flag.
+# enabled (bool) — Updated enabled state.
+# password (string) — New password. Empty preserves the existing password.
+# displayName (optional string) — New display name. Omit to keep the current name, or use an empty string to clear it.
+# @name EditAccount
+POST {{host}}/cloud.v1.CloudService/EditAccount
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "email": "{{email}}",
+  "admin": false,
+  "enabled": false,
+  "password": "{{password}}"
+}
+
+### IssueLoginLink
+# IssueLoginLink issues short-lived, single-use sign-in authorization for the specified account.
+# Requires administrator privileges.
+# id (string) — Target account ID.
+# @name IssueLoginLink
+POST {{host}}/cloud.v1.CloudService/IssueLoginLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### RedeemLoginLink
+# RedeemLoginLink exchanges single-use sign-in authorization for a session token.
+# This method requires no session token.
+# grant (string) — Authorization value returned by IssueLoginLink.
+# @name RedeemLoginLink
+POST {{host}}/cloud.v1.CloudService/RedeemLoginLink
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+
+{
+  "grant": "<grant>"
+}
+
+### ListAdminMessageFeedback
+# ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
+# Requires administrator privileges.
+# accountId (string) — Only list feedback for this account. Empty lists feedback for all accounts.
+# status (optional cloud.v1.MessageFeedback) — Only list feedback with this state. Omit to skip state filtering.
+# from (int64) — Inclusive lower bound for update time in Unix milliseconds.
+# until (int64) — Exclusive upper bound for update time in Unix milliseconds. Zero sets no upper bound.
+# cursor (string) — The nextCursor returned by the previous page. Empty reads the newest page.
+# @name ListAdminMessageFeedback
+POST {{host}}/cloud.v1.CloudService/ListAdminMessageFeedback
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "accountId": "<accountId>",
+  "from": "0",
+  "until": "0",
+  "cursor": "<cursor>"
+}
+
+### GetAdminMessageFeedback
+# GetAdminMessageFeedback reads the snapshot for manual feedback or details of an execution error.
+# Requires administrator privileges.
+# id (int64) — Positive feedback record ID.
+# before (int64) — Only read snapshot items at positions strictly before this value. Zero reads the last page.
+# @name GetAdminMessageFeedback
+POST {{host}}/cloud.v1.CloudService/GetAdminMessageFeedback
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "0",
+  "before": "0"
+}
+
+### GetDiagnostics
+# GetDiagnostics reads account, execution turn, and blob storage statistics for the deployment.
+# Requires administrator privileges.
+# @name GetDiagnostics
+POST {{host}}/cloud.v1.CloudService/GetDiagnostics
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ListAutomations
+# ListAutomations lists the current account's automation rules.
+# @name ListAutomations
+POST {{host}}/cloud.v1.CloudService/ListAutomations
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutAutomation
+# PutAutomation creates or updates an automation rule on the current account.
+# automation (cloud.v1.Automation) — Rule to save. Supply its ID when updating an existing rule.
+# imapPassword (string) — IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
+# @name PutAutomation
+POST {{host}}/cloud.v1.CloudService/PutAutomation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automation": {
+    "id": "<id>",
+    "title": "<title>",
+    "expression": "<expression>",
+    "prompt": "<prompt>",
+    "nextAt": "0",
+    "enabled": false,
+    "cron": {
+      "expression": "<expression>"
+    }
+  },
+  "imapPassword": "<imapPassword>"
+}
+
+### DeleteAutomation
+# DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
+# id (string) — Automation rule ID on the current account.
+# @name DeleteAutomation
+POST {{host}}/cloud.v1.CloudService/DeleteAutomation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ListAutomationRuns
+# ListAutomationRuns reads the run history of a single automation.
+# automationId (string)
+# before (string) — Last run ID returned by the preceding page.
+# @name ListAutomationRuns
+POST {{host}}/cloud.v1.CloudService/ListAutomationRuns
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "before": "<before>"
+}
+
+### ListAutomationMessages
+# ListAutomationMessages paginates messages in an automation rule's inbox.
+# automationId (string) — Automation rule ID.
+# before (int64) — nextBefore returned by the previous page. Zero reads the newest page.
+# @name ListAutomationMessages
+POST {{host}}/cloud.v1.CloudService/ListAutomationMessages
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "before": "0"
+}
+
+### AddAutomationMessage
+# AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
+# automationId (string) — Automation rule ID. The rule must be enabled for the first delivery.
+# requestId (string) — Client idempotency key of 1 to 128 printable, non-space ASCII characters. Reuse it when retrying the same message.
+# subject (string) — Optional message title.
+# topic (string) — Optional subject tag.
+# body (string) — Message body. It must be nonempty after trimming whitespace.
+# @name AddAutomationMessage
+POST {{host}}/cloud.v1.CloudService/AddAutomationMessage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "requestId": "<requestId>",
+  "subject": "<subject>",
+  "topic": "<topic>",
+  "body": "<body>"
+}
+
+### DeleteAutomationMessage
+# DeleteAutomationMessage deletes the specified automation inbox message.
+# automationId (string) — ID of the automation rule that owns the message.
+# messageId (string) — ID of the message to delete.
+# @name DeleteAutomationMessage
+POST {{host}}/cloud.v1.CloudService/DeleteAutomationMessage
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "messageId": "<messageId>"
+}
+
+### RunAutomationNow
+# RunAutomationNow immediately triggers a cron rule that supports manual execution.
+# automationId (string) — ID of the cron rule to run.
+# requestId (string) — Client idempotency key of 1 to 128 printable, non-space ASCII characters.
+# @name RunAutomationNow
+POST {{host}}/cloud.v1.CloudService/RunAutomationNow
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>",
+  "requestId": "<requestId>"
+}
+
+### GetAutomationInboxToken
+# GetAutomationInboxToken reads an HTTP automation inbox's address and any retrievable token.
+# automationId (string) — HTTP inbox rule ID.
+# @name GetAutomationInboxToken
+POST {{host}}/cloud.v1.CloudService/GetAutomationInboxToken
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>"
+}
+
+### RotateAutomationInboxToken
+# RotateAutomationInboxToken rotates an HTTP automation inbox token.
+# automationId (string) — HTTP inbox rule ID.
+# @name RotateAutomationInboxToken
+POST {{host}}/cloud.v1.CloudService/RotateAutomationInboxToken
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "automationId": "<automationId>"
+}
 
 ### GetBillingCatalog
 # GetBillingCatalog reads the storefront or the administrative catalog.
@@ -1862,10 +1681,10 @@ Authorization: Bearer {{token}}
   "balanceDelta": "<balanceDelta>"
 }
 
-### GetAccount
-# GetAccount reads the signed-in account profile.
-# @name GetAccount
-POST {{host}}/cloud.v1.CloudService/GetAccount
+### ListChannels
+# ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
+# @name ListChannels
+POST {{host}}/cloud.v1.CloudService/ListChannels
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1873,49 +1692,73 @@ Authorization: Bearer {{token}}
 
 {}
 
-### GetHomeGreetings
-# GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.
-# @name GetHomeGreetings
-POST {{host}}/cloud.v1.CloudService/GetHomeGreetings
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### UpdateAccount
-# UpdateAccount updates whether the current account shows execution details in real time.
-# detailsLive (bool) — Whether to show execution details in real time.
-# @name UpdateAccount
-POST {{host}}/cloud.v1.CloudService/UpdateAccount
+### PutChannel
+# PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.
+# channel (cloud.v1.Channel) — WeChat channel configuration to save, or the binding ID and enabled state to update.
+# credential (string) — WeChat channel credentials. Leave empty when changing only the enabled state.
+# @name PutChannel
+POST {{host}}/cloud.v1.CloudService/PutChannel
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "detailsLive": false
+  "channel": {
+    "id": "<id>",
+    "platform": "<platform>",
+    "peer": "<peer>",
+    "enabled": false
+  },
+  "credential": "<credential>"
 }
 
-### UpdateAccountName
-# UpdateAccountName sets the current account's display name.
-# displayName (string) — Display name. An empty value restores the default.
-# @name UpdateAccountName
-POST {{host}}/cloud.v1.CloudService/UpdateAccountName
+### DeleteChannel
+# DeleteChannel deletes the specified external messaging channel.
+# id (string) — Channel binding ID on the current account.
+# @name DeleteChannel
+POST {{host}}/cloud.v1.CloudService/DeleteChannel
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "displayName": "<displayName>"
+  "id": "<id>"
 }
 
-### DeleteOwnAccount
-# DeleteOwnAccount permanently deletes the currently verified account.
-# @name DeleteOwnAccount
-POST {{host}}/cloud.v1.CloudService/DeleteOwnAccount
+### CreateChannelPairing
+# CreateChannelPairing issues a Telegram pairing code for the current account.
+# platform (string) — Pairing destination platform. Currently telegram.
+# @name CreateChannelPairing
+POST {{host}}/cloud.v1.CloudService/CreateChannelPairing
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "platform": "<platform>"
+}
+
+### CheckChannelPairing
+# CheckChannelPairing gets the status of a pairing code issued for the current account.
+# id (string) — Pairing attempt ID returned by CreateChannelPairing.
+# @name CheckChannelPairing
+POST {{host}}/cloud.v1.CloudService/CheckChannelPairing
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### StartWeChat
+# StartWeChat starts QR sign-in for a WeChat channel.
+# @name StartWeChat
+POST {{host}}/cloud.v1.CloudService/StartWeChat
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -1923,16 +1766,300 @@ Authorization: Bearer {{token}}
 
 {}
 
-### ListModels
-# ListModels lists model and reasoning options available to the current account.
-# @name ListModels
-POST {{host}}/cloud.v1.CloudService/ListModels
+### CheckWeChat
+# CheckWeChat checks WeChat QR sign-in progress and saves the channel when confirmed.
+# id (string) — Pairing session ID returned by StartWeChat.
+# verification (string) — Additional verification code requested by WeChat. Leave empty when only polling.
+# @name CheckWeChat
+POST {{host}}/cloud.v1.CloudService/CheckWeChat
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "verification": "<verification>"
+}
+
+### DiscoverAudioModels
+# DiscoverAudioModels lists audio.cpp models and optional voice suggestions for administrators.
+# endpoint (string)
+# kind (string) — asr or speech.
+# model (string) — Include voice suggestions for this speech model when supplied.
+# @name DiscoverAudioModels
+POST {{host}}/cloud.v1.CloudService/DiscoverAudioModels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "endpoint": "<endpoint>",
+  "kind": "<kind>",
+  "model": "<model>"
+}
+
+### DiscoverMCPTools
+# DiscoverMCPTools tests an administrator's draft connection or returns its complete tool catalog without publishing.
+# channel (cloud.v1.ToolChannel)
+# testOnly (bool)
+# @name DiscoverMCPTools
+POST {{host}}/cloud.v1.CloudService/DiscoverMCPTools
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channel": {
+    "id": "<id>",
+    "revision": "0",
+    "name": "<name>",
+    "kind": "<kind>",
+    "provider": "<provider>",
+    "endpoint": "<endpoint>",
+    "enabled": false,
+    "hasSecret": false,
+    "price": "<price>",
+    "fetchEnabled": false,
+    "fetchPrice": "<fetchPrice>",
+    "voice": {
+      "voices": [],
+      "defaultVoice": "<defaultVoice>",
+      "instruction": "<instruction>",
+      "cfgScale": 0,
+      "seed": "0",
+      "requestTimeout": "<requestTimeout>",
+      "maxAudioBytes": "0",
+      "sampleRate": 0,
+      "channels": 0
+    },
+    "wsUrl": "<wsUrl>",
+    "filterMarkdown": false,
+    "limitOverrides": {},
+    "model": "<model>",
+    "mcpTransport": "<mcpTransport>",
+    "mcpTools": [],
+    "mcpHeaders": {
+      "values": {}
+    }
+  },
+  "testOnly": false
+}
+
+### ListToolChannels
+# ListToolChannels lists tool provider instances for administrators.
+# @name ListToolChannels
+POST {{host}}/cloud.v1.CloudService/ListToolChannels
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {}
+
+### PutToolChannel
+# PutToolChannel creates or updates a priced provider instance.
+# channel (cloud.v1.ToolChannel)
+# @name PutToolChannel
+POST {{host}}/cloud.v1.CloudService/PutToolChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "channel": {
+    "id": "<id>",
+    "revision": "0",
+    "name": "<name>",
+    "kind": "<kind>",
+    "provider": "<provider>",
+    "endpoint": "<endpoint>",
+    "enabled": false,
+    "hasSecret": false,
+    "price": "<price>",
+    "fetchEnabled": false,
+    "fetchPrice": "<fetchPrice>",
+    "voice": {
+      "voices": [],
+      "defaultVoice": "<defaultVoice>",
+      "instruction": "<instruction>",
+      "cfgScale": 0,
+      "seed": "0",
+      "requestTimeout": "<requestTimeout>",
+      "maxAudioBytes": "0",
+      "sampleRate": 0,
+      "channels": 0
+    },
+    "wsUrl": "<wsUrl>",
+    "filterMarkdown": false,
+    "limitOverrides": {},
+    "model": "<model>",
+    "mcpTransport": "<mcpTransport>",
+    "mcpTools": [],
+    "mcpHeaders": {
+      "values": {}
+    }
+  }
+}
+
+### DeleteToolChannel
+# DeleteToolChannel deletes an unreferenced instance.
+# id (string)
+# revision (int64)
+# @name DeleteToolChannel
+POST {{host}}/cloud.v1.CloudService/DeleteToolChannel
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "revision": "0"
+}
+
+### TerminalAction
+# TerminalAction controls a shared terminal or reads its output at a byte offset.
+# id (string) — Conversation ID.
+# actor (string) — Viewing window ID used for unread state and resize ownership.
+# actionJson (string) — Terminal action, including op and the request ID for a mutation.
+# @name TerminalAction
+POST {{host}}/cloud.v1.CloudService/TerminalAction
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "actor": "<actor>",
+  "actionJson": "<actionJson>"
+}
+
+### GetMessageQueue
+# GetMessageQueue reads the specified conversation's queued messages, pause flag, and queue version.
+# id (string) — Target conversation ID.
+# @name GetMessageQueue
+POST {{host}}/cloud.v1.CloudService/GetMessageQueue
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### UpdateMessageQueue
+# UpdateMessageQueue changes pending messages, resumes a paused queue, or claims draft inputs returned by Stop.
+# id (string) — Target conversation ID.
+# messageId (string) — Target input ID. Omit for resume and take_all.
+# action (string) — Queue action, one of steer, remove, withdraw, take, take_all, or resume.
+# version (int64) — Queue version read before this action. A mismatch returns ABORTED.
+# requestId (string) — Client idempotency key. Reuse it when retrying the same action.
+# @name UpdateMessageQueue
+POST {{host}}/cloud.v1.CloudService/UpdateMessageQueue
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "messageId": "<messageId>",
+  "action": "<action>",
+  "version": "0",
+  "requestId": "<requestId>"
+}
+
+### GetSidebar
+# GetSidebar reads the current account's sidebar groups and their version.
+# @name GetSidebar
+POST {{host}}/cloud.v1.CloudService/GetSidebar
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutSidebarGroup
+# PutSidebarGroup creates or updates a sidebar group using the current version.
+# group (cloud.v1.SidebarGroup) — Group details to save.
+# version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
+# @name PutSidebarGroup
+POST {{host}}/cloud.v1.CloudService/PutSidebarGroup
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "group": {
+    "id": "<id>",
+    "title": "<title>",
+    "collapsed": false,
+    "folderPath": "<folderPath>"
+  },
+  "version": "0"
+}
+
+### DeleteSidebarGroup
+# DeleteSidebarGroup deletes a sidebar group using the current version and moves its conversations to the ungrouped list.
+# id (string) — Group ID to delete.
+# version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
+# @name DeleteSidebarGroup
+POST {{host}}/cloud.v1.CloudService/DeleteSidebarGroup
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "version": "0"
+}
+
+### ReorderSidebar
+# ReorderSidebar saves sidebar group and conversation order using the current version.
+# groupIds (repeated string) — Group IDs in the desired order.
+# conversationIds (repeated string) — Conversation IDs in the desired order.
+# version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
+# @name ReorderSidebar
+POST {{host}}/cloud.v1.CloudService/ReorderSidebar
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "groupIds": [],
+  "conversationIds": [],
+  "version": "0"
+}
+
+### MoveSidebarConversation
+# MoveSidebarConversation moves a conversation to a group with an optional order for the destination list, using the current version.
+# id (string) — Conversation ID to move.
+# groupId (string) — Destination group ID. An empty string leaves the conversation ungrouped.
+# version (int64) — Sidebar group version read by the client. A mismatch returns ABORTED.
+# conversationIds (repeated string) — Optional order of the destination list. A nonempty list must include the moved conversation.
+# @name MoveSidebarConversation
+POST {{host}}/cloud.v1.CloudService/MoveSidebarConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "groupId": "<groupId>",
+  "version": "0",
+  "conversationIds": []
+}
 
 ### SetConversationPresentation
 # SetConversationPresentation changes a conversation's or the personal Agent's name, appearance, or model preferences.
@@ -2215,45 +2342,6 @@ Authorization: Bearer {{token}}
 {
   "id": "<id>",
   "messageId": "<messageId>"
-}
-
-### ListAdminMessageFeedback
-# ListAdminMessageFeedback paginates manual feedback and automatically recorded execution errors.
-# Requires administrator privileges.
-# accountId (string) — Only list feedback for this account. Empty lists feedback for all accounts.
-# status (optional cloud.v1.MessageFeedback) — Only list feedback with this state. Omit to skip state filtering.
-# from (int64) — Inclusive lower bound for update time in Unix milliseconds.
-# until (int64) — Exclusive upper bound for update time in Unix milliseconds. Zero sets no upper bound.
-# cursor (string) — The nextCursor returned by the previous page. Empty reads the newest page.
-# @name ListAdminMessageFeedback
-POST {{host}}/cloud.v1.CloudService/ListAdminMessageFeedback
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "accountId": "<accountId>",
-  "from": "0",
-  "until": "0",
-  "cursor": "<cursor>"
-}
-
-### GetAdminMessageFeedback
-# GetAdminMessageFeedback reads the snapshot for manual feedback or details of an execution error.
-# Requires administrator privileges.
-# id (int64) — Positive feedback record ID.
-# before (int64) — Only read snapshot items at positions strictly before this value. Zero reads the last page.
-# @name GetAdminMessageFeedback
-POST {{host}}/cloud.v1.CloudService/GetAdminMessageFeedback
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "0",
-  "before": "0"
 }
 
 ### GetTaskHistory
@@ -2565,208 +2653,6 @@ Authorization: Bearer {{token}}
   "excludeConversationId": "<excludeConversationId>"
 }
 
-### CreateDownload
-# CreateDownload issues short-lived credentials for a workspace file download.
-# path (string) — Existing file path in the workspace.
-# @name CreateDownload
-POST {{host}}/cloud.v1.CloudService/CreateDownload
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "path": "<path>"
-}
-
-### MakeDirectory
-# MakeDirectory creates a directory in the workspace.
-# path (string) — New directory path. The parent directory must already exist.
-# @name MakeDirectory
-POST {{host}}/cloud.v1.CloudService/MakeDirectory
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "path": "<path>"
-}
-
-### MoveFile
-# MoveFile moves a file or directory to the specified path.
-# from (string) — Source file or directory path.
-# to (string) — New path. The parent directory must already exist.
-# @name MoveFile
-POST {{host}}/cloud.v1.CloudService/MoveFile
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "from": "<from>",
-  "to": "<to>"
-}
-
-### CopyFile
-# CopyFile copies a file or directory to the specified path.
-# from (string) — Source file or directory path. Copying a directory includes its children.
-# to (string) — New path. The parent directory must already exist.
-# @name CopyFile
-POST {{host}}/cloud.v1.CloudService/CopyFile
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "from": "<from>",
-  "to": "<to>"
-}
-
-### DeleteFile
-# DeleteFile deletes a workspace file or directory.
-# path (string) — File or directory path.
-# recursive (bool) — True allows deleting all children of the directory with it.
-# @name DeleteFile
-POST {{host}}/cloud.v1.CloudService/DeleteFile
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "path": "<path>",
-  "recursive": false
-}
-
-### DeleteFiles
-# DeleteFiles moves selected workspace or conversation entries to the trash.
-# files (repeated cloud.v1.DeleteFileTarget)
-# @name DeleteFiles
-POST {{host}}/cloud.v1.CloudService/DeleteFiles
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "files": []
-}
-
-### ListTrash
-# ListTrash lists restorable files and directories in the trash.
-# pageToken (string) — nextPageToken returned by the previous page. Empty reads the first page.
-# query (string) — Case-insensitive substring of the original path. Empty lists all entries.
-# @name ListTrash
-POST {{host}}/cloud.v1.CloudService/ListTrash
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "pageToken": "<pageToken>",
-  "query": "<query>"
-}
-
-### RestoreTrash
-# RestoreTrash restores the specified trash entries.
-# id (string) — ID of an unexpired trash entry.
-# @name RestoreTrash
-POST {{host}}/cloud.v1.CloudService/RestoreTrash
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### PurgeTrash
-# PurgeTrash permanently deletes the specified trash entries.
-# id (string) — Trash entry ID.
-# @name PurgeTrash
-POST {{host}}/cloud.v1.CloudService/PurgeTrash
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### ClearTrash
-# ClearTrash permanently deletes every entry in the trash.
-# @name ClearTrash
-POST {{host}}/cloud.v1.CloudService/ClearTrash
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### ProbeDevice
-# ProbeDevice tests an SSH connection and its entire chain for the current account.
-# alias (string) — Device alias.
-# @name ProbeDevice
-POST {{host}}/cloud.v1.CloudService/ProbeDevice
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "alias": "<alias>"
-}
-
-### ListFiles
-# ListFiles lists entries in the specified workspace directory.
-# path (string) — Directory path. Empty uses the root directory, /.
-# term (string) — Empty lists direct children. Otherwise match relative paths in the subtree.
-# limit (int32) — Search page size, up to 500. Omit for 500 matches or all direct children when listing.
-# cursor (string) — Resume the same directory search.
-# @name ListFiles
-POST {{host}}/cloud.v1.CloudService/ListFiles
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "path": "<path>",
-  "term": "<term>",
-  "limit": 0,
-  "cursor": "<cursor>"
-}
-
-### ListConversationFiles
-# ListConversationFiles lists files sent or received in conversations.
-# term (string) — Search term matching the file name or source conversation title.
-# pageToken (string) — Leave empty to read the first page.
-# @name ListConversationFiles
-POST {{host}}/cloud.v1.CloudService/ListConversationFiles
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "term": "<term>",
-  "pageToken": "<pageToken>"
-}
-
-### ListSkills (streaming)
-# ListSkills streams accessible skills.
-# Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
-# /api/rpc/cloud.v1.CloudService/ListSkills
-# The request type is cloud.v1.ListSkillsRequest and the response type is cloud.v1.ListSkillsResponse.
-# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
-
 ### ResolveComposerReferences
 # ResolveComposerReferences looks up display metadata for selected library references.
 # entryIds (repeated string) — Library IDs of selected skills, pages and spaces.
@@ -2781,6 +2667,90 @@ Authorization: Bearer {{token}}
 {
   "entryIds": [],
   "skillPaths": []
+}
+
+### GetConversationContext
+# GetConversationContext reads a conversation's working context snapshot and model runtime metrics, with message pagination.
+# id (string) — Target conversation ID.
+# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings used to estimate the context on the first read of an idle conversation. Omit to use the current settings.
+# before (optional int64) — Exclusive upper bound on message indexes. For older pages, use next_before together with version.
+# version (optional int64) — Context version returned by the first read. Supply with before when reading older pages.
+# summaryOnly (bool) — Return runtime estimates and recent usage without previews or a cursor. Omit before and version.
+# @name GetConversationContext
+POST {{host}}/cloud.v1.CloudService/GetConversationContext
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "modelSelection": {
+    "alias": "<alias>",
+    "effort": "<effort>",
+    "runtimeMode": "<runtimeMode>"
+  },
+  "summaryOnly": false
+}
+
+### WatchPageEvents (streaming)
+# WatchPageEvents opens a single event stream for the signed-in page.
+# Each frame carries a WatchPageEventsResponse. The first supplies a connection ID for SetPageSubscriptions.
+# Empty frames are heartbeats. Reconnect with fresh subscriptions and the last applied cursors.
+# /api/rpc/cloud.v1.CloudService/WatchPageEvents
+# The request type is cloud.v1.WatchPageEventsRequest and the response type is cloud.v1.WatchPageEventsResponse.
+# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
+
+### SetPageSubscriptions
+# SetPageSubscriptions replaces the active views on the signed-in page connection.
+# connectionId (string)
+# subscriptions (repeated cloud.v1.PageSubscription)
+# @name SetPageSubscriptions
+POST {{host}}/cloud.v1.CloudService/SetPageSubscriptions
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "connectionId": "<connectionId>",
+  "subscriptions": []
+}
+
+### ContainerAction
+# ContainerAction manages containers, nodes and remote workspaces.
+# action (string)
+# id (string)
+# bodyJson (string)
+# admin (bool)
+# requestId (string)
+# @name ContainerAction
+POST {{host}}/cloud.v1.CloudService/ContainerAction
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "action": "<action>",
+  "id": "<id>",
+  "bodyJson": "<bodyJson>",
+  "admin": false,
+  "requestId": "<requestId>"
+}
+
+### ProbeDevice
+# ProbeDevice tests an SSH connection and its entire chain for the current account.
+# alias (string) — Device alias.
+# @name ProbeDevice
+POST {{host}}/cloud.v1.CloudService/ProbeDevice
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "alias": "<alias>"
 }
 
 ### SearchDevices
@@ -2971,555 +2941,6 @@ Authorization: Bearer {{token}}
 # id (string)
 # @name DeleteSSHKey
 POST {{host}}/cloud.v1.CloudService/DeleteSSHKey
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### GetSpeech
-# GetSpeech reads speech synthesis availability, voices, and current-account preferences.
-# @name GetSpeech
-POST {{host}}/cloud.v1.CloudService/GetSpeech
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### SetSpeech
-# SetSpeech updates speech synthesis preferences for the current account.
-# voice (string) — Available voice alias. Empty clears the selection and uses the deployment's default voice.
-# @name SetSpeech
-POST {{host}}/cloud.v1.CloudService/SetSpeech
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "voice": "<voice>"
-}
-
-### StreamMessageSpeech (streaming)
-# StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.
-# Each data frame carries a StreamMessageSpeechResponse. The first frame includes the sample rate and voice cache version alongside the PCM data.
-# When wait_for_completion is set, buffer the audio and start playback only after the stream ends successfully.
-# Clients should read to the end of the Connect stream to confirm completion or receive an error.
-# /api/rpc/cloud.v1.CloudService/StreamMessageSpeech
-# The request type is cloud.v1.StreamMessageSpeechRequest and the response type is cloud.v1.StreamMessageSpeechResponse.
-# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
-
-### SynthesizeSpeech
-# SynthesizeSpeech synthesizes text with the current or specified voice.
-# text (string) — Text to read in the account's current voice.
-# conversationId (string) — ID of the conversation associated with the speech audio.
-# @name SynthesizeSpeech
-POST {{host}}/cloud.v1.CloudService/SynthesizeSpeech
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "text": "<text>",
-  "conversationId": "<conversationId>"
-}
-
-### RecognizeSpeech
-# RecognizeSpeech transcribes a recording using the account's speech recognition channel.
-# audio (bytes) — Complete PCM16 WAV or Ogg Opus recording within the configured ASR request limits.
-# @name RecognizeSpeech
-POST {{host}}/cloud.v1.CloudService/RecognizeSpeech
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "audio": ""
-}
-
-### ListAutomations
-# ListAutomations lists the current account's automation rules.
-# @name ListAutomations
-POST {{host}}/cloud.v1.CloudService/ListAutomations
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### PutAutomation
-# PutAutomation creates or updates an automation rule on the current account.
-# automation (cloud.v1.Automation) — Rule to save. Supply its ID when updating an existing rule.
-# imapPassword (string) — IMAP password. Required for a new rule or when changing the server, port, or username. For other edits, an empty value preserves the password.
-# @name PutAutomation
-POST {{host}}/cloud.v1.CloudService/PutAutomation
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automation": {
-    "id": "<id>",
-    "title": "<title>",
-    "expression": "<expression>",
-    "prompt": "<prompt>",
-    "nextAt": "0",
-    "enabled": false,
-    "cron": {
-      "expression": "<expression>"
-    }
-  },
-  "imapPassword": "<imapPassword>"
-}
-
-### DeleteAutomation
-# DeleteAutomation deletes an automation rule and cleans up its undelivered tasks.
-# id (string) — Automation rule ID on the current account.
-# @name DeleteAutomation
-POST {{host}}/cloud.v1.CloudService/DeleteAutomation
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### ListAutomationRuns
-# ListAutomationRuns reads the run history of a single automation.
-# automationId (string)
-# before (string) — Last run ID returned by the preceding page.
-# @name ListAutomationRuns
-POST {{host}}/cloud.v1.CloudService/ListAutomationRuns
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automationId": "<automationId>",
-  "before": "<before>"
-}
-
-### ListAutomationMessages
-# ListAutomationMessages paginates messages in an automation rule's inbox.
-# automationId (string) — Automation rule ID.
-# before (int64) — nextBefore returned by the previous page. Zero reads the newest page.
-# @name ListAutomationMessages
-POST {{host}}/cloud.v1.CloudService/ListAutomationMessages
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automationId": "<automationId>",
-  "before": "0"
-}
-
-### AddAutomationMessage
-# AddAutomationMessage adds a message to the automation inbox and triggers personal Agent processing.
-# automationId (string) — Automation rule ID. The rule must be enabled for the first delivery.
-# requestId (string) — Client idempotency key of 1 to 128 printable, non-space ASCII characters. Reuse it when retrying the same message.
-# subject (string) — Optional message title.
-# topic (string) — Optional subject tag.
-# body (string) — Message body. It must be nonempty after trimming whitespace.
-# @name AddAutomationMessage
-POST {{host}}/cloud.v1.CloudService/AddAutomationMessage
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automationId": "<automationId>",
-  "requestId": "<requestId>",
-  "subject": "<subject>",
-  "topic": "<topic>",
-  "body": "<body>"
-}
-
-### DeleteAutomationMessage
-# DeleteAutomationMessage deletes the specified automation inbox message.
-# automationId (string) — ID of the automation rule that owns the message.
-# messageId (string) — ID of the message to delete.
-# @name DeleteAutomationMessage
-POST {{host}}/cloud.v1.CloudService/DeleteAutomationMessage
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automationId": "<automationId>",
-  "messageId": "<messageId>"
-}
-
-### RunAutomationNow
-# RunAutomationNow immediately triggers a cron rule that supports manual execution.
-# automationId (string) — ID of the cron rule to run.
-# requestId (string) — Client idempotency key of 1 to 128 printable, non-space ASCII characters.
-# @name RunAutomationNow
-POST {{host}}/cloud.v1.CloudService/RunAutomationNow
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automationId": "<automationId>",
-  "requestId": "<requestId>"
-}
-
-### GetAutomationInboxToken
-# GetAutomationInboxToken reads an HTTP automation inbox's address and any retrievable token.
-# automationId (string) — HTTP inbox rule ID.
-# @name GetAutomationInboxToken
-POST {{host}}/cloud.v1.CloudService/GetAutomationInboxToken
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automationId": "<automationId>"
-}
-
-### RotateAutomationInboxToken
-# RotateAutomationInboxToken rotates an HTTP automation inbox token.
-# automationId (string) — HTTP inbox rule ID.
-# @name RotateAutomationInboxToken
-POST {{host}}/cloud.v1.CloudService/RotateAutomationInboxToken
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "automationId": "<automationId>"
-}
-
-### ListAgentTicks
-# ListAgentTicks reads the personal Agent's schedule and a page of background runs.
-# status (string) — Accepted filters are running, needs_attention, completed, and empty for all.
-# hideScheduled (bool)
-# before (int64) — Cursor returned by the previous page. Zero reads the newest page.
-# @name ListAgentTicks
-POST {{host}}/cloud.v1.CloudService/ListAgentTicks
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "status": "<status>",
-  "hideScheduled": false,
-  "before": "0"
-}
-
-### ListTickSubscriptions
-# ListTickSubscriptions lists the current account's topics and links to monitor.
-# @name ListTickSubscriptions
-POST {{host}}/cloud.v1.CloudService/ListTickSubscriptions
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### PutTickSubscription
-# PutTickSubscription saves a subscription and schedules it for checking.
-# id (string) — Existing ID to update, or empty to create a subscription.
-# target (string)
-# @name PutTickSubscription
-POST {{host}}/cloud.v1.CloudService/PutTickSubscription
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "target": "<target>"
-}
-
-### DeleteTickSubscription
-# DeleteTickSubscription removes the specified subscription from future checks.
-# id (string)
-# @name DeleteTickSubscription
-POST {{host}}/cloud.v1.CloudService/DeleteTickSubscription
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### ListChannels
-# ListChannels lists the current account's external messaging channels and the deployment's configured shared chat bots.
-# @name ListChannels
-POST {{host}}/cloud.v1.CloudService/ListChannels
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### PutChannel
-# PutChannel saves a WeChat channel or enables or pauses an existing binding on the current account.
-# channel (cloud.v1.Channel) — WeChat channel configuration to save, or the binding ID and enabled state to update.
-# credential (string) — WeChat channel credentials. Leave empty when changing only the enabled state.
-# @name PutChannel
-POST {{host}}/cloud.v1.CloudService/PutChannel
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "channel": {
-    "id": "<id>",
-    "platform": "<platform>",
-    "peer": "<peer>",
-    "enabled": false
-  },
-  "credential": "<credential>"
-}
-
-### DeleteChannel
-# DeleteChannel deletes the specified external messaging channel.
-# id (string) — Channel binding ID on the current account.
-# @name DeleteChannel
-POST {{host}}/cloud.v1.CloudService/DeleteChannel
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### CreateChannelPairing
-# CreateChannelPairing issues a Telegram pairing code for the current account.
-# platform (string) — Pairing destination platform. Currently telegram.
-# @name CreateChannelPairing
-POST {{host}}/cloud.v1.CloudService/CreateChannelPairing
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "platform": "<platform>"
-}
-
-### CheckChannelPairing
-# CheckChannelPairing gets the status of a pairing code issued for the current account.
-# id (string) — Pairing attempt ID returned by CreateChannelPairing.
-# @name CheckChannelPairing
-POST {{host}}/cloud.v1.CloudService/CheckChannelPairing
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>"
-}
-
-### StartWeChat
-# StartWeChat starts QR sign-in for a WeChat channel.
-# @name StartWeChat
-POST {{host}}/cloud.v1.CloudService/StartWeChat
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### CheckWeChat
-# CheckWeChat checks WeChat QR sign-in progress and saves the channel when confirmed.
-# id (string) — Pairing session ID returned by StartWeChat.
-# verification (string) — Additional verification code requested by WeChat. Leave empty when only polling.
-# @name CheckWeChat
-POST {{host}}/cloud.v1.CloudService/CheckWeChat
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "verification": "<verification>"
-}
-
-### GetDiagnostics
-# GetDiagnostics reads account, execution turn, and blob storage statistics for the deployment.
-# Requires administrator privileges.
-# @name GetDiagnostics
-POST {{host}}/cloud.v1.CloudService/GetDiagnostics
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### AdminListBlobs
-# AdminListBlobs lists stored objects across all accounts. Requires administrator privileges.
-# digestPrefix (string)
-# referenced (optional bool)
-# sort (cloud.v1.AdminBlobSort)
-# ascending (bool)
-# cursor (string)
-# @name AdminListBlobs
-POST {{host}}/cloud.v1.CloudService/AdminListBlobs
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "digestPrefix": "<digestPrefix>",
-  "sort": "ADMIN_BLOB_SORT_CREATED_AT",
-  "ascending": false,
-  "cursor": "<cursor>"
-}
-
-### AdminListBlobReferences
-# AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.
-# digest (string)
-# cursor (string)
-# @name AdminListBlobReferences
-POST {{host}}/cloud.v1.CloudService/AdminListBlobReferences
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "digest": "<digest>",
-  "cursor": "<cursor>"
-}
-
-### AdminCreateBlobDownload
-# AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.
-# digest (string)
-# preview (bool)
-# @name AdminCreateBlobDownload
-POST {{host}}/cloud.v1.CloudService/AdminCreateBlobDownload
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "digest": "<digest>",
-  "preview": false
-}
-
-### AdminPreviewBlobDeletion
-# AdminPreviewBlobDeletion calculates the impact of permanent removal. Requires administrator privileges.
-# digests (repeated string)
-# @name AdminPreviewBlobDeletion
-POST {{host}}/cloud.v1.CloudService/AdminPreviewBlobDeletion
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "digests": []
-}
-
-### AdminDeleteBlobs
-# AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
-# digests (repeated string)
-# revision (string)
-# confirmReferences (bool)
-# @name AdminDeleteBlobs
-POST {{host}}/cloud.v1.CloudService/AdminDeleteBlobs
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "digests": [],
-  "revision": "<revision>",
-  "confirmReferences": false
-}
-
-### GetClientLimits
-# GetClientLimits reads signed-in client limits or only public browser timeouts.
-# webTimeoutsOnly (bool) — Public bootstrap for the sign-in page. Excludes account and channel data.
-# @name GetClientLimits
-POST {{host}}/cloud.v1.CloudService/GetClientLimits
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "webTimeoutsOnly": false
-}
-
-### GetRuntimeSettings
-# GetRuntimeSettings reads current runtime settings and their revision.
-# Requires administrator privileges.
-# @name GetRuntimeSettings
-POST {{host}}/cloud.v1.CloudService/GetRuntimeSettings
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### UpdateRuntimeSettings
-# UpdateRuntimeSettings saves settings against the supplied revision and returns the complete settings. Multiple supplied groups are committed together.
-# Requires administrator privileges.
-# revision (int64)
-# account (cloud.v1.RuntimeAccountSettings) [group]
-# agent (cloud.v1.RuntimeAgentSettings) [group]
-# storage (cloud.v1.RuntimeStorageSettings) [group]
-# patch (cloud.v1.RuntimeSettingsPatch) [group]
-# @name UpdateRuntimeSettings
-POST {{host}}/cloud.v1.CloudService/UpdateRuntimeSettings
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "revision": "0",
-  "account": {
-    "registration": false
-  }
-}
-
-### GetAdminAccount
-# GetAdminAccount reads the specified account's profile.
-# Requires administrator privileges.
-# id (string) — ID of the account to look up.
-# @name GetAdminAccount
-POST {{host}}/cloud.v1.CloudService/GetAdminAccount
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -3776,58 +3197,80 @@ Authorization: Bearer {{token}}
   "sessionId": "<sessionId>"
 }
 
-### EditAccount
-# EditAccount edits the specified account's profile, role, active state, or password.
-# Requires administrator privileges.
-# id (string) — ID of the account to edit.
-# email (string) — Updated sign-in email address.
-# admin (bool) — Updated administrator flag.
-# enabled (bool) — Updated enabled state.
-# password (string) — New password. Empty preserves the existing password.
-# displayName (optional string) — New display name. Omit to keep the current name, or use an empty string to clear it.
-# @name EditAccount
-POST {{host}}/cloud.v1.CloudService/EditAccount
+### GetSpeech
+# GetSpeech reads speech synthesis availability, voices, and current-account preferences.
+# @name GetSpeech
+POST {{host}}/cloud.v1.CloudService/GetSpeech
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### SetSpeech
+# SetSpeech updates speech synthesis preferences for the current account.
+# voice (string) — Available voice alias. Empty clears the selection and uses the deployment's default voice.
+# @name SetSpeech
+POST {{host}}/cloud.v1.CloudService/SetSpeech
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "id": "<id>",
-  "email": "{{email}}",
-  "admin": false,
-  "enabled": false,
-  "password": "{{password}}"
+  "voice": "<voice>"
 }
 
-### IssueLoginLink
-# IssueLoginLink issues short-lived, single-use sign-in authorization for the specified account.
-# Requires administrator privileges.
-# id (string) — Target account ID.
-# @name IssueLoginLink
-POST {{host}}/cloud.v1.CloudService/IssueLoginLink
+### StreamMessageSpeech (streaming)
+# StreamMessageSpeech uses a server stream to read aloud an assistant message the account can access.
+# Each data frame carries a StreamMessageSpeechResponse. The first frame includes the sample rate and voice cache version alongside the PCM data.
+# When wait_for_completion is set, buffer the audio and start playback only after the stream ends successfully.
+# Clients should read to the end of the Connect stream to confirm completion or receive an error.
+# /api/rpc/cloud.v1.CloudService/StreamMessageSpeech
+# The request type is cloud.v1.StreamMessageSpeechRequest and the response type is cloud.v1.StreamMessageSpeechResponse.
+# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
+
+### SynthesizeSpeech
+# SynthesizeSpeech synthesizes text with the current or specified voice.
+# text (string) — Text to read in the account's current voice.
+# conversationId (string) — ID of the conversation associated with the speech audio.
+# @name SynthesizeSpeech
+POST {{host}}/cloud.v1.CloudService/SynthesizeSpeech
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
 {
-  "id": "<id>"
+  "text": "<text>",
+  "conversationId": "<conversationId>"
 }
 
-### RedeemLoginLink
-# RedeemLoginLink exchanges single-use sign-in authorization for a session token.
-# This method requires no session token.
-# grant (string) — Authorization value returned by IssueLoginLink.
-# @name RedeemLoginLink
-POST {{host}}/cloud.v1.CloudService/RedeemLoginLink
+### RecognizeSpeech
+# RecognizeSpeech transcribes a recording using the account's speech recognition channel.
+# audio (bytes) — Complete PCM16 WAV or Ogg Opus recording within the configured ASR request limits.
+# @name RecognizeSpeech
+POST {{host}}/cloud.v1.CloudService/RecognizeSpeech
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
 
 {
-  "grant": "<grant>"
+  "audio": ""
 }
+
+### ListModels
+# ListModels lists model and reasoning options available to the current account.
+# @name ListModels
+POST {{host}}/cloud.v1.CloudService/ListModels
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
 
 ### StartCodexLogin
 # StartCodexLogin begins an administrator's Codex channel authorization.
@@ -3989,145 +3432,6 @@ Authorization: Bearer {{token}}
   "limit": 0
 }
 
-### DiscoverAudioModels
-# DiscoverAudioModels lists audio.cpp models and optional voice suggestions for administrators.
-# endpoint (string)
-# kind (string) — asr or speech.
-# model (string) — Include voice suggestions for this speech model when supplied.
-# @name DiscoverAudioModels
-POST {{host}}/cloud.v1.CloudService/DiscoverAudioModels
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "endpoint": "<endpoint>",
-  "kind": "<kind>",
-  "model": "<model>"
-}
-
-### DiscoverMCPTools
-# DiscoverMCPTools tests an administrator's draft connection or returns its complete tool catalog without publishing.
-# channel (cloud.v1.ToolChannel)
-# testOnly (bool)
-# @name DiscoverMCPTools
-POST {{host}}/cloud.v1.CloudService/DiscoverMCPTools
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "channel": {
-    "id": "<id>",
-    "revision": "0",
-    "name": "<name>",
-    "kind": "<kind>",
-    "provider": "<provider>",
-    "endpoint": "<endpoint>",
-    "enabled": false,
-    "hasSecret": false,
-    "price": "<price>",
-    "fetchEnabled": false,
-    "fetchPrice": "<fetchPrice>",
-    "voice": {
-      "voices": [],
-      "defaultVoice": "<defaultVoice>",
-      "instruction": "<instruction>",
-      "cfgScale": 0,
-      "seed": "0",
-      "requestTimeout": "<requestTimeout>",
-      "maxAudioBytes": "0",
-      "sampleRate": 0,
-      "channels": 0
-    },
-    "wsUrl": "<wsUrl>",
-    "filterMarkdown": false,
-    "limitOverrides": {},
-    "model": "<model>",
-    "mcpTransport": "<mcpTransport>",
-    "mcpTools": [],
-    "mcpHeaders": {
-      "values": {}
-    }
-  },
-  "testOnly": false
-}
-
-### ListToolChannels
-# ListToolChannels lists tool provider instances for administrators.
-# @name ListToolChannels
-POST {{host}}/cloud.v1.CloudService/ListToolChannels
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{}
-
-### PutToolChannel
-# PutToolChannel creates or updates a priced provider instance.
-# channel (cloud.v1.ToolChannel)
-# @name PutToolChannel
-POST {{host}}/cloud.v1.CloudService/PutToolChannel
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "channel": {
-    "id": "<id>",
-    "revision": "0",
-    "name": "<name>",
-    "kind": "<kind>",
-    "provider": "<provider>",
-    "endpoint": "<endpoint>",
-    "enabled": false,
-    "hasSecret": false,
-    "price": "<price>",
-    "fetchEnabled": false,
-    "fetchPrice": "<fetchPrice>",
-    "voice": {
-      "voices": [],
-      "defaultVoice": "<defaultVoice>",
-      "instruction": "<instruction>",
-      "cfgScale": 0,
-      "seed": "0",
-      "requestTimeout": "<requestTimeout>",
-      "maxAudioBytes": "0",
-      "sampleRate": 0,
-      "channels": 0
-    },
-    "wsUrl": "<wsUrl>",
-    "filterMarkdown": false,
-    "limitOverrides": {},
-    "model": "<model>",
-    "mcpTransport": "<mcpTransport>",
-    "mcpTools": [],
-    "mcpHeaders": {
-      "values": {}
-    }
-  }
-}
-
-### DeleteToolChannel
-# DeleteToolChannel deletes an unreferenced instance.
-# id (string)
-# revision (int64)
-# @name DeleteToolChannel
-POST {{host}}/cloud.v1.CloudService/DeleteToolChannel
-Content-Type: application/json
-Accept: application/json
-Connect-Protocol-Version: 1
-Authorization: Bearer {{token}}
-
-{
-  "id": "<id>",
-  "revision": "0"
-}
-
 ### ListModelChannels
 # ListModelChannels lists model channels and their configuration summaries.
 # Requires administrator privileges.
@@ -4264,6 +3568,32 @@ Authorization: Bearer {{token}}
 
 {
   "id": "<id>"
+}
+
+### ListAudit
+# ListAudit paginates audit records.
+# Requires administrator privileges.
+# filter (cloud.v1.LogFilter) — Time, initiator, and operation filters.
+# before (int64) — Returns records with sequence numbers strictly below this value. Zero reads the newest page.
+# @name ListAudit
+POST {{host}}/cloud.v1.CloudService/ListAudit
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "filter": {
+    "from": "0",
+    "until": "0",
+    "account": "<account>",
+    "model": "<model>",
+    "state": "<state>",
+    "actor": "<actor>",
+    "action": "<action>",
+    "kind": "<kind>"
+  },
+  "before": "0"
 }
 
 ### GetRequestLogBody
@@ -4411,15 +3741,35 @@ Authorization: Bearer {{token}}
 # The request type is cloud.v1.ExportAuditRequest and the response type is cloud.v1.ExportAuditResponse.
 # Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
 
-### GetConversationContext
-# GetConversationContext reads a conversation's working context snapshot and model runtime metrics, with message pagination.
-# id (string) — Target conversation ID.
-# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings used to estimate the context on the first read of an idle conversation. Omit to use the current settings.
-# before (optional int64) — Exclusive upper bound on message indexes. For older pages, use next_before together with version.
-# version (optional int64) — Context version returned by the first read. Supply with before when reading older pages.
-# summaryOnly (bool) — Return runtime estimates and recent usage without previews or a cursor. Omit before and version.
-# @name GetConversationContext
-POST {{host}}/cloud.v1.CloudService/GetConversationContext
+### GetClara
+# GetClara reads the current account's personal Agent state and initializes its resident conversation on first access.
+# @name GetClara
+POST {{host}}/cloud.v1.CloudService/GetClara
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### SendClaraMessage
+# SendClaraMessage sends or queues a message for the personal Agent and returns the message and execution state.
+# id (string) — Target personal Agent conversation ID.
+# text (string) — Message body, subject to the configured UTF-8 byte limit. An empty body requires at least one attachment.
+# replyTo (string) — ID of a message to quote from the same conversation. Empty when there is no quote.
+# requestId (string) — Client idempotency key. Reuse it when retrying the same submission.
+# attachmentPaths (repeated string) — File paths to send with the message.
+# modelSelection (cloud.v1.ModelSelection) — Model and reasoning settings for this submission. Omit to use the conversation settings.
+# mode (string) — Submission mode, steer or queue. Empty uses steer.
+# queueAction (string) — Optional queue action when steering, keep or clear.
+# queueVersion (int64) — Current queue version required for the queue action.
+# draft (optional string) — Draft text to restore when the message is withdrawn to the composer. Omit to use the message body.
+# skills (repeated cloud.v1.ComposerSkill) — Skills selected for this message.
+# knowledgeReferences (repeated cloud.v1.KnowledgeReference) — Knowledge sources explicitly selected for this message.
+# knowledgeContext (cloud.v1.KnowledgeReference) — Page context captured at submission. An empty message clears the default context.
+# composerContent (cloud.v1.ComposerContent) — When present, determines text, draft, skills and explicit knowledge references.
+# @name SendClaraMessage
+POST {{host}}/cloud.v1.CloudService/SendClaraMessage
 Content-Type: application/json
 Accept: application/json
 Connect-Protocol-Version: 1
@@ -4427,12 +3777,662 @@ Authorization: Bearer {{token}}
 
 {
   "id": "<id>",
+  "text": "<text>",
+  "replyTo": "<replyTo>",
+  "requestId": "<requestId>",
+  "attachmentPaths": [],
   "modelSelection": {
     "alias": "<alias>",
     "effort": "<effort>",
     "runtimeMode": "<runtimeMode>"
   },
-  "summaryOnly": false
+  "mode": "<mode>",
+  "queueAction": "<queueAction>",
+  "queueVersion": "0",
+  "skills": [],
+  "knowledgeReferences": [],
+  "knowledgeContext": {
+    "pageId": "<pageId>"
+  },
+  "composerContent": {
+    "parts": []
+  }
+}
+
+### GetClaraTimeline
+# GetClaraTimeline paginates the personal Agent's timeline, context operations, and message reactions.
+# id (string) — Personal Agent conversation ID.
+# after (int64) — Exclusive lower bound for message sequence numbers. Zero sets no lower bound.
+# before (int64) — Exclusive upper bound for message sequence numbers. Zero sets no upper bound.
+# reactionsAfter (optional int64) — Also retrieves reaction changes with a version above this value. Omit to return reactions for the current message page only.
+# @name GetClaraTimeline
+POST {{host}}/cloud.v1.CloudService/GetClaraTimeline
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "after": "0",
+  "before": "0"
+}
+
+### SetClaraMessageReaction
+# SetClaraMessageReaction sets the current account's reaction to a personal Agent message. An empty string removes it.
+# id (string) — Personal Agent conversation ID.
+# messageId (string) — ID of the message to react to.
+# emoji (string) — Supported emoji. An empty string removes the current account's reaction.
+# @name SetClaraMessageReaction
+POST {{host}}/cloud.v1.CloudService/SetClaraMessageReaction
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "messageId": "<messageId>",
+  "emoji": "<emoji>"
+}
+
+### WatchClara (streaming)
+# WatchClara resumes the personal Agent's timeline event stream after the given event cursor.
+# Each data frame carries a WatchClaraResponse. Empty messages are heartbeats. Reload the timeline if the cursor expires.
+# The subscription continues until the client cancels or the server ends it.
+# /api/rpc/cloud.v1.CloudService/WatchClara
+# The request type is cloud.v1.WatchClaraRequest and the response type is cloud.v1.WatchClaraResponse.
+# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
+
+### StopClaraRun
+# StopClaraRun stops the specified personal Agent turn or context operation.
+# id (string) — Personal Agent conversation ID.
+# turnId (string) — Turn ID to stop. Empty matches the active turn.
+# contextOperationId (string) — ID of the context operation to stop. When supplied, it takes precedence.
+# @name StopClaraRun
+POST {{host}}/cloud.v1.CloudService/StopClaraRun
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "turnId": "<turnId>",
+  "contextOperationId": "<contextOperationId>"
+}
+
+### RewriteClaraContext
+# RewriteClaraContext folds or compresses the personal Agent's working context.
+# id (string) — Personal Agent conversation ID.
+# action (string) — Either fold or compress. fold removes older exchanges from the working context, and compress summarizes the context with a model.
+# @name RewriteClaraContext
+POST {{host}}/cloud.v1.CloudService/RewriteClaraContext
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "action": "<action>"
+}
+
+### FoldConversation
+# FoldConversation folds older exchanges in an ordinary conversation's working context while keeping recent exchanges.
+# id (string) — ID of the ordinary conversation whose context to fold.
+# @name FoldConversation
+POST {{host}}/cloud.v1.CloudService/FoldConversation
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ListAgentTicks
+# ListAgentTicks reads the personal Agent's schedule and a page of background runs.
+# status (string) — Accepted filters are running, needs_attention, completed, and empty for all.
+# hideScheduled (bool)
+# before (int64) — Cursor returned by the previous page. Zero reads the newest page.
+# @name ListAgentTicks
+POST {{host}}/cloud.v1.CloudService/ListAgentTicks
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "status": "<status>",
+  "hideScheduled": false,
+  "before": "0"
+}
+
+### ListTickSubscriptions
+# ListTickSubscriptions lists the current account's topics and links to monitor.
+# @name ListTickSubscriptions
+POST {{host}}/cloud.v1.CloudService/ListTickSubscriptions
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### PutTickSubscription
+# PutTickSubscription saves a subscription and schedules it for checking.
+# id (string) — Existing ID to update, or empty to create a subscription.
+# target (string)
+# @name PutTickSubscription
+POST {{host}}/cloud.v1.CloudService/PutTickSubscription
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>",
+  "target": "<target>"
+}
+
+### DeleteTickSubscription
+# DeleteTickSubscription removes the specified subscription from future checks.
+# id (string)
+# @name DeleteTickSubscription
+POST {{host}}/cloud.v1.CloudService/DeleteTickSubscription
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### UpdateComposerSettings
+# UpdateComposerSettings updates the current account's composer settings using the current version.
+# composer (cloud.v1.ComposerSettings) — Composer preferences to save.
+# version (int64) — Composer preference version read by the client. A mismatch returns ABORTED.
+# @name UpdateComposerSettings
+POST {{host}}/cloud.v1.CloudService/UpdateComposerSettings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "composer": {
+    "followupMode": "<followupMode>"
+  },
+  "version": "0"
+}
+
+### GetPreferences
+# GetPreferences reads account settings and their independent versions.
+# @name GetPreferences
+POST {{host}}/cloud.v1.CloudService/GetPreferences
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### UpdateChatFolder
+# UpdateChatFolder selects the library destination for new chat attachments.
+# folderId (string) — Library folder ID, root for the library root, or empty to restore the default.
+# version (int64) — Chat folder version read by the client. A mismatch returns ABORTED.
+# @name UpdateChatFolder
+POST {{host}}/cloud.v1.CloudService/UpdateChatFolder
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "folderId": "<folderId>",
+  "version": "0"
+}
+
+### UpdateLocale
+# UpdateLocale updates the current account's language using the current version.
+# locale (string) — Account language, either en or zh-CN. Send an empty value to clear the preference.
+# version (int64) — Language preference version read by the client. A mismatch returns ABORTED.
+# @name UpdateLocale
+POST {{host}}/cloud.v1.CloudService/UpdateLocale
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "locale": "<locale>",
+  "version": "0"
+}
+
+### UpdateTimezone
+# UpdateTimezone updates the current account's time zone using the current version.
+# timezone (string) — IANA time zone identifier.
+# version (int64) — Time zone and calendar settings version read by the client. A mismatch returns ABORTED.
+# @name UpdateTimezone
+POST {{host}}/cloud.v1.CloudService/UpdateTimezone
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "timezone": "<timezone>",
+  "version": "0"
+}
+
+### UpdateAppearance
+# UpdateAppearance updates the current account's appearance settings using the current version.
+# appearance (cloud.v1.AppearanceSettings) — Complete appearance settings, including shared, light, and dark configurations.
+# version (int64) — Appearance settings version read by the client. A mismatch returns ABORTED.
+# @name UpdateAppearance
+POST {{host}}/cloud.v1.CloudService/UpdateAppearance
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "appearance": {
+    "mode": "<mode>",
+    "separateModes": false,
+    "shared": {
+      "preset": "<preset>",
+      "accent": "<accent>",
+      "lightBackground": "<lightBackground>",
+      "lightForeground": "<lightForeground>",
+      "darkBackground": "<darkBackground>",
+      "darkForeground": "<darkForeground>",
+      "interfaceSize": 0,
+      "contentSize": 0,
+      "codeSize": 0,
+      "contrast": 0
+    },
+    "light": {
+      "preset": "<preset>",
+      "accent": "<accent>",
+      "lightBackground": "<lightBackground>",
+      "lightForeground": "<lightForeground>",
+      "darkBackground": "<darkBackground>",
+      "darkForeground": "<darkForeground>",
+      "interfaceSize": 0,
+      "contentSize": 0,
+      "codeSize": 0,
+      "contrast": 0
+    },
+    "dark": {
+      "preset": "<preset>",
+      "accent": "<accent>",
+      "lightBackground": "<lightBackground>",
+      "lightForeground": "<lightForeground>",
+      "darkBackground": "<darkBackground>",
+      "darkForeground": "<darkForeground>",
+      "interfaceSize": 0,
+      "contentSize": 0,
+      "codeSize": 0,
+      "contrast": 0
+    },
+    "reducedMotion": "<reducedMotion>",
+    "smartPunctuation": false,
+    "fullWidth": false,
+    "diffStyle": "<diffStyle>",
+    "separateInitialized": false
+  },
+  "version": "0"
+}
+
+### UpdateSidebarSettings
+# UpdateSidebarSettings updates the current account's sidebar settings using the current version.
+# sidebar (cloud.v1.SidebarSettings) — Sidebar settings to save.
+# version (int64) — Sidebar settings version read by the client. A mismatch returns ABORTED.
+# @name UpdateSidebarSettings
+POST {{host}}/cloud.v1.CloudService/UpdateSidebarSettings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "sidebar": {
+    "sort": "<sort>",
+    "showPinned": false,
+    "showGroups": false,
+    "showEmptyGroups": false,
+    "manualInitialized": false,
+    "hideProjectChats": false,
+    "chatType": "<chatType>",
+    "destinationOrder": [],
+    "hiddenDestinations": []
+  },
+  "version": "0"
+}
+
+### GetClientLimits
+# GetClientLimits reads signed-in client limits or only public browser timeouts.
+# webTimeoutsOnly (bool) — Public bootstrap for the sign-in page. Excludes account and channel data.
+# @name GetClientLimits
+POST {{host}}/cloud.v1.CloudService/GetClientLimits
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "webTimeoutsOnly": false
+}
+
+### GetRuntimeSettings
+# GetRuntimeSettings reads current runtime settings and their revision.
+# Requires administrator privileges.
+# @name GetRuntimeSettings
+POST {{host}}/cloud.v1.CloudService/GetRuntimeSettings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### UpdateRuntimeSettings
+# UpdateRuntimeSettings saves settings against the supplied revision and returns the complete settings. Multiple supplied groups are committed together.
+# Requires administrator privileges.
+# revision (int64)
+# account (cloud.v1.RuntimeAccountSettings) [group]
+# agent (cloud.v1.RuntimeAgentSettings) [group]
+# storage (cloud.v1.RuntimeStorageSettings) [group]
+# patch (cloud.v1.RuntimeSettingsPatch) [group]
+# @name UpdateRuntimeSettings
+POST {{host}}/cloud.v1.CloudService/UpdateRuntimeSettings
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "revision": "0",
+  "account": {
+    "registration": false
+  }
+}
+
+### CreateDownload
+# CreateDownload issues short-lived credentials for a workspace file download.
+# path (string) — Existing file path in the workspace.
+# @name CreateDownload
+POST {{host}}/cloud.v1.CloudService/CreateDownload
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "path": "<path>"
+}
+
+### MakeDirectory
+# MakeDirectory creates a directory in the workspace.
+# path (string) — New directory path. The parent directory must already exist.
+# @name MakeDirectory
+POST {{host}}/cloud.v1.CloudService/MakeDirectory
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "path": "<path>"
+}
+
+### MoveFile
+# MoveFile moves a file or directory to the specified path.
+# from (string) — Source file or directory path.
+# to (string) — New path. The parent directory must already exist.
+# @name MoveFile
+POST {{host}}/cloud.v1.CloudService/MoveFile
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "from": "<from>",
+  "to": "<to>"
+}
+
+### CopyFile
+# CopyFile copies a file or directory to the specified path.
+# from (string) — Source file or directory path. Copying a directory includes its children.
+# to (string) — New path. The parent directory must already exist.
+# @name CopyFile
+POST {{host}}/cloud.v1.CloudService/CopyFile
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "from": "<from>",
+  "to": "<to>"
+}
+
+### DeleteFile
+# DeleteFile deletes a workspace file or directory.
+# path (string) — File or directory path.
+# recursive (bool) — True allows deleting all children of the directory with it.
+# @name DeleteFile
+POST {{host}}/cloud.v1.CloudService/DeleteFile
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "path": "<path>",
+  "recursive": false
+}
+
+### DeleteFiles
+# DeleteFiles moves selected workspace or conversation entries to the trash.
+# files (repeated cloud.v1.DeleteFileTarget)
+# @name DeleteFiles
+POST {{host}}/cloud.v1.CloudService/DeleteFiles
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "files": []
+}
+
+### ListTrash
+# ListTrash lists restorable files and directories in the trash.
+# pageToken (string) — nextPageToken returned by the previous page. Empty reads the first page.
+# query (string) — Case-insensitive substring of the original path. Empty lists all entries.
+# @name ListTrash
+POST {{host}}/cloud.v1.CloudService/ListTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "pageToken": "<pageToken>",
+  "query": "<query>"
+}
+
+### RestoreTrash
+# RestoreTrash restores the specified trash entries.
+# id (string) — ID of an unexpired trash entry.
+# @name RestoreTrash
+POST {{host}}/cloud.v1.CloudService/RestoreTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### PurgeTrash
+# PurgeTrash permanently deletes the specified trash entries.
+# id (string) — Trash entry ID.
+# @name PurgeTrash
+POST {{host}}/cloud.v1.CloudService/PurgeTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "id": "<id>"
+}
+
+### ClearTrash
+# ClearTrash permanently deletes every entry in the trash.
+# @name ClearTrash
+POST {{host}}/cloud.v1.CloudService/ClearTrash
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{}
+
+### ListFiles
+# ListFiles lists entries in the specified workspace directory.
+# path (string) — Directory path. Empty uses the root directory, /.
+# term (string) — Empty lists direct children. Otherwise match relative paths in the subtree.
+# limit (int32) — Search page size, up to 500. Omit for 500 matches or all direct children when listing.
+# cursor (string) — Resume the same directory search.
+# @name ListFiles
+POST {{host}}/cloud.v1.CloudService/ListFiles
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "path": "<path>",
+  "term": "<term>",
+  "limit": 0,
+  "cursor": "<cursor>"
+}
+
+### ListConversationFiles
+# ListConversationFiles lists files sent or received in conversations.
+# term (string) — Search term matching the file name or source conversation title.
+# pageToken (string) — Leave empty to read the first page.
+# @name ListConversationFiles
+POST {{host}}/cloud.v1.CloudService/ListConversationFiles
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "term": "<term>",
+  "pageToken": "<pageToken>"
+}
+
+### ListSkills (streaming)
+# ListSkills streams accessible skills.
+# Each data frame carries one ListSkillsResponse batch of skills. The stream ends normally after all batches.
+# /api/rpc/cloud.v1.CloudService/ListSkills
+# The request type is cloud.v1.ListSkillsRequest and the response type is cloud.v1.ListSkillsResponse.
+# Call with a Connect client. See https://connectrpc.com/docs/protocol/ for the protocol.
+
+### AdminListBlobs
+# AdminListBlobs lists stored objects across all accounts. Requires administrator privileges.
+# digestPrefix (string)
+# referenced (optional bool)
+# sort (cloud.v1.AdminBlobSort)
+# ascending (bool)
+# cursor (string)
+# @name AdminListBlobs
+POST {{host}}/cloud.v1.CloudService/AdminListBlobs
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digestPrefix": "<digestPrefix>",
+  "sort": "ADMIN_BLOB_SORT_CREATED_AT",
+  "ascending": false,
+  "cursor": "<cursor>"
+}
+
+### AdminListBlobReferences
+# AdminListBlobReferences lists direct holders and paths. Requires administrator privileges.
+# digest (string)
+# cursor (string)
+# @name AdminListBlobReferences
+POST {{host}}/cloud.v1.CloudService/AdminListBlobReferences
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digest": "<digest>",
+  "cursor": "<cursor>"
+}
+
+### AdminCreateBlobDownload
+# AdminCreateBlobDownload prepares a preview or original download. Requires administrator privileges.
+# digest (string)
+# preview (bool)
+# @name AdminCreateBlobDownload
+POST {{host}}/cloud.v1.CloudService/AdminCreateBlobDownload
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digest": "<digest>",
+  "preview": false
+}
+
+### AdminPreviewBlobDeletion
+# AdminPreviewBlobDeletion calculates the impact of permanent removal. Requires administrator privileges.
+# digests (repeated string)
+# @name AdminPreviewBlobDeletion
+POST {{host}}/cloud.v1.CloudService/AdminPreviewBlobDeletion
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digests": []
+}
+
+### AdminDeleteBlobs
+# AdminDeleteBlobs removes selected objects and their confirmed references. Requires administrator privileges.
+# digests (repeated string)
+# revision (string)
+# confirmReferences (bool)
+# @name AdminDeleteBlobs
+POST {{host}}/cloud.v1.CloudService/AdminDeleteBlobs
+Content-Type: application/json
+Accept: application/json
+Connect-Protocol-Version: 1
+Authorization: Bearer {{token}}
+
+{
+  "digests": [],
+  "revision": "<revision>",
+  "confirmReferences": false
 }
 
 # SharingService manages and redeems invitations to account resources.

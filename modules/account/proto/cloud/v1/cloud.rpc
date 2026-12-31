@@ -1,0 +1,118 @@
+import "cloud/v1/account_mfa.proto";
+import "cloud/v1/account_security.proto";
+import "cloud/v1/accounts.proto";
+
+  // GetAuthMethods lists the deployment's registration and sign-in methods.
+  //
+  // This method requires no session token.
+  rpc GetAuthMethods(GetAuthMethodsRequest) returns (GetAuthMethodsResponse);
+  // GetAccountSecurity reads the current account's sign-in methods and sensitive-operation state.
+  rpc GetAccountSecurity(GetAccountSecurityRequest) returns (GetAccountSecurityResponse);
+  // VerifySecurityPassword verifies the current session's identity with the current password.
+  rpc VerifySecurityPassword(VerifySecurityPasswordRequest) returns (VerifySecurityPasswordResponse);
+  // BeginPasskeyRegistration starts passkey registration for the current account.
+  rpc BeginPasskeyRegistration(BeginPasskeyRegistrationRequest) returns (PasskeyOptions);
+  // FinishPasskeyRegistration verifies and saves a new passkey for the current account.
+  rpc FinishPasskeyRegistration(FinishPasskeyRegistrationRequest) returns (FinishPasskeyRegistrationResponse);
+  // BeginPasskeyLogin starts sign-in with a passkey without an email address or an existing session.
+  rpc BeginPasskeyLogin(BeginPasskeyLoginRequest) returns (PasskeyOptions);
+  // FinishPasskeyLogin verifies the passkey and returns a session or an authenticator challenge.
+  rpc FinishPasskeyLogin(FinishPasskeyLoginRequest) returns (LoginResponse);
+  // BeginPasskeyReauth starts passkey reauthentication.
+  rpc BeginPasskeyReauth(BeginPasskeyReauthRequest) returns (PasskeyOptions);
+  // FinishPasskeyReauth reauthenticates the current session with a registered passkey.
+  rpc FinishPasskeyReauth(FinishPasskeyReauthRequest) returns (FinishPasskeyReauthResponse);
+  // RenamePasskey changes the name of a passkey owned by the current account.
+  rpc RenamePasskey(RenamePasskeyRequest) returns (RenamePasskeyResponse);
+  // RemovePasskey removes a passkey from the current account.
+  rpc RemovePasskey(RemovePasskeyRequest) returns (RemovePasskeyResponse);
+  // BeginEmailChange sends a verification code to the new email address.
+  rpc BeginEmailChange(BeginEmailChangeRequest) returns (BeginEmailChangeResponse);
+  // ConfirmEmailChange verifies and saves the new email address and keeps the current session.
+  rpc ConfirmEmailChange(ConfirmEmailChangeRequest) returns (ConfirmEmailChangeResponse);
+  // BeginOIDCLink starts linking the current account to an identity from the specified provider.
+  rpc BeginOIDCLink(BeginOIDCLinkRequest) returns (OIDCAuthorization);
+  // BeginOIDCReauth starts reauthentication using a linked provider.
+  rpc BeginOIDCReauth(BeginOIDCReauthRequest) returns (OIDCAuthorization);
+  // RemoveOIDCIdentity removes a third-party sign-in link from the current account.
+  rpc RemoveOIDCIdentity(RemoveOIDCIdentityRequest) returns (RemoveOIDCIdentityResponse);
+  // ChangePassword verifies the old password or uses a recently verified session to set the first password.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  // BeginAuthenticatorSetup starts setting up an authenticator app for the current account.
+  rpc BeginAuthenticatorSetup(BeginAuthenticatorSetupRequest) returns (BeginAuthenticatorSetupResponse);
+  // ConfirmAuthenticatorSetup verifies the first authenticator code and enables two-factor sign-in.
+  rpc ConfirmAuthenticatorSetup(ConfirmAuthenticatorSetupRequest) returns (AuthenticatorRecoveryCodesResponse);
+  // DisableAuthenticator disables two-factor sign-in after verifying a code.
+  rpc DisableAuthenticator(DisableAuthenticatorRequest) returns (DisableAuthenticatorResponse);
+  // RegenerateAuthenticatorRecoveryCodes creates a replacement set of single-use recovery codes.
+  rpc RegenerateAuthenticatorRecoveryCodes(RegenerateAuthenticatorRecoveryCodesRequest) returns (AuthenticatorRecoveryCodesResponse);
+  // CompleteMFALogin verifies an authenticator or recovery code and issues a session.
+  rpc CompleteMFALogin(CompleteMFALoginRequest) returns (LoginResponse);
+  // VerifySessionAuthenticator verifies the current session for Desktop authorization.
+  rpc VerifySessionAuthenticator(VerifySessionAuthenticatorRequest) returns (VerifySessionAuthenticatorResponse);
+  // ListSessions lists the current account's active sessions and trusted devices.
+  rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
+  // RevokeSession revokes the specified sign-in session and removes trust in its device.
+  rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
+  // RevokeAllSessions signs out all sessions on the current account and removes trust in all its devices.
+  rpc RevokeAllSessions(RevokeAllSessionsRequest) returns (RevokeAllSessionsResponse);
+  // TrustCurrentDevice verifies an authenticator code and trusts the current device.
+  rpc TrustCurrentDevice(TrustCurrentDeviceRequest) returns (TrustCurrentDeviceResponse);
+  // RemoveTrustedDevice removes trust in a device without signing out its active session.
+  rpc RemoveTrustedDevice(RemoveTrustedDeviceRequest) returns (RemoveTrustedDeviceResponse);
+  // ListSecurityHistory paginates recent sign-in and security changes for the current account.
+  rpc ListSecurityHistory(ListSecurityHistoryRequest) returns (ListSecurityHistoryResponse);
+  // GetAPIKey returns the current account's model relay API key, replacing an unreadable key unless read_only is set.
+  rpc GetAPIKey(GetAPIKeyRequest) returns (GetAPIKeyResponse);
+  // RotateAPIKey rotates the model relay API key and returns the new key in this response.
+  rpc RotateAPIKey(RotateAPIKeyRequest) returns (RotateAPIKeyResponse);
+  // ListAccounts paginates accounts, with search, role, active state, and creation time filters.
+  //
+  // Requires administrator privileges.
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  // CreateAccount creates an account with the specified email address.
+  //
+  // Requires administrator privileges.
+  rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
+  // DeleteAccount deletes the specified account.
+  //
+  // Requires administrator privileges.
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+  // Register creates an account with an email address and password and returns a sign-in session.
+  //
+  // This method requires no session token. Password registration must be enabled.
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  // Login verifies an email address and password and returns a session or an authenticator challenge.
+  //
+  // This method requires no session token.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Logout revokes the current session token supplied with the request.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // GetUsage reads the current account's token usage for the month, file storage usage, and quotas.
+  rpc GetUsage(GetUsageRequest) returns (GetUsageResponse);
+  // GetAccount reads the signed-in account profile.
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  // GetHomeGreetings reads the signed-in account's home greetings and restores defaults when the list is missing or empty.
+  rpc GetHomeGreetings(GetHomeGreetingsRequest) returns (GetHomeGreetingsResponse);
+  // UpdateAccount updates whether the current account shows execution details in real time.
+  rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse);
+  // UpdateAccountName sets the current account's display name.
+  rpc UpdateAccountName(UpdateAccountNameRequest) returns (UpdateAccountNameResponse);
+  // DeleteOwnAccount permanently deletes the currently verified account.
+  rpc DeleteOwnAccount(DeleteOwnAccountRequest) returns (DeleteOwnAccountResponse);
+  // GetAdminAccount reads the specified account's profile.
+  //
+  // Requires administrator privileges.
+  rpc GetAdminAccount(GetAdminAccountRequest) returns (GetAdminAccountResponse);
+  // EditAccount edits the specified account's profile, role, active state, or password.
+  //
+  // Requires administrator privileges.
+  rpc EditAccount(EditAccountRequest) returns (EditAccountResponse);
+  // IssueLoginLink issues short-lived, single-use sign-in authorization for the specified account.
+  //
+  // Requires administrator privileges.
+  rpc IssueLoginLink(IssueLoginLinkRequest) returns (IssueLoginLinkResponse);
+  // RedeemLoginLink exchanges single-use sign-in authorization for a session token.
+  //
+  // This method requires no session token.
+  rpc RedeemLoginLink(RedeemLoginLinkRequest) returns (RedeemLoginLinkResponse);

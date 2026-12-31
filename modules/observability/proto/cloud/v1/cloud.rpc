@@ -1,0 +1,45 @@
+import "cloud/v1/observability.proto";
+
+  // ListAudit paginates audit records.
+  //
+  // Requires administrator privileges.
+  rpc ListAudit(ListAuditRequest) returns (ListAuditResponse);
+  // GetRequestLogBody reads a saved request log body.
+  //
+  // Requires administrator privileges.
+  rpc GetRequestLogBody(GetRequestLogBodyRequest) returns (GetRequestLogBodyResponse);
+  // CreateRequestLogExport issues a short-lived download credential for matching request logs.
+  //
+  // Requires administrator privileges.
+  rpc CreateRequestLogExport(CreateRequestLogExportRequest) returns (CreateRequestLogExportResponse);
+  // ListRequestLogs paginates model request logs.
+  //
+  // Requires administrator privileges.
+  rpc ListRequestLogs(ListRequestLogsRequest) returns (ListRequestLogsResponse);
+  // WatchRequestLogs subscribes to live model request log updates.
+  //
+  // Requires administrator privileges. Each WatchRequestLogsResponse data frame carries a log change, rate sample, or heartbeat.
+  // The stream ends after a reset marker. Reload the paginated data.
+  rpc WatchRequestLogs(WatchRequestLogsRequest) returns (stream WatchRequestLogsResponse);
+  // ClearRequestLogs clears completed model request logs in the given time range.
+  //
+  // Requires administrator privileges.
+  rpc ClearRequestLogs(ClearRequestLogsRequest) returns (ClearRequestLogsResponse);
+  // GetLogRetention reads retention policies for request and audit logs.
+  //
+  // Requires administrator privileges.
+  rpc GetLogRetention(GetLogRetentionRequest) returns (GetLogRetentionResponse);
+  // SetLogRetention updates retention policies for request and audit logs.
+  //
+  // Requires administrator privileges.
+  rpc SetLogRetention(SetLogRetentionRequest) returns (SetLogRetentionResponse);
+  // ExportRequestLogs streams matching request logs as JSONL.
+  //
+  // Requires administrator privileges. Each frame carries an ExportRequestLogsResponse. Concatenate the JSONL chunks in order.
+  // The stream ends after all records are sent.
+  rpc ExportRequestLogs(ExportRequestLogsRequest) returns (stream ExportRequestLogsResponse);
+  // ExportAudit streams matching audit logs as JSONL.
+  //
+  // Requires administrator privileges. Each frame carries an ExportAuditResponse. Concatenate the JSONL chunks in order.
+  // The stream ends after all records are sent.
+  rpc ExportAudit(ExportAuditRequest) returns (stream ExportAuditResponse);
