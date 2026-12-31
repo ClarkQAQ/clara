@@ -110,7 +110,7 @@ export function AutomationsPage({ item, draft, edit, close, pick, store, viewPla
         </div>
       </header>
       {trigger === 'cron' ? <>
-        <AutomationHistory key={item.id} id={item.id} latest={store.latestRun?.rule === item.id ? store.latestRun.id : undefined} />
+        <AutomationHistory key={item.id} id={item.id} />
         <Disclosure title={t('automations.settings')} className="automation-schedule-details">
           <div className="automation-metadata">
             <div className="automation-meta-row"><span>{t('automations.prompt')}</span><p>{item.prompt}</p></div>

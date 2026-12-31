@@ -1,3 +1,4 @@
+import { useOrderChange } from './use-order-change'
 import { useErrorMessage } from '../../../shared/errors/use-error-message'
 import { quota } from '../../containers/model'
 import { t } from '../../../shared/i18n'
@@ -23,6 +24,7 @@ export function OrderDetail({order: initial, admin, close, initialError}: {
 }) {
   const [order, setOrder] = useState(initial)
   const [busy, setBusy] = useState(false)
+  useOrderChange(order.id, admin, busy, setOrder)
   const [error, setError] = useErrorMessage(initialError)
   const pending = ['pending', 'processing'].includes(order.state)
   const retry = ['failed', 'expired'].includes(order.state) && order.refundState !== 'pending'

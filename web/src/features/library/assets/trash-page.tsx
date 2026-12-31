@@ -70,7 +70,7 @@ export function TrashPage({returnToLibrary}: {returnToLibrary: () => void}) {
       })),
       cursor: result.nextPageToken,
     }
-  }, query ? 200 : 0)
+  }, query ? 200 : 0, 'clara:library-changed')
   const entries = files.items
   const nextSource = files
   const hasError = !!files.error

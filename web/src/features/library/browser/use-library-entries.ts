@@ -73,7 +73,7 @@ export function useLibraryEntries(query: URLSearchParams, restoringFolder: boole
   const focusID = selection.selected[0]?.id || list?.entries.find(node => 'kind' in node && selectable(node))?.id
 
   function refresh() {
-    if (grid && list) resume.current = list
+    if (list) resume.current = list
     setRevision(n => n + 1)
   }
 
@@ -89,14 +89,20 @@ export function useLibraryEntries(query: URLSearchParams, restoringFolder: boole
     lastRestore.current = restored
     const saved = previous?.key === key ? previous : undefined
     resume.current = saved
-    setState(undefined)
+    if (!saved) setState(undefined)
     setIssue(undefined)
     setMoreIssue(undefined)
     setMore(false)
     async function load() {
       const { signal } = controller
       try {
-        const data = await resumePages(key, signal, saved)
+        let data: LibraryPages
+        if (!grid && saved) {
+          data = new LibraryPages(key)
+          do {
+            data.append(await readPage(key, signal, data.nextCursor))
+          } while (!signal.aborted && data.nextCursor && data.pages.length < saved.pages.length)
+        } else data = await resumePages(key, signal, saved)
         if (signal.aborted) return
         resume.current = undefined
         selection.retain(data.indices)

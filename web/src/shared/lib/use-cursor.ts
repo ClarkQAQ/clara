@@ -8,9 +8,10 @@ function pending<T>(key: string): PageState<T> {
   return {key, items: [], cursor: '', failure: undefined, busy: true}
 }
 
-export function useCursor<T>(key: string, load: (cursor: string, signal: AbortSignal) => Promise<Batch<T>>, delay = 0) {
+export function useCursor<T>(key: string, load: (cursor: string, signal: AbortSignal) => Promise<Batch<T>>, delay = 0, changeEvent?: string) {
   const latest = useRef({key, load})
   latest.current = {key, load}
+  const depth = useRef(1)
   const active = useRef<AbortController>(null)
   const [state, setState] = useState(() => pending<T>(key))
 
@@ -22,7 +23,16 @@ export function useCursor<T>(key: string, load: (cursor: string, signal: AbortSi
     setState(current => (cursor || keepItems) && current.key === key ? {...current, failure: undefined, busy: true} : pending<T>(key))
     try {
       const result = await latest.current.load(cursor, controller.signal)
+      let pages = cursor ? depth.current + 1 : 1
+      while (keepItems && pages < depth.current && result.cursor && !controller.signal.aborted) {
+        const next = await latest.current.load(result.cursor, controller.signal)
+        result.items.push(...next.items)
+        pages++
+        if (next.cursor === result.cursor) break
+        result.cursor = next.cursor
+      }
       if (controller.signal.aborted) return
+      depth.current = pages
       setState(current => ({key, items: cursor ? [...current.items, ...result.items] : result.items,
         cursor: result.cursor, failure: undefined, busy: false}))
     } catch (reason) {
@@ -31,6 +41,7 @@ export function useCursor<T>(key: string, load: (cursor: string, signal: AbortSi
   }, [key])
 
   useEffect(() => {
+    depth.current = 1
     if (!delay) {
       void request()
       return () => active.current?.abort()
@@ -41,6 +52,13 @@ export function useCursor<T>(key: string, load: (cursor: string, signal: AbortSi
       active.current?.abort()
     }
   }, [request, delay])
+
+  useEffect(() => {
+    if (!changeEvent) return
+    const reload = () => void request('', {keepItems: true})
+    window.addEventListener(changeEvent, reload)
+    return () => window.removeEventListener(changeEvent, reload)
+  }, [request, changeEvent])
 
   const {failure, ...page} = state.key === key ? state : pending<T>(key)
   return {...page, error: failure ? errorMessage(failure) : '', refresh: request,

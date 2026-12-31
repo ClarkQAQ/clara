@@ -71,7 +71,7 @@ export function ChatSearch({ conversations, projects, close, openConversation, o
     if (cursor) query.cursor = cursor
     const page = await libraryJSON<{entries: LibraryNode[]; nextCursor: string}>('entries', query, {signal})
     return {items: page.entries, cursor: page.nextCursor}
-  }, searchFiles ? 180 : 0)
+  }, searchFiles ? 180 : 0, 'clara:library-changed')
   const pending = (searchChats && chats.busy) || (searchFiles && files.busy)
   const failed = (searchChats && chats.error) || (searchFiles && !!files.error)
 

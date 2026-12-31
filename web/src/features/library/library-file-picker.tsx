@@ -19,7 +19,7 @@ export function LibraryFilePicker({ close, pick }: { close: () => void; pick: (s
   const list = useCursor<LibraryNode>(JSON.stringify([parent?.id, term]), async (cursor, signal) => {
     const page = await listComposerFiles(term, cursor, signal, parent?.id)
     return {items: term ? page.entries.filter(isComposerFile) : page.entries, cursor: page.nextCursor}
-  }, term ? 150 : 0)
+  }, term ? 150 : 0, 'clara:library-changed')
 
   function open(node: LibraryNode) {
     setTrail(items => term ? [node] : [...items, node])

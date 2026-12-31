@@ -1,3 +1,4 @@
+import { useOrderChange } from './use-order-change'
 import { useErrorMessage } from '../../../shared/errors/use-error-message'
 import { quota } from '../../containers/model'
 import { t } from '../../../shared/i18n'
@@ -39,6 +40,7 @@ export function Checkout({input, catalog, preferences, close}: {
   const [topupId, setTopupId] = useState(catalog.topups[0]?.id || '')
   const [error, setError] = useErrorMessage()
   const [busy, setBusy] = useState(false)
+  useOrderChange(order?.id, false, busy, setOrder)
   const [quoting, setQuoting] = useState(false)
   const request = useRef<AbortController | null>(null)
   const [version, setVersion] = useState(0)

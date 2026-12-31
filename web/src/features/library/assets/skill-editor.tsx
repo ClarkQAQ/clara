@@ -86,7 +86,7 @@ export function SkillEditor({
         if (!controller.signal.aborted) setIssue(e)
       })
     return () => controller.abort()
-  }, [node.id, reload])
+  }, [node.id, node.modifiedAt, reload])
   const selected = files.find((f) => f.path === selection)
   const { text, binary } = useSkillFile(node.id, skill?.revision, selection, selected, setIssue)
   function activate(path: string) {

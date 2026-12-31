@@ -92,7 +92,7 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
   const navigation = useNavigationDrawer(managementOpen)
   const {drawer, sidebar, mobile, railMenu, setRailMenu, usageOpen, search, setSearch, navButton,
     openChatSearch, closeDrawer, toggleSidebar} = navigation
-  const billing = useSidebarBilling(usageOpen)
+  const billing = useSidebarBilling()
   const [showPlans, setShowPlans] = useState(false)
   const viewPlans = billing.overview?.rights?.personalAgent === false ? () => setShowPlans(true) : undefined
   const plan = effectivePlan(billing.overview)

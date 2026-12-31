@@ -24,7 +24,7 @@ export function FilePicker({ close, pick, root = '/', includeFolders = false }: 
   const {items, busy, error, refresh, cursor, more} = useCursor(JSON.stringify([path, query]), async (cursor, signal) => {
     const result = await api.listFiles({path, term: query, cursor, limit: 50}, {signal})
     return {items: result.files, cursor: result.nextCursor}
-  }, query ? 150 : 0)
+  }, query ? 150 : 0, 'clara:library-changed')
 
   function submit(files: FileSelection[]) {
     pick(files)

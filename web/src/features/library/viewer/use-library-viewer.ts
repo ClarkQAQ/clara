@@ -103,5 +103,6 @@ export function useLibraryViewer() {
     window.addEventListener('beforeunload', unload)
     return () => window.removeEventListener('beforeunload', unload)
   }, [dirty])
-  return { id, node, grant: selection.grant, setNode, dirty, setDirty, close, suspend, restore }
+  const grant = node?.modifiedAt === selection.node?.modifiedAt ? selection.grant : undefined
+  return { id, node, grant, setNode, dirty, setDirty, close, suspend, restore }
 }

@@ -8,7 +8,6 @@ import { PageHeading, SettingsTabPanels, type PageHeadingProps } from '../../sha
 import type { BillingSection } from '../settings/settings-route'
 import { AutomaticOptions, type BillingOptions } from './automatic-options'
 import { historyPages, loadBilling } from './billing-data'
-import { billingUnits, nextBillingUpdate } from './billing-display'
 import { BillingHistory } from './orders/billing-history'
 import { BillingSummary, UsageOverview } from './billing-summary'
 import { Checkout, type CheckoutInput } from './orders/checkout'
@@ -32,26 +31,11 @@ export default function BillingPage(props: BillingProps | {close: () => void}) {
     const reload = () => void refresh(true)
     window.addEventListener('billing-pay', pay)
     window.addEventListener('billing-changed', reload)
-    window.addEventListener('focus', reload)
     return () => {
       window.removeEventListener('billing-pay', pay)
       window.removeEventListener('billing-changed', reload)
-      window.removeEventListener('focus', reload)
     }
   }, [refresh])
-  useEffect(() => {
-    if (!data) return
-    const {overview, preferences} = data
-    const sub = overview.subscription
-    const next = nextBillingUpdate(overview)
-    const topupDue = preferences.autoTopup && billingUnits(overview.balance) < billingUnits(preferences.threshold)
-    const renewalDue = preferences.autoRenew && !sub?.active
-    const checking = topupDue || renewalDue || preferences.topupStatus === 'processing' || preferences.renewalStatus === 'processing'
-    const delay = Math.min(next - Date.now() + 150, checking && preferences.providers.length ? 6000 : Infinity)
-    if (!Number.isFinite(delay)) return
-    const timeout = setTimeout(() => window.dispatchEvent(new Event('billing-changed')), Math.min(2147483647, Math.max(1000, delay)))
-    return () => clearTimeout(timeout)
-  }, [data])
   const status = <PanelStatus busy={busy && !data} error={error} refresh={refresh} />
   const viewPlans = () => showPlans(true)
   const topup = () => setCheckout({topup: true})

@@ -17,42 +17,43 @@ function remainingLabel(value: number) {
   return `${value.toLocaleString(locale(), {maximumFractionDigits: 1})}%`
 }
 
-export function useSidebarBilling(open: boolean) {
+export function useSidebarBilling() {
   const [overview, setOverview] = useState<BillingOverview>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    const request = new AbortController()
+    let request: AbortController | undefined
     setFailed(false)
     async function refresh() {
+      request?.abort()
+      request = new AbortController()
+      const {signal} = request
       try {
-        const value = await loadOverview(request.signal)
-        if (!request.signal.aborted) {setOverview(value);setFailed(false)}
+        const value = await loadOverview(signal)
+        if (!signal.aborted) {setOverview(value);setFailed(false)}
       } catch {
-        if (!request.signal.aborted) setFailed(true)
+        if (!signal.aborted) setFailed(true)
       }
     }
     void refresh()
-    window.addEventListener('focus',refresh)
     window.addEventListener('billing-changed', refresh)
     return () => {
-      request.abort()
-      window.removeEventListener('focus', refresh)
+      request?.abort()
       window.removeEventListener('billing-changed', refresh)
     }
-  }, [open, attempt])
+  }, [attempt])
   useEffect(() => {
     if (!overview) return
-    const sub = overview.subscription
-    const now = Date.now()
-    let delay = nextBillingUpdate(overview) - now + 100
-    if (sub?.endsAt && !sub.active) {
-      const retry = Number(sub.endsAt) - now + 6000
-      if (retry > 0) delay = Math.min(delay, retry)
+    const deadline = nextBillingUpdate(overview)
+    if (!Number.isFinite(deadline)) return
+    let timeout: number
+    function schedule() {
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) window.dispatchEvent(new Event('billing-changed'))
+      else timeout = window.setTimeout(schedule, Math.min(2147483647, remaining))
     }
-    if (!Number.isFinite(delay)) return
-    const timeout = setTimeout(() => setAttempt(n => n + 1), Math.min(2147483647, Math.max(1000, delay)))
-    return () => clearTimeout(timeout)
+    schedule()
+    return () => window.clearTimeout(timeout)
   }, [overview])
   return {overview,error:failed ? t('common.loadFailed') : '',retry:()=>setAttempt(value=>value+1)}
 }

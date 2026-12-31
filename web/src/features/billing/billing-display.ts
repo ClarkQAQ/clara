@@ -64,9 +64,10 @@ export function planLabel(overview?: BillingOverview) {
 
 export function nextBillingUpdate(overview: BillingOverview) {
   const sub = overview.subscription
-  let next = sub?.active && sub.endsAt ? Number(sub.endsAt) : Infinity
+  const now = Date.now()
+  let next = sub?.active && Number(sub.endsAt) > now ? Number(sub.endsAt) : Infinity
   for (const window of effectivePlan(overview)?.windows ?? []) {
-    if (window.resetsAt) next = Math.min(next, Number(window.resetsAt))
+    if (Number(window.resetsAt) > now) next = Math.min(next, Number(window.resetsAt))
   }
   return next
 }
