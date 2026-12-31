@@ -191,6 +191,100 @@ An override reuses the existing contract. To introduce additional methods, add t
 - Put Protobuf files under `proto/cloud/v1/` inside each module. The generator assembles one logical Buf input. Keep `cloud/v1/...` imports, package names, RPC names and field numbers stable. New services can bind through `cloud.rpc`. The original service's methods live in each business's `cloud/api/`.
 - Keep table names, indexes, defaults, edge directions, delete behavior and operation identifiers stable. Removing a module omits its schema and clients from generation. Leave existing data intact and avoid destructive migrations. Reinstall the compatible sources and regenerate to resume using the same rows. Test upgrades on SQLite and PostgreSQL with isolated data, including idempotent replay and failed transactions.
 
+## Extend shared contracts
+
+Use the original module ID for a takeover only when you own the implementation. For additive changes, use your own ID and require the relevant hosts. For example, a module with a storage-backed resource and a separate detail view can declare the following fields in its own `module.json`.
+
+```json
+{
+  "id": "records",
+  "requires": ["chat", "sharing", "storage"],
+  "protoFields": {
+    "cloud.v1.ShareTarget": [{"name": "record_id", "number": 2, "type": "string"}],
+    "cloud.v1.ShareLinkPreview": [{"name": "record_id", "number": 7, "type": "string"}],
+    "cloud.v1.KnowledgeReference": [{"name": "record_id", "number": 3, "type": "string"}]
+  },
+  "provides": [
+    {"point": "chat.contexts", "key": "recordId", "from": "cloud/context", "symbol": "Resolve"}
+  ]
+}
+```
+
+The owner opts in by placing `// clara:fields` inside a top-level message. The three messages above are currently open. The tool combines fields in a temporary input shared by Buf lint, Go, Web and API documentation generation. Keep the wire numbers and JSON names already deployed in the fork. Numbers here are examples. `plan` checks the owner, duplicate field names and numbers. Buf checks the final types, reserved ranges and JSON names. A conflict needs a source change even when using `generate --force`.
+
+Ent owners list the allowed contributions per client and entity in `schemaExtensions`. For example, [account](../modules/account/module.json) exposes fields and indexes on `cloud.AccountPreference`. A dependent module can keep the following functions in `schema/cloud/preferences.go`.
+
+```go
+func ExtendAccountPreferenceFields() []ent.Field {
+    return []ent.Field{field.String("department_code").Optional()}
+}
+
+func ExtendAccountPreferenceIndexes() []ent.Index {
+    return []ent.Index{index.Fields("department_code")}
+}
+```
+
+Use `ExtendAccount() []ent.Edge` for an open association. See the [calendar field and edges](../modules/calendar/schema/cloud/edges.go). Cloud and Code compose their own schemas. Keep extension fields nullable or give them a literal database default that still applies while the module is absent. A Go function default alone cannot fill new rows in that period. Use a separate entity for mandatory relationships or unique business keys. The [migration hook](../internal/store/schemaext/migrate.go) retains detached columns, their foreign keys and indexes through schema changes including SQLite table rebuilds. Keep table names, storage keys and edge directions stable on reinstall. Run `go tool clara-modules generate` to evaluate the Go descriptors and commit the regenerated clients.
+
+## Add a business record
+
+### Commit files with business data
+
+Register a namespace under `storage.scopes` and use [WriteScoped](../modules/storage/cloud/knowledge.go). Pass the real actor and all storage owners. Clara locks the installation and each distinct owner in sorted order. The callback receives the same transaction as quota checks, upload completion and file metadata. For example, inside a service that already resolved the proposed owners, copy an attachment using the following pattern.
+
+```go
+return files.WriteScoped(ctx, actor, []string{source, owner}, func(tx *ent.Tx, batch *blob.ScopedWrite) error {
+    if err := authorize(ctx, tx.Client(), actor, source, owner); err != nil {
+        return err
+    }
+    src, err := batch.For(source, blob.Space)
+    if err != nil {
+        return err
+    }
+    dst, err := batch.For(owner, "records")
+    if err != nil {
+        return err
+    }
+    if err := dst.CloneFrom(src, from, to); err != nil {
+        return err
+    }
+    return saveReceipt(ctx, tx, requestID)
+})
+```
+
+The module checks permissions, versions and any existing operation receipt before writing. A retry with an unknown outcome must check the receipt first. Use `tx.Client()` for reads and the supplied writers for changes. Clara commits or rolls back after the callback and rechecks failed uploads for live references before deleting objects. `CloneFrom` creates an independent reference charged to the destination. `WriteStaged` streams pre-staged content. The caller closes the staged file. The knowledge service uses this same boundary through `WriteKnowledge`.
+
+### Share a stored resource
+
+Bind `sharing.targets` under `scope.records` for the `records` namespace. Set [Target.IDField](../modules/sharing/contract/target.go) to `"record_id"`, the wire name shared by both messages. `Resolve` validates link management and maps the supplied ID to an owned file node. `Describe` reads its current name, destination kind and business ID. `Access` returns the actor's actual role. `Grant` and optional `Changed` run in the claim transaction. The module decides which membership rows are needed. Call `sharing.BlockRemovedShareMember` when removing a member. Redemption retains the original expiry, revocation, per-account claim and removal checks.
+
+The public preview omits destination IDs. After access is established, a `sharing.destinations` provider keyed by the destination kind reads `preview.recordId` and returns the route. `sharing.presentation` accepts `{label: () => string, icon: ComponentType}` for that kind. Existing node links keep `entryId`. A record without a file node can still use detail chat.
+
+### Open a private chat from a detail view
+
+Use `useRecordChat(params.id ? {recordId: params.id} : undefined)` from `@clara/knowledge/web/dock/knowledge-chat-context` inside a workspace page. Inactive pages receive no parameters. The optional second argument accepts `placeholder`, `dirty` and `allowOtherChats`. By default the picker shows only the current account's ordinary chats associated with that record. Opting in adds recent personal chats. Knowledge and file pickers keep their behavior.
+
+Bind `chat.contexts` by the primary JSON field, such as `recordId`. The provider has signature `func(context.Context, *ent.Client, string, map[string]string) (string, error)`. It receives the authenticated account and the string identity fields. Validate the entire identity, ownership and current permissions using that client. Return fresh record context for the Agent. Keep this lookup read-only. It runs when opening the picker, submitting, and preparing model steps. Each message freezes its own identity independently of the conversation default. An empty object clears the default for that input. A missing provider or lost permission stops resolution and leaves the stored reference available for retry.
+
+## Extend Cloud and Web assembly
+
+| Point | Provider and behavior |
+| --- | --- |
+| `cloud.services` | `func(do.Injector)` registers dependencies on the Cloud instance. Use lazy service factories when they depend on startup services. |
+| `cloud.http` | `func(transport.Host, *echo.Group)` registers HTTP or WebSocket handlers in the existing API group. Resolve the same instance as `cloud.rpc` through `host.Services`. |
+| `cloud.maintenance` | `func(context.Context, do.Injector, time.Time) error` runs in the hourly maintenance pass. Use its start time for expiry checks and honor cancellation. |
+| `agent.storageTools` | `func(*store.Store, *blob.Store) extension.Group` adds tools with storage. Use `agent.tools` for database-only tools. Declare names in `tools`. |
+| `chat.toolActivity` | Key by exact tool name and provide a Web `label` function and optional existing timeline `category`. Module `chat.actionName.*` and `error.reason.*` translations also participate in the combined catalog. |
+| `storage.defaults` | Supply embedded `[]byte` under `instructions`, `resident_instructions` or `home_greetings`. Templates apply on creation and existing reset paths. They never rewrite saved nonempty user content on upgrade. |
+| `workspace.pages` | Declare nested patterns such as `/records/:id`. Read decoded `params.id` and call `navigate('recordDetail', {id})`. The first route is the navigation entry. Optional numeric `order` defaults to 50 between files (0) and automation (100). Saved user order takes precedence. |
+| `web.brand` | Supply one `{name, shortName?, icons?}` from a build-time TypeScript file. Use a relative path with the `.ts` extension in `from`. `icons` is a directory URL such as `new URL('./icons/', import.meta.url)` with the same seven PNG names as [the built-in assets](../web/public/assets/clara). Login, shell, HTML and the PWA use this brand. Personal Agent names remain independent. |
+
+### Transfer compatibility
+
+Request body reads use the configured HTTP idle timeout. Empty reads do not renew it. A `cloud.bodyTimeout` provider can select a duration for a specific request using `func(*http.Request, time.Duration) time.Duration`. A `web.uploadTimeout` provider receives the URL and inherited milliseconds and returns milliseconds. Return the inherited value for unrelated URLs, including backup and archive paths. Keep the existing provider-owned request deadlines.
+
+By default a presigned upload needs increasing byte counts for progress renewal. To support an older client, provide `storage.legacyHeartbeat` as `func(*http.Request) bool` for its empty progress requests. This only renews the cleanup window. It leaves measured progress, signature expiry and completed uploads unchanged. If completion is uncertain, query `GET /api/transfers/uploads/{id}/status` for the same upload before retrying. The Web client already checks this endpoint after a dropped response or server failure.
+
 ## Rebuild conflicted outputs
 
 Resolve module manifests, dependency inputs, the generator, hand-written migrations and module-owned `schema/` and `proto/` sources first. Include `cloud.rpc` fragments and the service template. A field number collision or a different table identity needs a source decision before regeneration.

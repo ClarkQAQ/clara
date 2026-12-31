@@ -16,6 +16,14 @@ Use this path for a feature or behavior change. Upstream integration is a separa
 3. For a [whole-module takeover](../../../docs/modules.md#take-over-a-shared-module), keep the ID, set `replaces` to the built-in directory and supply all contracts the fork needs. Keep real implementations and tests together. If a direct upstream edit is necessary, minimize it, record why, and use `tracks` for extra paths that need review during upgrades.
 4. Import Go packages through `clara/internal/selected/<id>/…` and cross-module Web code through `@clara/<id>/web/…`. Use relative imports within a module's Web code. Keep dependencies, routes, handlers, schema and protocols with their owner. Run `go tool clara-modules sync` for new imports or exports and `go tool clara-modules generate` for changes to composition or contracts. Continue to verification.
 
+## Reduce the maintained diff
+
+- Compare each copied module against its upstream owner. Move isolated differences into `custom/` and remove a takeover only after verifying every downstream behavior it provided.
+- For [shared contracts](../../../docs/modules.md#extend-shared-contracts), first check the owner's open message markers and `schemaExtensions`. Keep deployed names, wire numbers, column identities and defaults. Move additive fields to `protoFields` and Ent contribution functions. Resolve source conflicts before rebuilding generated files.
+- For [record features](../../../docs/modules.md#add-a-business-record), use `WriteScoped` for business and file changes in one transaction. Recheck grants and receipts there. Use `sharing.targets` for stored resources and `chat.contexts` for private detail conversations. Test current-record filtering, optional ordinary chats, drafts, queue withdrawal, retries and permission loss.
+- Check [host extension points](../../../docs/modules.md#extend-cloud-and-web-assembly) before editing the server, application shell, tool timeline, upload transport or brand files. Keep deployment-specific decisions inside the fork.
+- Exercise the old database, module removal, an intervening upgrade and reinstallation on isolated data. Verify that generated output is stable, original data is readable and unaffected upstream fixes are inherited. Report any remaining copied or directly edited sources and why they are still needed.
+
 ## Preview an upstream revision
 
 Use local refs and inspect `git remote -v`. Identify the actual last integrated upstream commit from merge parents, recorded revisions or port notes. A squash or manual port can leave the merge base older. If a comparison uses an inferred baseline, label it provisional. Set `integrated` and `target` to the chosen revisions.
