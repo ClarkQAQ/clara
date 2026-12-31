@@ -13,7 +13,7 @@ export default {
   'shared.invalidTheme': ['外观配置包含无效的颜色、字号或选项', 'The appearance profile has an invalid color, text size, or option'],
   'shared.timezoneError': ['无法读取已保存的时区。', 'Could not read the saved time zone.'],
   'shared.timezoneConflict': ['账号设置已更新，时区尚未保存。', 'Account settings changed. Time zone was not saved.'],
-  'shared.appearanceConflict': ['外观已在其他设备更新，已读取最新配置，请重新修改。', 'Appearance changed on another device. Latest settings loaded. Try again.'],
+  'shared.appearanceConflict': ['{fields}发生冲突，已保留服务端的值。', 'Kept the saved values for conflicting fields ({fields}).'],
   'shared.loadSettings': ['未能读取账号设置：{error}', 'Could not load account settings: {error}'],
   'shared.loadAppearance': ['读取最新外观失败，请重试。', 'Could not load the latest appearance. Try again.'],
   'shared.saveAppearance': ['外观尚未同步：{error}', 'Appearance not synced: {error}'],

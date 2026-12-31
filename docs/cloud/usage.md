@@ -11,7 +11,7 @@ Open **Clara** in the sidebar for an ongoing conversation, or choose **New chat*
 | Work on my computer, an SSH host or a container | [Devices](#connect-a-computer) · [Containers](containers.md#access-and-execution) |
 | Upload a folder or work with teammates | [Transfers](#file-transfers) · [Sharing](#sharing-and-document-collaboration) |
 | Reach Clara outside the browser | [Chat channels](#chat-channels) · [Automations](#automations) |
-| Change the interface or sign-in settings | [Language](#language) · [Account](#account-and-sessions) |
+| Change the interface or sign-in settings | [Appearance](#appearance) · [Language](#language) · [Account](#account-and-sessions) |
 
 ## Conversation and personal agents
 
@@ -39,7 +39,7 @@ For tool behavior, child model selection and what survives a restart, see [How C
 
 Each time you open a chat, the empty composer shows a tip about a command, shortcut or feature available there. For example, `/context` shows what goes into the next turn and `/fork` branches an ordinary chat. Narrow composers use shorter tips. The tip stays the same until you leave and cannot be inserted or sent. The personal Agent shows tips and never requests predictions.
 
-In ordinary and temporary chats, the empty composer shows *Predicting…* while Clara prepares a suggestion. You can start typing immediately. If the suggestion matches the beginning of your draft, the rest appears in gray. Press **Tab** or tap the **Tab** button at the end of the suggestion to add it to your draft. Press **Esc** to dismiss a pending or visible suggestion. You can edit or undo the insertion before sending.
+In ordinary and temporary chats, the empty composer shows *Predicting…* while Clara prepares a suggestion. You can start typing immediately. If the suggestion matches the beginning of your draft, the rest appears in gray after the cursor. Press **Tab** or tap the **Tab** button at the end of the suggestion to add it to your draft. Press **Esc** to dismiss a pending or visible suggestion. You can edit or undo the insertion before sending.
 
 **Settings → Personalization → Composer → Prompt suggestions** controls predictions across your Cloud account. Predictions are on by default. After a successful user turn with a visible reply, Cloud can make one additional model request even if you leave the page. This uses your model allowance. Pending decisions and queued follow-ups take priority. The browser matches your draft locally. Disabling predictions clears saved suggestions and keeps the tips.
 
@@ -320,11 +320,19 @@ A heartbeat yields to a new Web or linked-channel message before another model c
 
 A heartbeat can request an extra early check for new personal chat input with `clara__tick__report`, `next_after_seconds` and `only_if_new_messages`. When no new input arrived and there are no follows, the extra check records `no_new_messages` without calling a model. Only successful runs advance the stored message sequence, up to the sequence seen at the start. The regular check, explicit schedules and external follow checks keep their triggers.
 
+## Appearance
+
+Under **Settings → Appearance**, choose **Copy theme** to copy one line beginning with `clara-theme-v1:` followed by the Clara appearance JSON. If clipboard access fails, copy the selected text manually. Choose **Import theme**, paste the text and confirm. You can also paste the entire contents of an older Clara JSON file with `version` set to `1` and an `appearance` object. Cancel or press Escape to leave the theme unchanged. Import preserves your own execution detail expansion setting.
+
+Changes appear immediately on this device. The WebUI saves 350 milliseconds after the last edit so successive changes can be sent together. Other signed-in devices receive the saved values, including edits made by an Agent. Concurrent edits merge by field within the shared, light and dark profiles. If two edits disagree on one field, the saved server value wins for that field and the WebUI identifies it. Other pending changes are kept.
+
+The system theme choice syncs across devices. Each device uses its own light or dark mode. The open conversation, sidebar visibility, scroll position and draft stay local.
+
 ## Language
 
 Select **English** or **简体中文** at sign-in. Without a choice, Clara checks browser languages in order, including regional variants, then falls back to Simplified Chinese. The browser remembers your selection. On first sign-in without an account preference, that selection becomes the [account language](api.md#account-language-and-home-greetings).
 
-Change it under **Settings → General → Language**. The current interface updates immediately. Other sessions update on reload or focus. Use **Retry** if saving fails. The preference also covers change-of-email messages, pairing confirmations, payment titles and built-in greetings. Editing or reordering `/GREETINGS.txt` makes the whole list custom. Restore the original list to resume translation. Saved content and instructions keep their original language. Both initial instruction files are in English.
+Change it under **Settings → General → Language**. The current interface updates immediately. Other connected sessions receive the saved language immediately. Use **Retry** if saving fails. The preference also covers change-of-email messages, pairing confirmations, payment titles and built-in greetings. Editing or reordering `/GREETINGS.txt` makes the whole list custom. Restore the original list to resume translation. Saved content and instructions keep their original language. Both initial instruction files are in English.
 
 ## Account and sessions
 

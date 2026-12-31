@@ -2,15 +2,17 @@ import { useErrorMessage } from '../errors/use-error-message'
 import { t } from '../i18n'
 import { useLocalePreference } from './locale-preference'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { create, toJson } from '@bufbuild/protobuf'
+import { create } from '@bufbuild/protobuf'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../api/api'
 import { DisplayError, errorMessage as message } from '../errors/errors'
 import { defaultAccountTimezone, supportsAccountTimezone } from '../lib/timezone-options'
 import type { ConversationWorkspaceSidebarSettings } from '../../rpc/cloud/v1/conversations_pb'
-import { ComposerSettingsSchema, AppearanceSettingsSchema, type AppearanceSettings, type SidebarSettings } from '../../rpc/cloud/v1/preferences_pb'
+import { ComposerSettingsSchema, type Preferences, type SidebarSettings } from '../../rpc/cloud/v1/preferences_pb'
 import { type TimezonePreference, defaultComposer, defaultSidebar, type ComposerChanges, PreferencesContext } from './preferences-context'
-import { cachedAppearance, resolvedMode, parseAppearance, validAppearance, applyAppearance } from './appearance'
+import { resolvedMode, applyAppearance } from './appearance'
+import { useAppearanceSync } from './appearance-sync'
+import { usePageChange } from '../api/page-events'
 
 export function PreferencesProvider({ account, workspaceSidebar, children }: {
   account: string; workspaceSidebar?: ConversationWorkspaceSidebarSettings; children: ReactNode
@@ -23,7 +25,8 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   const timezonePreference = useRef<TimezonePreference>(undefined)
   const timezoneWriting = useRef(false)
   const timezoneConflict = useRef(false)
-  const [appearance, setAppearanceState] = useState(() => cachedAppearance(account))
+  const sync = useAppearanceSync(account)
+  const {appearance, setAppearance, saving} = sync
   const [composer, setComposerState] = useState(defaultComposer)
   const [composerSaving, setComposerSaving] = useState(false)
   const [deleteConversationFiles, setDeleteConversationFilesState] = useState(false)
@@ -34,51 +37,21 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   const [ready, setReady] = useState(false)
   const [systemTick, setSystemTick] = useState(0)
   const [loadIssue, setLoadIssue] = useErrorMessage()
-  const [appearanceIssue, setAppearanceIssue] = useErrorMessage()
+  const appearanceIssue = sync.error ? t('shared.saveAppearance', { error: message(sync.error) }) : ''
   const [sidebarIssue, setSidebarIssue] = useErrorMessage()
   const issue = [language.issue, loadIssue, appearanceIssue, sidebarIssue].filter(Boolean).join(' · ')
-  const [saving, setSaving] = useState(false)
-  const latest = useRef(appearance)
-  const versions = useRef({ appearance: 0n, sidebar: 0n })
-  const dirty = useRef(false)
-  const writing = useRef(false)
+  const sidebarVersion = useRef(0n)
   const sidebarWriting = useRef(false)
   const pendingSidebar = useRef<SidebarSettings>(undefined)
   const request = useRef(0)
   const alive = useRef(true)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const mode = resolvedMode(appearance)
   const reducedMotion =
     appearance.reducedMotion === 'on' ||
     (appearance.reducedMotion === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const pendingKey = 'clara.appearance-pending.' + account
-  const rememberPending = () => {
-    try {
-      localStorage.setItem(
-        pendingKey,
-        JSON.stringify({
-          version: String(versions.current.appearance),
-          appearance: toJson(AppearanceSettingsSchema, latest.current),
-        }),
-      )
-    } catch {}
-  }
-  const forgetPending = () => {
-    try {
-      localStorage.removeItem(pendingKey)
-    } catch {}
-  }
-  const cache = (a: AppearanceSettings) => {
-    try {
-      localStorage.setItem('clara.appearance.' + account, JSON.stringify(toJson(AppearanceSettingsSchema, a)))
-    } catch {
-      /* The server remains authoritative. */
-    }
-  }
-
   function applySidebar(value: SidebarSettings | undefined, version: bigint) {
-    if (version < versions.current.sidebar) return
-    versions.current.sidebar = version
+    if (version < sidebarVersion.current) return
+    sidebarVersion.current = version
     setSidebarState(value ?? defaultSidebar())
   }
 
@@ -128,121 +101,37 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     if (workspaceSidebar) applySidebar(workspaceSidebar.settings, workspaceSidebar.version)
   }, [workspaceSidebar])
 
+  function receive(value: Preferences) {
+    language.receive(value)
+    applyTimezone(value)
+    sync.receive(value)
+    applySidebar(value.sidebar, value.sidebarVersion)
+    if (value.composerVersion >= composerVersion.current) {
+      composerVersion.current = value.composerVersion
+      setComposerState(value.composer ?? defaultComposer())
+    }
+    setDeleteConversationFilesState(value.deleteConversationFiles)
+    setReady(true)
+    setLoadIssue(undefined)
+  }
+
+  usePageChange('preferences', change => {
+    if (!change?.preferences) return
+    request.current++
+    receive(change.preferences)
+  })
+
   async function refresh() {
-    const refreshOther = !composerWriting.current && !writing.current && !dirty.current &&
-      !sidebarWriting.current && !pendingSidebar.current
-    const generation = refreshOther ? ++request.current : request.current
+    const generation = ++request.current
     const deletionRevision = deletionPreferenceRevision.current
     try {
-      const value = await api.getPreferences({}).then((result) => result.preferences!)
-      if (!alive.current) return
-      language.receive(value)
-      applyTimezone(value)
-      if (
-        !refreshOther ||
-        generation !== request.current ||
-        dirty.current ||
-        writing.current ||
-        sidebarWriting.current || composerWriting.current
-      )
-        return
-      versions.current.appearance = value.appearanceVersion
-      let pending: { version: string; appearance: unknown } | undefined
-      try {
-        pending = JSON.parse(localStorage.getItem(pendingKey) ?? 'null') ?? undefined
-      } catch {}
-      let pendingAppearance: AppearanceSettings | undefined
-      if (pending && pending.version === String(value.appearanceVersion)) {
-        try {
-          pendingAppearance = parseAppearance(pending.appearance)
-        } catch {
-          forgetPending()
-          pending = undefined
-        }
-      }
-      if (pendingAppearance) {
-        latest.current = pendingAppearance
-        setAppearanceState(latest.current)
-        dirty.current = true
-      } else if (value.appearance) {
-        latest.current = value.appearance
-        setAppearanceState(value.appearance)
-        cache(value.appearance)
-      } else dirty.current = true
-      setComposerState(value.composer ?? defaultComposer())
-      if (deletionRevision === deletionPreferenceRevision.current) {
-        setDeleteConversationFilesState(value.deleteConversationFiles)
-      }
-      composerVersion.current = value.composerVersion
-      applySidebar(value.sidebar, value.sidebarVersion)
-      setReady(true)
-      setLoadIssue(undefined)
-      setAppearanceIssue(undefined)
-      setSidebarIssue(undefined)
-      if (pending && !dirty.current) {
-        forgetPending()
-        setAppearanceIssue(new DisplayError(() => t('shared.appearanceConflict')))
-      }
-      if (dirty.current) void save()
+      const {preferences} = await api.getPreferences({})
+      if (alive.current && generation === request.current && preferences && deletionRevision === deletionPreferenceRevision.current) receive(preferences)
     } catch (reason) {
-      if (alive.current && (refreshOther || !timezonePreference.current)) setLoadIssue(new DisplayError(() => t('shared.loadSettings', { error: message(reason) })))
+      if (alive.current && generation === request.current) setLoadIssue(new DisplayError(() => t('shared.loadSettings', {error: message(reason)})))
     }
   }
-  async function save() {
-    if (writing.current || !dirty.current) return
-    writing.current = true
-    setSaving(true)
-    const value = latest.current
-    try {
-      const result = await api
-        .updateAppearance({ appearance: value, version: versions.current.appearance })
-        .then((result) => result.preferences!)
-      if (!alive.current) return
-      versions.current.appearance = result.appearanceVersion
-      dirty.current = latest.current !== value
-      cache(latest.current)
-      if (dirty.current) rememberPending()
-      else forgetPending()
-      setAppearanceIssue(undefined)
-    } catch (reason) {
-      if (!alive.current) return
-      if (ConnectError.from(reason).code === Code.Aborted) {
-        let result
-        try {
-          result = await api.getPreferences({}).then((result) => result.preferences!)
-        } catch {
-          setAppearanceIssue(new DisplayError(() => t('shared.loadAppearance')))
-          return
-        }
-        if (!alive.current) return
-        versions.current.appearance = result.appearanceVersion
-        if (result.appearance) {
-          latest.current = result.appearance
-          setAppearanceState(result.appearance)
-          cache(result.appearance)
-        }
-        dirty.current = false
-        forgetPending()
-        setAppearanceIssue(new DisplayError(() => t('shared.appearanceConflict')))
-      } else setAppearanceIssue(new DisplayError(() => t('shared.saveAppearance', { error: message(reason) })))
-      return
-    } finally {
-      writing.current = false
-      if (alive.current) setSaving(false)
-    }
-    if (dirty.current && alive.current) void save()
-  }
-  function setAppearance(value: AppearanceSettings) {
-    if (!validAppearance(value)) return
-    latest.current = value
-    dirty.current = true
-    request.current++
-    setAppearanceState(value)
-    cache(value)
-    rememberPending()
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => void save(), 350)
-  }
+
   async function setSidebar(value: SidebarSettings) {
     if (sidebarWriting.current) throw new DisplayError(() => t('shared.savingSidebar'))
     sidebarWriting.current = true
@@ -250,7 +139,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     pendingSidebar.current = value
     try {
       const result = await api
-        .updateSidebarSettings({ sidebar: value, version: versions.current.sidebar })
+        .updateSidebarSettings({ sidebar: value, version: sidebarVersion.current })
         .then((result) => result.preferences!)
       if (!alive.current) return
       applySidebar(result.sidebar ?? value, result.sidebarVersion)
@@ -277,13 +166,13 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
     request.current++
     try {
       const result = await api.updateComposerSettings({composer: value, version:composerVersion.current})
-      if (!alive.current) return
+      if (!alive.current || result.preferences!.composerVersion < composerVersion.current) return
       composerVersion.current = result.preferences!.composerVersion
       setComposerState(result.preferences!.composer ?? defaultComposer())
     } catch (reason) {
       if (ConnectError.from(reason).code === Code.Aborted) {
         const result = await api.getPreferences({})
-        if (alive.current) {
+        if (alive.current && result.preferences!.composerVersion >= composerVersion.current) {
           composerVersion.current = result.preferences!.composerVersion
           setComposerState(result.preferences!.composer ?? defaultComposer())
         }
@@ -300,26 +189,15 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
   useEffect(() => {
     alive.current = true
     void refresh()
-    let last = 0
-    const visible = () => {
-      if (document.hidden || Date.now() - last < 1000) return
-      last = Date.now()
-      void refresh()
-    }
     const system = () => setSystemTick((value) => value + 1)
     const media = [
       matchMedia('(prefers-color-scheme: light)'),
       matchMedia('(prefers-reduced-motion: reduce)'),
     ]
     media.forEach((m) => m.addEventListener('change', system))
-    document.addEventListener('visibilitychange', visible)
-    window.addEventListener('focus', visible)
     return () => {
       alive.current = false
       request.current++
-      clearTimeout(timer.current)
-      document.removeEventListener('visibilitychange', visible)
-      window.removeEventListener('focus', visible)
       media.forEach((m) => m.removeEventListener('change', system))
     }
   }, [account])
@@ -330,7 +208,11 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
         reducedMotion, mode, ready, setAppearance, setSidebar, setComposer }}
     >
       {children}
-      {(issue || saving) && (
+      {sync.conflict && !issue && <div className="preference-status" role="alert">
+        {t('shared.appearanceConflict', {fields: sync.conflict})}
+        <button onClick={sync.dismiss}>{t('common.close')}</button>
+      </div>}
+      {(issue || (saving && !sync.conflict)) && (
         <div className="preference-status" role={issue ? 'alert' : 'status'}>
           {issue || t('shared.syncing')}
           {issue && (
@@ -338,7 +220,7 @@ export function PreferencesProvider({ account, workspaceSidebar, children }: {
               onClick={() => {
                 if (language.retry) language.retry()
                 else if (pendingSidebar.current) void setSidebar(pendingSidebar.current).catch(() => {})
-                else if (dirty.current) void save()
+                else if (sync.error) void sync.save()
                 else void refresh()
               }}
             >{t('common.retry')}</button>

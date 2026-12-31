@@ -280,3 +280,10 @@
   margin-left: 12px;
   text-decoration: underline;
 }
+
+.theme-transfer input {
+  width: 100%;
+  min-width: 0;
+  font-family: monospace;
+}
+.theme-transfer input:focus { border-color: var(--accent); }

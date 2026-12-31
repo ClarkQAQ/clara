@@ -1,24 +1,19 @@
-import { useErrorMessage } from '../../../shared/errors/use-error-message'
 import { t } from '../../../shared/i18n'
 import { create } from '@bufbuild/protobuf'
 import { RotateCcw } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { AppearanceSettingsSchema, type AppearanceProfile, type AppearanceSettings } from '../../../rpc/cloud/v1/preferences_pb'
-import { DisplayError } from '../../../shared/errors/errors'
 import { activeProfile, defaultAppearance } from '../../../shared/preferences/appearance'
 import { usePreferences } from '../../../shared/preferences/preferences-context'
 import { Switch } from '../../../shared/ui/form-controls'
 import { SettingRow, SettingsGroup } from '../../../shared/ui/forms/settings-components'
 import { Segments } from './appearance-controls'
-import { importTheme } from './theme-file'
 import { ThemeSettings } from './theme-settings'
 
 export function Appearance() {
   const { appearance, setAppearance, mode, ready } = usePreferences()
   const id = useId()
   const [editing, setEditing] = useState<'light' | 'dark'>(mode)
-  const [issue, setIssue] = useErrorMessage()
-  const upload = useRef<HTMLInputElement>(null)
   const target = appearance.separateModes ? editing : mode
   const profile = activeProfile(appearance, target)
   function change(values: Partial<AppearanceSettings>) {
@@ -26,7 +21,6 @@ export function Appearance() {
   }
   function applyTheme(theme: AppearanceSettings) {
     setAppearance({ ...theme, expandExecution: appearance.expandExecution })
-    setIssue(undefined)
   }
   function patch(values: Partial<AppearanceProfile>) {
     const key = appearance.separateModes ? target : 'shared'
@@ -45,7 +39,7 @@ export function Appearance() {
   return (
     <fieldset className="appearance-settings" disabled={!ready}>
       <ThemeSettings appearance={appearance} target={target} setEditing={setEditing}
-        profile={profile} patch={patch} change={change} separate={separate} upload={() => upload.current?.click()} />
+        profile={profile} patch={patch} change={change} separate={separate} applyTheme={applyTheme} />
 
       <SettingsGroup title={t('settings.fontAndContrast')}>
         {([
@@ -138,28 +132,6 @@ export function Appearance() {
         <RotateCcw />
         {t('settings.resetAppearance')}
       </button>
-      {issue && (
-        <p className="error" role="alert">
-          {issue}
-        </p>
-      )}
-      <input
-        ref={upload}
-        type="file"
-        accept=".json,application/json"
-        hidden
-        aria-label={t('settings.profile')}
-        onChange={async (event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (!file) return
-          try {
-            applyTheme(await importTheme(file))
-          } catch (reason) {
-            setIssue(reason instanceof DisplayError ? reason : new DisplayError(() => t('settings.importError')))
-          }
-        }}
-      />
     </fieldset>
   )
 }

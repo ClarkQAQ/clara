@@ -4,11 +4,10 @@ import type { AppearanceProfile, AppearanceSettings } from '../../../rpc/cloud/v
 import { accents, profileColors } from '../../../shared/preferences/appearance'
 import { Switch } from '../../../shared/ui/form-controls'
 import { SettingRow, SettingsGroup } from '../../../shared/ui/forms/settings-components'
-import { CheckIcon, DownloadIcon, UploadIcon } from '../../../shared/ui/openai-icons'
-import { TooltipButton } from '../../../shared/ui/tooltip'
+import { CheckIcon } from '../../../shared/ui/openai-icons'
 import { claraBrandName } from '../../personal-agent/personal-agent-name'
 import { ColorField, Segments } from './appearance-controls'
-import { exportTheme } from './theme-file'
+import { ThemeTransfer } from './theme-transfer'
 
 const accentLabels: Record<string, string> = {
   get gray() { return t('settings.gray') },
@@ -19,7 +18,7 @@ const accentLabels: Record<string, string> = {
   get purple() { return t('settings.purple') },
 }
 
-export function ThemeSettings({ appearance, target, setEditing, profile, patch, change, separate, upload }: {
+export function ThemeSettings({ appearance, target, setEditing, profile, patch, change, separate, applyTheme }: {
   appearance: AppearanceSettings
   target: 'light' | 'dark'
   setEditing: (mode: 'light' | 'dark') => void
@@ -27,7 +26,7 @@ export function ThemeSettings({ appearance, target, setEditing, profile, patch, 
   patch: (values: Partial<AppearanceProfile>) => void
   change: (values: Partial<AppearanceSettings>) => void
   separate: (enabled: boolean) => void
-  upload: () => void
+  applyTheme: (theme: AppearanceSettings) => void
 }) {
   const id = useId()
   const colors = profileColors(profile, target)
@@ -44,10 +43,7 @@ export function ThemeSettings({ appearance, target, setEditing, profile, patch, 
       </div>
     </SettingsGroup>
 
-    <SettingsGroup title={t('settings.colors')} actions={<>
-      <TooltipButton type="button" className="icon" label={t('settings.export')} onClick={() => exportTheme(appearance)}><DownloadIcon /></TooltipButton>
-      <TooltipButton type="button" className="icon" label={t('settings.import')} onClick={upload}><UploadIcon /></TooltipButton>
-    </>}>
+    <SettingsGroup title={t('settings.colors')} actions={<ThemeTransfer appearance={appearance} apply={applyTheme} />}>
       <SettingRow label={t('settings.mode')}>
         <div className="theme-choices" role="group" aria-label={t('settings.mode')}>
           {([['system', t('settings.system')], ['light', t('settings.light')], ['dark', t('settings.dark')]] as const).map(([key, label]) => (

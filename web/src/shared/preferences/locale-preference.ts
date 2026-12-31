@@ -25,6 +25,7 @@ export function useLocalePreference(account: string) {
   }, [cacheKey])
 
   function accept(value: Preferences) {
+    if (value.localeVersion < (version.current ?? 0n)) return
     version.current = value.localeVersion
     pending.current = undefined
     setError(undefined)
@@ -34,7 +35,7 @@ export function useLocalePreference(account: string) {
   }
 
   function receive(value: Preferences) {
-    if (!alive.current || writing.current || value.localeVersion < (version.current ?? 0n)) return
+    if (!alive.current || (writing.current && value.localeVersion === version.current) || value.localeVersion < (version.current ?? 0n)) return
     setReady(true)
     if (pending.current && value.locale !== pending.current && value.localeVersion === version.current) return
     if (value.locale) {
