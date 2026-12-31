@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 
 export const defaultPersonalAgentName = 'Clara'
-export const claraBrandName = 'Clara'
+export const claraBrandName = __CLARA_BRAND_NAME__
 
 export const PersonalAgentNameContext = createContext(defaultPersonalAgentName)
 

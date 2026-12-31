@@ -3,6 +3,7 @@ import { defineConfig, type Connect } from 'vite'
 import react from '@vitejs/plugin-react'
 import { isAppPage, settingsPages } from './src/app/routing/app-routes.ts'
 import { moduleAliases } from './module-paths.ts'
+import { productBrand } from './product-brand.ts'
 import { buildChunks } from './build-chunks.ts'
 import { officePreviewAssets } from './file-format-office-assets.ts'
 import { pdfPreviewAssets } from './file-format-pdf-assets.ts'
@@ -59,6 +60,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    productBrand(),
     react(),
     buildChunks(),
     officePreviewAssets(),

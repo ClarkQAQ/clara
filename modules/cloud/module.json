@@ -37,6 +37,10 @@
       "type": "maintenanceTask",
       "many": true
     },
+    "web.brand": {
+      "web": "../../web/src/app/brand",
+      "name": "brand"
+    },
     "workspace.pages": {
       "web": "../../web/src/app/shell",
       "name": "workspacePages",
