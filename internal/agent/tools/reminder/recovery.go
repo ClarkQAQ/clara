@@ -67,7 +67,7 @@ func (s *Service) RecoverEffects(ctx context.Context, client *ent.Client, j turn
 			var output model.ToolResultOutputContent
 			switch {
 			case errors.Is(err, calendar.ErrNotFound), errors.Is(err, calendar.ErrInvalid):
-				output = model.ToolResultOutputContentError{Error: errors.New("The calendar change was not committed. Read the current state before retrying.")}
+				output = checkpoint.RecoveryError("The calendar change was not committed. Read the current state before retrying.")
 			case err != nil:
 				return err
 			default:

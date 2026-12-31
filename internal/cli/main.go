@@ -17,6 +17,7 @@ import (
 	"clara/internal/deviceagent"
 	"clara/internal/setting"
 	"clara/internal/terminal"
+	"github.com/samber/do/v2"
 )
 
 type arguments struct {
@@ -134,33 +135,44 @@ Options:
 	case "device", "login", "logout":
 		return runCloud(ctx, options, output, stderr)
 	}
-	workspace, err := coding.ResolveWorkspace(options.cwd)
-	if err != nil {
-		return err
-	}
-	config, err := setting.LoadWith(ctx, setting.LoadOptions{Cwd: workspace.Cwd, Root: workspace.Root, Overrides: options.overrides, Model: options.model, SkipCloud: options.demo, DeferCloud: true})
-	if err != nil {
-		return err
-	}
-	host := coding.Host{Config: config}
-	if options.demo {
-		host.Config.Options.Reload = false
-		host.Config.Providers = nil
-		host.Config.ModelProvider = ""
-		host.Config.DefaultModel = "demo"
-		host.Config.Models = map[string]setting.Model{"demo": {ID: "demo"}}
-		host.Models = func(context.Context, string) (model.LanguageModel, error) { return coding.DemoModel{}, nil }
-	}
+	i := do.New()
+	do.Provide(i, func(do.Injector) (coding.Workspace, error) { return coding.ResolveWorkspace(options.cwd) })
+	do.Provide(i, func(i do.Injector) (setting.Config, error) {
+		workspace := do.MustInvoke[coding.Workspace](i)
+		return setting.LoadWith(ctx, setting.LoadOptions{
+			Cwd: workspace.Cwd, Root: workspace.Root, Overrides: options.overrides, Model: options.model,
+			SkipCloud: options.demo, DeferCloud: true,
+		})
+	})
+	do.Provide(i, func(i do.Injector) (coding.Host, error) {
+		host := coding.Host{Config: do.MustInvoke[setting.Config](i)}
+		if options.demo {
+			host.Config.Options.Reload = false
+			host.Config.Providers = nil
+			host.Config.ModelProvider = ""
+			host.Config.DefaultModel = "demo"
+			host.Config.Models = map[string]setting.Model{"demo": {ID: "demo"}}
+			host.Models = func(context.Context, string) (model.LanguageModel, error) { return coding.DemoModel{}, nil }
+		}
+		return host, nil
+	})
 	if options.command == "acp" {
+		host, err := do.Invoke[coding.Host](i)
+		if err != nil {
+			return err
+		}
 		slog.SetDefault(diagnosticLogger(stderr))
 		return host.ServeACP(ctx, input, output, version)
 	}
+	ui, err := do.InvokeStruct[terminal.Options](i)
+	if err != nil {
+		return err
+	}
+	ui.Input, ui.Output, ui.Version = input, output, version
+	ui.Resume, ui.PickSession = options.id, options.command == "resume" && options.id == ""
 	// MCP and ACP SDK diagnostics must not write over the inline composer.
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
-	return terminal.Run(ctx, terminal.Options{
-		Input: input, Output: output, Host: host, Workspace: workspace, Version: version,
-		Resume: options.id, PickSession: options.command == "resume" && options.id == "",
-	})
+	return terminal.Run(ctx, ui)
 }
 
 func printLoginURL(stderr io.Writer, address string) {
@@ -168,17 +180,28 @@ func printLoginURL(stderr io.Writer, address string) {
 }
 
 func runCloud(ctx context.Context, options arguments, output, stderr io.Writer) error {
-	home, err := setting.Home()
-	if err != nil {
-		return err
-	}
-	timeouts, err := setting.UserTimeouts(home, options.overrides)
+	i := do.New()
+	do.Provide(i, func(do.Injector) (string, error) { return setting.Home() })
+	do.Provide(i, func(i do.Injector) (setting.Timeouts, error) {
+		return setting.UserTimeouts(do.MustInvoke[string](i), options.overrides)
+	})
+	do.Provide(i, func(i do.Injector) (*deviceagent.Connector, error) { return deviceagent.Open(do.MustInvoke[string](i)) })
+	timeouts, err := do.Invoke[setting.Timeouts](i)
 	if err != nil {
 		return err
 	}
 	ctx = timeouts.Context(ctx)
 	if options.command == "device" {
-		return runDevice(ctx, home, stderr)
+		connector, err := do.Invoke[*deviceagent.Connector](i)
+		if err != nil {
+			return err
+		}
+		defer connector.Close()
+		return runDevice(ctx, connector, stderr)
+	}
+	home, err := do.Invoke[string](i)
+	if err != nil {
+		return err
 	}
 	if options.command == "logout" {
 		if err := deviceagent.Logout(ctx, home); err != nil {

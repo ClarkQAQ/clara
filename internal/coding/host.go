@@ -27,6 +27,7 @@ import (
 	sessiontool "clara/pkg/tool/session"
 	"clara/pkg/tool/subagent"
 	"clara/pkg/tool/terminal"
+	"github.com/samber/do/v2"
 )
 
 type Host struct {
@@ -40,9 +41,9 @@ type Host struct {
 type Conversation struct {
 	deliveryDone    chan struct{}
 	TerminalManager *terminal.Manager
-	Host            Host
-	Workspace       Workspace
-	Store           *session.Store
+	Host            Host           `do:""`
+	Workspace       Workspace      `do:""`
+	Store           *session.Store `do:""`
 	Session         *core.Session
 	sessionMu       sync.RWMutex
 	startMu         sync.Mutex
@@ -84,22 +85,42 @@ func (h Host) toolLimits(store *session.Store) core.ToolLimits {
 }
 
 func (h Host) open(ctx context.Context, workspace Workspace, store *session.Store, extra []mcp.ServerConfig, report func(mcp.StartupProgress)) (*Conversation, error) {
+	i := do.New()
+	do.ProvideValue(i, workspace)
+	do.ProvideValue(i, store)
+	do.Provide(i, func(i do.Injector) (Host, error) {
+		return h.sessionHost(ctx, do.MustInvoke[Workspace](i), do.MustInvoke[*session.Store](i))
+	})
+	c, err := do.InvokeStruct[*Conversation](i)
+	if err != nil {
+		return nil, errors.Join(err, store.Close())
+	}
+	ctx = core.WithToolLimits(ctx, c.Host.toolLimits(store))
+	c.lifetime, c.cancel = context.WithCancel(context.WithoutCancel(ctx))
+	c.plan = new(plantool.Memory)
+	if err := c.openServices(ctx, i, extra, report); err != nil {
+		return nil, errors.Join(err, c.Close())
+	}
+	return c, nil
+}
+
+func (h Host) sessionHost(ctx context.Context, workspace Workspace, store *session.Store) (Host, error) {
 	meta := store.Meta()
 	h.Config.Options.DeferCloud = true
 	reloaded, err := h.Config.Reload(ctx, workspace.Cwd, workspace.Root)
 	if err != nil {
-		return nil, errors.Join(err, store.Close())
+		return Host{}, err
 	}
-	h.Config, err = reloaded.ForSession(ctx, sessionView(meta).Selection, h.listModels)
+	h.Config, err = reloaded.ForSession(ctx, meta.Selection(), h.listModels)
 	if err != nil {
-		return nil, errors.Join(err, store.Close())
+		return Host{}, err
 	}
 	if h.listModels && h.Models == nil && h.Config.NeedsSetup() {
-		return nil, errors.Join(setting.ErrCloudLogin, store.Close())
+		return Host{}, setting.ErrCloudLogin
 	}
 	if meta.ID == "" {
 		if err := store.SetRuntimeMode(h.Config.RuntimeMode); err != nil {
-			return nil, errors.Join(err, store.Close())
+			return Host{}, err
 		}
 	}
 	if meta.ID == "" && (h.Config.DefaultModel != "" || h.Config.Options.Reload) {
@@ -111,35 +132,35 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 		meta = store.Meta()
 	}
 	if meta.ID == "" || meta.Provider == "" {
-		planEffort := meta.PlanEffort
-		if planEffort == "" {
-			planEffort = string(h.Config.PlanEffort)
-		}
-		sel := sessionView(meta).Selection
+		planEffort := cmp.Or(meta.PlanEffort, string(h.Config.PlanEffort))
+		sel := meta.Selection()
 		sel.Provider, sel.Cloud = h.Config.ModelProvider, h.Config.UsingCloud()
 		sel.PlanEffort, sel.PlanModelDefault = planEffort, h.Config.CloudPlanDefault
 		store.SetPendingSelection(sel)
 	} else if meta.Cloud && h.Config.UsingCloud() && meta.Provider != h.Config.ModelProvider {
-		sel := sessionView(meta).Selection
+		sel := meta.Selection()
 		sel.Provider = h.Config.ModelProvider
 		store.SetPendingSelection(sel)
 	}
-	ctx = core.WithToolLimits(ctx, h.toolLimits(store))
-	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	c := &Conversation{Host: h, Workspace: workspace, Store: store,
-		plan: &plantool.Memory{}, lifetime: lifetime, cancel: cancel}
-	cleanup := func(err error) (*Conversation, error) {
-		return nil, errors.Join(err, c.Close())
-	}
-	model, err := c.resolveModel(ctx, &h.Config)
-	c.Host = h
+	return h, nil
+}
+
+// Each conversation owns its services, including sessions opened by the same ACP client.
+func (c *Conversation) openServices(ctx context.Context, i do.Injector, extra []mcp.ServerConfig, report func(mcp.StartupProgress)) error {
+	store, workspace := c.Store, c.Workspace
+	id := store.Meta().ID
+	c.registerServices(ctx, i, id, extra, report)
+	var err error
+	c.model, err = do.Invoke[modelapi.LanguageModel](i)
 	if err != nil {
-		return cleanup(err)
+		return err
 	}
-	c.model = model
-	c.TerminalManager = terminal.NewManager(terminal.Local(workspace.Cwd), store.SaveTerminals)
+	c.TerminalManager, err = do.Invoke[*terminal.Manager](i)
+	if err != nil {
+		return err
+	}
 	if err := c.TerminalManager.Restore(store.TerminalState()); err != nil {
-		return cleanup(err)
+		return err
 	}
 	files := workspace.files()
 	files.ImageOptions = imageOptions(c.ImageLimits())
@@ -151,56 +172,160 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 	for _, server := range extra {
 		c.channelServers = append(c.channelServers, server.Name)
 	}
-	catalog, err := channels.New(ctx, h.Config, c.channelServers)
+
+	catalog, err := do.Invoke[*channels.Catalog](i)
 	if err != nil {
-		return cleanup(err)
+		return err
 	}
 	c.channels.Store(catalog)
 	c.items = append(c.items, question.Tools()...)
 	c.items = append(c.items, sessiontool.Tools(sessiontool.Code, c.sessionTool)...)
-	if len(h.Config.MCP)+len(extra) > 0 {
-		names := make([]string, 0, len(h.Config.MCP))
-		for name := range h.Config.MCP {
-			names = append(names, name)
+	c.mcp, err = do.Invoke[*mcp.Manager](i)
+	if err != nil {
+		return err
+	}
+	c.tasks, err = do.Invoke[*subagent.Scope](i)
+	if err != nil {
+		return err
+	}
+	c.external, err = do.Invoke[*subagent.ACPBackend](i)
+	if err != nil {
+		return err
+	}
+	c.backend, err = do.Invoke[subagent.Backend](i)
+	if err != nil {
+		return err
+	}
+	c.activities = newActivityLog(func() string {
+		if active := c.Session.Active(); active != nil {
+			return active.ID
 		}
-		slices.Sort(names)
-		configs := make([]mcp.ServerConfig, 0, len(names)+len(extra))
-		for _, name := range names {
-			if setting.Enabled(h.Config.MCP[name].Enabled) {
-				configs = append(configs, h.Config.MCP[name].Server(name, workspace.Cwd))
-			}
+		return ""
+	}, func(activity session.ToolActivity) error {
+		return c.publishActivity(activity)
+	})
+	c.activities.store = store
+
+	c.items = append(c.items, taskTools(c.backend, true)...)
+	c.Session, err = do.Invoke[*core.Session](i)
+	if err != nil {
+		return err
+	}
+	return c.restoreSession(id)
+}
+
+func (c *Conversation) registerServices(ctx context.Context, i do.Injector, id string, extra []mcp.ServerConfig, report func(mcp.StartupProgress)) {
+	do.Provide(i, func(do.Injector) (modelapi.LanguageModel, error) {
+		return c.resolveModel(ctx, &c.Host.Config)
+	})
+	do.Provide(i, func(i do.Injector) (core.Agent, error) {
+		return core.NewAgent(do.MustInvoke[modelapi.LanguageModel](i)), nil
+	})
+	do.Provide(i, func(i do.Injector) (*core.Session, error) {
+		engine, db := do.MustInvoke[core.Agent](i), do.MustInvoke[*session.Store](i)
+		if id == "" {
+			return core.NewSession(ctx, engine, db)
 		}
-		configs = append(configs, extra...)
-		for i := range configs {
-			if configs[i].Timeout == 0 {
-				configs[i].Timeout = h.Config.Timeouts.HTTP()
-			}
+		return core.OpenSession(ctx, engine, db, id)
+	})
+	do.Provide(i, func(i do.Injector) (*terminal.Manager, error) {
+		return terminal.NewManager(terminal.Local(do.MustInvoke[Workspace](i).Cwd), do.MustInvoke[*session.Store](i).SaveTerminals), nil
+	})
+	do.Provide(i, func(do.Injector) (*channels.Catalog, error) {
+		return channels.New(ctx, c.Host.Config, c.channelServers)
+	})
+	do.Provide(i, func(do.Injector) (*mcp.Manager, error) {
+		return c.connectMCP(ctx, extra, report)
+	})
+	do.Provide(i, func(do.Injector) (*subagent.Manager, error) {
+		return subagent.NewManager(c.buildTask, c.Host.Config.Tools.TaskConcurrency, 3), nil
+	})
+	do.Provide(i, func(i do.Injector) (*subagent.Scope, error) {
+		return c.taskScope(do.MustInvoke[*subagent.Manager](i)), nil
+	})
+	do.Provide(i, func(do.Injector) (*subagent.ACPBackend, error) { return c.externalBackend() })
+	do.Provide(i, func(i do.Injector) (subagent.Backend, error) {
+		local := do.MustInvoke[*subagent.Scope](i)
+		external := do.MustInvoke[*subagent.ACPBackend](i)
+		if external == nil {
+			return local, nil
 		}
-		c.mcp, err = mcp.ConnectWithProgress(ctx, configs, report)
-		if err != nil {
-			return cleanup(err)
+		return &taskRouter{local: local, external: external}, nil
+	})
+}
+
+func (c *Conversation) restoreSession(id string) error {
+	if id == "" {
+		if err := c.SetPlanMode(setting.Enabled(c.Host.Config.DefaultPlanMode)); err != nil {
+			return err
 		}
 	}
-	manager := subagent.NewManager(c.buildTask, h.Config.Tools.TaskConcurrency, 3)
+	if err := c.Store.InterruptCommands(); err != nil {
+		return err
+	}
+	if err := c.Store.MarkHostPaths(); err != nil {
+		return err
+	}
+	if active := c.Store.ActiveTurn(); active != nil {
+		mode := prompt.Execute
+		if active.Planning {
+			mode = prompt.Plan
+		}
+		if _, err := c.Session.ResumeScript(c.lifetime, c.Call(mode)); err != nil {
+			return err
+		}
+	}
+	c.deliveryDone = make(chan struct{})
+	go c.receiveSessionRequests()
+	return nil
+}
+
+func (c *Conversation) connectMCP(ctx context.Context, extra []mcp.ServerConfig, report func(mcp.StartupProgress)) (*mcp.Manager, error) {
+	config, cwd := c.Host.Config, c.Workspace.Cwd
+	if len(config.MCP)+len(extra) == 0 {
+		return nil, nil
+	}
+	names := make([]string, 0, len(config.MCP))
+	for name := range config.MCP {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	configs := make([]mcp.ServerConfig, 0, len(names)+len(extra))
+	for _, name := range names {
+		if setting.Enabled(config.MCP[name].Enabled) {
+			configs = append(configs, config.MCP[name].Server(name, cwd))
+		}
+	}
+	configs = append(configs, extra...)
+	for i := range configs {
+		if configs[i].Timeout == 0 {
+			configs[i].Timeout = config.Timeouts.HTTP()
+		}
+	}
+	return mcp.ConnectWithProgress(ctx, configs, report)
+}
+
+func (c *Conversation) taskHistory() []modelapi.Message {
+	c.sessionMu.RLock()
+	defer c.sessionMu.RUnlock()
+	return c.Session.Messages()
+}
+
+func (c *Conversation) taskScope(manager *subagent.Manager) *subagent.Scope {
 	allowed := make([]string, 0, len(c.items)+8)
 	for _, tool := range append(slices.Clone(c.items), taskTools(&subagent.Scope{}, true)...) {
 		allowed = append(allowed, tool.Info().Name)
 	}
 	allowed = append(allowed, channels.Names()...)
-	taskHistory := func() []modelapi.Message {
-		c.sessionMu.RLock()
-		defer c.sessionMu.RUnlock()
-		return c.Session.Messages()
-	}
 	remoteTools := func(language modelapi.LanguageModel) []toolapi.Tool {
 		return c.configureTools(c.channels.Load().MCP(c.mcp.Tools()), profileOf(language))
 	}
-	c.tasks = manager.Scope(lifetime, "", subagent.ScopeOptions{
+	return manager.Scope(c.lifetime, "", subagent.ScopeOptions{
 		AllowedTools:  allowed,
 		MCPTools:      remoteTools,
 		ResolveSource: c.taskSource,
 		OnJoin:        c.joining.Store,
-		History:       taskHistory,
+		History:       c.taskHistory,
 		Event:         c.recordTask,
 		Usage: func(ctx context.Context, usage modelapi.Usage) error {
 			c.sessionMu.RLock()
@@ -213,79 +338,37 @@ func (h Host) open(ctx context.Context, workspace Workspace, store *session.Stor
 			return c.Session.Emit(ctx, "task.updated", info)
 		},
 	})
-	var backend subagent.Backend = c.tasks
-	if len(h.Config.ACP) > 0 {
-		configs := make(map[string]core.ACPExternalConfig, len(h.Config.ACP))
-		executable, err := os.Executable()
-		if err != nil {
-			return cleanup(err)
-		}
-		for name, config := range h.Config.ACP {
-			if config.Command == "" || name == "" {
-				return cleanup(errors.New("external ACP agent needs a name and command"))
-			}
-			args := append([]string{"__acp_exec", config.Command}, config.Args...)
-			timeout := config.ConnectTimeoutSec
-			if timeout == 0 {
-				timeout = h.Config.Tools.DefaultTimeoutSeconds
-			}
-			configs[name] = core.ACPExternalConfig{
-				Command: executable, Args: args, Cwd: workspace.Cwd, Env: config.Env,
-				ConnectTimeout: time.Duration(timeout) * time.Second, CloseTimeout: h.Config.Timeouts.SessionWrite(),
-			}
-		}
-		c.external = subagent.NewACPBackend(configs, h.Config.Tools.TaskConcurrency)
-		c.external.ResolveSource = c.taskSource
-		c.external.History = taskHistory
-		c.external.Event = func(ctx context.Context, e subagent.Event) error {
-			e.RuntimeMode = c.Store.Meta().RuntimeMode
-			return c.recordTask(ctx, e)
-		}
-		backend = &taskRouter{local: c.tasks, external: c.external}
+}
+
+func (c *Conversation) externalBackend() (*subagent.ACPBackend, error) {
+	config, cwd := c.Host.Config, c.Workspace.Cwd
+	if len(config.ACP) == 0 {
+		return nil, nil
 	}
-	c.backend = backend
-	c.activities = newActivityLog(func() string {
-		if active := c.Session.Active(); active != nil {
-			return active.ID
-		}
-		return ""
-	}, func(activity session.ToolActivity) error {
-		return c.publishActivity(activity)
-	})
-	c.activities.store = store
-	c.items = append(c.items, taskTools(backend, true)...)
-	engine := core.NewAgent(model)
-	if meta.ID == "" {
-		c.Session, err = core.NewSession(ctx, engine, store)
-	} else {
-		c.Session, err = core.OpenSession(ctx, engine, store, meta.ID)
-	}
+	configs := make(map[string]core.ACPExternalConfig, len(config.ACP))
+	executable, err := os.Executable()
 	if err != nil {
-		return cleanup(err)
+		return nil, err
 	}
-	if meta.ID == "" {
-		if err := c.SetPlanMode(setting.Enabled(h.Config.DefaultPlanMode)); err != nil {
-			return cleanup(err)
+	for name, entry := range config.ACP {
+		if entry.Command == "" || name == "" {
+			return nil, errors.New("external ACP agent needs a name and command")
+		}
+		args := append([]string{"__acp_exec", entry.Command}, entry.Args...)
+		timeout := cmp.Or(entry.ConnectTimeoutSec, config.Tools.DefaultTimeoutSeconds)
+		configs[name] = core.ACPExternalConfig{
+			Command: executable, Args: args, Cwd: cwd, Env: entry.Env,
+			ConnectTimeout: time.Duration(timeout) * time.Second, CloseTimeout: config.Timeouts.SessionWrite(),
 		}
 	}
-	if err := store.InterruptCommands(); err != nil {
-		return cleanup(err)
+	external := subagent.NewACPBackend(configs, config.Tools.TaskConcurrency)
+	external.ResolveSource = c.taskSource
+	external.History = c.taskHistory
+	external.Event = func(ctx context.Context, e subagent.Event) error {
+		e.RuntimeMode = c.Store.Meta().RuntimeMode
+		return c.recordTask(ctx, e)
 	}
-	if err := store.MarkHostPaths(); err != nil {
-		return cleanup(err)
-	}
-	if active := store.ActiveTurn(); active != nil {
-		mode := prompt.Execute
-		if active.Planning {
-			mode = prompt.Plan
-		}
-		if _, err := c.Session.ResumeScript(lifetime, c.Call(mode)); err != nil {
-			return cleanup(err)
-		}
-	}
-	c.deliveryDone = make(chan struct{})
-	go c.receiveSessionRequests()
-	return c, nil
+	return external, nil
 }
 
 func (h Host) model(ctx context.Context, name, effort string) (modelapi.LanguageModel, error) {

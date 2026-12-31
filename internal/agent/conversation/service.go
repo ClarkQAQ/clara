@@ -15,19 +15,19 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Policy
-	*host.Models
-	*host.Storage
-	*host.Signals
-	Activity    *activity.Service
-	Checkpoint  *checkpoint.Service
-	Context     *compaction.Service
-	History     *chatlog.Service
-	References  *references.Service
-	Scheduler   *scheduler.Service
-	Suggestions *suggestions.Service
-	Terminals   *terminals.Service
-	Titles      *titles.Service
-	Workspace   *workspace.Service
+	*host.Persistence `do:""`
+	*host.Policy      `do:""`
+	*host.Models      `do:""`
+	*host.Storage     `do:""`
+	*host.Signals     `do:""`
+	Activity          *activity.Service    `do:""`
+	Checkpoint        *checkpoint.Service  `do:""`
+	Context           *compaction.Service  `do:""`
+	History           *chatlog.Service     `do:""`
+	References        *references.Service  `do:""`
+	Scheduler         *scheduler.Service   `do:""`
+	Suggestions       *suggestions.Service `do:""`
+	Terminals         *terminals.Service   `do:""`
+	Titles            *titles.Service      `do:""`
+	Workspace         *workspace.Service   `do:""`
 }

@@ -54,7 +54,7 @@ func GenerateConversationTitle(ctx context.Context, language model.LanguageModel
 	choice := model.ToolChoiceAuto
 	var options model.ProviderOptions
 	if effort != "" {
-		options.ReasoningEffort = model.ReasoningEffortOption(model.ReasoningEffort(effort))
+		options.ReasoningEffort = new(model.ReasoningEffort(effort))
 	}
 	allRequests, _ := host.ModelPrompts(language)
 	instructions := prompt.WithModelInstructions(conversationTitlePrompt, allRequests, "")

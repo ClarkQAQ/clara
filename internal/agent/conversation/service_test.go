@@ -168,7 +168,7 @@ func TestResumeSameTurn(t *testing.T) {
 	defer func() { stop(); <-done }()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		saved, err := s.DB.Client.Run.Get(ctx, turn)
+		saved, err := s.DB.Run.Get(ctx, turn)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -221,7 +221,7 @@ func TestUncertainToolNeverReplayed(t *testing.T) {
 	if err := s.Execution.Run(ctx, j); err != nil {
 		t.Fatal(err)
 	}
-	saved, err := s.DB.Client.Run.Get(ctx, turn)
+	saved, err := s.DB.Run.Get(ctx, turn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +307,7 @@ func TestClaraLifecycleAndModelSnapshot(t *testing.T) {
 	if _, err := s.Conversations.SetPresentation(ctx, "one", c.ID, chats.Presentation{ModelAlias: &modelB}); err != nil {
 		t.Fatal(err)
 	}
-	stored, err := s.DB.Client.Run.Get(ctx, queued.Turn)
+	stored, err := s.DB.Run.Get(ctx, queued.Turn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestClaraLifecycleAndModelSnapshot(t *testing.T) {
 	if err != nil || state == nil || len(state.History) != 0 {
 		t.Fatalf("old context remained after reset: %v, %v", state, err)
 	}
-	stored, err = s.DB.Client.Run.Get(ctx, next.Turn)
+	stored, err = s.DB.Run.Get(ctx, next.Turn)
 	if err != nil || stored.ModelAlias != modelB {
 		t.Fatalf("new turn model: %v, %v", stored, err)
 	}

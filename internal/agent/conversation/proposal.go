@@ -1,6 +1,7 @@
 package conversation
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -96,10 +97,7 @@ func (s *Service) ApprovePlanWithDisplayText(ctx context.Context, account, conve
 	if message == "" {
 		return "", host.ErrInvalid
 	}
-	displayText = strings.TrimSpace(displayText)
-	if displayText == "" {
-		displayText = chatlog.ApprovalCommand
-	}
+	displayText = cmp.Or(strings.TrimSpace(displayText), chatlog.ApprovalCommand)
 	return s.send(ctx, account, conversation, displayText, message, "", "user", "", "", nil, nil, nil, true, selection, nil)
 }
 

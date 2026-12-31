@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -129,8 +130,13 @@ func TestAutomationInboxPaginationAndClaraDispatch(t *testing.T) {
 	if err != nil || next != "" || len(last) != 2 {
 		t.Fatalf("second run history page: %v, cursor %q, %v", last, next, err)
 	}
+	watch := s.DB.WatchPageChanges("one")
+	defer watch.Close()
 	if err := s.DB.Run.UpdateOneID(j.Turn).SetState(run.StateCompleted).SetFinishedAt(12345).Exec(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Contains(watch.Take(), "automation-runs") {
+		t.Fatal("automation history missed the end of its assigned run")
 	}
 	records, _, err := s.Automation.Runs(ctx, "one", rule.ID, "")
 	if err != nil {

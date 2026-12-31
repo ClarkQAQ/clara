@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"cmp"
 	"context"
 
 	"clara/internal/agent/checkpoint"
@@ -36,10 +37,7 @@ func (s *Service) TurnRuntime(ctx context.Context, j turnstate.Job, state *check
 			checklist, err := (plantools.Store{Events: s.Events, Job: j}).GetPlan(ctx)
 			return "", host.PromptJSON(checklist), err
 		}
-		status := state.PlanOutcome
-		if status == "" {
-			status = "active"
-		}
+		status := cmp.Or(state.PlanOutcome, "active")
 		row, err := s.DB.ConversationPlan.Get(ctx, j.PlanID)
 		if err != nil {
 			return "", "", err

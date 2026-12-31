@@ -118,7 +118,7 @@ func TestTemporaryConversationTitleOmitsRelayBodiesAfterSaving(t *testing.T) {
 				if err != nil {
 					return "", err
 				}
-				sequence, state = row.ID, string(row.State)
+				sequence, state = row.ID, row.State
 				if state == "running" {
 					return "running", nil
 				}

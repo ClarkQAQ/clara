@@ -90,9 +90,7 @@ func (s *Service) Recall(ctx context.Context, account, current string, in Messag
 
 func (s *Service) RecallWithReferences(ctx context.Context, account, current string, in MessageSearch, modelRefs bool) (SearchPage, error) {
 	var page SearchPage
-	if in.Scope == "" {
-		in.Scope = "current"
-	}
+	in.Scope = cmp.Or(in.Scope, "current")
 	if in.Scope != "current" && in.Scope != "all" {
 		return page, fmt.Errorf("%w: scope must be current or all", host.ErrInvalid)
 	}
@@ -127,9 +125,7 @@ func (s *Service) RecallWithReferences(ctx context.Context, account, current str
 		in.Limit = defaultMessageSearchLimit
 	}
 	in.Limit = min(in.Limit, maxMessageSearchLimit)
-	if in.Query == "" {
-		in.Query = in.Term
-	}
+	in.Query = cmp.Or(in.Query, in.Term)
 	if err := chatlog.CheckInputBytes(len(in.Query), s.Blobs.Limits().SearchBytes, "search"); err != nil {
 		return page, err
 	}

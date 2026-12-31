@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -73,6 +74,19 @@ func TestServeRequiresBillingCurrencyBeforeCreatingDataDirectory(t *testing.T) {
 				t.Fatalf("data directory was accessed before validating currency: %v", err)
 			}
 		})
+	}
+}
+
+func TestServeReleasesResourcesAfterListenFailure(t *testing.T) {
+	cfg := config.Env{
+		Listen: "127.0.0.1:65536", DataRoot: t.TempDir(), BlobBackend: "localfs",
+		BillingCurrency: "CNY", SecretsConfigKey: base64.StdEncoding.EncodeToString(make([]byte, 32)),
+	}
+	for _, demo := range []bool{true, false} {
+		err := serve(t.Context(), cfg, demo)
+		if failure, ok := errors.AsType[*net.OpError](err); !ok || failure.Op != "listen" {
+			t.Fatalf("startup stopped before listen (demo=%t): %v", demo, err)
+		}
 	}
 }
 
@@ -158,7 +172,11 @@ func TestServeFlushesHTTPAndWorkerLogsOnShutdown(t *testing.T) {
 		}
 	}
 	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get("http://" + address + "/")
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+address+"/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}

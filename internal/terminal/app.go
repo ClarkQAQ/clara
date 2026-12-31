@@ -27,8 +27,8 @@ import (
 
 type Options struct {
 	Input, Output *os.File
-	Host          coding.Host
-	Workspace     coding.Workspace
+	Host          coding.Host      `do:""`
+	Workspace     coding.Workspace `do:""`
 	Resume        string
 	PickSession   bool
 	Version       string

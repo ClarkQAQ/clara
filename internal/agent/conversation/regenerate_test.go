@@ -81,7 +81,7 @@ func TestRunOrdinalAcrossContextFloorAndRegeneration(t *testing.T) {
 			default:
 				t.Fatal("committed submission did not wake the timeline")
 			}
-			current, err := s.DB.Client.Run.Get(ctx, first.TurnID)
+			current, err := s.DB.Run.Get(ctx, first.TurnID)
 			if err != nil || current.Sequence != 41 {
 				t.Fatalf("first run above context floor: %v %v", current, err)
 			}
@@ -112,11 +112,11 @@ func TestRunOrdinalAcrossContextFloorAndRegeneration(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkActivity("regeneration")
-			current, err = s.DB.Client.Run.Get(ctx, replacement)
+			current, err = s.DB.Run.Get(ctx, replacement)
 			if err != nil || current.Sequence != 42 {
 				t.Fatalf("regenerated run reused an ordinal: %v %v", current, err)
 			}
-			if _, err := s.DB.Client.Run.Get(ctx, first.TurnID); !ent.IsNotFound(err) {
+			if _, err := s.DB.Run.Get(ctx, first.TurnID); !ent.IsNotFound(err) {
 				t.Fatalf("regenerated run retained the old run: %v", err)
 			}
 			if _, err := s.DB.ChannelDelivery.Get(ctx, "retired-delivery"); !ent.IsNotFound(err) {

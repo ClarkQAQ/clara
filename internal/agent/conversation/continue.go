@@ -119,9 +119,7 @@ func acknowledgeToolOutcomes(saved *checkpoint.State, turn string) bool {
 			}
 			output, ok := result.Output.(model.ToolResultOutputContentError)
 			if ok && output.Error != nil && output.Error.Error() == checkpoint.ToolOutcomeUnknown {
-				result.Output = model.ToolResultOutputContentError{
-					Error: errors.New("The user reviewed the interruption. This tool may already have run and its result is unknown. Continue without repeating this tool call."),
-				}
+				result.Output = checkpoint.RecoveryError("The user reviewed the interruption. This tool may already have run and its result is unknown. Continue without repeating this tool call.")
 				entry.Content[i] = result
 				found = true
 			}
@@ -240,10 +238,7 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 		return host.ErrInvalid
 	}
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		chat, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		chat, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -266,14 +261,8 @@ func (s *Service) ContinueTurn(ctx context.Context, account, conversation, turn 
 		if candidate == nil || candidate.run.ID != turn || candidate.sequence != failureSequence {
 			return ErrStaleContinue
 		}
-		if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
-			count, err := runevents.ActiveRunCount(ctx, tx.Client(), account)
-			if err != nil {
-				return err
-			}
-			if count >= limit {
-				return host.ErrBusy
-			}
+		if err := s.checkTurnQuota(ctx, tx, account); err != nil {
+			return err
 		}
 		if chat.GroupID != "" {
 			if _, err := turnstate.ReadProject(ctx, tx.Client(), account, chat.GroupID); err != nil {

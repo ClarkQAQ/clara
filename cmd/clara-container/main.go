@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"clara/internal/container/node"
+	"github.com/samber/do/v2"
 )
 
 var version = "dev"
@@ -32,7 +33,9 @@ func main() {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	w, err := node.New(*root)
+	i := do.New()
+	node.Register(i, *root)
+	w, err := do.Invoke[*node.Worker](i)
 	if err != nil {
 		log.Fatal(err)
 	}

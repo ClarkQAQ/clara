@@ -107,6 +107,7 @@ func (s *Service) RunTickResident(ctx context.Context, input TickResidentInput) 
 		return result, err
 	}
 	if !state.Complete {
+		//nolint:staticcheck // ST1005 would change the existing heartbeat failure message.
 		return result, errors.New("The personal Agent did not finish its heartbeat.")
 	}
 	return result, ctx.Err()

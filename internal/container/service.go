@@ -23,11 +23,13 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/blob"
 	"clara/internal/container/control"
+	"clara/internal/container/control/ledger"
 	"clara/internal/container/node"
 	"clara/internal/container/spec"
 	store "clara/internal/store/cloud"
 	"clara/pkg/util/httputil"
 	"github.com/coder/websocket"
+	"github.com/samber/do/v2"
 )
 
 const builtin = "builtin"
@@ -58,13 +60,40 @@ type Service struct {
 }
 
 func New(ctx context.Context, db *store.Store, blobs *blob.Store, dir string) (*Service, error) {
-	local, err := node.New(filepath.Join(dir, builtin))
-	if err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	s := &Service{db: db, ctl: control.New(db), blobs: blobs, dir: dir, local: local, ctx: ctx, cancel: cancel, clients: map[string]node.Client{builtin: local}, kick: make(chan struct{}, 1), waits: map[string]*wake{}}
-	err = s.ctl.Apply(ctx, func(st *spec.State) error {
+	i := do.New()
+	do.ProvideValue(i, db)
+	do.ProvideValue(i, blobs)
+	Register(ctx, i, dir)
+	return do.Invoke[*Service](i)
+}
+
+// Register binds the Cloud controller and its built-in worker to the same scope.
+func Register(ctx context.Context, i do.Injector, dir string) {
+	node.Register(i, filepath.Join(dir, builtin))
+	do.Provide(i, func(i do.Injector) (*control.Service, error) { return control.New(do.MustInvoke[*store.Store](i)), nil })
+	do.Provide(i, func(i do.Injector) (*Service, error) {
+		db, blobs := do.MustInvoke[*store.Store](i), do.MustInvoke[*blob.Store](i)
+		ctl := do.MustInvoke[*control.Service](i)
+		local, err := do.Invoke[*node.Worker](i)
+		if err != nil {
+			return nil, err
+		}
+		s := &Service{
+			db: db, ctl: ctl, blobs: blobs, dir: dir, local: local,
+			clients: map[string]node.Client{builtin: local},
+			kick:    make(chan struct{}, 1), waits: map[string]*wake{},
+		}
+		if err := s.start(ctx); err != nil {
+			s.Close()
+			return nil, err
+		}
+		return s, nil
+	})
+}
+
+func (s *Service) start(ctx context.Context) error {
+	s.ctx, s.cancel = context.WithCancel(ctx)
+	err := s.ctl.Apply(s.ctx, func(st *spec.State) error {
 		for key := range st.Holds {
 			if strings.HasPrefix(key, "image:") {
 				delete(st.Holds, key)
@@ -77,20 +106,20 @@ func New(ctx context.Context, db *store.Store, blobs *blob.Store, dir string) (*
 			n.Online = false
 		}
 		if st.Nodes[builtin] == nil {
-			st.Nodes[builtin] = &spec.Node{ID: builtin, Name: "Built-in", CPUs: runtime.NumCPU(), MemoryMiB: 4096, DiskMiB: 102400, PoolIDs: []string{spec.DefaultPoolID}, Disconnect: "continue", Reconnect: "policy"}
+			st.Nodes[builtin] = &spec.Node{ID: builtin, Name: "Built-in", CPUs: runtime.NumCPU(), MemoryMiB: 4096, DiskMiB: 102400, Disconnect: "continue", Reconnect: "policy"}
 		}
 		return nil
 	})
-	if err == nil {
-		err = s.online(ctx, builtin, local)
-	}
 	if err != nil {
-		s.Close()
-		return nil, err
+		return err
+	}
+	if err := s.online(s.ctx, builtin, s.local); err != nil {
+		return err
 	}
 	s.group.Go(s.run)
-	return s, nil
+	return nil
 }
+
 func (s *Service) Close() {
 	s.cancel()
 	s.group.Wait()
@@ -116,7 +145,7 @@ func (s *Service) change(ctx context.Context, fn func(*spec.State) error) error 
 		if err := fn(st); err != nil {
 			return err
 		}
-		control.Schedule(st, time.Now().UnixMilli())
+		ledger.Schedule(st, time.Now().UnixMilli())
 		return nil
 	})
 }

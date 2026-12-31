@@ -3,7 +3,7 @@ package terminals
 import "clara/internal/agent/host"
 
 type Service struct {
-	*host.Persistence
-	*host.Storage
-	terminals registry
+	*host.Persistence `do:""`
+	*host.Storage     `do:""`
+	terminals         registry
 }

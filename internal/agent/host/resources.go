@@ -22,8 +22,8 @@ import (
 )
 
 type Persistence struct {
-	DB  *store.Store
-	Log *slog.Logger
+	DB  *store.Store `do:""`
+	Log *slog.Logger `do:""`
 }
 
 type Policy struct {
@@ -45,25 +45,25 @@ type Delivery struct {
 }
 
 type Channels struct {
-	ToolChannels *toolchannel.Service
+	ToolChannels *toolchannel.Service `do:""`
 }
 
 type AutomationKeys struct {
-	AutomationSecrets *secret.Box
+	AutomationSecrets *secret.Box `do:""`
 }
 
 type ImageKeys struct {
-	ImageReferenceSecrets *secret.Box
+	ImageReferenceSecrets *secret.Box `do:""`
 }
 
 type Calendars struct {
-	Calendar *calendar.Service
+	Calendar *calendar.Service `do:""`
 }
 
 type Storage struct {
-	Blobs     *blob.Store
-	Knowledge *knowledge.Service
-	Devices   *device.Service
+	Blobs     *blob.Store        `do:""`
+	Knowledge *knowledge.Service `do:""`
+	Devices   *device.Service    `do:""`
 }
 
 type Signals struct {

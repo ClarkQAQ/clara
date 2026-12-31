@@ -241,10 +241,7 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 	}
 	var replacement string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		c, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		c, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -276,14 +273,8 @@ func (s *Service) Regenerate(ctx context.Context, account, conversation, turnID,
 		if len(target.Input) == 0 || turnID != targetTurn || messageID != targetReply {
 			return ErrStaleRetry
 		}
-		if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
-			active, err := runevents.ActiveRunCount(ctx, tx.Client(), account)
-			if err != nil {
-				return err
-			}
-			if active >= limit {
-				return host.ErrBusy
-			}
+		if err := s.checkTurnQuota(ctx, tx, account); err != nil {
+			return err
 		}
 		model, err := s.retryModel(ctx, tx, c, selection)
 		if err != nil {

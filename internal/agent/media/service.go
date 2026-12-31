@@ -7,8 +7,8 @@ import (
 )
 
 type Service struct {
-	*host.Channels
-	*host.Storage
-	ImageTools *imagetools.Service
-	Speech     *speechtools.Service
+	*host.Channels `do:""`
+	*host.Storage  `do:""`
+	ImageTools     *imagetools.Service  `do:""`
+	Speech         *speechtools.Service `do:""`
 }

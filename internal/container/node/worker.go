@@ -19,6 +19,7 @@ import (
 	"github.com/ClarkQAQ/podkit/network"
 	"github.com/ClarkQAQ/podkit/oci"
 	"github.com/ClarkQAQ/podkit/storage"
+	"github.com/samber/do/v2"
 )
 
 type Worker struct {
@@ -45,6 +46,11 @@ type instance struct {
 	lastCPU                           time.Duration
 	windows                           map[string]*window
 	expire                            *time.Timer
+}
+
+// Register creates one worker per process. Its owner closes it after the transport stops.
+func Register(i do.Injector, root string) {
+	do.Provide(i, func(do.Injector) (*Worker, error) { return New(root) })
 }
 
 func New(root string) (*Worker, error) {

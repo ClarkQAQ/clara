@@ -9,13 +9,13 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Policy
-	*host.Models
-	*host.Storage
-	*host.Signals
-	Execution *execution.Service
-	Prompting *prompting.Service
-	Scheduler *scheduler.Service
-	Tools     *toolset.Service
+	*host.Persistence `do:""`
+	*host.Policy      `do:""`
+	*host.Models      `do:""`
+	*host.Storage     `do:""`
+	*host.Signals     `do:""`
+	Execution         *execution.Service `do:""`
+	Prompting         *prompting.Service `do:""`
+	Scheduler         *scheduler.Service `do:""`
+	Tools             *toolset.Service   `do:""`
 }

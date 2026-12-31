@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -281,7 +282,7 @@ func TestWebSearchLimitsFollowSelectedChannel(t *testing.T) {
 	check(`{"query":"查询"}`, false)
 	check(`{"query":"查询词"}`, true)
 	check(`{"query":"查询","count":3}`, true)
-	if _, err := s.Subscriptions.PutSubscription(ctx, "one", subscriptions.TickSubscription{Target: "查询词"}); err != host.ErrInvalid {
+	if _, err := s.Subscriptions.PutSubscription(ctx, "one", subscriptions.TickSubscription{Target: "查询词"}); !errors.Is(err, host.ErrInvalid) {
 		t.Fatalf("overlong topic: %v", err)
 	}
 	if _, err := s.Subscriptions.PutSubscription(ctx, "one", subscriptions.TickSubscription{Target: "https://example.org/updates"}); err != nil {

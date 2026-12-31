@@ -14,16 +14,16 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Signals
-	Context         *compaction.Service
-	Conversations   *chats.Service
-	Execution       *execution.Service
-	Scheduler       *scheduler.Service
-	Suggestions     *suggestions.Service
-	Terminals       *terminals.Service
-	Titles          *titles.Service
-	personalWorkers sync.WaitGroup
+	*host.Persistence `do:""`
+	*host.Signals     `do:""`
+	Context           *compaction.Service  `do:""`
+	Conversations     *chats.Service       `do:""`
+	Execution         *execution.Service   `do:""`
+	Scheduler         *scheduler.Service   `do:""`
+	Suggestions       *suggestions.Service `do:""`
+	Terminals         *terminals.Service   `do:""`
+	Titles            *titles.Service      `do:""`
+	personalWorkers   sync.WaitGroup
 }
 
 func (s *Service) WaitResident() { s.personalWorkers.Wait() }

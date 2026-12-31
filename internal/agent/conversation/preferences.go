@@ -162,10 +162,7 @@ func (s *Service) ControlClara(ctx context.Context, account, conversation, actio
 	var cancelOperation string
 	var activeTick string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		value, err := runevents.LockOwnedConversation(ctx, s.DB, tx, account, conversation)
+		value, err := s.lockAccountAndConversation(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}

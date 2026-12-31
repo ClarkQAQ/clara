@@ -336,6 +336,50 @@ func TestSummaryInputOverflowKeepsBaseInstructions(t *testing.T) {
 	}
 }
 
+func TestSessionServicesAndFailedOpen(t *testing.T) {
+	first, host := testHost(t, t.TempDir(), DemoModel{})
+	space := first.Workspace
+	store := session.New(host.Config.Home, session.Meta{Project: space.Root, Cwd: space.Cwd})
+	second, err := host.Open(t.Context(), space, store, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Session == second.Session || first.TerminalManager == second.TerminalManager ||
+		first.tasks == second.tasks || first.plan == second.plan || first.activities == second.activities {
+		t.Error("sessions share mutable services")
+	}
+	finish(t, second, prompt.Execute, "second session")
+	id := store.Meta().ID
+	if err := second.Close(); err != nil {
+		t.Fatal(err)
+	}
+	open := func() *session.Store {
+		t.Helper()
+		s, err := session.Open(host.Config.Home, id, space.Root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	broken := host
+	broken.Config.ACP = map[string]setting.ACP{"invalid": {}}
+	if c, err := broken.Open(t.Context(), space, open(), nil); err == nil {
+		c.Close()
+		t.Fatal("invalid external agent accepted")
+	} else if !strings.Contains(err.Error(), "external ACP agent needs") {
+		t.Fatalf("unexpected startup error: %v", err)
+	}
+	reopened, err := host.Open(t.Context(), space, open(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if len(reopened.Session.Messages()) == 0 || len(first.Session.Messages()) != 0 {
+		t.Fatal("history crossed session boundaries or was lost after a failed open")
+	}
+	finish(t, first, prompt.Execute, "first session still works")
+}
+
 func TestResumeLockAndForkAfterCompaction(t *testing.T) {
 	c, host := testHost(t, t.TempDir(), DemoModel{})
 	if err := c.Compact(t.Context()); err == nil {

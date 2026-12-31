@@ -53,7 +53,7 @@ func TestIndependentResidentRuntimeAndSilentCompletion(t *testing.T) {
 	if len(messages) != 0 {
 		t.Fatalf("internal prose became a message: %v", messages)
 	}
-	finished, err := s.DB.Client.Run.Get(ctx, j.Turn)
+	finished, err := s.DB.Run.Get(ctx, j.Turn)
 	if err != nil || finished.State != run.StateCompleted || finished.Kind != run.KindClara {
 		t.Fatalf("resident run did not complete: %v %v", finished, err)
 	}
@@ -259,7 +259,7 @@ func TestResidentReplyCorrection(t *testing.T) {
 			if err := s.Execution.Execute(ctx, j, s.Execution.StreamResident, s.Execution.CheckReply); err != nil {
 				t.Fatal(err)
 			}
-			current, err := s.DB.Client.Run.Get(ctx, j.Turn)
+			current, err := s.DB.Run.Get(ctx, j.Turn)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -407,7 +407,7 @@ func TestResidentReplyCorrectionSurvivesRestart(t *testing.T) {
 			if err := s.Execution.Execute(ctx, j, s.Execution.StreamResident, s.Execution.CheckReply); err != nil {
 				t.Fatal(err)
 			}
-			current, err := s.DB.Client.Run.Get(ctx, j.Turn)
+			current, err := s.DB.Run.Get(ctx, j.Turn)
 			if err != nil || current.State != "failed" {
 				t.Fatalf("correction budget reset after restart: %v %v", current, err)
 			}
@@ -646,7 +646,7 @@ func TestResidentSendReceiptRecoveredWithoutDuplicate(t *testing.T) {
 	agenttest.CountTest(t, 1, s.DB.Message.Query().Where(message.BodyEQ("sent before crash")))
 	key := chatlog.OutputMessageKey(j.Turn, callID)
 	agenttest.CountTest(t, 1, s.DB.Message.Query().Where(message.SendKeyEQ(key), message.AttachmentNotNil()))
-	current, err := s.DB.Client.Run.Get(ctx, j.Turn)
+	current, err := s.DB.Run.Get(ctx, j.Turn)
 	if err != nil || current.State != "completed" {
 		t.Fatalf("recoverable send blocked: %v %v", current, err)
 	}

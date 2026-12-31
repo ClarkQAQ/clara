@@ -21,23 +21,23 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Channels
-	*host.AutomationKeys
-	Conversations   *chats.Service
-	Events          *runevents.Service
-	Preferences     *preferences.Service
-	AutomationTools *automationtools.Service
-	ContextTools    *contexttools.Service
-	ImageTools      *imagetools.Service
-	Library         *librarytools.Service
-	Messages        *messaging.Service
-	ModelTools      *modeltools.Service
-	Reminders       *remindertools.Service
-	ProjectTools    *projecttools.Service
-	SessionTools    *sessiontools.Service
-	Speech          *speechtools.Service
-	Subagents       *childtools.Service
-	Usage           *usage.Service
-	Workspace       *workspace.Service
+	*host.Persistence    `do:""`
+	*host.Channels       `do:""`
+	*host.AutomationKeys `do:""`
+	Conversations        *chats.Service           `do:""`
+	Events               *runevents.Service       `do:""`
+	Preferences          *preferences.Service     `do:""`
+	AutomationTools      *automationtools.Service `do:""`
+	ContextTools         *contexttools.Service    `do:""`
+	ImageTools           *imagetools.Service      `do:""`
+	Library              *librarytools.Service    `do:""`
+	Messages             *messaging.Service       `do:""`
+	ModelTools           *modeltools.Service      `do:""`
+	Reminders            *remindertools.Service   `do:""`
+	ProjectTools         *projecttools.Service    `do:""`
+	SessionTools         *sessiontools.Service    `do:""`
+	Speech               *speechtools.Service     `do:""`
+	Subagents            *childtools.Service      `do:""`
+	Usage                *usage.Service           `do:""`
+	Workspace            *workspace.Service       `do:""`
 }

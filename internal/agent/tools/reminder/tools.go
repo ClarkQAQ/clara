@@ -2,6 +2,7 @@
 package reminder
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -171,10 +172,7 @@ func (s *Service) Read(account string) []tool.Tool {
 		if in.Scope == "search" && strings.TrimSpace(in.Query) == "" {
 			return tool.ErrorResult("scope=search requires a nonempty query."), nil
 		}
-		limit := in.Limit
-		if limit == 0 {
-			limit = 20
-		}
+		limit := cmp.Or(in.Limit, 20)
 		page, err := service.List(ctx, account, calendar.ListQuery{
 			Scope: calendar.Scope(in.Scope), FromDate: in.FromDate, UntilDate: in.UntilDate,
 			Query: in.Query, Kind: calendar.Kind(in.Kind), TaskState: calendar.TaskState(in.TaskState),

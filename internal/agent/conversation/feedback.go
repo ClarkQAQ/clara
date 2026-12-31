@@ -14,7 +14,6 @@ import (
 	"clara/ent/cloud/messagefeedbacksnapshotitem"
 	"clara/ent/cloud/tooloutput"
 	"clara/internal/agent/activity"
-	runevents "clara/internal/agent/events"
 	chatlog "clara/internal/agent/history"
 	"clara/internal/agent/host"
 	store "clara/internal/store/cloud"
@@ -43,10 +42,7 @@ func (s *Service) SetMessageFeedback(ctx context.Context, account, owner, key st
 	}
 	var revision int64
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		chat, err := runevents.MutableConversation(ctx, s.DB, tx, account, owner)
+		chat, err := s.lockAccountForEdit(ctx, tx, account, owner)
 		if err != nil {
 			return err
 		}
@@ -267,10 +263,7 @@ func feedbackToolSnapshot(row *ent.Event, result activity.ToolActivity) feedback
 	} else {
 		_ = json.Unmarshal([]byte(row.Body), &call)
 	}
-	status := result.Status
-	if status == "" {
-		status = call.Status
-	}
+	status := cmp.Or(result.Status, call.Status)
 	// Keep the existing feedback preview size independent of command history.
 	const previewBytes = 16 << 10
 	input, inputClipped := activity.ClipActivity(call.Detail, previewBytes)

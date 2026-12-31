@@ -51,61 +51,56 @@ import (
 	"clara/internal/device"
 	store "clara/internal/store/cloud"
 	"clara/pkg/model"
+	"github.com/samber/do/v2"
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Policy
-	*host.Models
-	*host.Delivery
-	*host.Channels
-	*host.AutomationKeys
-	*host.ImageKeys
-	*host.Calendars
-	*host.Storage
-	*host.Signals
-	Activity        *activity.Service
-	Automation      *automations.Service
-	AutomationTools *automationtools.Service
-	Checkpoint      *checkpoint.Service
-	Context         *compaction.Service
-	ContextTools    *contexttools.Service
-	Conversations   *chats.Service
-	Events          *runevents.Service
-	Execution       *execution.Service
-	History         *chatlog.Service
-	ImageTools      *imagetools.Service
-	Images          *viewtools.Service
-	Inspection      *inspection.Service
-	Library         *librarytools.Service
-	Media           *media.Service
-	Messages        *messaging.Service
-	ModelTools      *modeltools.Service
-	ProjectTools    *projecttools.Service
-	Preferences     *preferences.Service
-	Projects        *projects.Service
-	Prompting       *prompting.Service
-	Recognition     *recognition.Service
-	Recovery        *recovery.Service
-	References      *references.Service
-	Reminders       *remindertools.Service
-	Retry           *retry.Service
-	Runtime         *runtimetools.Service
-	Scheduler       *scheduler.Service
-	Search          *chatsearch.Service
-	SessionTools    *sessiontools.Service
-	Speech          *speechtools.Service
-	Subagents       *childtools.Service
-	Subscriptions   *subscriptions.Service
-	Suggestions     *suggestions.Service
-	Terminals       *terminals.Service
-	TickTools       *ticktools.Service
-	Ticks           *heartbeat.Service
-	Titles          *titles.Service
-	Tools           *toolset.Service
-	Usage           *usage.Service
-	Workers         *workers.Service
-	Workspace       *workspace.Service
+	*host.Persistence    `do:""`
+	*host.Policy         `do:""`
+	*host.Models         `do:""`
+	*host.Delivery       `do:""`
+	*host.Channels       `do:""`
+	*host.AutomationKeys `do:""`
+	*host.ImageKeys      `do:""`
+	*host.Calendars      `do:""`
+	*host.Storage        `do:""`
+	*host.Signals        `do:""`
+	Activity             *activity.Service        `do:""`
+	Automation           *automations.Service     `do:""`
+	AutomationTools      *automationtools.Service `do:""`
+	Checkpoint           *checkpoint.Service      `do:""`
+	Context              *compaction.Service      `do:""`
+	ContextTools         *contexttools.Service    `do:""`
+	Conversations        *chats.Service           `do:""`
+	Events               *runevents.Service       `do:""`
+	Execution            *execution.Service       `do:""`
+	History              *chatlog.Service         `do:""`
+	ImageTools           *imagetools.Service      `do:""`
+	Images               *viewtools.Service       `do:""`
+	Inspection           *inspection.Service      `do:""`
+	Media                *media.Service           `do:""`
+	Messages             *messaging.Service       `do:""`
+	ModelTools           *modeltools.Service      `do:""`
+	Preferences          *preferences.Service     `do:""`
+	Projects             *projects.Service        `do:""`
+	Prompting            *prompting.Service       `do:""`
+	Recognition          *recognition.Service     `do:""`
+	References           *references.Service      `do:""`
+	Reminders            *remindertools.Service   `do:""`
+	Scheduler            *scheduler.Service       `do:""`
+	Search               *chatsearch.Service      `do:""`
+	SessionTools         *sessiontools.Service    `do:""`
+	Speech               *speechtools.Service     `do:""`
+	Subagents            *childtools.Service      `do:""`
+	Subscriptions        *subscriptions.Service   `do:""`
+	Suggestions          *suggestions.Service     `do:""`
+	Terminals            *terminals.Service       `do:""`
+	Ticks                *heartbeat.Service       `do:""`
+	Titles               *titles.Service          `do:""`
+	Tools                *toolset.Service         `do:""`
+	Usage                *usage.Service           `do:""`
+	Workers              *workers.Service         `do:""`
+	Workspace            *workspace.Service       `do:""`
 }
 
 // New assembles a Cloud host. Bind providers and delivery callbacks before starting workers.
@@ -113,219 +108,92 @@ func New(database *store.Store, blobs *blob.Store, devices *device.Service, lang
 	if logger == nil {
 		logger = slog.Default()
 	}
-	s := &Service{
-		Persistence:    &host.Persistence{DB: database, Log: logger},
-		Policy:         &host.Policy{MaxTurns: limit},
-		Models:         &host.Models{Model: language},
-		Delivery:       &host.Delivery{},
-		Channels:       &host.Channels{},
-		AutomationKeys: &host.AutomationKeys{},
-		ImageKeys:      &host.ImageKeys{},
-		Calendars:      &host.Calendars{},
-		Storage:        &host.Storage{Blobs: blobs, Devices: devices},
-		Signals:        &host.Signals{Wake: make(chan struct{}, 1), TitleWake: make(chan struct{}, 1), TickWake: make(chan struct{}, 1), PersonalWake: make(chan struct{}, 1)},
-	}
-	s.Activity = &activity.Service{Persistence: s.Persistence, Storage: s.Storage}
-	s.Checkpoint = &checkpoint.Service{Persistence: s.Persistence}
-	s.History = &chatlog.Service{Persistence: s.Persistence, Storage: s.Storage}
-	s.Events = &runevents.Service{Persistence: s.Persistence}
-	s.Retry = &retry.Service{Persistence: s.Persistence, Events: s.Events}
-	s.Context = compaction.New(s.Persistence, s.Policy, s.Models, s.Signals, s.History, s.Retry)
-	s.References = &references.Service{Persistence: s.Persistence, Storage: s.Storage}
-	s.Scheduler = scheduler.New(s.Persistence, s.Policy, s.Signals, s.Context)
-	s.Suggestions = suggestions.New(s.Persistence, s.Signals)
-	s.Preferences = &preferences.Service{DB: database, ClearSuggestions: s.Suggestions.Clear}
-	s.Terminals = &terminals.Service{Persistence: s.Persistence, Storage: s.Storage}
-	s.Titles = &titles.Service{
-		Persistence: s.Persistence,
-		Policy:      s.Policy,
-		Models:      s.Models,
-		Signals:     s.Signals,
-	}
-	s.Workspace = &workspace.Service{Persistence: s.Persistence, Storage: s.Storage}
-	s.Conversations = &chats.Service{
-		Persistence: s.Persistence,
-		Policy:      s.Policy,
-		Models:      s.Models,
-		Storage:     s.Storage,
-		Signals:     s.Signals,
-		Activity:    s.Activity,
-		Checkpoint:  s.Checkpoint,
-		Context:     s.Context,
-		History:     s.History,
-		References:  s.References,
-		Scheduler:   s.Scheduler,
-		Suggestions: s.Suggestions,
-		Terminals:   s.Terminals,
-		Titles:      s.Titles,
-		Workspace:   s.Workspace,
-	}
-	s.Automation = &automations.Service{
-		Persistence:    s.Persistence,
-		AutomationKeys: s.AutomationKeys,
-		Storage:        s.Storage,
-		Signals:        s.Signals,
-		Conversations:  s.Conversations,
-	}
-	s.Prompting = &prompting.Service{
-		Persistence: s.Persistence,
-		Policy:      s.Policy,
-		Calendars:   s.Calendars,
-		Storage:     s.Storage,
-		Events:      s.Events,
-		History:     s.History,
-		Workspace:   s.Workspace,
-	}
-	s.Reminders = &remindertools.Service{Calendars: s.Calendars}
-	s.Recovery = &recovery.Service{Persistence: s.Persistence, Policy: s.Policy}
-	s.Subscriptions = &subscriptions.Service{
-		Persistence:   s.Persistence,
-		Policy:        s.Policy,
-		Channels:      s.Channels,
-		Storage:       s.Storage,
-		Signals:       s.Signals,
-		Conversations: s.Conversations,
-	}
-	s.TickTools = &ticktools.Service{Policy: s.Policy, Subscriptions: s.Subscriptions}
-	s.Messages = &messaging.Service{
-		Persistence: s.Persistence,
-		Delivery:    s.Delivery,
-		Storage:     s.Storage,
-		TickTools:   s.TickTools,
-	}
-	s.Runtime = &runtimetools.Service{Persistence: s.Persistence, Events: s.Events}
-	s.Search = &chatsearch.Service{Persistence: s.Persistence, Storage: s.Storage}
-	s.ContextTools = &contexttools.Service{Search: s.Search}
-	s.ImageTools = &imagetools.Service{
-		Persistence: s.Persistence,
-		Channels:    s.Channels,
-		Storage:     s.Storage,
-		Workspace:   s.Workspace,
-	}
-	s.Library = &librarytools.Service{Storage: s.Storage}
-	s.ModelTools = &modeltools.Service{Models: s.Models}
-	s.Subagents = &childtools.Service{
-		Persistence:  s.Persistence,
-		ImageKeys:    s.ImageKeys,
-		Storage:      s.Storage,
-		References:   s.References,
-		Prompting:    s.Prompting,
-		Retry:        s.Retry,
-		ContextTools: s.ContextTools,
-		ImageTools:   s.ImageTools,
-		Library:      s.Library,
-		ModelTools:   s.ModelTools,
-		Reminders:    s.Reminders,
-		Workspace:    s.Workspace,
-	}
-	s.Images = &viewtools.Service{
-		Persistence: s.Persistence,
-		Storage:     s.Storage,
-		Activity:    s.Activity,
-		Workspace:   s.Workspace,
-	}
-	s.AutomationTools = &automationtools.Service{Persistence: s.Persistence, Automation: s.Automation}
-	s.Projects = &projects.Service{Persistence: s.Persistence, Storage: s.Storage, Workspace: s.Workspace}
-	s.ProjectTools = &projecttools.Service{Persistence: s.Persistence, Projects: s.Projects}
-	s.SessionTools = &sessiontools.Service{
-		Persistence:   s.Persistence,
-		Storage:       s.Storage,
-		Conversations: s.Conversations,
-	}
-	s.Speech = &speechtools.Service{
-		Persistence: s.Persistence,
-		Channels:    s.Channels,
-		Storage:     s.Storage,
-	}
-	s.Usage = &usage.Service{Persistence: s.Persistence, Storage: s.Storage}
-	s.Tools = &toolset.Service{
-		Persistence:     s.Persistence,
-		Channels:        s.Channels,
-		AutomationKeys:  s.AutomationKeys,
-		Conversations:   s.Conversations,
-		Events:          s.Events,
-		Preferences:     s.Preferences,
-		AutomationTools: s.AutomationTools,
-		ContextTools:    s.ContextTools,
-		ImageTools:      s.ImageTools,
-		Library:         s.Library,
-		Messages:        s.Messages,
-		ModelTools:      s.ModelTools,
-		Reminders:       s.Reminders,
-		ProjectTools:    s.ProjectTools,
-		SessionTools:    s.SessionTools,
-		Speech:          s.Speech,
-		Subagents:       s.Subagents,
-		Usage:           s.Usage,
-		Workspace:       s.Workspace,
-	}
-	s.Execution = &execution.Service{
-		Persistence:   s.Persistence,
-		Policy:        s.Policy,
-		Models:        s.Models,
-		Delivery:      s.Delivery,
-		ImageKeys:     s.ImageKeys,
-		Storage:       s.Storage,
-		Activity:      s.Activity,
-		Checkpoint:    s.Checkpoint,
-		Context:       s.Context,
-		Conversations: s.Conversations,
-		Events:        s.Events,
-		References:    s.References,
-		Prompting:     s.Prompting,
-		Recovery:      s.Recovery,
-		Retry:         s.Retry,
-		Terminals:     s.Terminals,
-		Messages:      s.Messages,
-		Runtime:       s.Runtime,
-		Subagents:     s.Subagents,
-		Images:        s.Images,
-		Tools:         s.Tools,
-		Workspace:     s.Workspace,
-	}
-	s.Inspection = &inspection.Service{
-		Persistence: s.Persistence,
-		Policy:      s.Policy,
-		Models:      s.Models,
-		ImageKeys:   s.ImageKeys,
-		Storage:     s.Storage,
-		History:     s.History,
-		References:  s.References,
-		Prompting:   s.Prompting,
-		Terminals:   s.Terminals,
-		Runtime:     s.Runtime,
-		Tools:       s.Tools,
-		Workspace:   s.Workspace,
-	}
-	s.Media = &media.Service{
-		Channels:   s.Channels,
-		Storage:    s.Storage,
-		ImageTools: s.ImageTools,
-		Speech:     s.Speech,
-	}
-	s.Ticks = &heartbeat.Service{
-		Persistence: s.Persistence,
-		Policy:      s.Policy,
-		Models:      s.Models,
-		Storage:     s.Storage,
-		Signals:     s.Signals,
-		Execution:   s.Execution,
-		Prompting:   s.Prompting,
-		Scheduler:   s.Scheduler,
-		Tools:       s.Tools,
-	}
-	s.Recognition = &recognition.Service{Channels: s.Channels}
-	s.Workers = &workers.Service{
-		Persistence:   s.Persistence,
-		Signals:       s.Signals,
-		Context:       s.Context,
-		Conversations: s.Conversations,
-		Execution:     s.Execution,
-		Scheduler:     s.Scheduler,
-		Suggestions:   s.Suggestions,
-		Terminals:     s.Terminals,
-		Titles:        s.Titles,
-	}
-	s.Scheduler.FinishStoppedTurn = s.Execution.FinishStoppedTurn
+	i := do.New(Register)
+	do.ProvideValue(i, database)
+	do.ProvideValue(i, &host.Storage{Blobs: blobs, Devices: devices})
+	do.ProvideValue(i, &host.Policy{MaxTurns: limit})
+	do.ProvideValue(i, new(host.Channels))
+	do.ProvideValue(i, new(host.AutomationKeys))
+	do.ProvideValue(i, new(host.ImageKeys))
+	do.ProvideValue(i, new(host.Calendars))
+	do.ProvideValue(i, logger)
+	s := do.MustInvoke[*Service](i)
+	s.Model = language
 	return s
+}
+
+// Register installs the Agent services in the Cloud process or a standalone host.
+// The caller provides persistence inputs, policy, storage and channel resources.
+func Register(i do.Injector) {
+	do.Provide(i, do.InvokeStruct[*host.Persistence])
+	do.ProvideValue(i, new(host.Models))
+	do.ProvideValue(i, new(host.Delivery))
+	do.ProvideValue(i, &host.Signals{
+		Wake: make(chan struct{}, 1), TitleWake: make(chan struct{}, 1),
+		TickWake: make(chan struct{}, 1), PersonalWake: make(chan struct{}, 1),
+	})
+
+	do.Provide(i, do.InvokeStruct[*activity.Service])
+	do.Provide(i, do.InvokeStruct[*automations.Service])
+	do.Provide(i, do.InvokeStruct[*automationtools.Service])
+	do.Provide(i, do.InvokeStruct[*chatlog.Service])
+	do.Provide(i, do.InvokeStruct[*chats.Service])
+	do.Provide(i, do.InvokeStruct[*chatsearch.Service])
+	do.Provide(i, do.InvokeStruct[*checkpoint.Service])
+	do.Provide(i, do.InvokeStruct[*childtools.Service])
+	do.Provide(i, do.InvokeStruct[*contexttools.Service])
+	do.Provide(i, do.InvokeStruct[*execution.Service])
+	do.Provide(i, do.InvokeStruct[*heartbeat.Service])
+	do.Provide(i, do.InvokeStruct[*imagetools.Service])
+	do.Provide(i, do.InvokeStruct[*inspection.Service])
+	do.Provide(i, do.InvokeStruct[*librarytools.Service])
+	do.Provide(i, do.InvokeStruct[*media.Service])
+	do.Provide(i, do.InvokeStruct[*messaging.Service])
+	do.Provide(i, do.InvokeStruct[*modeltools.Service])
+	do.Provide(i, do.InvokeStruct[*projects.Service])
+	do.Provide(i, do.InvokeStruct[*projecttools.Service])
+	do.Provide(i, do.InvokeStruct[*prompting.Service])
+	do.Provide(i, do.InvokeStruct[*recognition.Service])
+	do.Provide(i, do.InvokeStruct[*recovery.Service])
+	do.Provide(i, do.InvokeStruct[*references.Service])
+	do.Provide(i, do.InvokeStruct[*remindertools.Service])
+	do.Provide(i, do.InvokeStruct[*retry.Service])
+	do.Provide(i, do.InvokeStruct[*runevents.Service])
+	do.Provide(i, do.InvokeStruct[*runtimetools.Service])
+	do.Provide(i, do.InvokeStruct[*sessiontools.Service])
+	do.Provide(i, do.InvokeStruct[*speechtools.Service])
+	do.Provide(i, do.InvokeStruct[*subscriptions.Service])
+	do.Provide(i, do.InvokeStruct[*terminals.Service])
+	do.Provide(i, do.InvokeStruct[*ticktools.Service])
+	do.Provide(i, do.InvokeStruct[*titles.Service])
+	do.Provide(i, do.InvokeStruct[*toolset.Service])
+	do.Provide(i, do.InvokeStruct[*usage.Service])
+	do.Provide(i, do.InvokeStruct[*viewtools.Service])
+	do.Provide(i, do.InvokeStruct[*workers.Service])
+	do.Provide(i, do.InvokeStruct[*workspace.Service])
+
+	do.Provide(i, func(i do.Injector) (*compaction.Service, error) {
+		return compaction.New(do.MustInvoke[*host.Persistence](i), do.MustInvoke[*host.Policy](i),
+			do.MustInvoke[*host.Models](i), do.MustInvoke[*host.Signals](i),
+			do.MustInvoke[*chatlog.Service](i), do.MustInvoke[*retry.Service](i)), nil
+	})
+	do.Provide(i, func(i do.Injector) (*scheduler.Service, error) {
+		return scheduler.New(do.MustInvoke[*host.Persistence](i), do.MustInvoke[*host.Policy](i),
+			do.MustInvoke[*host.Signals](i), do.MustInvoke[*compaction.Service](i)), nil
+	})
+	do.Provide(i, func(i do.Injector) (*suggestions.Service, error) {
+		return suggestions.New(do.MustInvoke[*host.Persistence](i), do.MustInvoke[*host.Signals](i)), nil
+	})
+	do.Provide(i, func(i do.Injector) (*preferences.Service, error) {
+		return &preferences.Service{DB: do.MustInvoke[*store.Store](i), ClearSuggestions: do.MustInvoke[*suggestions.Service](i).Clear}, nil
+	})
+	do.Provide(i, func(i do.Injector) (*Service, error) {
+		s, err := do.InvokeStruct[*Service](i)
+		if err != nil {
+			return nil, err
+		}
+		// Execution depends on the scheduler through conversations.
+		s.Scheduler.FinishStoppedTurn = s.Execution.FinishStoppedTurn
+		return s, nil
+	})
 }

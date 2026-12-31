@@ -1,10 +1,14 @@
 # Cloud Agent modules
 
-[agent.New](../../internal/agent/agent.go) wires one set of services per Cloud process. Use the same instance for RPC, channel delivery, automation and background workers. The [Cloud startup sequence](../../cmd/clara-cloud/run.go) binds the channel callbacks and model providers before recovery or dispatch starts.
+The [Cloud entry point](../../cmd/clara-cloud/run.go) creates one `samber/do/v2` injector per server process. [agent.Register](../../internal/agent/agent.go) registers the services used by RPC, channel delivery, automation and background workers. They share the same `*agent.Service`. Standalone hosts and tests can use `agent.New` to assemble a separate instance.
+
+Register each service by type. For services built with `do.InvokeStruct`, mark each dependency with `do:""`. Use a constructor for private state such as scheduler maps. The Agent provider binds `FinishStoppedTurn` once both the scheduler and execution service exist. Startup binds delivery and model callbacks before recovery and worker dispatch.
+
+The server owns the database, blob store, container service, SSH activation, admission client and Relay. Each successful acquisition installs its cleanup before the next fallible step. On shutdown, the server stops HTTP and waits for the workers before releasing these resources in reverse order.
 
 ## Choose the owner
 
-| Operation | Entry point on the value returned by `agent.New` | Implementation |
+| Operation | Entry point on `*agent.Service` | Implementation |
 | --- | --- | --- |
 | Read, start, enqueue or stop a conversation | `Conversations.Get`, `Conversations.Create`, `Conversations.Submit`, `Conversations.Stop` | [conversation](../../internal/agent/conversation) |
 | Deliver a channel message | `Conversations.Ensure`, `Conversations.SendChannel` | [resident input](../../internal/agent/conversation/resident.go) |

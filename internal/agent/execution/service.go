@@ -21,26 +21,26 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Policy
-	*host.Models
-	*host.Delivery
-	*host.ImageKeys
-	*host.Storage
-	Activity      *activity.Service
-	Checkpoint    *checkpoint.Service
-	Context       *compaction.Service
-	Conversations *chats.Service
-	Events        *runevents.Service
-	References    *references.Service
-	Prompting     *prompting.Service
-	Recovery      *recovery.Service
-	Retry         *retry.Service
-	Terminals     *terminals.Service
-	Messages      *messaging.Service
-	Runtime       *runtimetools.Service
-	Subagents     *childtools.Service
-	Images        *viewtools.Service
-	Tools         *toolset.Service
-	Workspace     *workspace.Service
+	*host.Persistence `do:""`
+	*host.Policy      `do:""`
+	*host.Models      `do:""`
+	*host.Delivery    `do:""`
+	*host.ImageKeys   `do:""`
+	*host.Storage     `do:""`
+	Activity          *activity.Service     `do:""`
+	Checkpoint        *checkpoint.Service   `do:""`
+	Context           *compaction.Service   `do:""`
+	Conversations     *chats.Service        `do:""`
+	Events            *runevents.Service    `do:""`
+	References        *references.Service   `do:""`
+	Prompting         *prompting.Service    `do:""`
+	Recovery          *recovery.Service     `do:""`
+	Retry             *retry.Service        `do:""`
+	Terminals         *terminals.Service    `do:""`
+	Messages          *messaging.Service    `do:""`
+	Runtime           *runtimetools.Service `do:""`
+	Subagents         *childtools.Service   `do:""`
+	Images            *viewtools.Service    `do:""`
+	Tools             *toolset.Service      `do:""`
+	Workspace         *workspace.Service    `do:""`
 }

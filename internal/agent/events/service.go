@@ -3,5 +3,5 @@ package events
 import "clara/internal/agent/host"
 
 type Service struct {
-	*host.Persistence
+	*host.Persistence `do:""`
 }

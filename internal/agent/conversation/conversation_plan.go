@@ -204,10 +204,7 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 	var result *ent.ConversationPlan
 	var turn string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		chat, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		chat, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -269,14 +266,8 @@ func (s *Service) ControlPlan(ctx context.Context, account, conversation, key, a
 			if chat.Paused {
 				return host.ErrBusy
 			}
-			if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
-				count, err := runevents.ActiveRunCount(ctx, tx.Client(), account)
-				if err != nil {
-					return err
-				}
-				if count >= limit {
-					return host.ErrBusy
-				}
+			if err := s.checkTurnQuota(ctx, tx, account); err != nil {
+				return err
 			}
 			alias, effort := chat.ModelAlias, chat.ReasoningEffort
 			if s.SelectModel != nil {

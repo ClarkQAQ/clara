@@ -14,16 +14,16 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.ImageKeys
-	*host.Storage
-	References   *references.Service
-	Prompting    *prompting.Service
-	Retry        *retry.Service
-	ContextTools *contexttools.Service
-	ImageTools   *imagetools.Service
-	Library      *librarytools.Service
-	ModelTools   *modeltools.Service
-	Reminders    *remindertools.Service
-	Workspace    *workspace.Service
+	*host.Persistence `do:""`
+	*host.ImageKeys   `do:""`
+	*host.Storage     `do:""`
+	References        *references.Service    `do:""`
+	Prompting         *prompting.Service     `do:""`
+	Retry             *retry.Service         `do:""`
+	ContextTools      *contexttools.Service  `do:""`
+	ImageTools        *imagetools.Service    `do:""`
+	Library           *librarytools.Service  `do:""`
+	ModelTools        *modeltools.Service    `do:""`
+	Reminders         *remindertools.Service `do:""`
+	Workspace         *workspace.Service     `do:""`
 }

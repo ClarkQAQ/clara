@@ -3,6 +3,7 @@ package conversation_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -44,7 +45,7 @@ func TestPersonalAgentNameChangesPersistOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	invalidColor := "none"
-	if _, err := s.Conversations.SetPresentation(ctx, "one", personal.ID, chats.Presentation{Title: &first, Color: &invalidColor}); err != host.ErrInvalid {
+	if _, err := s.Conversations.SetPresentation(ctx, "one", personal.ID, chats.Presentation{Title: &first, Color: &invalidColor}); !errors.Is(err, host.ErrInvalid) {
 		t.Fatalf("invalid presentation: %v", err)
 	}
 	personal, err = s.Conversations.Ensure(ctx, "one")

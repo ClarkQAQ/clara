@@ -6,9 +6,9 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.AutomationKeys
-	*host.Storage
-	*host.Signals
-	Conversations *chats.Service
+	*host.Persistence    `do:""`
+	*host.AutomationKeys `do:""`
+	*host.Storage        `do:""`
+	*host.Signals        `do:""`
+	Conversations        *chats.Service `do:""`
 }

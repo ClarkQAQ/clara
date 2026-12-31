@@ -40,7 +40,7 @@ func ForModel(language model.LanguageModel) Limits {
 	}); ok {
 		limits.ModelLimits = m.ImageLimits()
 	}
-	limits.ModelLimits = limits.ModelLimits.Effective()
+	limits.ModelLimits = limits.Effective()
 	return limits
 }
 

@@ -23,6 +23,7 @@ import (
 	ent "clara/ent/cloud"
 	"clara/internal/agent"
 	demomodel "clara/internal/agent/demo"
+	"clara/internal/agent/host"
 	"clara/internal/audit"
 	"clara/internal/auth"
 	"clara/internal/authzen"
@@ -91,12 +92,24 @@ func run(args []string) error {
 	defer stop()
 	switch command {
 	case "admin":
-		database, err := store.Open(ctx, databaseConfig(cfg))
+		i := do.New()
+		do.ProvideValue(i, cfg)
+		do.Provide(i, func(i do.Injector) (*store.Store, error) {
+			return store.Open(ctx, databaseConfig(do.MustInvoke[config.Env](i)))
+		})
+		do.Provide(i, func(i do.Injector) (auth.Service, error) {
+			return auth.Service{DB: do.MustInvoke[*store.Store](i), Config: do.MustInvoke[config.Env](i)}, nil
+		})
+		database, err := do.Invoke[*store.Store](i)
 		if err != nil {
 			return err
 		}
 		defer database.Close()
-		return (auth.Service{DB: database, Config: cfg}).Promote(ctx, args[0])
+		admin, err := do.Invoke[auth.Service](i)
+		if err != nil {
+			return err
+		}
+		return admin.Promote(ctx, args[0])
 	default:
 		return serve(ctx, cfg, demo)
 	}
@@ -142,6 +155,54 @@ func withBodyTimeout(next http.Handler, settings *runtimesettings.Store) http.Ha
 	})
 }
 
+func registerCloudServices(ctx context.Context, i do.Injector, cfg config.Env, credentials *secret.Box, logger *slog.Logger) {
+	do.ProvideValue(i, cfg)
+	do.ProvideValue(i, logger)
+	do.ProvideValue(i, credentials)
+	do.Provide(i, func(i do.Injector) (*store.Store, error) {
+		return store.InitializeServer(ctx, databaseConfig(do.MustInvoke[config.Env](i)))
+	})
+	do.Provide(i, func(i do.Injector) (*blob.Store, error) {
+		return blob.New(ctx, do.MustInvoke[*store.Store](i), do.MustInvoke[config.Env](i))
+	})
+	do.Provide(i, func(i do.Injector) (*device.Service, error) {
+		return device.New(do.MustInvoke[*store.Store](i), do.MustInvoke[*secret.Box](i))
+	})
+	container.Register(ctx, i, filepath.Join(cfg.DataRoot, "containers"))
+	do.Provide(i, do.InvokeStruct[*host.Storage])
+	do.Provide(i, do.InvokeStruct[*host.Channels])
+	do.Provide(i, do.InvokeStruct[*host.AutomationKeys])
+	do.Provide(i, do.InvokeStruct[*host.ImageKeys])
+	do.Provide(i, do.InvokeStruct[*host.Calendars])
+	do.Provide(i, func(i do.Injector) (*toolchannel.Service, error) {
+		return &toolchannel.Service{Wallet: *do.MustInvoke[*billing.Service](i), Secrets: credentials, Settings: do.MustInvoke[*runtimesettings.Store](i)}, nil
+	})
+	do.Provide(i, func(i do.Injector) (*calendar.Service, error) {
+		return calendar.New(do.MustInvoke[*store.Store](i)), nil
+	})
+	do.Provide(i, func(i do.Injector) (*knowledge.Service, error) {
+		return knowledge.New(do.MustInvoke[*store.Store](i), do.MustInvoke[*blob.Store](i)), nil
+	})
+	do.Provide(i, func(i do.Injector) (*channel.Service, error) {
+		return channel.New(do.MustInvoke[*store.Store](i), do.MustInvoke[*blob.Store](i), do.MustInvoke[*agent.Service](i).Conversations, cfg, logger)
+	})
+	do.Provide(i, do.InvokeStruct[auth.Service])
+	do.Provide(i, func(i do.Injector) (*auth.OIDC, error) { return auth.NewOIDC(do.MustInvoke[auth.Service](i), cfg) })
+	do.Provide(i, func(i do.Injector) (*auth.Passkeys, error) {
+		return auth.NewPasskeys(do.MustInvoke[auth.Service](i), cfg, credentials)
+	})
+	do.Provide(i, func(i do.Injector) (*auth.EmailChanges, error) {
+		return auth.NewEmailChanges(do.MustInvoke[auth.Service](i), cfg)
+	})
+	do.Provide(i, func(i do.Injector) (*relay.Service, error) {
+		return relay.New(do.MustInvoke[*store.Store](i), do.MustInvoke[auth.Service](i), cfg, logger)
+	})
+	do.Provide(i, func(i do.Injector) (requestlog.Store, error) {
+		return requestlog.New(do.MustInvoke[*store.Store](i)), nil
+	})
+	do.Provide(i, do.InvokeStruct[*server.Server])
+}
+
 func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	credentials, err := secret.New(cfg.SecretsConfigKey)
 	if err != nil {
@@ -182,33 +243,14 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}()
 	logger.Info("logger initialized", "debug", cfg.Debug, "console_level", cfg.ConsoleLogLevel().String(),
 		"remote", strings.TrimSpace(cfg.GluglogEndpoint) != "", "remote_level", cfg.GluglogLevel.String(), "log_file", cfg.LogFile != "")
-	injector := do.New()
-	do.ProvideValue(injector, cfg)
-	do.Provide(injector, func(i do.Injector) (*store.Store, error) {
-		return store.InitializeServer(ctx, databaseConfig(do.MustInvoke[config.Env](i)))
-	})
-	do.Provide(injector, func(i do.Injector) (*blob.Store, error) {
-		database, err := do.Invoke[*store.Store](i)
-		if err != nil {
-			return nil, err
-		}
-		return blob.New(ctx, database, do.MustInvoke[config.Env](i))
-	})
-	do.Provide(injector, func(i do.Injector) (*device.Service, error) {
-		database, err := do.Invoke[*store.Store](i)
-		if err != nil {
-			return nil, err
-		}
-		return device.New(database, credentials)
-	})
-	database, err := do.Invoke[*store.Store](injector)
+	i := do.New(agent.Register)
+	registerCloudServices(ctx, i, cfg, credentials, logger)
+	database, err := do.Invoke[*store.Store](i)
 	if err != nil {
 		return err
 	}
 	defer database.Close()
-	accountBilling := billing.Service{
-		DB: database, Secrets: credentials, Currency: cfg.BillingCurrency, Debug: cfg.PaymentDebugEnabled,
-	}
+	accountBilling := billing.Service{DB: database, Secrets: credentials, Currency: cfg.BillingCurrency, Debug: cfg.PaymentDebugEnabled}
 	if err := accountBilling.EnsureCurrency(ctx); err != nil {
 		return err
 	}
@@ -218,17 +260,21 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	liveSettings.Store(settings)
 	accountBilling.Settings = settings
-	objects, err := do.Invoke[*blob.Store](injector)
+	do.ProvideValue(i, settings)
+	do.ProvideValue(i, &accountBilling)
+	do.ProvideValue(i, &host.Policy{Settings: settings, MaxTurns: settings.Agent().MaxConcurrentTurns})
+
+	objects, err := do.Invoke[*blob.Store](i)
 	if err != nil {
 		return err
 	}
 	defer objects.Close()
 	objects.UseRuntimeSettings(settings)
-	devices, err := do.Invoke[*device.Service](injector)
+	devices, err := do.Invoke[*device.Service](i)
 	if err != nil {
 		return err
 	}
-	containers, err := container.New(ctx, database, objects, filepath.Join(cfg.DataRoot, "containers"))
+	containers, err := do.Invoke[*container.Service](i)
 	if err != nil {
 		return err
 	}
@@ -238,50 +284,38 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	devices.SetSSHEnabled(settings.Account().SSHEnabled)
 	defer devices.SetSSHEnabled(false)
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
-	agents := agent.New(database, objects, devices, nil, settings.Agent().MaxConcurrentTurns, logger)
-	agents.Settings = settings
-	agents.ToolChannels = &toolchannel.Service{Wallet: accountBilling, Secrets: credentials, Settings: settings}
-	personalCalendar := calendar.New(database)
-	agents.Calendar = personalCalendar
-	pages := knowledge.New(database, objects)
-	agents.Knowledge = pages
-	agents.AutomationSecrets = credentials
-	agents.ImageReferenceSecrets = credentials
-	channels, err := channel.New(database, objects, agents.Conversations, cfg, logger)
+
+	agents, err := do.Invoke[*agent.Service](i)
+	if err != nil {
+		return err
+	}
+	channels, err := do.Invoke[*channel.Service](i)
 	if err != nil {
 		return err
 	}
 	if err := channels.Prepare(ctx); err != nil {
 		return fmt.Errorf("prepare chat channels: %w", err)
 	}
-	agents.ChannelTyping = channels.TrackTyping
-	agents.AwaitChannelDelivery = channels.AwaitDelivery
+	agents.ChannelTyping, agents.AwaitChannelDelivery = channels.TrackTyping, channels.AwaitDelivery
 	admission, err := authzen.New(ctx, cfg, settings)
 	if err != nil {
 		return err
 	}
 	defer admission.Close()
-	authentication := auth.Service{DB: database, Blobs: objects, Config: cfg, Settings: settings, AuthZEN: admission}
-	oidc, err := auth.NewOIDC(authentication, cfg)
+	do.ProvideValue(i, admission)
+	app, err := do.Invoke[*server.Server](i)
 	if err != nil {
 		return err
 	}
-	passkeys, err := auth.NewPasskeys(authentication, cfg, credentials)
-	if err != nil {
-		return err
-	}
-	emailChanges, err := auth.NewEmailChanges(authentication, cfg)
-	if err != nil {
-		return err
-	}
-	relays, err := relay.New(database, authentication, cfg, logger)
+	relays, err := do.Invoke[*relay.Service](i)
 	if err != nil {
 		return err
 	}
 	defer relays.Close()
 	relays.ModelDemo = demo
-	logs := requestlog.New(database)
-	if err := logs.Recover(ctx); err != nil {
+	app.Relay = relays
+	logs, err := do.Invoke[requestlog.Store](i)
+	if err != nil {
 		return err
 	}
 	agents.ListModels = relays.Models
@@ -290,6 +324,9 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 		agents.Model = demomodel.Fixture{}
 	} else {
 		agents.ResolveModel = relays.AgentModel
+	}
+	if err := logs.Recover(ctx); err != nil {
+		return err
 	}
 	if err := agents.Context.Recover(ctx); err != nil {
 		return err
@@ -302,14 +339,8 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	logger.Debug("services initialized", "model_demo", demo,
 		"oidc_enabled", cfg.OIDCProviders != "", "max_concurrent_turns", settings.Agent().MaxConcurrentTurns)
-	app := &server.Server{
-		Billing: &accountBilling,
-		Relay:   relays, OIDC: oidc, Passkeys: passkeys, EmailChanges: emailChanges,
-		Channels: channels, Agents: agents, Auth: authentication, Blobs: objects, Calendar: personalCalendar,
-		Containers: containers, Devices: devices, Knowledge: pages, Log: logger,
-	}
 	handler := app.Handler(cfg)
-	listener, err := net.Listen("tcp", cfg.Listen)
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
 		logger.Error("HTTP listen failed", "error_type", fmt.Sprintf("%T", err))
 		return err
@@ -346,7 +377,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			}
 		}
 	})
-	if emailChanges != nil {
+	if emailChanges := app.EmailChanges; emailChanges != nil {
 		startWorker("account security mail", func(runCtx context.Context) {
 			ticker := time.NewTicker(time.Minute)
 			defer ticker.Stop()
@@ -376,7 +407,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			if err := objects.CleanUnreferenced(runCtx, started.Add(-cfg.BlobGrace)); err != nil && runCtx.Err() == nil {
 				logger.Warn("blob cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
-			if err := authentication.PruneCredentials(runCtx, started); err != nil && runCtx.Err() == nil {
+			if err := app.Auth.PruneCredentials(runCtx, started); err != nil && runCtx.Err() == nil {
 				logger.Warn("session and login grant cleanup failed", "error_type", fmt.Sprintf("%T", err))
 			}
 			if err := database.Write(runCtx, func(tx *ent.Tx) error { return logs.Prune(runCtx, tx) }); err != nil && runCtx.Err() == nil {

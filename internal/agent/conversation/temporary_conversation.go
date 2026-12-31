@@ -33,10 +33,7 @@ func (s *Service) SaveTemporaryConversation(ctx context.Context, account, id str
 	}
 	var saved *ent.Conversation
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		value, err := runevents.LockOwnedConversation(ctx, s.DB, tx, account, id)
+		value, err := s.lockAccountAndConversation(ctx, tx, account, id)
 		if err != nil {
 			return err
 		}

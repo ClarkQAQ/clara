@@ -144,10 +144,7 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 	var replacement string
 	var stopping turnstate.Job
 	err = s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		chat, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		chat, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -280,10 +277,7 @@ func (s *Service) ApplyPendingTurnEdits(ctx context.Context) error {
 		}
 		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
 			account := row.Edges.Conversation.AccountID
-			if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-				return ent.MaskNotFound(err)
-			}
-			chat, err := runevents.LockOwnedConversation(ctx, s.DB, tx, account, row.ConversationID)
+			chat, err := s.lockAccountAndConversation(ctx, tx, account, row.ConversationID)
 			if err != nil {
 				return ent.MaskNotFound(err)
 			}

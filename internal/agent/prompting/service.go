@@ -8,11 +8,11 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Policy
-	*host.Calendars
-	*host.Storage
-	Events    *runevents.Service
-	History   *chatlog.Service
-	Workspace *workspace.Service
+	*host.Persistence `do:""`
+	*host.Policy      `do:""`
+	*host.Calendars   `do:""`
+	*host.Storage     `do:""`
+	Events            *runevents.Service `do:""`
+	History           *chatlog.Service   `do:""`
+	Workspace         *workspace.Service `do:""`
 }

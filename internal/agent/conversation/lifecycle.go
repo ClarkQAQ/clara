@@ -1,6 +1,7 @@
 package conversation
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -92,19 +93,14 @@ func (s *Service) CreateConversation(ctx context.Context, account, title, fallba
 		return nil, apperror.Wrap(host.ErrInvalid, "reasoning_model_required", "model_alias is required when reasoning_effort is set", nil)
 	}
 	kind, avatar := conv.KindOrdinary, ""
-	fallback = strings.TrimSpace(fallback)
-	if fallback == "" {
-		fallback = "New chat"
-	}
+	fallback = cmp.Or(strings.TrimSpace(fallback), "New chat")
 	if clara {
 		kind, fallback = conv.KindClara, DefaultPersonalAgentName
 		avatar = msgcontract.ClaraFaceAvatar
 	}
 	title = strings.TrimSpace(title)
 	automaticTitle := !clara && title == ""
-	if title == "" {
-		title = fallback
-	}
+	title = cmp.Or(title, fallback)
 	if len([]rune(title)) > 120 {
 		return nil, host.ErrInvalid
 	}
@@ -343,10 +339,7 @@ func (s *Service) DeleteConversation(ctx context.Context, account, conversation 
 
 func (s *Service) deleteConversation(ctx context.Context, account, conversation string, manager bool, deleteFiles *bool) error {
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		value, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		value, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -450,10 +443,7 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 	messageID := chatlog.InputMessageKey(conversation, role, request, reply, approve)
 	var turn string
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		value, err := runevents.LockOwnedConversation(ctx, s.DB, tx, account, conversation)
+		value, err := s.lockAccountAndConversation(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -573,14 +563,8 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		}
 		steeringKey := SteeringMessageKey(value, turn, messageID)
 		if !deferredInput && ent.IsNotFound(err) {
-			if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
-				active, err := runevents.ActiveRunCount(ctx, tx.Client(), account)
-				if err != nil {
-					return err
-				}
-				if active >= limit {
-					return host.ErrBusy
-				}
+			if err := s.checkTurnQuota(ctx, tx, account); err != nil {
+				return err
 			}
 			if selection == nil && s.SelectModel != nil {
 				var selectionErr error
@@ -717,10 +701,7 @@ const UserStopEvent = "turn.user_stop"
 func (s *Service) Stop(ctx context.Context, account, conversation string, manager bool, expected ...string) error {
 	var stopping turnstate.Job
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		c, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		c, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -883,4 +864,31 @@ func (s *Service) ConfirmInterruptedAt(ctx context.Context, account, conversatio
 		s.Signal()
 	}
 	return err
+}
+
+func (s *Service) lockAccountForEdit(ctx context.Context, tx *ent.Tx, account, conversation string) (*ent.Conversation, error) {
+	if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+		return nil, err
+	}
+	return runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+}
+
+func (s *Service) lockAccountAndConversation(ctx context.Context, tx *ent.Tx, account, conversation string) (*ent.Conversation, error) {
+	if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
+		return nil, err
+	}
+	return runevents.LockOwnedConversation(ctx, s.DB, tx, account, conversation)
+}
+
+func (s *Service) checkTurnQuota(ctx context.Context, tx *ent.Tx, account string) error {
+	if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
+		count, err := runevents.ActiveRunCount(ctx, tx.Client(), account)
+		if err != nil {
+			return err
+		}
+		if count >= limit {
+			return host.ErrBusy
+		}
+	}
+	return nil
 }

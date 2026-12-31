@@ -159,7 +159,7 @@ func TestSteeringAtSafeBoundaryAndFinalBoundary(t *testing.T) {
 				if len(got) != 3 || got[2] != "assistant:Demo reply: new instruction" {
 					t.Fatalf("unexpected steered transcript: %v", got)
 				}
-				current, err := s.DB.Client.Run.Get(ctx, first.TurnID)
+				current, err := s.DB.Run.Get(ctx, first.TurnID)
 				if err != nil {
 					t.Fatal(err)
 				}

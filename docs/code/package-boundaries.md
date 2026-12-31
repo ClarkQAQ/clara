@@ -12,6 +12,14 @@ A public package can use a private implementation shared by its siblings. For ex
 | [clara-cloud](../../cmd/clara-cloud) | Start the Cloud service and run administrative commands. |
 | [clara-container](../../cmd/clara-container) | Connect an independent Podkit node to Cloud using its registration and data directory. |
 
+## Service lifetimes
+
+Use `github.com/samber/do/v2` at the application entry points. Pass dependencies directly to the shared SDK. Keep request data, transactions, and per-turn values with the code that owns the operation.
+
+- The [CLI](../../internal/cli/main.go) resolves a workspace and host for the terminal or ACP. Account commands load user timeouts independently. Only the foreground device command opens the connector and holds the device lock.
+- [Host.Open](../../internal/coding/host.go) creates a fresh injector for each conversation. The model, terminal manager, channel catalog, MCP connections, task backends and core session belong to that conversation. A failed open releases the store lock. Closing one conversation leaves other ACP sessions running.
+- [Cloud](../cloud/agent-modules.md) shares one Agent across requests and workers. The [container service](../../internal/container/service.go) owns its built-in worker. A [standalone node](../../cmd/clara-container/main.go) registers its own worker and closes it after the connection loop exits.
+
 ## Host ownership
 
 Paths in this table are relative to `internal/`. Each row groups packages that make decisions for the same part of the application.

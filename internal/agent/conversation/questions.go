@@ -220,10 +220,7 @@ func (s *Service) Answer(ctx context.Context, account, conversation, turn string
 		return host.ErrInvalid
 	}
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		conversationState, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		conversationState, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}

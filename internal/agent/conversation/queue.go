@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -192,9 +193,7 @@ func (s *Service) EnqueueSubmission(ctx context.Context, account, conversation s
 		}
 		in.Text = strings.TrimSpace(in.Text)
 	}
-	if in.Mode == "" {
-		in.Mode = "steer"
-	}
+	in.Mode = cmp.Or(in.Mode, "steer")
 	if (in.Mode != "steer" && in.Mode != "queue") || (in.QueueAction != "" && in.QueueAction != "keep" && in.QueueAction != "clear") ||
 		len(in.RequestID) > 100 {
 		return result, host.ErrInvalid
@@ -605,7 +604,8 @@ func (s *Service) EnqueueSubmission(ctx context.Context, account, conversation s
 					return err
 				}
 			}
-			if err := s.attachSubmission(ctx, tx, c, next, turn, planID); err != nil && !((source != nil && !approval || answerTx != nil) && errors.Is(err, host.ErrBusy)) {
+			allowBusy := source != nil && !approval || answerTx != nil
+			if err := s.attachSubmission(ctx, tx, c, next, turn, planID); err != nil && (!allowBusy || !errors.Is(err, host.ErrBusy)) {
 				return err
 			}
 		}
@@ -714,14 +714,8 @@ func (s *Service) attachSubmission(ctx context.Context, tx *ent.Tx, chat *ent.Co
 		return tx.Run.Update().Where(run.IDEQ(turn), run.WakeAtNEQ(0)).SetWakeAt(0).Exec(ctx)
 	}
 	if turn == "" {
-		if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
-			active, err := runevents.ActiveRunCount(ctx, tx.Client(), chat.AccountID)
-			if err != nil {
-				return err
-			}
-			if active >= limit {
-				return host.ErrBusy
-			}
+		if err := s.checkTurnQuota(ctx, tx, chat.AccountID); err != nil {
+			return err
 		}
 		turn = id.New("turn")
 		if item.QuestionTurnID != "" {
@@ -983,10 +977,7 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 	}
 	fingerprint := fmt.Sprintf("%s:%s:%d", action, message, version)
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		c, err := runevents.LockOwnedConversation(ctx, s.DB, tx, account, conversation)
+		c, err := s.lockAccountAndConversation(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}

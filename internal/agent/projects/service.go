@@ -6,7 +6,7 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Storage
-	Workspace *workspace.Service
+	*host.Persistence `do:""`
+	*host.Storage     `do:""`
+	Workspace         *workspace.Service `do:""`
 }

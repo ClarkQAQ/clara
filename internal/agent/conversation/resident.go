@@ -88,10 +88,7 @@ func (r *Service) Enqueue(ctx context.Context, account, owner, kind, body, key s
 }
 
 func (r *Service) EnqueueResident(ctx context.Context, tx *ent.Tx, account, owner, kind, body, key string) (string, error) {
-	if _, err := r.DB.LockAccount(ctx, tx, account); err != nil {
-		return "", err
-	}
-	c, err := runevents.LockOwnedConversation(ctx, r.DB, tx, account, owner)
+	c, err := r.lockAccountAndConversation(ctx, tx, account, owner)
 	if err != nil {
 		return "", err
 	}
@@ -145,14 +142,8 @@ func (r *Service) eventRun(ctx context.Context, tx *ent.Tx, c *ent.Conversation)
 		return "", err
 	}
 	s := r
-	if limit := s.Limits().QuotaConcurrentTurns; limit > 0 {
-		active, err := runevents.ActiveRunCount(ctx, tx.Client(), c.AccountID)
-		if err != nil {
-			return "", err
-		}
-		if active >= limit {
-			return "", host.ErrBusy
-		}
+	if err := s.checkTurnQuota(ctx, tx, c.AccountID); err != nil {
+		return "", err
 	}
 	alias := c.ModelAlias
 	if s.SelectModel != nil {
@@ -217,10 +208,7 @@ func (r *Service) PromoteEvents(ctx context.Context, filter ...predicate.Residen
 	}
 	for _, owner := range rows {
 		err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-			if _, err := s.DB.LockAccount(ctx, tx, owner.AccountID); err != nil {
-				return ent.MaskNotFound(err)
-			}
-			c, err := runevents.LockOwnedConversation(ctx, s.DB, tx, owner.AccountID, owner.ConversationID)
+			c, err := s.lockAccountAndConversation(ctx, tx, owner.AccountID, owner.ConversationID)
 			if err != nil {
 				return ent.MaskNotFound(err)
 			}

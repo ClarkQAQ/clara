@@ -1,6 +1,7 @@
 package automation
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -162,9 +163,7 @@ func (a *Automation) validate(password string) error {
 	if a.Title == "" || len(a.Title) > 320 || a.Prompt == "" || len(a.Prompt) > 16000 || len(a.Expression) > 120 {
 		return host.ErrInvalid
 	}
-	if a.Kind == "" {
-		a.Kind = AutomationCron
-	}
+	a.Kind = cmp.Or(a.Kind, AutomationCron)
 	if a.Kind != AutomationIMAP && (password != "" || a.IMAPHost != "" || a.IMAPPort != 0 || a.IMAPUsername != "" || a.IMAPMailbox != "") {
 		return host.ErrInvalid
 	}
@@ -187,12 +186,8 @@ func (a *Automation) validate(password string) error {
 		a.IMAPHost = strings.ToLower(strings.TrimSpace(a.IMAPHost))
 		a.IMAPUsername = strings.TrimSpace(a.IMAPUsername)
 		a.IMAPMailbox = strings.TrimSpace(a.IMAPMailbox)
-		if a.IMAPPort == 0 {
-			a.IMAPPort = 993
-		}
-		if a.IMAPMailbox == "" {
-			a.IMAPMailbox = "INBOX"
-		}
+		a.IMAPPort = cmp.Or(a.IMAPPort, 993)
+		a.IMAPMailbox = cmp.Or(a.IMAPMailbox, "INBOX")
 		_, ipErr := netip.ParseAddr(a.IMAPHost)
 		if a.IMAPHost == "" || len(a.IMAPHost) > 253 || (ipErr != nil && strings.ContainsAny(a.IMAPHost, " \t\r\n/:@[]\\\x00")) ||
 			a.IMAPPort < 1 || a.IMAPPort > 65535 || a.IMAPUsername == "" || len(a.IMAPUsername) > 320 ||

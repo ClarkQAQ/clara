@@ -408,7 +408,7 @@ func TestPersonalAgentFeedbackInMessageSearch(t *testing.T) {
 		first := rate("one", personal.ID, reply.ID, chats.FeedbackPositive)
 		second := rate("one", ordinary.ID, ordinary.ID, chats.FeedbackNegative)
 		third := rate("one", personal.ID, reply.ID, chats.FeedbackNone)
-		if again := rate("one", personal.ID, reply.ID, chats.FeedbackNone); again != third || !(first < second && second < third) {
+		if again := rate("one", personal.ID, reply.ID, chats.FeedbackNone); again != third || first >= second || second >= third {
 			t.Fatalf("feedback revisions = %d, %d, %d, %d", first, second, third, again)
 		}
 		agenttest.CountTest(t, 0, s.DB.MessageFeedback.Query().Where(messagefeedback.MessageIDEQ(reply.ID)))
@@ -484,7 +484,9 @@ func checkMessageFeedbackAuthorizationAndRollback(t *testing.T, s *agent.Service
 		{"one", chat.ID, "reply", chats.FeedbackExecutionError, host.ErrInvalid},
 		{"one", chat.ID, "reply", 99, host.ErrInvalid},
 	} {
-		if revision, err := s.Conversations.SetMessageFeedback(ctx, test.account, test.conversation, test.message, test.feedback); revision != 0 || !(errors.Is(err, test.want) || (ent.IsNotFound(test.want) && ent.IsNotFound(err))) {
+		revision, err := s.Conversations.SetMessageFeedback(ctx, test.account, test.conversation, test.message, test.feedback)
+		matched := errors.Is(err, test.want) || ent.IsNotFound(test.want) && ent.IsNotFound(err)
+		if revision != 0 || !matched {
 			t.Fatalf("feedback for %s/%s = %d, %v, want %v", test.account, test.message, revision, err, test.want)
 		}
 	}

@@ -300,10 +300,11 @@ func TestPromptSuggestionEligibility(t *testing.T) {
 				turn = agenttest.SubmitTest(t, s, chat.ID, "QUESTION_UI_TEST ASYNC", "steer").TurnID
 			default:
 				turn = agenttest.SubmitTest(t, s, chat.ID, "hello", "steer").TurnID
-				if reason == "disabled" {
+				switch reason {
+				case "disabled":
 					err = s.DB.AccountPreference.Update().Where(accountpreference.AccountIDEQ("one")).
 						SetComposer([]byte(`{"promptSuggestions":false}`)).Exec(ctx)
-				} else if reason == "queued" {
+				case "queued":
 					agenttest.SubmitTest(t, s, chat.ID, "another", "queue")
 				}
 			}

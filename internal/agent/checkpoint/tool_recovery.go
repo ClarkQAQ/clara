@@ -46,6 +46,11 @@ func LocalTaskTool(name string) bool {
 	return subagent.IsTool(name)
 }
 
+// RecoveryError records the guidance the model receives when a tool result is unavailable.
+func RecoveryError(message string) model.ToolResultOutputContentError {
+	return model.ToolResultOutputContentError{Error: errors.New(message)}
+}
+
 func (state *State) interruptedToolResult(call model.ToolCallPart) (model.ToolResultPart, bool) {
 	if saved := state.SavedToolResult(call.ToolCallID); saved.Output != nil {
 		return saved, false
@@ -63,9 +68,7 @@ func (state *State) interruptedToolResult(call model.ToolCallPart) (model.ToolRe
 		// Older checkpoints did not record which calls could run without an effect marker.
 		detail = ToolResultLost
 	}
-	return model.ToolResultPart{
-		ToolCallID: call.ToolCallID, Output: model.ToolResultOutputContentError{Error: errors.New(detail)},
-	}, unknown
+	return model.ToolResultPart{ToolCallID: call.ToolCallID, Output: RecoveryError(detail)}, unknown
 }
 
 func (state *State) RecoverPending() bool {

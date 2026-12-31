@@ -8,10 +8,9 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Policy
-	*host.Models
-	*host.Signals
+	*host.Persistence `do:""`
+	*host.Models      `do:""`
+	*host.Signals     `do:""`
 	mu                sync.Mutex
 	titleConversation string
 	titleCancel       context.CancelFunc

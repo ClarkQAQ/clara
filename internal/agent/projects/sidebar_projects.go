@@ -25,7 +25,7 @@ import (
 
 var (
 	ErrSidebarConflict        = apperror.New("sidebar_changed", "Settings changed on another device. Reload and try again.")
-	ErrProjectSettingsInvalid = fmt.Errorf("Invalid settings format or value: %w", host.ErrInvalid)
+	ErrProjectSettingsInvalid = fmt.Errorf("Invalid settings format or value: %w", host.ErrInvalid) //nolint:staticcheck // ST1005 would change the project tool's error text.
 	projectColorPattern       = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 )
 

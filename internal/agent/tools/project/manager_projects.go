@@ -55,6 +55,7 @@ func (s *Service) manage(ctx context.Context, j turnstate.Job, call, op string, 
 		return s.Projects.Delete(ctx, j.Account, projectID, in.SidebarVersion)
 	case "move":
 		if in.ID == "" {
+			//nolint:staticcheck // The model receives this instruction verbatim.
 			return nil, fmt.Errorf("Provide the target session id.")
 		}
 		if in.ProjectID == nil {

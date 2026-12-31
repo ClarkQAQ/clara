@@ -56,31 +56,21 @@ func (s *Service) Tools(j turnstate.Job) []tool.Tool {
 				return rule, nil
 			}
 		}
-		if in.Title != nil {
-			rule.Title = *in.Title
-		}
-		if in.Prompt != nil {
-			rule.Prompt = *in.Prompt
-		}
-		if in.Expression != nil {
-			rule.Expression = *in.Expression
-		}
-		if in.Enabled != nil {
-			rule.Enabled = *in.Enabled
-		}
-		if in.IMAPHost != nil {
-			rule.IMAPHost = *in.IMAPHost
-		}
-		if in.IMAPPort != nil {
-			rule.IMAPPort = *in.IMAPPort
-		}
-		if in.IMAPMailbox != nil {
-			rule.IMAPMailbox = *in.IMAPMailbox
-		}
-		if in.IMAPUsername != nil {
-			rule.IMAPUsername = *in.IMAPUsername
-		}
+		setIfPresent(&rule.Title, in.Title)
+		setIfPresent(&rule.Prompt, in.Prompt)
+		setIfPresent(&rule.Expression, in.Expression)
+		setIfPresent(&rule.Enabled, in.Enabled)
+		setIfPresent(&rule.IMAPHost, in.IMAPHost)
+		setIfPresent(&rule.IMAPPort, in.IMAPPort)
+		setIfPresent(&rule.IMAPMailbox, in.IMAPMailbox)
+		setIfPresent(&rule.IMAPUsername, in.IMAPUsername)
 		saved, _, err := s.Automation.PutWithCredentials(ctx, j.Account, rule, in.IMAPPassword)
 		return saved, err
 	})
+}
+
+func setIfPresent[T any](field *T, value *T) {
+	if value != nil {
+		*field = *value
+	}
 }

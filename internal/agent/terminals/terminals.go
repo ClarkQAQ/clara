@@ -109,6 +109,7 @@ func (s *Service) ForConversation(ctx context.Context, j turnstate.Job, cwd func
 			return nil, errors.Join(err, entry.manager.Close())
 		}
 	}
+	entry.manager.MonitorHosted()
 	sessions.items[j.Conversation] = entry
 	return entry.manager, nil
 }

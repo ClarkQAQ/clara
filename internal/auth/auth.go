@@ -25,11 +25,11 @@ import (
 
 type Service struct {
 	SettlePayments func(context.Context, string) error
-	DB             *store.Store
-	Blobs          *blob.Store
-	Config         config.Env
-	Settings       *runtimesettings.Store
-	AuthZEN        *authzen.Client
+	DB             *store.Store           `do:""`
+	Blobs          *blob.Store            `do:""`
+	Config         config.Env             `do:""`
+	Settings       *runtimesettings.Store `do:""`
+	AuthZEN        *authzen.Client        `do:""`
 }
 
 func (s Service) write(ctx context.Context, apply func(*ent.Tx) error) error {

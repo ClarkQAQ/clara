@@ -25,7 +25,7 @@ func TestAutomationIMAPMailboxReadsNewUIDsWithoutMarkingSeen(t *testing.T) {
 		t.Fatal(err)
 	}
 	mailbox.AddUser(user)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

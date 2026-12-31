@@ -12,16 +12,16 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	*host.Policy
-	*host.Models
-	*host.ImageKeys
-	*host.Storage
-	History    *chatlog.Service
-	References *references.Service
-	Prompting  *prompting.Service
-	Terminals  *terminals.Service
-	Runtime    *runtimetools.Service
-	Tools      *toolset.Service
-	Workspace  *workspace.Service
+	*host.Persistence `do:""`
+	*host.Policy      `do:""`
+	*host.Models      `do:""`
+	*host.ImageKeys   `do:""`
+	*host.Storage     `do:""`
+	History           *chatlog.Service      `do:""`
+	References        *references.Service   `do:""`
+	Prompting         *prompting.Service    `do:""`
+	Terminals         *terminals.Service    `do:""`
+	Runtime           *runtimetools.Service `do:""`
+	Tools             *toolset.Service      `do:""`
+	Workspace         *workspace.Service    `do:""`
 }

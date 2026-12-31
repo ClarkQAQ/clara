@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"context"
 
 	chats "clara/internal/agent/conversation"
@@ -17,10 +18,7 @@ func (s *Service) DispatchMessage(ctx context.Context, j turnstate.Job, call str
 	if call == "" {
 		return result, host.ErrInvalid
 	}
-	mode := in.Mode
-	if mode == "" {
-		mode = "queue"
-	}
+	mode := cmp.Or(in.Mode, "queue")
 	text, reply := in.Text, in.ReplyTo
 	if source.Approve || source.Revise {
 		reply, mode = in.MessageID, "steer"

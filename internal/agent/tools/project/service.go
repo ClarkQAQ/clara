@@ -6,6 +6,6 @@ import (
 )
 
 type Service struct {
-	*host.Persistence
-	Projects *projects.Service
+	*host.Persistence `do:""`
+	Projects          *projects.Service `do:""`
 }

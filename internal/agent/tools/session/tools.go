@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 
 	"clara/pkg/tool"
 	"clara/pkg/tool/session"
@@ -26,34 +25,8 @@ type Request struct {
 }
 
 func (in Request) ValidationError() string {
-	switch in.Action {
-	case "restore", "delete", "approve_plan", "revise_plan", "resume_plan", "discard_plan", "change_queue", "queue", "stop", "send", "answer", "archive", "inspect", "configure":
-		if in.ID == "" {
-			return "Provide the target session id."
-		}
-	}
-	switch in.Action {
-	case "send":
-		if strings.TrimSpace(in.Text) == "" && len(in.Attachments) == 0 {
-			return "Provide nonempty text or at least one attachment."
-		}
-		if in.QueueAction != "" && in.Mode != "steer" {
-			return "queue_action requires mode=steer."
-		}
-	case "approve_plan", "revise_plan", "resume_plan", "discard_plan":
-		if in.MessageID == "" {
-			return "plan_action requires the plan message_id."
-		}
-		if in.Action == "revise_plan" && strings.TrimSpace(in.Text) == "" && len(in.Attachments) == 0 {
-			return "plan_action=revise requires text or attachments describing the changes."
-		}
-	case "change_queue":
-		if !slices.Contains([]string{"resume", "steer", "remove"}, in.QueueAction) {
-			return "Use queue_action=resume, steer or remove."
-		}
-		if in.QueueAction != "resume" && in.MessageID == "" {
-			return "Use the queued message_id for steer or remove."
-		}
+	if in.Action == "change_queue" && !slices.Contains([]string{"resume", "steer", "remove"}, in.QueueAction) {
+		return "Use queue_action=resume, steer or remove."
 	}
 	if in.Rework != "" && in.Supersedes == "" {
 		return "rework requires supersedes (the original dispatch_id)."

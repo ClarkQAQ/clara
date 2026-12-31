@@ -29,10 +29,7 @@ import (
 func (s *Service) SetPlanMode(ctx context.Context, account, conversation string, enabled bool) error {
 	var stopping turnstate.Job
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		item, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		item, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
@@ -87,10 +84,7 @@ func (s *Service) Branch(ctx context.Context, account, conversation, title, mess
 func (s *Service) BranchWithTitlePrefix(ctx context.Context, account, conversation, title, messageID, titlePrefix string) (*ent.Conversation, error) {
 	var out *ent.Conversation
 	err := s.DB.Write(ctx, func(tx *ent.Tx) error {
-		if _, err := s.DB.LockAccount(ctx, tx, account); err != nil {
-			return err
-		}
-		source, err := runevents.MutableConversation(ctx, s.DB, tx, account, conversation)
+		source, err := s.lockAccountForEdit(ctx, tx, account, conversation)
 		if err != nil {
 			return err
 		}
