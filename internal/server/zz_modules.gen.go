@@ -21,6 +21,8 @@ import item17 "clara/modules/sharing/cloud/rpc"
 import item13 "clara/modules/storage/cloud/api"
 import item14 "clara/modules/storage/cloud/rpc"
 
+var httpRoutes = map[string]httpRoutesInstaller{}
+
 type cloudMethods struct {
 	item0.AccountAPI
 	item1.AdminAPI
@@ -61,3 +63,4 @@ func (s *cloudMethodsState) bind(ctx *Context) cloudMethods {
 }
 
 var rpcServices = map[string]rpcService{"account_storage": item14.Register, "calendar": item15.Register, "knowledge": item16.Register, "sharing": item17.Register}
+var serviceInstallers = map[string]serviceInstaller{}

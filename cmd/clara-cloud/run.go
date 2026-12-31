@@ -9,11 +9,13 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -44,6 +46,8 @@ import (
 	"github.com/gofrs/flock"
 	"github.com/samber/do/v2"
 )
+
+type maintenanceTask func(context.Context, do.Injector, time.Time) error
 
 type agentInstaller func(do.Injector, bool) error
 
@@ -197,7 +201,8 @@ func registerCloudServices(ctx context.Context, i do.Injector, cfg config.Env, c
 		return requestlog.New(do.MustInvoke[*store.Store](i)), nil
 	})
 	do.Provide(i, do.InvokeStruct[server.Context])
-	do.Provide(i, do.InvokeStruct[*server.Server])
+	do.Provide(i, server.NewServer)
+	server.RegisterModules(i)
 }
 
 func serve(ctx context.Context, cfg config.Env, demo bool) error {
@@ -418,6 +423,14 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 			}
 			if err := database.Write(runCtx, func(tx *ent.Tx) error { return logs.Prune(runCtx, tx) }); err != nil && runCtx.Err() == nil {
 				logger.Warn("request log cleanup failed", "error_type", fmt.Sprintf("%T", err))
+			}
+			for _, key := range slices.Sorted(maps.Keys(maintenanceTasks)) {
+				if runCtx.Err() != nil {
+					return
+				}
+				if err := maintenanceTasks[key](runCtx, i, started); err != nil && runCtx.Err() == nil {
+					logger.Warn("module maintenance failed", "module", key, "error_type", fmt.Sprintf("%T", err))
+				}
 			}
 			if err := audit.Prune(runCtx, database); err != nil && runCtx.Err() == nil {
 				logger.Warn("audit cleanup failed", "error_type", fmt.Sprintf("%T", err))

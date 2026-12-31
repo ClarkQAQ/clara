@@ -37,13 +37,37 @@ import (
 )
 
 type rpcService = transport.Service
+type serviceInstaller func(do.Injector)
+type httpRoutesInstaller func(transport.Host, *echo.Group)
+
+// RegisterModules attaches module services to the same container as Cloud workers.
+func RegisterModules(i do.Injector) {
+	for _, key := range slices.Sorted(maps.Keys(serviceInstallers)) {
+		serviceInstallers[key](i)
+	}
+}
+
+func NewServer(i do.Injector) (*Server, error) {
+	srv, err := do.InvokeStruct[*Server](i)
+	if err == nil {
+		srv.services = i
+	}
+	return srv, err
+}
 
 func (s *endpoints) rpcHost() transport.Host {
-	i := do.New()
-	do.ProvideValue(i, s.Blobs)
-	do.ProvideValue(i, s.Knowledge)
-	do.ProvideValue(i, &s.state.pagePresence)
-	return transport.Host{Services: i, StorageError: s.StorageRPCError, SecretsConfigKey: s.Auth.Config.SecretsConfigKey, DB: s.Auth.DB, Account: s.Account, RPCError: s.RPCError, Error: endpoint.ConnectError, PublicError: endpoint.PublicConnectError}
+	s.state.initServices.Do(func() {
+		if s.state.services == nil {
+			i := do.New()
+			do.ProvideValue(i, s.Blobs)
+			do.ProvideValue(i, s.Knowledge)
+			do.ProvideValue(i, s.Auth.DB)
+			RegisterModules(i)
+			s.state.services = i
+		}
+		do.ProvideValue(s.state.services, &s.state.pagePresence)
+	})
+	return transport.Host{Services: s.state.services, StorageError: s.StorageRPCError, SecretsConfigKey: s.Auth.Config.SecretsConfigKey, DB: s.Auth.DB, Account: s.Account, RPCError: s.RPCError, Error: endpoint.ConnectError, PublicError: endpoint.PublicConnectError}
 }
 
 const healthPath = "/health"
@@ -118,6 +142,9 @@ func (srv *Server) Handler(cfg config.Env) http.Handler {
 	prefix, handler := cloudv1connect.NewCloudServiceHandler(s, options...)
 	registerRPC(api, prefix, withWebOrigin(withSecurityAudit(handler)), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
 	host := s.rpcHost()
+	for _, key := range slices.Sorted(maps.Keys(httpRoutes)) {
+		httpRoutes[key](host, api)
+	}
 	for _, key := range slices.Sorted(maps.Keys(rpcServices)) {
 		prefix, handler, descriptor := rpcServices[key](host, options...)
 		registerRPC(api, prefix, handler, descriptor)

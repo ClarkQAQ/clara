@@ -5,3 +5,4 @@ package main
 import item0 "clara/modules/agent/cloud"
 
 var enableAgent agentInstaller = item0.Enable
+var maintenanceTasks = map[string]maintenanceTask{}
