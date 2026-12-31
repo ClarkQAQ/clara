@@ -48,6 +48,7 @@ import (
 	"clara/ent/cloud/delegation"
 	"clara/ent/cloud/delegationreport"
 	"clara/ent/cloud/desktopdevice"
+	"clara/ent/cloud/desktopdevicegrant"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/device"
 	"clara/ent/cloud/emailchange"
@@ -214,6 +215,7 @@ func checkColumn(t, c string) error {
 			delegation.Table:                  delegation.ValidColumn,
 			delegationreport.Table:            delegationreport.ValidColumn,
 			desktopdevice.Table:               desktopdevice.ValidColumn,
+			desktopdevicegrant.Table:          desktopdevicegrant.ValidColumn,
 			desktoplogincode.Table:            desktoplogincode.ValidColumn,
 			device.Table:                      device.ValidColumn,
 			emailchange.Table:                 emailchange.ValidColumn,

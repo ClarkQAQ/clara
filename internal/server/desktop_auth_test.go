@@ -11,6 +11,7 @@ import (
 	"clara/internal/apperror"
 	"clara/internal/auth"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/testutil/desktopfixture"
 	"connectrpc.com/connect"
 )
 
@@ -91,4 +92,9 @@ func TestDesktopBrowserSignInHTTP(t *testing.T) {
 	if _, err := fixture.app.Auth.AuthenticateSession(t.Context(), "Bearer "+fixture.token["one"]); err != nil {
 		t.Fatalf("browser session invalidated by device logout: %v", err)
 	}
+}
+
+func TestDesktopDeviceSignInHTTP(t *testing.T) {
+	fixture := testLibrary(t, 1<<20)
+	desktopfixture.CheckDeviceAuthorization(t, fixture.app.Handler(fixture.app.Auth.Config), fixture.token["one"], "one")
 }

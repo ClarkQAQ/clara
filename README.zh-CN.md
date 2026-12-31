@@ -161,6 +161,8 @@ clara-code login http://localhost:8080
 clara-code device
 ```
 
+通过 SSH 登录时，终端会预选[设备码授权](docs/code/usage.md#using-clara-cloud)。用手机或电脑打开 Cloud 链接，核对短码并批准即可，无需转发端口。
+
 在 Windows 上，也可以直接在文件资源管理器中双击 `clara-code.exe`，无需打开终端。要断开设备连接并保留登录状态，在托盘菜单中选择「退出」，或在终端按 Ctrl+C。[管理已连接的电脑](docs/device-agent/README.md)
 
 趁电脑还连着，试试用手机打开 Cloud，在对话里 `@` 这台电脑。你可以让 Clara 找出相册里那张晚霞，也可以让她看看项目里的 Git 改动，写一份更新说明。

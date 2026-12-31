@@ -100,7 +100,21 @@ Finishing the group sends one message containing the questions you answered. Ski
 
 ## Using Clara Cloud
 
-Run `/cloud login cloud.example` and approve the request in your browser. Use the printed link if needed. The browser must reach the local callback. Esc cancels sign-in. Running `/cloud login` again reuses the current login. A failed switch to another server leaves the previous login intact.
+Choose **Sign in with Clara Cloud** at startup, run `/cloud login` in a session or run `clara-code login` in a terminal. Edit **Cloud URL** and use ↑ or ↓ to choose a method. Press Enter to continue or Esc to cancel the form. An address supplied with the command takes precedence over the last saved address. A bare hostname uses HTTPS.
+
+- **Device code** is preselected over SSH (`SSH_CONNECTION`, `SSH_TTY` or `SSH_CLIENT`) and on Linux without `DISPLAY` or `WAYLAND_DISPLAY`. Open the Cloud link on any computer or phone, check the code and approve. You can also open the shorter link and enter the code manually. The terminal finishes automatically. No local browser, callback listener or SSH port forwarding is needed.
+- **Browser** is preselected on other desktops. Code opens a local link that redirects to Cloud. Approve in a browser that can reach the callback on the machine running Code. Use the printed link if the browser does not open.
+
+To select both the address and method without a terminal prompt, run one of these commands.
+
+```sh
+clara-code login https://cloud.example.com --method device-code
+clara-code login https://cloud.example.com --method browser
+```
+
+With no interactive terminal, supply the address on the command line or use a saved instance. Upgrade Cloud and Code together for device codes. An unsupported server returns an error without switching methods. If a code expires or is denied, start a new login. Press Esc in the terminal UI or Ctrl+C in the standalone command to stop waiting.
+
+Confirming the same instance reuses the login. A cancellation or failed switch keeps the previous session. After approval, use `/model` to see the refreshed Cloud catalog.
 
 For a [Codex subscription managed by Cloud](../cloud/configuration.md#codex-oauth-channels), select the Cloud alias in `/model` or run `/model set --provider clara-cloud coding` if the alias is `coding`. The administrator manages the upstream login. CLI, TUI and ACP use the same Cloud session.
 

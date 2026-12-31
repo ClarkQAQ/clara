@@ -274,11 +274,22 @@ To add a host, set `create_only` to true in `PutDevice` or `AdminPutDevice`. An 
 
 ## Clara Code sign-in
 
-[Clara Code](../device-agent/README.md) uses protocol version 2.
+[Clara Code](../device-agent/README.md) uses desktop protocol version 2. Upgrade Cloud and Code together for device authorization. Both sign-in methods use the same Cloud account, session verification and logout.
 
-1. Check `GET /api/desktop/status`. The signed-in browser approves the loopback redirect URI and PKCE challenge through `POST /api/desktop/authorize`.
-2. Send the code, verifier, redirect URI, installation ID, platform and name to `POST /api/desktop/token`. Save `account_id` and use `token` as the bearer credential for the endpoints below. Browser sessions and the public gateway use separate credentials.
-3. Find the login under **Settings → Security → Active sessions** even for model-only use. Reauthorizing the same account and installation replaces the session. Replacement, revocation or `POST /api/desktop/logout` invalidates the old credential and closes its device connection.
+**Device code**
+
+1. Send an empty `POST /api/desktop/device/code`. The [response](../../pkg/appwire/device_grant.go) contains `device_code` for polling, `user_code` for display, `verification_uri` for manual input, `verification_uri_complete` with the code filled in, `expires_in` and `interval`. The last two values are in seconds. Cloud uses the desktop authorization lifetime of 300 seconds per attempt and requests five seconds between polls.
+2. Open either verification URL in a browser. After sign-in, the user checks or enters the eight-character code and approves or denies access. The WebUI sends `POST /api/desktop/device/authorize` with the browser session and a JSON body such as `{"user_code":"ABCD-EFGH","approve":true}`. Use `false` to deny. A decision returns HTTP 204. For `mfa_reauth_required`, verify the session and retry the same decision.
+3. After each interval, send `POST /api/desktop/token` with JSON fields `device_code`, `device_id`, `platform` and `device_name`. The first successful exchange consumes the grant. HTTP 400 includes a JSON `error` and the same `Clara-Error-Code`. Continue on `authorization_pending`. Stop on `access_denied` or `expired_token`, which also covers spent and invalid codes.
+4. Code follows the [device polling rules](https://www.rfc-editor.org/rfc/rfc8628.html#section-3.5). It adds five seconds to the interval for the rest of the attempt on `slow_down` and doubles the next delay after a transport failure or temporary server error. Cancellation, code expiry or the [Code login timeout](../code/configuration.md#account-device-and-session-timeouts) ends polling. Code never opens a loopback callback for terminal device-code login.
+
+**Browser callback**
+
+Check `GET /api/desktop/status`. The signed-in browser approves the loopback redirect URI and PKCE challenge through `POST /api/desktop/authorize`. Send `code`, `code_verifier`, `redirect_uri`, `device_id`, `platform` and `device_name` to `POST /api/desktop/token`. The browser must be able to reach the Code process at the redirect URI.
+
+**Shared session**
+
+Save `account_id` and use `token` from the successful exchange as the bearer credential for the endpoints below. Browser sessions and the public gateway use separate credentials. Find the login under **Settings → Security → Active sessions** even for model-only use. Reauthorizing the same account and installation replaces the session. Replacement, revocation or `POST /api/desktop/logout` invalidates the old credential and closes its device connection.
 
 ### Tool discovery and execution
 

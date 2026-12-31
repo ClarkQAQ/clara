@@ -141,6 +141,9 @@ type DelegationReport func(*sql.Selector)
 // DesktopDevice is the predicate function for desktopdevice builders.
 type DesktopDevice func(*sql.Selector)
 
+// DesktopDeviceGrant is the predicate function for desktopdevicegrant builders.
+type DesktopDeviceGrant func(*sql.Selector)
+
 // DesktopLoginCode is the predicate function for desktoplogincode builders.
 type DesktopLoginCode func(*sql.Selector)
 

@@ -46,7 +46,7 @@ func TestDeviceMenu(t *testing.T) {
 	}
 	check(deviceagent.SignedOut, deviceagent.SignIn)
 	const address = "http://127.0.0.1/fixture"
-	m.update(deviceagent.Status{State: deviceagent.SigningIn, URL: address})
+	m.update(deviceagent.Status{State: deviceagent.SigningIn, LoginLink: deviceagent.LoginLink{URL: address}})
 	m.account.InvokeClick()
 	select {
 	case got := <-opened:

@@ -548,6 +548,18 @@ func (f DesktopDeviceFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.DesktopDeviceMutation", m)
 }
 
+// The DesktopDeviceGrantFunc type is an adapter to allow the use of ordinary
+// function as DesktopDeviceGrant mutator.
+type DesktopDeviceGrantFunc func(context.Context, *cloud.DesktopDeviceGrantMutation) (cloud.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DesktopDeviceGrantFunc) Mutate(ctx context.Context, m cloud.Mutation) (cloud.Value, error) {
+	if mv, ok := m.(*cloud.DesktopDeviceGrantMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *cloud.DesktopDeviceGrantMutation", m)
+}
+
 // The DesktopLoginCodeFunc type is an adapter to allow the use of ordinary
 // function as DesktopLoginCode mutator.
 type DesktopLoginCodeFunc func(context.Context, *cloud.DesktopLoginCodeMutation) (cloud.Value, error)

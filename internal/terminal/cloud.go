@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"clara/internal/deviceagent"
+	"clara/internal/deviceagent/loginui"
+	"clara/pkg/tui"
 )
 
 func (a *app) openSetup() {
@@ -20,6 +22,39 @@ func (a *app) cloudCommand(command, arg string) {
 		a.notice(errors.New("usage: /cloud login [INSTANCE]"))
 		return
 	}
+	if command == "/cloud login" {
+		current, err := deviceagent.ReadSession(a.host.Config.Home)
+		if err != nil {
+			a.notice(err)
+			if a.conv == nil {
+				a.openSetup()
+			}
+			return
+		}
+		if arg == "" {
+			arg = current.Instance
+		}
+		a.loginForm = loginui.New(arg, deviceagent.RecommendedMethod())
+		return
+	}
+	a.startCloudCommand(command, arg, "")
+}
+
+func (a *app) handleLogin(input tui.Key) {
+	f := a.loginForm
+	done, err := f.Key(a.bindKey(input))
+	if err != nil {
+		a.loginForm = nil
+		if a.conv == nil {
+			a.openSetup()
+		}
+	} else if done {
+		a.loginForm = nil
+		a.startCloudCommand("/cloud login", f.Instance, f.Method)
+	}
+}
+
+func (a *app) startCloudCommand(command, arg, method string) {
 	home, conv, timeouts := a.host.Config.Home, a.conv, a.host.Config.Timeouts
 	label := "Refreshing Cloud models"
 	switch command {
@@ -35,7 +70,10 @@ func (a *app) cloudCommand(command, arg string) {
 		result := operationResult{cloudCommand: command, draft: arg}
 		switch command {
 		case "/cloud login":
-			login, err := deviceagent.Login(ctx, home, arg, func(address string) { links <- address })
+			login, err := deviceagent.Login(ctx, home, deviceagent.LoginOptions{
+				Instance: arg, Method: method,
+				Show: func(link deviceagent.LoginLink) { links <- link.Message() },
+			})
 			if err != nil {
 				result.err = err
 				return result

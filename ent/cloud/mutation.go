@@ -48,6 +48,7 @@ import (
 	"clara/ent/cloud/delegation"
 	"clara/ent/cloud/delegationreport"
 	"clara/ent/cloud/desktopdevice"
+	"clara/ent/cloud/desktopdevicegrant"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/device"
 	"clara/ent/cloud/emailchange"
@@ -168,6 +169,7 @@ const (
 	TypeDelegation                  = "Delegation"
 	TypeDelegationReport            = "DelegationReport"
 	TypeDesktopDevice               = "DesktopDevice"
+	TypeDesktopDeviceGrant          = "DesktopDeviceGrant"
 	TypeDesktopLoginCode            = "DesktopLoginCode"
 	TypeDevice                      = "Device"
 	TypeEmailChange                 = "EmailChange"
@@ -44933,6 +44935,625 @@ func (m *DesktopDeviceMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown DesktopDevice edge %s", name)
 }
 
+// DesktopDeviceGrantMutation represents an operation that mutates the DesktopDeviceGrant nodes in the graph.
+type DesktopDeviceGrantMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *string
+	user_code      *string
+	denied         *bool
+	expires_at     *int64
+	addexpires_at  *int64
+	clearedFields  map[string]struct{}
+	session        *string
+	clearedsession bool
+	done           bool
+	oldValue       func(context.Context) (*DesktopDeviceGrant, error)
+	predicates     []predicate.DesktopDeviceGrant
+}
+
+var _ ent.Mutation = (*DesktopDeviceGrantMutation)(nil)
+
+// desktopdevicegrantOption allows management of the mutation configuration using functional options.
+type desktopdevicegrantOption func(*DesktopDeviceGrantMutation)
+
+// newDesktopDeviceGrantMutation creates new mutation for the DesktopDeviceGrant entity.
+func newDesktopDeviceGrantMutation(c config, op Op, opts ...desktopdevicegrantOption) *DesktopDeviceGrantMutation {
+	m := &DesktopDeviceGrantMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDesktopDeviceGrant,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDesktopDeviceGrantID sets the ID field of the mutation.
+func withDesktopDeviceGrantID(id string) desktopdevicegrantOption {
+	return func(m *DesktopDeviceGrantMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DesktopDeviceGrant
+		)
+		m.oldValue = func(ctx context.Context) (*DesktopDeviceGrant, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DesktopDeviceGrant.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDesktopDeviceGrant sets the old DesktopDeviceGrant of the mutation.
+func withDesktopDeviceGrant(node *DesktopDeviceGrant) desktopdevicegrantOption {
+	return func(m *DesktopDeviceGrantMutation) {
+		m.oldValue = func(context.Context) (*DesktopDeviceGrant, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DesktopDeviceGrantMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DesktopDeviceGrantMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("cloud: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of DesktopDeviceGrant entities.
+func (m *DesktopDeviceGrantMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DesktopDeviceGrantMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DesktopDeviceGrantMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DesktopDeviceGrant.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserCode sets the "user_code" field.
+func (m *DesktopDeviceGrantMutation) SetUserCode(s string) {
+	m.user_code = &s
+}
+
+// UserCode returns the value of the "user_code" field in the mutation.
+func (m *DesktopDeviceGrantMutation) UserCode() (r string, exists bool) {
+	v := m.user_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserCode returns the old "user_code" field's value of the DesktopDeviceGrant entity.
+// If the DesktopDeviceGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceGrantMutation) OldUserCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserCode: %w", err)
+	}
+	return oldValue.UserCode, nil
+}
+
+// ResetUserCode resets all changes to the "user_code" field.
+func (m *DesktopDeviceGrantMutation) ResetUserCode() {
+	m.user_code = nil
+}
+
+// SetSourceSession sets the "source_session" field.
+func (m *DesktopDeviceGrantMutation) SetSourceSession(s string) {
+	m.session = &s
+}
+
+// SourceSession returns the value of the "source_session" field in the mutation.
+func (m *DesktopDeviceGrantMutation) SourceSession() (r string, exists bool) {
+	v := m.session
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceSession returns the old "source_session" field's value of the DesktopDeviceGrant entity.
+// If the DesktopDeviceGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceGrantMutation) OldSourceSession(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceSession is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceSession requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceSession: %w", err)
+	}
+	return oldValue.SourceSession, nil
+}
+
+// ClearSourceSession clears the value of the "source_session" field.
+func (m *DesktopDeviceGrantMutation) ClearSourceSession() {
+	m.session = nil
+	m.clearedFields[desktopdevicegrant.FieldSourceSession] = struct{}{}
+}
+
+// SourceSessionCleared returns if the "source_session" field was cleared in this mutation.
+func (m *DesktopDeviceGrantMutation) SourceSessionCleared() bool {
+	_, ok := m.clearedFields[desktopdevicegrant.FieldSourceSession]
+	return ok
+}
+
+// ResetSourceSession resets all changes to the "source_session" field.
+func (m *DesktopDeviceGrantMutation) ResetSourceSession() {
+	m.session = nil
+	delete(m.clearedFields, desktopdevicegrant.FieldSourceSession)
+}
+
+// SetDenied sets the "denied" field.
+func (m *DesktopDeviceGrantMutation) SetDenied(b bool) {
+	m.denied = &b
+}
+
+// Denied returns the value of the "denied" field in the mutation.
+func (m *DesktopDeviceGrantMutation) Denied() (r bool, exists bool) {
+	v := m.denied
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDenied returns the old "denied" field's value of the DesktopDeviceGrant entity.
+// If the DesktopDeviceGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceGrantMutation) OldDenied(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDenied is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDenied requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDenied: %w", err)
+	}
+	return oldValue.Denied, nil
+}
+
+// ResetDenied resets all changes to the "denied" field.
+func (m *DesktopDeviceGrantMutation) ResetDenied() {
+	m.denied = nil
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *DesktopDeviceGrantMutation) SetExpiresAt(i int64) {
+	m.expires_at = &i
+	m.addexpires_at = nil
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *DesktopDeviceGrantMutation) ExpiresAt() (r int64, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the DesktopDeviceGrant entity.
+// If the DesktopDeviceGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DesktopDeviceGrantMutation) OldExpiresAt(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// AddExpiresAt adds i to the "expires_at" field.
+func (m *DesktopDeviceGrantMutation) AddExpiresAt(i int64) {
+	if m.addexpires_at != nil {
+		*m.addexpires_at += i
+	} else {
+		m.addexpires_at = &i
+	}
+}
+
+// AddedExpiresAt returns the value that was added to the "expires_at" field in this mutation.
+func (m *DesktopDeviceGrantMutation) AddedExpiresAt() (r int64, exists bool) {
+	v := m.addexpires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *DesktopDeviceGrantMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	m.addexpires_at = nil
+}
+
+// SetSessionID sets the "session" edge to the Session entity by id.
+func (m *DesktopDeviceGrantMutation) SetSessionID(id string) {
+	m.session = &id
+}
+
+// ClearSession clears the "session" edge to the Session entity.
+func (m *DesktopDeviceGrantMutation) ClearSession() {
+	m.clearedsession = true
+	m.clearedFields[desktopdevicegrant.FieldSourceSession] = struct{}{}
+}
+
+// SessionCleared reports if the "session" edge to the Session entity was cleared.
+func (m *DesktopDeviceGrantMutation) SessionCleared() bool {
+	return m.SourceSessionCleared() || m.clearedsession
+}
+
+// SessionID returns the "session" edge ID in the mutation.
+func (m *DesktopDeviceGrantMutation) SessionID() (id string, exists bool) {
+	if m.session != nil {
+		return *m.session, true
+	}
+	return
+}
+
+// SessionIDs returns the "session" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SessionID instead. It exists only for internal usage by the builders.
+func (m *DesktopDeviceGrantMutation) SessionIDs() (ids []string) {
+	if id := m.session; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSession resets all changes to the "session" edge.
+func (m *DesktopDeviceGrantMutation) ResetSession() {
+	m.session = nil
+	m.clearedsession = false
+}
+
+// Where appends a list predicates to the DesktopDeviceGrantMutation builder.
+func (m *DesktopDeviceGrantMutation) Where(ps ...predicate.DesktopDeviceGrant) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DesktopDeviceGrantMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DesktopDeviceGrantMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DesktopDeviceGrant, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DesktopDeviceGrantMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DesktopDeviceGrantMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DesktopDeviceGrant).
+func (m *DesktopDeviceGrantMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DesktopDeviceGrantMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.user_code != nil {
+		fields = append(fields, desktopdevicegrant.FieldUserCode)
+	}
+	if m.session != nil {
+		fields = append(fields, desktopdevicegrant.FieldSourceSession)
+	}
+	if m.denied != nil {
+		fields = append(fields, desktopdevicegrant.FieldDenied)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, desktopdevicegrant.FieldExpiresAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DesktopDeviceGrantMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case desktopdevicegrant.FieldUserCode:
+		return m.UserCode()
+	case desktopdevicegrant.FieldSourceSession:
+		return m.SourceSession()
+	case desktopdevicegrant.FieldDenied:
+		return m.Denied()
+	case desktopdevicegrant.FieldExpiresAt:
+		return m.ExpiresAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DesktopDeviceGrantMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case desktopdevicegrant.FieldUserCode:
+		return m.OldUserCode(ctx)
+	case desktopdevicegrant.FieldSourceSession:
+		return m.OldSourceSession(ctx)
+	case desktopdevicegrant.FieldDenied:
+		return m.OldDenied(ctx)
+	case desktopdevicegrant.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DesktopDeviceGrant field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DesktopDeviceGrantMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case desktopdevicegrant.FieldUserCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserCode(v)
+		return nil
+	case desktopdevicegrant.FieldSourceSession:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceSession(v)
+		return nil
+	case desktopdevicegrant.FieldDenied:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDenied(v)
+		return nil
+	case desktopdevicegrant.FieldExpiresAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDeviceGrant field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DesktopDeviceGrantMutation) AddedFields() []string {
+	var fields []string
+	if m.addexpires_at != nil {
+		fields = append(fields, desktopdevicegrant.FieldExpiresAt)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DesktopDeviceGrantMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case desktopdevicegrant.FieldExpiresAt:
+		return m.AddedExpiresAt()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DesktopDeviceGrantMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case desktopdevicegrant.FieldExpiresAt:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExpiresAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDeviceGrant numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DesktopDeviceGrantMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(desktopdevicegrant.FieldSourceSession) {
+		fields = append(fields, desktopdevicegrant.FieldSourceSession)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DesktopDeviceGrantMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DesktopDeviceGrantMutation) ClearField(name string) error {
+	switch name {
+	case desktopdevicegrant.FieldSourceSession:
+		m.ClearSourceSession()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDeviceGrant nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DesktopDeviceGrantMutation) ResetField(name string) error {
+	switch name {
+	case desktopdevicegrant.FieldUserCode:
+		m.ResetUserCode()
+		return nil
+	case desktopdevicegrant.FieldSourceSession:
+		m.ResetSourceSession()
+		return nil
+	case desktopdevicegrant.FieldDenied:
+		m.ResetDenied()
+		return nil
+	case desktopdevicegrant.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDeviceGrant field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DesktopDeviceGrantMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.session != nil {
+		edges = append(edges, desktopdevicegrant.EdgeSession)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DesktopDeviceGrantMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case desktopdevicegrant.EdgeSession:
+		if id := m.session; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DesktopDeviceGrantMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DesktopDeviceGrantMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DesktopDeviceGrantMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedsession {
+		edges = append(edges, desktopdevicegrant.EdgeSession)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DesktopDeviceGrantMutation) EdgeCleared(name string) bool {
+	switch name {
+	case desktopdevicegrant.EdgeSession:
+		return m.clearedsession
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DesktopDeviceGrantMutation) ClearEdge(name string) error {
+	switch name {
+	case desktopdevicegrant.EdgeSession:
+		m.ClearSession()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDeviceGrant unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DesktopDeviceGrantMutation) ResetEdge(name string) error {
+	switch name {
+	case desktopdevicegrant.EdgeSession:
+		m.ResetSession()
+		return nil
+	}
+	return fmt.Errorf("unknown DesktopDeviceGrant edge %s", name)
+}
+
 // DesktopLoginCodeMutation represents an operation that mutates the DesktopLoginCode nodes in the graph.
 type DesktopLoginCodeMutation struct {
 	config
@@ -75328,36 +75949,39 @@ func (m *SSHKeyMutation) ResetEdge(name string) error {
 // SessionMutation represents an operation that mutates the Session nodes in the graph.
 type SessionMutation struct {
 	config
-	op                         Op
-	typ                        string
-	id                         *string
-	origin_id                  *string
-	nostr_pubkey               *string
-	security_verified_at       *int64
-	addsecurity_verified_at    *int64
-	authenticator_id           *string
-	desktop                    *bool
-	client_id                  *string
-	browser                    *string
-	platform                   *string
-	device_name                *string
-	signed_in_at               *int64
-	addsigned_in_at            *int64
-	clearedFields              map[string]struct{}
-	account                    *string
-	clearedaccount             bool
-	login_grants               map[string]struct{}
-	removedlogin_grants        map[string]struct{}
-	clearedlogin_grants        bool
-	desktop_login_codes        map[string]struct{}
-	removeddesktop_login_codes map[string]struct{}
-	cleareddesktop_login_codes bool
-	nostr_challenges           map[string]struct{}
-	removednostr_challenges    map[string]struct{}
-	clearednostr_challenges    bool
-	done                       bool
-	oldValue                   func(context.Context) (*Session, error)
-	predicates                 []predicate.Session
+	op                           Op
+	typ                          string
+	id                           *string
+	origin_id                    *string
+	nostr_pubkey                 *string
+	security_verified_at         *int64
+	addsecurity_verified_at      *int64
+	authenticator_id             *string
+	desktop                      *bool
+	client_id                    *string
+	browser                      *string
+	platform                     *string
+	device_name                  *string
+	signed_in_at                 *int64
+	addsigned_in_at              *int64
+	clearedFields                map[string]struct{}
+	account                      *string
+	clearedaccount               bool
+	login_grants                 map[string]struct{}
+	removedlogin_grants          map[string]struct{}
+	clearedlogin_grants          bool
+	desktop_login_codes          map[string]struct{}
+	removeddesktop_login_codes   map[string]struct{}
+	cleareddesktop_login_codes   bool
+	desktop_device_grants        map[string]struct{}
+	removeddesktop_device_grants map[string]struct{}
+	cleareddesktop_device_grants bool
+	nostr_challenges             map[string]struct{}
+	removednostr_challenges      map[string]struct{}
+	clearednostr_challenges      bool
+	done                         bool
+	oldValue                     func(context.Context) (*Session, error)
+	predicates                   []predicate.Session
 }
 
 var _ ent.Mutation = (*SessionMutation)(nil)
@@ -76035,6 +76659,60 @@ func (m *SessionMutation) ResetDesktopLoginCodes() {
 	m.removeddesktop_login_codes = nil
 }
 
+// AddDesktopDeviceGrantIDs adds the "desktop_device_grants" edge to the DesktopDeviceGrant entity by ids.
+func (m *SessionMutation) AddDesktopDeviceGrantIDs(ids ...string) {
+	if m.desktop_device_grants == nil {
+		m.desktop_device_grants = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.desktop_device_grants[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDesktopDeviceGrants clears the "desktop_device_grants" edge to the DesktopDeviceGrant entity.
+func (m *SessionMutation) ClearDesktopDeviceGrants() {
+	m.cleareddesktop_device_grants = true
+}
+
+// DesktopDeviceGrantsCleared reports if the "desktop_device_grants" edge to the DesktopDeviceGrant entity was cleared.
+func (m *SessionMutation) DesktopDeviceGrantsCleared() bool {
+	return m.cleareddesktop_device_grants
+}
+
+// RemoveDesktopDeviceGrantIDs removes the "desktop_device_grants" edge to the DesktopDeviceGrant entity by IDs.
+func (m *SessionMutation) RemoveDesktopDeviceGrantIDs(ids ...string) {
+	if m.removeddesktop_device_grants == nil {
+		m.removeddesktop_device_grants = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.desktop_device_grants, ids[i])
+		m.removeddesktop_device_grants[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDesktopDeviceGrants returns the removed IDs of the "desktop_device_grants" edge to the DesktopDeviceGrant entity.
+func (m *SessionMutation) RemovedDesktopDeviceGrantsIDs() (ids []string) {
+	for id := range m.removeddesktop_device_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DesktopDeviceGrantsIDs returns the "desktop_device_grants" edge IDs in the mutation.
+func (m *SessionMutation) DesktopDeviceGrantsIDs() (ids []string) {
+	for id := range m.desktop_device_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDesktopDeviceGrants resets all changes to the "desktop_device_grants" edge.
+func (m *SessionMutation) ResetDesktopDeviceGrants() {
+	m.desktop_device_grants = nil
+	m.cleareddesktop_device_grants = false
+	m.removeddesktop_device_grants = nil
+}
+
 // AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by ids.
 func (m *SessionMutation) AddNostrChallengeIDs(ids ...string) {
 	if m.nostr_challenges == nil {
@@ -76419,7 +77097,7 @@ func (m *SessionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SessionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.account != nil {
 		edges = append(edges, session.EdgeAccount)
 	}
@@ -76428,6 +77106,9 @@ func (m *SessionMutation) AddedEdges() []string {
 	}
 	if m.desktop_login_codes != nil {
 		edges = append(edges, session.EdgeDesktopLoginCodes)
+	}
+	if m.desktop_device_grants != nil {
+		edges = append(edges, session.EdgeDesktopDeviceGrants)
 	}
 	if m.nostr_challenges != nil {
 		edges = append(edges, session.EdgeNostrChallenges)
@@ -76455,6 +77136,12 @@ func (m *SessionMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case session.EdgeDesktopDeviceGrants:
+		ids := make([]ent.Value, 0, len(m.desktop_device_grants))
+		for id := range m.desktop_device_grants {
+			ids = append(ids, id)
+		}
+		return ids
 	case session.EdgeNostrChallenges:
 		ids := make([]ent.Value, 0, len(m.nostr_challenges))
 		for id := range m.nostr_challenges {
@@ -76467,12 +77154,15 @@ func (m *SessionMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SessionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.removedlogin_grants != nil {
 		edges = append(edges, session.EdgeLoginGrants)
 	}
 	if m.removeddesktop_login_codes != nil {
 		edges = append(edges, session.EdgeDesktopLoginCodes)
+	}
+	if m.removeddesktop_device_grants != nil {
+		edges = append(edges, session.EdgeDesktopDeviceGrants)
 	}
 	if m.removednostr_challenges != nil {
 		edges = append(edges, session.EdgeNostrChallenges)
@@ -76496,6 +77186,12 @@ func (m *SessionMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case session.EdgeDesktopDeviceGrants:
+		ids := make([]ent.Value, 0, len(m.removeddesktop_device_grants))
+		for id := range m.removeddesktop_device_grants {
+			ids = append(ids, id)
+		}
+		return ids
 	case session.EdgeNostrChallenges:
 		ids := make([]ent.Value, 0, len(m.removednostr_challenges))
 		for id := range m.removednostr_challenges {
@@ -76508,7 +77204,7 @@ func (m *SessionMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SessionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 4)
+	edges := make([]string, 0, 5)
 	if m.clearedaccount {
 		edges = append(edges, session.EdgeAccount)
 	}
@@ -76517,6 +77213,9 @@ func (m *SessionMutation) ClearedEdges() []string {
 	}
 	if m.cleareddesktop_login_codes {
 		edges = append(edges, session.EdgeDesktopLoginCodes)
+	}
+	if m.cleareddesktop_device_grants {
+		edges = append(edges, session.EdgeDesktopDeviceGrants)
 	}
 	if m.clearednostr_challenges {
 		edges = append(edges, session.EdgeNostrChallenges)
@@ -76534,6 +77233,8 @@ func (m *SessionMutation) EdgeCleared(name string) bool {
 		return m.clearedlogin_grants
 	case session.EdgeDesktopLoginCodes:
 		return m.cleareddesktop_login_codes
+	case session.EdgeDesktopDeviceGrants:
+		return m.cleareddesktop_device_grants
 	case session.EdgeNostrChallenges:
 		return m.clearednostr_challenges
 	}
@@ -76563,6 +77264,9 @@ func (m *SessionMutation) ResetEdge(name string) error {
 		return nil
 	case session.EdgeDesktopLoginCodes:
 		m.ResetDesktopLoginCodes()
+		return nil
+	case session.EdgeDesktopDeviceGrants:
+		m.ResetDesktopDeviceGrants()
 		return nil
 	case session.EdgeNostrChallenges:
 		m.ResetNostrChallenges()

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +23,7 @@ func startConnector(t *testing.T, home string) (chan<- Action, <-chan Status, fu
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Login.LocalPage = true
 	ctx, cancel := context.WithCancel(t.Context())
 	actions := make(chan Action, 1)
 	updates := make(chan Status, 16)
@@ -108,7 +111,10 @@ func TestConnectorSignOutAndRetry(t *testing.T) {
 	authorize := func(result string) {
 		actions <- SignIn
 		start := waitStatus(t, updates, SigningIn).URL
-		callback(t, visit(t, start, nil, http.StatusSeeOther), result)
+		if !strings.Contains(visit(t, start, nil, http.StatusOK), cloud.URL) {
+			t.Fatal("missing prefilled URL")
+		}
+		callback(t, visit(t, start, url.Values{"instance": {cloud.URL}}, http.StatusSeeOther), result)
 	}
 	authorize("error=access_denied")
 	if waitStatus(t, updates, SignedOut).Err == nil || len(exchanges) != 0 {

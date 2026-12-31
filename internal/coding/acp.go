@@ -62,9 +62,18 @@ func (h Host) ServeACP(ctx context.Context, input io.Reader, output io.Writer, v
 				return acpsdk.AuthenticateResponse{}, acpsdk.NewInvalidParams("unknown authentication method")
 			}
 			instance, _ := req.Meta[wire.Namespace+"instance"].(string)
+			method, _ := req.Meta[wire.Namespace+"method"].(string)
 			ctx = h.Config.Timeouts.Context(ctx)
-			login, err := deviceagent.Login(ctx, h.Config.Home, instance, func(address string) {
-				slog.Info("Open this link to sign in to Clara Cloud", "url", address)
+			login, err := deviceagent.Login(ctx, h.Config.Home, deviceagent.LoginOptions{
+				Instance: instance, Method: method,
+				Show: func(link deviceagent.LoginLink) {
+					const message = "Open this link to sign in to Clara Cloud"
+					if link.UserCode == "" {
+						slog.Info(message, "url", link.URL)
+						return
+					}
+					slog.Info(message, "url", link.URL, "user_code", link.UserCode, "verification_uri", link.VerificationURI)
+				},
 			})
 			if err != nil {
 				return acpsdk.AuthenticateResponse{}, err

@@ -40,6 +40,8 @@ const (
 	EdgeLoginGrants = "login_grants"
 	// EdgeDesktopLoginCodes holds the string denoting the desktop_login_codes edge name in mutations.
 	EdgeDesktopLoginCodes = "desktop_login_codes"
+	// EdgeDesktopDeviceGrants holds the string denoting the desktop_device_grants edge name in mutations.
+	EdgeDesktopDeviceGrants = "desktop_device_grants"
 	// EdgeNostrChallenges holds the string denoting the nostr_challenges edge name in mutations.
 	EdgeNostrChallenges = "nostr_challenges"
 	// AccountFieldID holds the string denoting the ID field of the Account.
@@ -69,6 +71,13 @@ const (
 	DesktopLoginCodesInverseTable = "desktop_login_codes"
 	// DesktopLoginCodesColumn is the table column denoting the desktop_login_codes relation/edge.
 	DesktopLoginCodesColumn = "source_session"
+	// DesktopDeviceGrantsTable is the table that holds the desktop_device_grants relation/edge.
+	DesktopDeviceGrantsTable = "desktop_device_grants"
+	// DesktopDeviceGrantsInverseTable is the table name for the DesktopDeviceGrant entity.
+	// It exists in this package in order to avoid circular dependency with the "desktopdevicegrant" package.
+	DesktopDeviceGrantsInverseTable = "desktop_device_grants"
+	// DesktopDeviceGrantsColumn is the table column denoting the desktop_device_grants relation/edge.
+	DesktopDeviceGrantsColumn = "source_session"
 	// NostrChallengesTable is the table that holds the nostr_challenges relation/edge.
 	NostrChallengesTable = "nostr_challenges"
 	// NostrChallengesInverseTable is the table name for the NostrChallenge entity.
@@ -227,6 +236,20 @@ func ByDesktopLoginCodes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption
 	}
 }
 
+// ByDesktopDeviceGrantsCount orders the results by desktop_device_grants count.
+func ByDesktopDeviceGrantsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDesktopDeviceGrantsStep(), opts...)
+	}
+}
+
+// ByDesktopDeviceGrants orders the results by desktop_device_grants terms.
+func ByDesktopDeviceGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDesktopDeviceGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByNostrChallengesCount orders the results by nostr_challenges count.
 func ByNostrChallengesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -259,6 +282,13 @@ func newDesktopLoginCodesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DesktopLoginCodesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, DesktopLoginCodesTable, DesktopLoginCodesColumn),
+	)
+}
+func newDesktopDeviceGrantsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DesktopDeviceGrantsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DesktopDeviceGrantsTable, DesktopDeviceGrantsColumn),
 	)
 }
 func newNostrChallengesStep() *sqlgraph.Step {

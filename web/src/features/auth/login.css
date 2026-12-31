@@ -3,3 +3,11 @@
 .work-form:has(> .nostr-credential) .segments { flex-wrap: wrap; }
 .nostr-credential > span { grid-area: 1 / 1; align-self: end; }
 .nostr-credential[aria-hidden="true"], .nostr-credential > [aria-hidden="true"] { visibility: hidden; }
+.login-card .device-user-code {
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+  font: 600 22px/1.4 ui-monospace, monospace;
+  letter-spacing: .08em;
+  text-align: center;
+}

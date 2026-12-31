@@ -1684,6 +1684,35 @@ var (
 			},
 		},
 	}
+	// DesktopDeviceGrantsColumns holds the columns for the "desktop_device_grants" table.
+	DesktopDeviceGrantsColumns = []*schema.Column{
+		{Name: "digest", Type: field.TypeString},
+		{Name: "user_code", Type: field.TypeString, Unique: true},
+		{Name: "denied", Type: field.TypeBool, Default: false},
+		{Name: "expires_at", Type: field.TypeInt64},
+		{Name: "source_session", Type: field.TypeString, Nullable: true},
+	}
+	// DesktopDeviceGrantsTable holds the schema information for the "desktop_device_grants" table.
+	DesktopDeviceGrantsTable = &schema.Table{
+		Name:       "desktop_device_grants",
+		Columns:    DesktopDeviceGrantsColumns,
+		PrimaryKey: []*schema.Column{DesktopDeviceGrantsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "desktop_device_grants_sessions_desktop_device_grants",
+				Columns:    []*schema.Column{DesktopDeviceGrantsColumns[4]},
+				RefColumns: []*schema.Column{SessionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "desktop_device_grants_expiry",
+				Unique:  false,
+				Columns: []*schema.Column{DesktopDeviceGrantsColumns[3]},
+			},
+		},
+	}
 	// DesktopLoginCodesColumns holds the columns for the "desktop_login_codes" table.
 	DesktopLoginCodesColumns = []*schema.Column{
 		{Name: "digest", Type: field.TypeString},
@@ -3559,6 +3588,7 @@ var (
 		DelegationsTable,
 		DelegationReportsTable,
 		DesktopDevicesTable,
+		DesktopDeviceGrantsTable,
 		DesktopLoginCodesTable,
 		DevicesTable,
 		EmailChangesTable,
@@ -3779,6 +3809,10 @@ func init() {
 	DesktopDevicesTable.ForeignKeys[0].RefTable = AccountsTable
 	DesktopDevicesTable.Annotation = &entsql.Annotation{
 		Table: "desktop_devices",
+	}
+	DesktopDeviceGrantsTable.ForeignKeys[0].RefTable = SessionsTable
+	DesktopDeviceGrantsTable.Annotation = &entsql.Annotation{
+		Table: "desktop_device_grants",
 	}
 	DesktopLoginCodesTable.ForeignKeys[0].RefTable = SessionsTable
 	DesktopLoginCodesTable.Annotation = &entsql.Annotation{

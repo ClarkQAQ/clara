@@ -53,11 +53,13 @@ type SessionEdges struct {
 	LoginGrants []*LoginGrant `json:"login_grants,omitempty"`
 	// DesktopLoginCodes holds the value of the desktop_login_codes edge.
 	DesktopLoginCodes []*DesktopLoginCode `json:"desktop_login_codes,omitempty"`
+	// DesktopDeviceGrants holds the value of the desktop_device_grants edge.
+	DesktopDeviceGrants []*DesktopDeviceGrant `json:"desktop_device_grants,omitempty"`
 	// NostrChallenges holds the value of the nostr_challenges edge.
 	NostrChallenges []*NostrChallenge `json:"nostr_challenges,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [5]bool
 }
 
 // AccountOrErr returns the Account value or an error if the edge
@@ -89,10 +91,19 @@ func (e SessionEdges) DesktopLoginCodesOrErr() ([]*DesktopLoginCode, error) {
 	return nil, &NotLoadedError{edge: "desktop_login_codes"}
 }
 
+// DesktopDeviceGrantsOrErr returns the DesktopDeviceGrants value or an error if the edge
+// was not loaded in eager-loading.
+func (e SessionEdges) DesktopDeviceGrantsOrErr() ([]*DesktopDeviceGrant, error) {
+	if e.loadedTypes[3] {
+		return e.DesktopDeviceGrants, nil
+	}
+	return nil, &NotLoadedError{edge: "desktop_device_grants"}
+}
+
 // NostrChallengesOrErr returns the NostrChallenges value or an error if the edge
 // was not loaded in eager-loading.
 func (e SessionEdges) NostrChallengesOrErr() ([]*NostrChallenge, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[4] {
 		return e.NostrChallenges, nil
 	}
 	return nil, &NotLoadedError{edge: "nostr_challenges"}
@@ -222,6 +233,11 @@ func (_m *Session) QueryLoginGrants() *LoginGrantQuery {
 // QueryDesktopLoginCodes queries the "desktop_login_codes" edge of the Session entity.
 func (_m *Session) QueryDesktopLoginCodes() *DesktopLoginCodeQuery {
 	return NewSessionClient(_m.config).QueryDesktopLoginCodes(_m)
+}
+
+// QueryDesktopDeviceGrants queries the "desktop_device_grants" edge of the Session entity.
+func (_m *Session) QueryDesktopDeviceGrants() *DesktopDeviceGrantQuery {
+	return NewSessionClient(_m.config).QueryDesktopDeviceGrants(_m)
 }
 
 // QueryNostrChallenges queries the "nostr_challenges" edge of the Session entity.

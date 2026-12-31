@@ -1,6 +1,6 @@
 # Install Clara Code
 
-Clara Code ships as a single executable. Pick a [release archive](#github-releases-and-forgejo-packages), use the [macOS installer](#macos-user-install) from a checkout, or [build with Go](#build-from-source). You can run the CLI without deploying Cloud.
+Clara Code ships as a single executable. Pick a [release archive](#github-releases-and-forgejo-packages), use the [Linux and macOS installer](#linux-and-macos-installer) from a checkout, or [build with Go](#build-from-source). You can run the CLI without deploying Cloud.
 
 ## GitHub releases and Forgejo packages
 
@@ -52,15 +52,17 @@ Expand-Archive $archive -DestinationPath .\clara-code-bin
 
 Add the extracted directory to your user `PATH` to call `clara-code` from other projects. In a terminal, `clara-code` opens the terminal UI and `clara-code device` starts the connector in the foreground.
 
-## macOS user install
+## Linux and macOS installer
 
-From the repository root, run [the macOS installer](../../scripts/deploy-code-macos.sh) on an Intel or Apple Silicon Mac.
+Run [the installer](../../scripts/install-clara-code.sh) from the repository root to install or update `~/.local/bin/clara-code` for the current user.
 
 ```sh
-./scripts/deploy-code-macos.sh
+./scripts/install-clara-code.sh
 ```
 
-The script retrieves the latest Forgejo package, compares the checksum and executable version, and replaces `~/.local/bin/clara-code`. It uses macOS tools and leaves Homebrew and your shell profile unchanged. If another installation takes priority, put the `PATH` line above after Homebrew setup in your profile.
+The script detects the system and CPU architecture (AMD64 or ARM64) and downloads the latest matching Forgejo package. On Apple Silicon it selects ARM64 even under Rosetta. It checks the SHA-256 checksum (`sha256sum` on Linux, `shasum` on macOS) and the executable version before replacing an existing installation.
+
+If needed, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile after any Homebrew setup.
 
 ## Build from source
 

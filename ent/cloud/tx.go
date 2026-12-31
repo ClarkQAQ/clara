@@ -102,6 +102,8 @@ type Tx struct {
 	DelegationReport *DelegationReportClient
 	// DesktopDevice is the client for interacting with the DesktopDevice builders.
 	DesktopDevice *DesktopDeviceClient
+	// DesktopDeviceGrant is the client for interacting with the DesktopDeviceGrant builders.
+	DesktopDeviceGrant *DesktopDeviceGrantClient
 	// DesktopLoginCode is the client for interacting with the DesktopLoginCode builders.
 	DesktopLoginCode *DesktopLoginCodeClient
 	// Device is the client for interacting with the Device builders.
@@ -382,6 +384,7 @@ func (tx *Tx) init() {
 	tx.Delegation = NewDelegationClient(tx.config)
 	tx.DelegationReport = NewDelegationReportClient(tx.config)
 	tx.DesktopDevice = NewDesktopDeviceClient(tx.config)
+	tx.DesktopDeviceGrant = NewDesktopDeviceGrantClient(tx.config)
 	tx.DesktopLoginCode = NewDesktopLoginCodeClient(tx.config)
 	tx.Device = NewDeviceClient(tx.config)
 	tx.EmailChange = NewEmailChangeClient(tx.config)

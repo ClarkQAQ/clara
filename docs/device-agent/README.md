@@ -14,12 +14,14 @@ Choose how to start the connector on the target computer.
 - **Windows File Explorer.** Double-click `clara-code.exe`. The connector runs in the system tray without an open terminal. Running `clara-code` without arguments in a terminal still opens the terminal UI.
 - **Terminal on Windows, macOS or Linux.** Run `clara-code device` and leave the terminal open. The command also shows an icon in the system tray or macOS menu bar when available. Over SSH, on a headless machine or without a working tray, use the terminal for status and sign-in.
 
-1. The connector reuses your Cloud login. If a browser opens, enter your instance address when prompted and approve the request. For local testing, use `http://localhost:8080`. You can reopen the sign-in page or retry from the tray. In a terminal, you can also follow the printed link.
+1. The connector reuses your Cloud login. If prompted, edit the Cloud address and choose **Device code** or **Browser** in the terminal. A Windows launch from File Explorer shows the same choices on a local sign-in page. The tray can reopen that page, including a pending code, or start a new attempt after failure.
 2. In Cloud, open **Settings → Devices → Local devices**. The new device appears enabled. Give it a name you can use in a conversation.
 3. Ask a Cloud agent to list a directory on that device. For example, *“On my laptop, find the README in my Clara checkout and summarize the installation instructions.”* The connector uses your OS account. You can also ask it to copy a file to your Cloud library if your account has storage access.
 4. To disconnect, quit from the tray, press Ctrl+C in the connector terminal or close that terminal. Cloud models remain available to Code.
 
-For a headless machine the browser must reach its loopback callback. Over SSH, forward the port in the printed link to the same local port before opening it. For reverse proxies, check the [WebSocket route](../cloud/api.md#desktop-connections).
+Over SSH or on a headless Linux machine, **Device code** is preselected. Open the verification link on another device, check the short code and approve. Both devices need access to Cloud. No SSH port forwarding is needed. To select a method explicitly, use `clara-code device --method device-code` or `clara-code device --method browser`. Browser authorization requires access to the connector's loopback callback. For unattended startup, [sign in first](../code/usage.md#using-clara-cloud) with the same Code data directory.
+
+Upgrade Cloud and Code together for device codes. For reverse proxies, check the [WebSocket route](../cloud/api.md#desktop-connections).
 
 ## Inspect device status
 
@@ -40,7 +42,7 @@ Paused or disconnected devices retain the last complete hardware specification a
 
 ## Sign-in and device access
 
-The CLI, terminal UI, ACP and connector share one login per [Code data directory](../code/configuration.md#configuration-files-and-precedence). `cloud.json` holds the instance address, installation ID, account ID and credential. The connector and browser login locks live under `cloud/`.
+The CLI, terminal UI, ACP and connector share one login per [Code data directory](../code/configuration.md#configuration-files-and-precedence). `cloud.json` holds the instance address, installation ID, account ID and credential. The connector and sign-in locks live under `cloud/`.
 
 Both launch methods use the same device ID. Only one connector can run per data directory, even while the tray is signed out. A second double-click leaves the existing connector running. A second `clara-code device` reports `device already running`.
 

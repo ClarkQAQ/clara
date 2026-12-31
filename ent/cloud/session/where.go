@@ -798,6 +798,29 @@ func HasDesktopLoginCodesWith(preds ...predicate.DesktopLoginCode) predicate.Ses
 	})
 }
 
+// HasDesktopDeviceGrants applies the HasEdge predicate on the "desktop_device_grants" edge.
+func HasDesktopDeviceGrants() predicate.Session {
+	return predicate.Session(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DesktopDeviceGrantsTable, DesktopDeviceGrantsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDesktopDeviceGrantsWith applies the HasEdge predicate on the "desktop_device_grants" edge with a given conditions (other predicates).
+func HasDesktopDeviceGrantsWith(preds ...predicate.DesktopDeviceGrant) predicate.Session {
+	return predicate.Session(func(s *sql.Selector) {
+		step := newDesktopDeviceGrantsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasNostrChallenges applies the HasEdge predicate on the "nostr_challenges" edge.
 func HasNostrChallenges() predicate.Session {
 	return predicate.Session(func(s *sql.Selector) {

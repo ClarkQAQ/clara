@@ -63,7 +63,19 @@ With the Clara extension, use `_dev.claracode/attachment/import` with an absolut
 
 ## Clara Cloud and model selection
 
-A direct provider works without Cloud login. If session creation returns authentication required (`-32000`), call `authenticate` with `{"methodId":"clara-cloud"}` and retry after browser approval. To choose an instance, set `_meta["dev.claracode/instance"]` to its origin. Initialization advertises the method and logout support.
+A direct provider works without Cloud login. Initialization advertises Cloud authentication and logout support. If session creation returns authentication required (`-32000`), call `authenticate` and retry after approval. An editor can send these parameters.
+
+```json
+{
+  "methodId": "clara-cloud",
+  "_meta": {
+    "dev.claracode/instance": "https://cloud.example.com",
+    "dev.claracode/method": "device-code"
+  }
+}
+```
+
+Both metadata fields are optional. Code reuses the saved instance and any existing login for that instance. Set the method to `browser` or `device-code`, or omit it to use the [terminal environment default](usage.md#using-clara-cloud). The agent reserves standard input and output for ACP. Sign-in links and short codes go to standard error. If the editor cannot supply a missing address or display the instructions, run `clara-code login` on the same host with the same Code data directory, then retry authentication.
 
 Login is shared with the terminal and device process in the same data directory. Authentication alone leaves the device offline. Logout revokes access and stops an active connector. Offline logout clears the credential locally and reports the remote failure.
 

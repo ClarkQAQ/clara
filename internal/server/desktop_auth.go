@@ -9,6 +9,8 @@ import (
 
 	"clara/internal/apperror"
 	"clara/internal/auth"
+	"clara/pkg/appwire"
+	"clara/pkg/util/weborigin"
 )
 
 func (s *Server) DesktopAuthorize(w http.ResponseWriter, r *http.Request) {
@@ -23,11 +25,44 @@ func (s *Server) DesktopAuthorize(w http.ResponseWriter, r *http.Request) {
 	s.writeDesktopAuth(w, r, map[string]string{"code": code}, err)
 }
 
+func (s *Server) StartDeviceGrant(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	grant, err := s.Auth.StartDeviceGrant(r.Context())
+	if err != nil {
+		s.writeDesktopAuth(w, r, nil, err)
+		return
+	}
+	uri := weborigin.FromRequest(r) + "/desktop/authorize?device=1"
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(appwire.DeviceAuthorization{
+		DeviceCode: grant.DeviceCode, UserCode: grant.UserCode,
+		VerificationURI: uri, VerificationURIComplete: uri + "&user_code=" + grant.UserCode,
+		ExpiresIn: int(grant.Lifetime.Seconds()), Interval: 5,
+	})
+}
+
+func (s *Server) DecideDeviceGrant(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Code    string `json:"user_code"`
+		Approve *bool  `json:"approve"`
+	}
+	if !readDesktopAuth(w, r, &request) {
+		return
+	}
+	if request.Approve == nil || request.Code == "" {
+		s.writeDesktopAuth(w, r, nil, auth.ErrDesktopLoginRequest)
+		return
+	}
+	err := s.Auth.DecideDeviceGrant(r.Context(), r.Header.Get("Authorization"), request.Code, *request.Approve)
+	s.writeDesktopAuth(w, r, nil, err)
+}
+
 func (s *Server) DesktopToken(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		RedirectURI  string `json:"redirect_uri"`
 		Code         string `json:"code"`
 		CodeVerifier string `json:"code_verifier"`
+		DeviceCode   string `json:"device_code"`
 		DeviceID     string `json:"device_id"`
 		Platform     string `json:"platform"`
 		DeviceName   string `json:"device_name"`
@@ -36,7 +71,13 @@ func (s *Server) DesktopToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	client := auth.SessionClient{ID: request.DeviceID, Platform: request.Platform, DeviceName: request.DeviceName}
-	token, err := s.Auth.ExchangeDesktopCode(r.Context(), request.RedirectURI, request.Code, request.CodeVerifier, client)
+	var token string
+	var err error
+	if request.DeviceCode != "" {
+		token, err = s.Auth.ExchangeDeviceGrant(r.Context(), request.DeviceCode, client)
+	} else {
+		token, err = s.Auth.ExchangeDesktopCode(r.Context(), request.RedirectURI, request.Code, request.CodeVerifier, client)
+	}
 	if err != nil {
 		s.writeDesktopAuth(w, r, nil, err)
 		return
@@ -84,6 +125,12 @@ func (s *Server) writeDesktopAuth(w http.ResponseWriter, r *http.Request, result
 	case err == nil:
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(result)
+	case errors.Is(err, auth.ErrDevicePending), errors.Is(err, auth.ErrDeviceExpired), errors.Is(err, auth.ErrDeviceDenied):
+		detail, _ := apperror.Details(err)
+		w.Header().Set(apperror.HTTPCodeHeader, detail.Reason)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": detail.Reason})
 	case errors.Is(err, auth.ErrCredentials):
 		apperror.WriteHTTP(w, http.StatusUnauthorized, "credentials_invalid", "The authorization or login session is invalid")
 	case errors.Is(err, auth.ErrDesktopLoginRequest):

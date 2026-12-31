@@ -61,16 +61,6 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 	if !validDesktopRedirect(redirectURI) || !validDesktopVerifier(verifier) || len(code) != 64 || !validDesktopKey(client.ID) {
 		return "", ErrDesktopLoginRequest
 	}
-	client.Browser = ""
-	switch client.Platform {
-	case "darwin", "macos":
-		client.Platform = "macos"
-	case "windows", "linux":
-	default:
-		client.Platform = ""
-	}
-	name := []rune(NormalizeDesktopName(client.DeviceName))
-	client.DeviceName = string(name[:min(len(name), DesktopNameLimit)])
 	hash := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(hash[:])
 	grantID := digest(code)
@@ -112,13 +102,27 @@ func (s Service) ExchangeDesktopCode(ctx context.Context, redirectURI, code, ver
 		if err := tx.DesktopLoginCode.DeleteOneID(grant.ID).Exec(ctx); err != nil {
 			return err
 		}
-		client.authenticatorID = browser.AuthenticatorID
-		return issueSession(ctx, tx, browser.AccountID, token, client, true, browser.NostrPubkey)
+		return issueDesktopSession(ctx, tx, browser, token, client)
 	})
 	if err != nil {
 		return "", err
 	}
 	return token, nil
+}
+
+func issueDesktopSession(ctx context.Context, tx *ent.Tx, browser *ent.Session, token string, client SessionClient) error {
+	client.Browser = ""
+	switch client.Platform {
+	case "darwin", "macos":
+		client.Platform = "macos"
+	case "windows", "linux":
+	default:
+		client.Platform = ""
+	}
+	name := []rune(NormalizeDesktopName(client.DeviceName))
+	client.DeviceName = string(name[:min(len(name), DesktopNameLimit)])
+	client.authenticatorID = browser.AuthenticatorID
+	return issueSession(ctx, tx, browser.AccountID, token, client, true, browser.NostrPubkey)
 }
 
 // DesktopSession authenticates Clara Code model requests and device connections.

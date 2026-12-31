@@ -174,6 +174,7 @@ export default {
   'error.reason.mfa_code_invalid': ['验证码或恢复码不正确', 'Incorrect verification or recovery code.'],
   'error.reason.mfa_challenge_invalid': ['验证已过期，请重新开始', 'Verification has expired. Start again.'],
   'error.reason.mfa_attempts_exceeded': ['验证次数过多，请稍后重试', 'Too many verification attempts. Try again later.'],
+  'error.reason.expired_token': ['设备码无效或已过期，请重新获取。', 'The device code is invalid or expired. Request a new code.'],
   'error.reason.mfa_reauth_required': ['请先完成两步验证', 'Complete two-step verification first.'],
   'error.reason.authenticator_already_enabled': ['身份验证器 App 已启用', 'An authenticator app is already enabled.'],
   'error.reason.authenticator_not_enabled': ['身份验证器 App 尚未启用', 'No authenticator app is enabled.'],

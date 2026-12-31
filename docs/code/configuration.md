@@ -28,7 +28,7 @@ Clara Code uses `~/.clara/` on every platform. Set `CLARA_CODE_HOME` to select a
 | [settings.json](../../cmd/clara-code/example/settings.json) | Default model, reasoning, runtime mode, compaction, theme, terminal preferences, images and external ACP roles |
 | [models.json](../../cmd/clara-code/example/models.json) | Local services under `providers` and their model catalogs |
 | [auth.json](../../cmd/clara-code/example/auth.json) | Local API keys under `providers` or `channels`. Global only. |
-| `cloud.json` | Shared Cloud sign-in with `device_id`, `instance`, `account_id` and `token`. Managed by login and logout. Global only. |
+| `cloud.json` | Shared Cloud sign-in with `device_id`, `instance`, `account_id` and `token`. Logout retains `device_id` and the editable `instance` for the next login. Global only. |
 | [tools.json](../../cmd/clara-code/example/tools.json) | Local tool preferences, [channels](channels.md) and tool deadlines |
 | [mcp.json](../../cmd/clara-code/example/mcp.json) | MCP servers by name |
 | [keybindings.json](../../cmd/clara-code/example/keybindings.json) | Terminal shortcuts by context |
@@ -225,7 +225,7 @@ Use the `timeouts` object in `settings.json`. The values are whole seconds. Zero
 
 | Key under `timeouts` | Default | Scope |
 | --- | --- | --- |
-| `login_seconds` | 300 | Total browser authorization window, including the callback and token exchange. Expiry ends the attempt. |
+| `login_seconds` | 300 | Authorization window in seconds after terminal confirmation, including browser callback or device polling and token exchange. A device code also expires at the deadline returned by Cloud. The earlier deadline ends the attempt. |
 | `http_seconds` | 60 | Each ordinary request, including account status, token exchange, logout, catalog refresh, MCP initialization and the foreground device handshake. An established device connection can outlast this interval. |
 | `session_write_seconds` | 10 for checkpoints, task events and session database locks, 2 for input history and skill settings | One persistence operation, including final checkpoints after cancellation. SQLite uses a signed 32-bit millisecond busy timeout, so values above 2,147,483 whole seconds fail validation. |
 | `clipboard_seconds` | 4 | One system clipboard read. Expiry interrupts the read. |

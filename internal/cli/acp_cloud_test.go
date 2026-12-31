@@ -33,6 +33,9 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 		case "/api/desktop/status":
 			fmt.Fprintf(w, `{"version":%d}`, wire.DesktopVersion)
 			return
+		case "/api/desktop/device/code":
+			fmt.Fprint(w, `{"device_code":"private","user_code":"ACPT-CODE","verification_uri":"/verify","interval":1,"expires_in":30}`)
+			return
 		case "/api/desktop/token":
 			tokens.Add(1)
 			fmt.Fprint(w, `{"account_id":"acct","token":"acp-shared-session"}`)
@@ -91,7 +94,10 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 	requireACPCode(t, err, -32000)
 	_, err = client.Authenticate(ctx, sdk.AuthenticateRequest{MethodId: "unknown"})
 	requireACPCode(t, err, -32602)
-	auth := sdk.AuthenticateRequest{MethodId: "clara-cloud", Meta: map[string]any{wire.Namespace + "instance": cloud.URL}}
+	if _, err := client.Authenticate(ctx, sdk.AuthenticateRequest{MethodId: "clara-cloud"}); err == nil || !strings.Contains(err.Error(), "clara-code login") {
+		t.Fatalf("missing address advice: %v", err)
+	}
+	auth := sdk.AuthenticateRequest{MethodId: "clara-cloud", Meta: map[string]any{wire.Namespace + "instance": cloud.URL, wire.Namespace + "method": deviceagent.Browser}}
 	finished := make(chan error, 1)
 	go func() {
 		authResult, err := client.Authenticate(ctx, auth)
@@ -198,4 +204,16 @@ func TestACPCloudAuthenticationAndDefaults(t *testing.T) {
 	}
 	_, err = client.Prompt(ctx, sdk.PromptRequest{SessionId: s.SessionId, Prompt: []sdk.ContentBlock{sdk.TextBlock("offline")}})
 	requireACPCode(t, err, -32000)
+	auth.Meta = map[string]any{wire.Namespace + "method": deviceagent.DeviceCode}
+	if _, err := client.Authenticate(ctx, auth); err != nil || tokens.Load() != 2 {
+		t.Fatal("ACP device login using saved origin", err)
+	}
+	for scanner.Scan() {
+		if strings.Contains(scanner.Text(), "ACPT-CODE") {
+			break
+		}
+	}
+	if !strings.Contains(scanner.Text(), "ACPT-CODE") || strings.Contains(scanner.Text(), "private") || !get().CloudLoggedIn {
+		t.Fatal("missing device code on stderr or ACP session not refreshed")
+	}
 }

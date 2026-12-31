@@ -73,7 +73,7 @@ func ReadSession(home string) (Session, error) {
 		err = errors.New("incomplete Cloud session")
 	}
 	if err == nil && session.Instance != "" {
-		session.Instance, err = normalizeInstance(session.Instance)
+		session.Instance, err = NormalizeInstance(session.Instance)
 	}
 	if err != nil {
 		return Session{}, fmt.Errorf("load Cloud session: %w", err)

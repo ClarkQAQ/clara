@@ -37,14 +37,15 @@ const (
 type Status struct {
 	State    State
 	Instance string
-	URL      string
-	Err      error
+	LoginLink
+	Err error
 }
 
 // Connector owns the device lock even while its tray is signed out.
 type Connector struct {
-	home string
-	lock *os.File
+	home  string
+	lock  *os.File
+	Login LoginOptions
 }
 
 func Open(home string) (*Connector, error) {
@@ -66,18 +67,22 @@ func (c *Connector) Close() error {
 }
 
 // Run serves one foreground connection without a tray.
-func Run(ctx context.Context, home string, showURL func(string), update func(State)) error {
+func Run(ctx context.Context, home string, show func(LoginLink), update func(State)) error {
 	c, err := Open(home)
 	if err != nil {
 		return err
 	}
 	defer c.Close()
-	return c.ServeForeground(ctx, showURL, update)
+	return c.ServeForeground(ctx, show, update)
 }
 
 // ServeForeground connects without the interactive tray or its sign-in loop.
-func (c *Connector) ServeForeground(ctx context.Context, showURL func(string), update func(State)) error {
-	session, err := Login(ctx, c.home, "", showURL)
+func (c *Connector) ServeForeground(ctx context.Context, show func(LoginLink), update func(State)) error {
+	options := c.Login
+	if show != nil {
+		options.Show = show
+	}
+	session, err := Login(ctx, c.home, options)
 	if err != nil {
 		return err
 	}
@@ -94,9 +99,9 @@ func (c *Connector) Run(ctx context.Context, actions <-chan Action, update func(
 login:
 	for ctx.Err() == nil {
 		update(Status{State: SigningIn})
-		session, err := Login(ctx, c.home, "", func(address string) {
-			update(Status{State: SigningIn, URL: address})
-		})
+		options := c.Login
+		options.Show = func(link LoginLink) { update(Status{State: SigningIn, LoginLink: link}) }
+		session, err := Login(ctx, c.home, options)
 		if err == nil {
 			signOut, serveErr := c.serve(ctx, session, actions, func(state State) {
 				update(Status{State: state, Instance: session.Instance})

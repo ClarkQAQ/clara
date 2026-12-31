@@ -15,15 +15,17 @@ import (
 
 	"clara/internal/coding"
 	"clara/internal/deviceagent"
+	"clara/internal/deviceagent/loginui"
 	"clara/internal/setting"
 	"clara/internal/terminal"
 	"github.com/samber/do/v2"
 )
 
 type arguments struct {
-	cwd, command, id, model, instance string
-	overrides                         []string
-	demo, help, version               bool
+	cwd, command, id, model string
+	login                   deviceagent.LoginOptions
+	overrides               []string
+	demo, help, version     bool
 }
 
 func parse(args []string, stderr io.Writer) (arguments, error) {
@@ -40,6 +42,7 @@ func parse(args []string, stderr io.Writer) (arguments, error) {
 	for _, name := range []string{"m", "model"} {
 		flags.StringVar(&options.model, name, "", "model ID")
 	}
+	flags.StringVar(&options.login.Method, "method", "", "Cloud login method (browser or device-code)")
 	flags.StringVar(&options.cwd, "cwd", ".", "working directory")
 	flags.BoolVar(&options.demo, "demo", false, "use the built-in demo model")
 	flags.BoolVar(&options.help, "help", false, "show usage")
@@ -73,6 +76,9 @@ func parse(args []string, stderr io.Writer) (arguments, error) {
 	if options.help || options.version {
 		return options, nil
 	}
+	if options.login.Method != "" && (len(rest) == 0 || rest[0] != "login" && rest[0] != "device") {
+		return options, errors.New("--method is unavailable for this command")
+	}
 	if len(rest) == 0 {
 		return options, nil
 	}
@@ -81,7 +87,7 @@ func parse(args []string, stderr io.Writer) (arguments, error) {
 	case "login":
 		if len(rest) <= 2 {
 			if len(rest) == 2 {
-				options.instance = rest[1]
+				options.login.Instance = rest[1]
 			}
 			return options, nil
 		}
@@ -120,9 +126,9 @@ Usage:
   clara-code [--cwd DIR] [--demo]
   clara-code resume [ID] [--cwd DIR] [--demo]
   clara-code acp [--demo]
-  clara-code login [CLOUD_ORIGIN]
+  clara-code login [CLOUD_ORIGIN] [--method browser|device-code]
   clara-code logout
-  clara-code device       Connect in the foreground with a tray icon when available
+  clara-code device [--method browser|device-code]  Connect in the foreground with a tray icon when available
   clara-code --version
 
 Options:
@@ -133,6 +139,9 @@ Options:
 	}
 	switch options.command {
 	case "device", "login", "logout":
+		if options.login.Instance == "" || options.login.Method == "" {
+			options.login.Prompt = loginui.Prompt(input, stderr)
+		}
 		return runCloud(ctx, options, output, stderr)
 	}
 	i := do.New()
@@ -175,8 +184,12 @@ Options:
 	return terminal.Run(ctx, ui)
 }
 
-func printLoginURL(stderr io.Writer, address string) {
-	fmt.Fprintln(stderr, "Open this link to sign in to Clara Cloud:", address)
+func printLoginLink(stderr io.Writer, link deviceagent.LoginLink) {
+	if link.UserCode == "" {
+		fmt.Fprintln(stderr, "Open this link to sign in to Clara Cloud:", link.URL)
+		return
+	}
+	fmt.Fprintln(stderr, link.Message())
 }
 
 func runCloud(ctx context.Context, options arguments, output, stderr io.Writer) error {
@@ -191,12 +204,14 @@ func runCloud(ctx context.Context, options arguments, output, stderr io.Writer) 
 		return err
 	}
 	ctx = timeouts.Context(ctx)
+	options.login.LocalPage = stderr == nil
 	if options.command == "device" {
 		connector, err := do.Invoke[*deviceagent.Connector](i)
 		if err != nil {
 			return err
 		}
 		defer connector.Close()
+		connector.Login = options.login
 		return runDevice(ctx, connector, stderr)
 	}
 	home, err := do.Invoke[string](i)
@@ -210,7 +225,9 @@ func runCloud(ctx context.Context, options arguments, output, stderr io.Writer) 
 		_, err := fmt.Fprintln(output, "Signed out of Clara Cloud.")
 		return err
 	}
-	session, err := deviceagent.Login(ctx, home, options.instance, func(address string) { printLoginURL(stderr, address) })
+	options.login.Edit = true
+	options.login.Show = func(link deviceagent.LoginLink) { printLoginLink(stderr, link) }
+	session, err := deviceagent.Login(ctx, home, options.login)
 	if err != nil {
 		return err
 	}

@@ -7,6 +7,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/apikey"
+	"clara/ent/cloud/desktopdevicegrant"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/emailchange"
 	"clara/ent/cloud/emailchangenotice"
@@ -236,6 +237,9 @@ func (s Service) PruneCredentials(ctx context.Context, cutoff time.Time) error {
 			return err
 		}
 		if _, err := tx.DesktopLoginCode.Delete().Where(desktoplogincode.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.DesktopDeviceGrant.Delete().Where(desktopdevicegrant.ExpiresAtLTE(expired)).Exec(ctx); err != nil {
 			return err
 		}
 		if _, err := tx.NostrChallenge.Delete().Where(nostrchallenge.ExpiresAtLTE(expired)).Exec(ctx); err != nil {

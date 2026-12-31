@@ -41,6 +41,11 @@ func TestCloudEntrypoints(t *testing.T) {
 		cmd.Env = append(os.Environ(), "CLARA_CODE_HOME="+home, "PATH=", "SSH_CONNECTION=fixture")
 		return cmd
 	}
+	for _, action := range []string{"login", "device"} {
+		if data, err := command(action).CombinedOutput(); err == nil || !bytes.Contains(data, []byte("clara-code login <CLOUD_ORIGIN>")) {
+			t.Fatalf("noninteractive %s: %v %s", action, err, data)
+		}
+	}
 	var checks, tokens, catalogs, devices, logouts atomic.Int32
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/desktop/status", func(w http.ResponseWriter, r *http.Request) {
@@ -92,7 +97,10 @@ func TestCloudEntrypoints(t *testing.T) {
 	cloud := httptest.NewServer(mux)
 	defer cloud.Close()
 
-	first := command("login", cloud.URL)
+	mux.HandleFunc("POST /api/desktop/device/code", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"device_code":"poll-only","user_code":"TEST-CODE","verification_uri":"/verify","interval":1,"expires_in":30}`)
+	})
+	first := command("login", "--method", "browser", cloud.URL)
 	stderr, err := first.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -184,14 +192,19 @@ func TestCloudEntrypoints(t *testing.T) {
 	if state, err := deviceagent.ReadSession(home); err != nil || state.Token != "" || logouts.Load() != 1 || tokens.Load() != 1 || catalogs.Load() != 2 {
 		t.Fatalf("unexpected state after logout: %v", err)
 	}
+	data, err := command("login").CombinedOutput()
+	if err != nil || !bytes.Contains(data, []byte("TEST-CODE")) || !bytes.Contains(data, []byte(cloud.URL+"/verify")) || bytes.Contains(data, []byte("poll-only")) ||
+		tokens.Load() != 2 || checks.Load() != 1 || catalogs.Load() != 3 {
+		t.Fatalf("SSH login using retained address: %v %s", err, data)
+	}
 }
 
 func TestCloudCommandArguments(t *testing.T) {
 	got, err := parse([]string{"--demo=false", "login", "-config", "x=y", "--", "--demo"}, io.Discard)
-	if err != nil || got.command != "login" || got.instance != "--demo" || got.demo || len(got.overrides) != 1 || got.overrides[0] != "x=y" {
+	if err != nil || got.command != "login" || got.login.Instance != "--demo" || got.demo || len(got.overrides) != 1 || got.overrides[0] != "x=y" {
 		t.Fatalf("login arguments: %+v, %v", got, err)
 	}
-	for _, args := range [][]string{{"--device"}, {"acp", "device"}, {"device", "resume"}, {"login", "a", "b"}, {"logout", "a"}} {
+	for _, args := range [][]string{{"--device"}, {"acp", "device"}, {"device", "resume"}, {"login", "a", "b"}, {"logout", "a"}, {"acp", "--method", "browser"}, {"logout", "--method", "device-code"}} {
 		if _, err := parse(args, io.Discard); err == nil {
 			t.Fatalf("accepted %q", args)
 		}

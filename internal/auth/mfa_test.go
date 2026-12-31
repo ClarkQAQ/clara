@@ -57,6 +57,13 @@ func TestAuthenticatorLifecycle(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		device, err := service.StartDeviceGrant(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := service.DecideDeviceGrant(ctx, legacy, device.UserCode, true); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := service.BeginAuthenticatorSetup(ctx, bearer); !errors.Is(err, ErrSecurityVerification) {
 			t.Fatalf("setup without recent verification: %v", err)
 		}
@@ -103,8 +110,21 @@ func TestAuthenticatorLifecycle(t *testing.T) {
 		if _, err := service.AuthorizeDesktop(ctx, legacy, testDesktopRedirect, testDesktopChallenge); !errors.Is(err, ErrMFAReauthRequired) {
 			t.Fatalf("old browser session authorized Desktop without verification: %v", err)
 		}
+		if _, err := service.ExchangeDeviceGrant(ctx, device.DeviceCode, SessionClient{ID: testDesktopChallenge}); !errors.Is(err, ErrDeviceExpired) {
+			t.Fatalf("pre-MFA device grant: %v", err)
+		}
+		device, err = service.StartDeviceGrant(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := service.DecideDeviceGrant(ctx, legacy, device.UserCode, true); !errors.Is(err, ErrMFAReauthRequired) {
+			t.Fatalf("device approval without verification: %v", err)
+		}
 		if err := service.VerifySessionAuthenticator(ctx, legacy, codes[0]); err != nil {
 			t.Fatal(err)
+		}
+		if err := service.DecideDeviceGrant(ctx, legacy, device.UserCode, true); err != nil {
+			t.Fatalf("device approval after verification: %v", err)
 		}
 		code, err := service.AuthorizeDesktop(ctx, legacy, testDesktopRedirect, testDesktopChallenge)
 		if err != nil {

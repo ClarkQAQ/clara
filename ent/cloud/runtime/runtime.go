@@ -42,6 +42,7 @@ import (
 	"clara/ent/cloud/delegation"
 	"clara/ent/cloud/delegationreport"
 	"clara/ent/cloud/desktopdevice"
+	"clara/ent/cloud/desktopdevicegrant"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/device"
 	"clara/ent/cloud/emailchange"
@@ -992,6 +993,16 @@ func init() {
 	desktopdeviceDescEnabled := desktopdeviceFields[10].Descriptor()
 	// desktopdevice.DefaultEnabled holds the default value on creation for the enabled field.
 	desktopdevice.DefaultEnabled = desktopdeviceDescEnabled.Default.(bool)
+	desktopdevicegrantFields := schema.DesktopDeviceGrant{}.Fields()
+	_ = desktopdevicegrantFields
+	// desktopdevicegrantDescDenied is the schema descriptor for denied field.
+	desktopdevicegrantDescDenied := desktopdevicegrantFields[3].Descriptor()
+	// desktopdevicegrant.DefaultDenied holds the default value on creation for the denied field.
+	desktopdevicegrant.DefaultDenied = desktopdevicegrantDescDenied.Default.(bool)
+	// desktopdevicegrantDescID is the schema descriptor for id field.
+	desktopdevicegrantDescID := desktopdevicegrantFields[0].Descriptor()
+	// desktopdevicegrant.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	desktopdevicegrant.IDValidator = desktopdevicegrantDescID.Validators[0].(func(string) error)
 	desktoplogincodeFields := schema.DesktopLoginCode{}.Fields()
 	_ = desktoplogincodeFields
 	// desktoplogincodeDescID is the schema descriptor for id field.

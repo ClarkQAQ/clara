@@ -39,6 +39,7 @@ func (Session) Edges() []ent.Edge {
 		edge.From("account", Account.Type).Ref("sessions").Field("account_id").Unique().Required(),
 		edge.To("login_grants", LoginGrant.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("desktop_login_codes", DesktopLoginCode.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("desktop_device_grants", DesktopDeviceGrant.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("nostr_challenges", NostrChallenge.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

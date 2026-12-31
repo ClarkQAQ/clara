@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"os"
 
 	"clara/internal/deviceagent"
+
 	"github.com/gogpu/systray"
 )
 
@@ -28,12 +28,12 @@ func runDevice(ctx context.Context, connector *deviceagent.Connector, stderr io.
 		case s.Err != nil:
 			fmt.Fprintln(stderr, s.Err)
 		case s.URL != "":
-			printLoginURL(stderr, s.URL)
+			printLoginLink(stderr, s.LoginLink)
 		case s.State != deviceagent.SigningIn:
 			fmt.Fprintln(stderr, s.State)
 		}
 	}
-	if stderr != nil && (os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != "" || !hasDesktop(ctx)) {
+	if stderr != nil && (deviceagent.SSH() || !hasDesktop(ctx)) {
 		return connector.Run(ctx, nil, report)
 	}
 	tray, err := systray.New(&systray.Options{ID: "clara-code"})
@@ -49,7 +49,7 @@ func runDevice(ctx context.Context, connector *deviceagent.Connector, stderr io.
 	menu := newDeviceMenu(stop, func(address string) {
 		if err := deviceagent.OpenBrowser(ctx, address); err != nil && ctx.Err() == nil {
 			if stderr != nil {
-				printLoginURL(stderr, address)
+				printLoginLink(stderr, deviceagent.LoginLink{URL: address})
 			} else {
 				tray.ShowNotification("无法打开登录页", address)
 			}

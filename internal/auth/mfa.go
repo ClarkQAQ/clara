@@ -8,6 +8,7 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/accountmfa"
+	"clara/ent/cloud/desktopdevicegrant"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/mfachallenge"
 	"clara/ent/cloud/session"
@@ -168,6 +169,9 @@ func (s Service) ConfirmAuthenticatorSetup(ctx context.Context, authorization, i
 			return err
 		}
 		if _, err := tx.DesktopLoginCode.Delete().Where(desktoplogincode.HasSessionWith(session.AccountIDEQ(account.ID))).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.DesktopDeviceGrant.Delete().Where(desktopdevicegrant.HasSessionWith(session.AccountIDEQ(account.ID))).Exec(ctx); err != nil {
 			return err
 		}
 		if err := DeleteMFAChallenges(ctx, tx, account.ID); err != nil {

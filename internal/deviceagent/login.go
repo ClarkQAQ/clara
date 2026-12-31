@@ -39,7 +39,7 @@ var (
 	}
 )
 
-func normalizeInstance(input string) (string, error) {
+func NormalizeInstance(input string) (string, error) {
 	address := strings.TrimSpace(input)
 	if !strings.Contains(address, "://") {
 		address = "https://" + address
@@ -61,25 +61,25 @@ func normalizeInstance(input string) (string, error) {
 	return u.String(), nil
 }
 
-func renderPage(w http.ResponseWriter, instance, message, result string) {
+type loginPage struct {
+	Instance, Error, Result string
+	DeviceCode              bool
+	Link                    LoginLink
+}
+
+func (data loginPage) render(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = page.Execute(w, struct{ Instance, Error, Result string }{instance, message, result})
+	_ = page.Execute(w, data)
 }
 
 type grant struct {
-	instance, verifier, state, code string
+	instance, verifier, state, code, redirect string
+	device                                    *deviceGrant
 }
 
-// Login serializes browser sign-in across processes and reuses an existing session.
-// The previous instance stays active until a switch succeeds.
-func Login(ctx context.Context, home, instance string, showURL func(string)) (Session, error) {
-	var err error
-	if instance != "" {
-		instance, err = normalizeInstance(instance)
-		if err != nil {
-			return Session{}, err
-		}
-	}
+// Login serializes authorization across processes. Switching instances preserves
+// the previous login until the new session has been saved.
+func Login(ctx context.Context, home string, options LoginOptions) (Session, error) {
 	lock, waited, err := lockSession(ctx, home)
 	if err != nil {
 		return Session{}, err
@@ -89,20 +89,54 @@ func Login(ctx context.Context, home, instance string, showURL func(string)) (Se
 	if err != nil {
 		return Session{}, err
 	}
+	instance := options.Instance
 	if instance == "" {
 		instance = current.Instance
+	} else if instance, err = NormalizeInstance(instance); err != nil {
+		return Session{}, err
+	}
+	method := options.Method
+	if method == "" {
+		method = RecommendedMethod()
+	} else if method != Browser && method != DeviceCode {
+		return Session{}, fmt.Errorf("unknown Cloud login method %q (use browser or device-code)", method)
+	}
+	if !waited && options.Prompt != nil && (options.Edit || current.Token == "" || instance != current.Instance) {
+		instance, method, err = options.Prompt(ctx, instance, method)
+		if err != nil {
+			return Session{}, err
+		}
+		if instance, err = NormalizeInstance(instance); err != nil {
+			return Session{}, err
+		}
 	}
 	if current.Token != "" && current.Instance == instance {
 		return current, nil
 	}
-	// A canceled sign-in must not launch another browser in every waiter.
 	if waited {
 		return Session{}, errors.New("another process did not complete the requested Cloud sign-in")
+	}
+	if !options.LocalPage && instance == "" {
+		return Session{}, errors.New("missing Cloud address, run clara-code login <CLOUD_ORIGIN> on the same host")
 	}
 	if current.Device == "" {
 		current.Device = randomKey()
 	}
-	next, err := authorize(ctx, home, current.Device, instance, showURL)
+	ctx, cancel := context.WithTimeout(ctx, timeouts(ctx).Login)
+	defer cancel()
+	var next Session
+	if options.LocalPage || method == Browser {
+		next, err = authorize(ctx, home, current.Device, instance, options)
+	} else {
+		g, startErr := startDeviceGrant(ctx, instance)
+		if startErr != nil {
+			return Session{}, startErr
+		}
+		if options.Show != nil {
+			options.Show(g.link)
+		}
+		next, err = completeLogin(ctx, home, current.Device, grant{instance: instance, device: &g})
+	}
 	if err != nil {
 		return Session{}, err
 	}
@@ -112,6 +146,26 @@ func Login(ctx context.Context, home, instance string, showURL func(string)) (Se
 		}
 	}
 	return next, nil
+}
+
+func completeLogin(ctx context.Context, home, device string, current grant) (Session, error) {
+	var session Session
+	var err error
+	switch {
+	case current.device != nil:
+		session, err = pollDeviceGrant(ctx, current.instance, device, *current.device)
+	case current.code == "":
+		err = errors.New("sign-in canceled")
+	default:
+		session, err = exchange(ctx, current, device)
+	}
+	if err != nil {
+		return Session{}, err
+	}
+	if err = saveSession(ctx, home, session); err != nil {
+		return Session{}, errors.Join(err, revoke(context.WithoutCancel(ctx), session))
+	}
+	return session, nil
 }
 
 func OpenBrowser(ctx context.Context, address string) error {
@@ -131,9 +185,7 @@ func OpenBrowser(ctx context.Context, address string) error {
 	return nil
 }
 
-func authorize(ctx context.Context, home, device, instance string, showURL func(string)) (Session, error) {
-	ctx, cancel := context.WithTimeout(ctx, timeouts(ctx).Login)
-	defer cancel()
+func authorize(ctx context.Context, home, device, instance string, options LoginOptions) (Session, error) {
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp4", "127.0.0.1:0")
 	if err != nil {
 		return Session{}, err
@@ -147,7 +199,7 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 	var mu sync.Mutex
 	var pending grant
 	begin := func(instance string) string {
-		next := grant{instance: instance, state: randomKey(), verifier: randomKey()}
+		next := grant{instance: instance, redirect: redirect, state: randomKey(), verifier: randomKey()}
 		digest := sha256.Sum256([]byte(next.verifier))
 		query := url.Values{"redirect_uri": {redirect}, "code_challenge": {base64.RawURLEncoding.EncodeToString(digest[:])}, "state": {next.state}}
 		mu.Lock()
@@ -155,7 +207,8 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 		mu.Unlock()
 		return instance + "/desktop/authorize?" + query.Encode()
 	}
-	if instance != "" {
+	grants := make(chan grant, 1)
+	if !options.LocalPage {
 		if err := checkCloud(ctx, instance); err != nil {
 			return Session{}, err
 		}
@@ -165,23 +218,50 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 		})
 	} else {
 		mux.HandleFunc("GET "+start, func(w http.ResponseWriter, r *http.Request) {
-			renderPage(w, "", "", "")
+			mu.Lock()
+			defer mu.Unlock()
+			if pending.device != nil {
+				loginPage{Link: pending.device.link}.render(w)
+				return
+			}
+			loginPage{Instance: instance, DeviceCode: options.Method == DeviceCode}.render(w)
 		})
 		mux.HandleFunc("POST "+start, func(w http.ResponseWriter, r *http.Request) {
-			input := r.PostFormValue("instance")
-			instance, err := normalizeInstance(input)
+			form := loginPage{Instance: r.PostFormValue("instance"), DeviceCode: r.PostFormValue("method") == DeviceCode}
+			instance, err := NormalizeInstance(form.Instance)
 			if err != nil {
-				renderPage(w, input, "请输入有效的 Cloud 地址", "")
+				form.Error = "请输入有效的 Cloud 地址"
+				form.render(w)
+				return
+			}
+			if form.DeviceCode {
+				mu.Lock()
+				defer mu.Unlock()
+				if pending.device == nil {
+					g, err := startDeviceGrant(r.Context(), instance)
+					if err != nil {
+						form.Error = "无法申请设备码"
+						form.render(w)
+						return
+					}
+					pending = grant{instance: instance, device: &g}
+					select {
+					case grants <- pending:
+					case <-ctx.Done():
+						return
+					}
+				}
+				loginPage{Link: pending.device.link}.render(w)
 				return
 			}
 			if err := checkCloud(r.Context(), instance); err != nil {
-				renderPage(w, input, "无法连接到兼容的 Clara Cloud 实例", "")
+				form.Error = "无法连接到兼容的 Clara Cloud 实例"
+				form.render(w)
 				return
 			}
 			http.Redirect(w, r, begin(instance), http.StatusSeeOther)
 		})
 	}
-	grants := make(chan grant)
 	finished := make(chan error, 1)
 	mux.HandleFunc("GET "+callbackPath, func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
@@ -212,7 +292,7 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 			} else if err != nil {
 				result = "授权失败，请重新登录"
 			}
-			renderPage(w, "", "", result)
+			loginPage{Result: result}.render(w)
 		}
 	})
 	server := &http.Server{
@@ -230,11 +310,11 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 	defer server.Close()
 	stopped := make(chan error, 1)
 	go func() { stopped <- server.Serve(listener) }()
-	if err := OpenBrowser(ctx, address); err != nil && showURL == nil {
+	if err := OpenBrowser(ctx, address); err != nil && options.Show == nil {
 		return Session{}, err
 	}
-	if showURL != nil {
-		showURL(address)
+	if options.Show != nil {
+		options.Show(LoginLink{URL: address})
 	}
 	select {
 	case <-ctx.Done():
@@ -242,17 +322,7 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 	case err := <-stopped:
 		return Session{}, err
 	case current := <-grants:
-		var session Session
-		if current.code == "" {
-			err = errors.New("sign-in canceled")
-		} else {
-			session, err = exchange(ctx, current, redirect, device)
-			if err == nil {
-				if err = saveSession(ctx, home, session); err != nil {
-					err = errors.Join(err, revoke(ctx, session))
-				}
-			}
-		}
+		session, err := completeLogin(ctx, home, device, current)
 		finished <- err
 		// Let the callback finish writing its response before closing the listener.
 		drain, stop := context.WithTimeout(ctx, time.Second)
@@ -262,7 +332,7 @@ func authorize(ctx context.Context, home, device, instance string, showURL func(
 	}
 }
 
-func exchange(ctx context.Context, current grant, redirect, deviceID string) (Session, error) {
+func exchange(ctx context.Context, current grant, deviceID string) (Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, RequestTimeout(ctx))
 	defer cancel()
 	name, _ := os.Hostname()
@@ -270,10 +340,13 @@ func exchange(ctx context.Context, current grant, redirect, deviceID string) (Se
 	if name == "" {
 		name = "Clara Code"
 	}
-	body, _ := json.Marshal(map[string]string{
-		"redirect_uri": redirect, "code": current.code, "code_verifier": current.verifier,
-		"device_id": deviceID, "platform": runtime.GOOS, "device_name": name,
-	})
+	fields := map[string]string{"device_id": deviceID, "platform": runtime.GOOS, "device_name": name}
+	if current.device != nil {
+		fields["device_code"] = current.device.code
+	} else {
+		fields["redirect_uri"], fields["code"], fields["code_verifier"] = current.redirect, current.code, current.verifier
+	}
+	body, _ := json.Marshal(fields)
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, current.instance+"/api/desktop/token", bytes.NewReader(body))
 	if err != nil {
 		return Session{}, err
@@ -281,6 +354,9 @@ func exchange(ctx context.Context, current grant, redirect, deviceID string) (Se
 	request.Header.Set("Content-Type", "application/json")
 	response, err := cloudHTTP.Do(request)
 	if err != nil {
+		if current.device != nil {
+			return Session{}, errUnavailable
+		}
 		return Session{}, err
 	}
 	defer response.Body.Close()
@@ -289,6 +365,9 @@ func exchange(ctx context.Context, current grant, redirect, deviceID string) (Se
 		AccountID string `json:"account_id"`
 	}
 	if response.StatusCode != http.StatusOK {
+		if current.device != nil {
+			return Session{}, deviceExchangeError(response)
+		}
 		return Session{}, fmt.Errorf("token exchange failed: %s", response.Status)
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 16<<10)).Decode(&result); err != nil {

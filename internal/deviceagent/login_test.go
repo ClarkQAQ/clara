@@ -76,7 +76,7 @@ func startLogin(t *testing.T, ctx context.Context, home, instance string) (strin
 	browser := make(chan string, 1)
 	result := make(chan loginResult, 1)
 	go func() {
-		session, err := Login(ctx, home, instance, func(address string) { browser <- address })
+		session, err := Login(ctx, home, LoginOptions{Instance: instance, Method: Browser, LocalPage: instance == "", Show: func(link LoginLink) { browser <- link.URL }})
 		result <- loginResult{session, err}
 	}()
 	select {
@@ -153,7 +153,7 @@ func TestSharedLoginAndSwitch(t *testing.T) {
 	visit(t, redirect+"?state=wrong&code=abc", nil, 400)
 	wait, cancel := context.WithTimeout(ctx, 25*time.Millisecond)
 	defer cancel()
-	if _, err := Login(wait, home, "", nil); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := Login(wait, home, LoginOptions{}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("waiting login: %v", err)
 	}
 	if !strings.Contains(callback(t, target, "code=abc"), "授权成功") {
@@ -172,7 +172,7 @@ func TestSharedLoginAndSwitch(t *testing.T) {
 		t.Fatalf("unexpected exchange: %+v", exchange)
 	}
 	for _, origin := range []string{"", old.URL + "/"} {
-		if next, err := Login(ctx, home, origin, nil); err != nil || next != first {
+		if next, err := Login(ctx, home, LoginOptions{Instance: origin}); err != nil || next != first {
 			t.Fatalf("did not reuse login: %v", err)
 		}
 	}
@@ -227,7 +227,7 @@ func TestQuitDuringSignIn(t *testing.T) {
 			} else {
 				wait, stop := context.WithTimeout(t.Context(), 2*time.Second)
 				defer stop()
-				_, err := Login(wait, home, "", func(string) { t.Error("waiting process opened another browser") })
+				_, err := Login(wait, home, LoginOptions{Show: func(LoginLink) { t.Error("waiting process opened another browser") }})
 				if err == nil || errors.Is(err, context.DeadlineExceeded) {
 					t.Fatalf("waiting process did not stop after timeout: %v", err)
 				}

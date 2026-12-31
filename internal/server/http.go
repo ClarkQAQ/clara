@@ -72,6 +72,8 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		return c.JSON(http.StatusOK, map[string]int{"version": appwire.DesktopVersion})
 	})
 	api.POST("/desktop/authorize", echo.WrapHandler(http.HandlerFunc(s.DesktopAuthorize)))
+	api.POST("/desktop/device/code", echo.WrapHandler(http.HandlerFunc(s.StartDeviceGrant)))
+	api.POST("/desktop/device/authorize", echo.WrapHandler(http.HandlerFunc(s.DecideDeviceGrant)))
 	api.POST("/desktop/token", echo.WrapHandler(http.HandlerFunc(s.DesktopToken)))
 	api.POST("/desktop/logout", echo.WrapHandler(http.HandlerFunc(s.DesktopLogout)))
 	if s.Containers != nil {

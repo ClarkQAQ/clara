@@ -119,11 +119,11 @@ func TestDesktopReverseConnection(t *testing.T) {
 			path := os.Getenv("PATH")
 			t.Setenv("PATH", "")
 			defer t.Setenv("PATH", path)
-			login, err := deviceagent.Login(ctx, home, site.URL, func(address string) {
-				if err := authorizeTestDesktop(ctx, app, browser, address); err != nil {
+			login, err := deviceagent.Login(ctx, home, deviceagent.LoginOptions{Instance: site.URL, Method: deviceagent.Browser, Show: func(link deviceagent.LoginLink) {
+				if err := authorizeTestDesktop(ctx, app, browser, link.URL); err != nil {
 					t.Fatal(err)
 				}
-			})
+			}})
 			if err != nil {
 				t.Fatal(err)
 			}

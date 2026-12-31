@@ -5,13 +5,14 @@ import { AuthenticatorCodeForm } from './account-mfa'
 import { api } from '../../shared/api/api'
 import { appPages, canonicalPagePath } from '../../app/routing/app-routes'
 import { isMfaChallenge } from '../../shared/api/browser-session'
-import { authorizeDesktop } from './desktop-api'
+import { authorizeDesktop, decideDeviceGrant } from './desktop-api'
 import { DisplayError, errorReason } from '../../shared/errors/errors'
 
 const returnKey = 'clara.desktop.authorization'
 
 function readRequest(search: string) {
   const query = new URLSearchParams(search)
+  if (query.get('device') === '1') return {kind: 'device' as const, code: query.get('user_code') ?? ''}
   const redirect = query.get('redirect_uri')
   const challenge = query.get('code_challenge')
   const state = query.get('state')
@@ -20,7 +21,7 @@ function readRequest(search: string) {
     const callback = new URL(redirect)
     if (callback.protocol === 'http:' && callback.hostname === '127.0.0.1' && callback.port &&
       callback.pathname === '/oauth/callback' && !callback.username && !callback.password && !callback.search && !callback.hash) {
-      return {redirect, callback, challenge, state}
+      return {kind: 'browser' as const, redirect, callback, challenge, state}
     }
   } catch { /* Invalid authorization link. */ }
 }
@@ -41,58 +42,88 @@ export function restoreDesktopAuthorization() {
 
 export function DesktopAuthorization({identity, mark}: {identity: string; mark: React.ReactNode}) {
   const [request] = useState(() => readRequest(location.search))
-  const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState(request?.kind === 'device' ? request.code : '')
+  const [action, setAction] = useState<'approve' | 'deny'>()
+  const busy = action !== undefined
   const [error, setFailure] = useErrorMessage()
-  const [verify, setVerify] = useState(false)
+  const [verify, setVerify] = useState<boolean>()
+  const [result, setResult] = useState<boolean>()
 
-  async function authorize() {
+  async function decide(approve: boolean) {
     if (!request) return
-    const {code} = await authorizeDesktop(request.redirect, request.challenge)
-    if (!code) throw new DisplayError(() => t('auth.deviceCode'))
+    if (request.kind === 'device') {
+      await decideDeviceGrant(code.trim(), approve)
+      setResult(approve)
+      return
+    }
     const callback = new URL(request.callback)
-    callback.search = new URLSearchParams({code, state: request.state}).toString()
+    const query = new URLSearchParams({state: request.state})
+    if (approve) {
+      const grant = await authorizeDesktop(request.redirect, request.challenge)
+      if (!grant.code) throw new DisplayError(() => t('auth.deviceCode'))
+      query.set('code', grant.code)
+    } else {
+      query.set('error', 'access_denied')
+    }
+    callback.search = query.toString()
     location.assign(callback)
   }
 
-  async function confirm() {
+  async function confirm(approve: boolean) {
     if (!request || busy) return
-    setBusy(true)
+    setAction(approve ? 'approve' : 'deny')
     setFailure(undefined)
-    try { await authorize() }
+    try { await decide(approve) }
     catch (reason) {
-      if (errorReason(reason) === 'mfa_reauth_required') setVerify(true)
+      if (errorReason(reason) === 'mfa_reauth_required') setVerify(approve)
       else setFailure(reason)
-      setBusy(false)
+      setAction(undefined)
     }
   }
 
-  function cancel() {
-    if (!request) return
-    const callback = new URL(request.callback)
-    callback.search = new URLSearchParams({error: 'access_denied', state: request.state}).toString()
-    location.assign(callback)
-  }
+  if (result !== undefined) return <main className="login"><section className="login-card" role="status">
+    {mark}
+    <h1>{result ? t('auth.deviceApproved') : t('auth.deviceDenied')}</h1>
+    <a className="chip" href={appPages.home}>{t('auth.back')}</a>
+  </section></main>
 
-  if (verify) return <main className="login"><AuthenticatorCodeForm className="login-card" primary={t('auth.verifyDevice')} cancel={cancel} submit={async code => {
-    await api.verifySessionAuthenticator({code})
-    await authorize()
-  }}>
+  if (verify !== undefined) return <main className="login"><AuthenticatorCodeForm className="login-card"
+    primary={verify ? t('auth.verifyDevice') : t('auth.verifyDenial')}
+    cancel={() => request?.kind === 'browser' ? void confirm(false) : setVerify(undefined)}
+    submit={async value => {
+      await api.verifySessionAuthenticator({code: value})
+      setVerify(undefined)
+      await confirm(verify)
+    }}>
     {mark}<h1>{t('auth.twoStep')}</h1>
   </AuthenticatorCodeForm></main>
 
-  return <main className="login"><section className="login-card" aria-busy={busy}>
+  const disabled = busy || (request?.kind === 'device' && !code.trim())
+  return <main className="login"><form className="login-card" aria-busy={busy} onSubmit={event => {
+    event.preventDefault()
+    if (!disabled) void confirm(true)
+  }}>
     {mark}
     <h1>{t('auth.authorizeCode')}</h1>
     {request ? <>
       <p className="subtle account-nostr-pubkey">{identity}</p>
+      {request.kind === 'device' && <label>{request.code ? t('auth.checkUserCode') : t('auth.enterUserCode')}
+        <input className="device-user-code" value={code} onChange={event => {
+          setCode(event.target.value.toUpperCase())
+          setFailure(undefined)
+        }} autoFocus={!request.code} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+        placeholder="XXXX-XXXX" readOnly={busy} required />
+      </label>}
       <p>{t('auth.codeUse')}</p>
       <p>{rich('auth.deviceUse', { command: <code>clara-code device</code> })}</p>
       {error && <div role="alert" className="error">{error}</div>}
-      <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>{busy ? t('auth.authorizing') : t('auth.authorize')}</button>
-      <button type="button" className="plain" disabled={busy} onClick={cancel}>{t('common.cancel')}</button>
+      <button className="primary" disabled={disabled}>{action === 'approve' ? t('auth.authorizing') : t('auth.authorize')}</button>
+      <button type="button" className="plain" disabled={disabled} onClick={() => void confirm(false)}>
+        {request.kind === 'device' ? t('auth.denyDevice') : t('common.cancel')}
+      </button>
     </> : <>
       <p role="alert" className="error">{t('auth.invalidAuthorization')}</p>
       <a className="chip" href={appPages.home}>{t('auth.back')}</a>
     </>}
-  </section></main>
+  </form></main>
 }

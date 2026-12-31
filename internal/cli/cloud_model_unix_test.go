@@ -8,10 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -26,6 +26,11 @@ func cloudPTYHome(t *testing.T) (string, string) {
 		t.Setenv("CLARA_CODE_"+key, "")
 	}
 	t.Setenv("NO_COLOR", "1")
+	t.Setenv("SSH_TTY", "")
+	t.Setenv("SSH_CLIENT", "")
+	t.Setenv("SSH_CONNECTION", "")
+	t.Setenv("DISPLAY", ":0")
+	t.Setenv("WAYLAND_DISPLAY", "")
 	return t.TempDir(), t.TempDir()
 }
 
@@ -65,20 +70,20 @@ func TestCloudFirstRunPTY(t *testing.T) {
 	p := startConfiguredPTY(t, home, "--cwd", cwd)
 	p.await(t, 0, "Sign in with Clara Cloud")
 	p.send(t, "\r")
-	p.await(t, 0, "http://127.0.0.1:")
+	p.await(t, 0, "❯ Browser")
 	mark := len(p.output())
 	p.send(t, "\x03")
 	p.await(t, mark, "Sign in with Clara Cloud")
 	mark = len(p.output())
 	p.send(t, "\r")
-	p.await(t, mark, "http://127.0.0.1:")
+	p.await(t, mark, "❯ Browser")
+	p.send(t, cloud.URL+"\r")
+	p.await(t, mark, "Open this link")
 	address := regexp.MustCompile(`http://127\.0\.0\.1:\d+/[A-Za-z0-9_-]+`).FindString(p.output()[mark:])
-	post := url.Values{"instance": {cloud.URL}}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, address, strings.NewReader(post.Encode()))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -101,7 +106,10 @@ func TestCloudFirstRunPTY(t *testing.T) {
 	}
 	resp.Body.Close()
 	p.await(t, mark, "no Clara Cloud models available")
+	mark = len(p.output())
 	p.send(t, "/cloud login\r")
+	p.await(t, mark, cloud.URL)
+	p.send(t, "\r")
 	p.await(t, mark, "Signed in to "+cloud.URL)
 	p.send(t, "/status\r")
 	p.await(t, mark, "Cloud context window  128000")
@@ -233,4 +241,78 @@ func TestModelSelectionScopePTY(t *testing.T) {
 			t.Fatal("overwrote configuration", file, err)
 		}
 	}
+}
+
+func TestCloudLoginMethodPTY(t *testing.T) {
+	for _, tc := range []struct{ name, command, ssh, method string }{
+		{"desktop", "login", "", "Browser"},
+		{"SSH", "login", "SSH_CLIENT", "Device code"},
+		{"connector", "device", "SSH_TTY", "Device code"},
+		{"headless Linux", "login", "", "Device code"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, _ := cloudPTYHome(t)
+			if tc.name == "headless Linux" {
+				if runtime.GOOS != "linux" {
+					t.Skip("requires Linux PTY")
+				}
+				t.Setenv("DISPLAY", "")
+			}
+			if tc.ssh != "" {
+				t.Setenv(tc.ssh, "fixture")
+			}
+			t.Setenv("PATH", "")
+			raw, _ := json.Marshal(deviceagent.Session{Instance: "https://saved.test", Device: "id"})
+			if err := os.WriteFile(filepath.Join(home, "cloud.json"), raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{tc.command}
+			want := "https://saved.test"
+			if tc.name == "SSH" {
+				want = "https://arg.test"
+				args = append(args, want)
+			}
+			p := startConfiguredPTY(t, home, args...)
+			p.await(t, 0, "❯ "+tc.method)
+			p.await(t, 0, want)
+			mark := len(p.output())
+			p.send(t, "\x15cloud.test\x1b[B")
+			other := "Browser"
+			if tc.method == other {
+				other = "Device code"
+			}
+			p.await(t, mark, "❯ "+other)
+			p.await(t, mark, "cloud.test")
+			p.send(t, "\x1b")
+			p.await(t, mark, "\x1b[?2004l")
+		})
+	}
+}
+
+func TestChooseDeviceCodePTY(t *testing.T) {
+	home, cwd := cloudPTYHome(t)
+	t.Setenv("PATH", "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/desktop/device/code" {
+			t.Errorf("unexpected request %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, `{"device_code":"poll-only","user_code":"TEST-CODE","verification_uri":"/verify","expires_in":300}`)
+	}))
+	defer server.Close()
+	p := startConfiguredPTY(t, home, "--cwd", cwd)
+	p.await(t, 0, "Sign in with Clara Cloud")
+	p.send(t, "\r")
+	p.await(t, 0, "❯ Browser")
+	p.send(t, server.URL+"\x1b[A")
+	p.await(t, 0, "❯ Device code")
+	p.send(t, "\r")
+	p.await(t, 0, "Code: TEST-CODE")
+	if strings.Contains(p.output(), "poll-only") {
+		t.Fatal("exposed polling credential")
+	}
+	mark := len(p.output())
+	p.send(t, "\x1b")
+	p.await(t, mark, "Sign in with Clara Cloud")
 }

@@ -4,6 +4,7 @@ package cloud
 
 import (
 	"clara/ent/cloud/account"
+	"clara/ent/cloud/desktopdevicegrant"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/logingrant"
 	"clara/ent/cloud/nostrchallenge"
@@ -24,15 +25,16 @@ import (
 // SessionQuery is the builder for querying Session entities.
 type SessionQuery struct {
 	config
-	ctx                   *QueryContext
-	order                 []session.OrderOption
-	inters                []Interceptor
-	predicates            []predicate.Session
-	withAccount           *AccountQuery
-	withLoginGrants       *LoginGrantQuery
-	withDesktopLoginCodes *DesktopLoginCodeQuery
-	withNostrChallenges   *NostrChallengeQuery
-	modifiers             []func(*sql.Selector)
+	ctx                     *QueryContext
+	order                   []session.OrderOption
+	inters                  []Interceptor
+	predicates              []predicate.Session
+	withAccount             *AccountQuery
+	withLoginGrants         *LoginGrantQuery
+	withDesktopLoginCodes   *DesktopLoginCodeQuery
+	withDesktopDeviceGrants *DesktopDeviceGrantQuery
+	withNostrChallenges     *NostrChallengeQuery
+	modifiers               []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -128,6 +130,28 @@ func (_q *SessionQuery) QueryDesktopLoginCodes() *DesktopLoginCodeQuery {
 			sqlgraph.From(session.Table, session.FieldID, selector),
 			sqlgraph.To(desktoplogincode.Table, desktoplogincode.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, session.DesktopLoginCodesTable, session.DesktopLoginCodesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDesktopDeviceGrants chains the current query on the "desktop_device_grants" edge.
+func (_q *SessionQuery) QueryDesktopDeviceGrants() *DesktopDeviceGrantQuery {
+	query := (&DesktopDeviceGrantClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(session.Table, session.FieldID, selector),
+			sqlgraph.To(desktopdevicegrant.Table, desktopdevicegrant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, session.DesktopDeviceGrantsTable, session.DesktopDeviceGrantsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -344,15 +368,16 @@ func (_q *SessionQuery) Clone() *SessionQuery {
 		return nil
 	}
 	return &SessionQuery{
-		config:                _q.config,
-		ctx:                   _q.ctx.Clone(),
-		order:                 append([]session.OrderOption{}, _q.order...),
-		inters:                append([]Interceptor{}, _q.inters...),
-		predicates:            append([]predicate.Session{}, _q.predicates...),
-		withAccount:           _q.withAccount.Clone(),
-		withLoginGrants:       _q.withLoginGrants.Clone(),
-		withDesktopLoginCodes: _q.withDesktopLoginCodes.Clone(),
-		withNostrChallenges:   _q.withNostrChallenges.Clone(),
+		config:                  _q.config,
+		ctx:                     _q.ctx.Clone(),
+		order:                   append([]session.OrderOption{}, _q.order...),
+		inters:                  append([]Interceptor{}, _q.inters...),
+		predicates:              append([]predicate.Session{}, _q.predicates...),
+		withAccount:             _q.withAccount.Clone(),
+		withLoginGrants:         _q.withLoginGrants.Clone(),
+		withDesktopLoginCodes:   _q.withDesktopLoginCodes.Clone(),
+		withDesktopDeviceGrants: _q.withDesktopDeviceGrants.Clone(),
+		withNostrChallenges:     _q.withNostrChallenges.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -390,6 +415,17 @@ func (_q *SessionQuery) WithDesktopLoginCodes(opts ...func(*DesktopLoginCodeQuer
 		opt(query)
 	}
 	_q.withDesktopLoginCodes = query
+	return _q
+}
+
+// WithDesktopDeviceGrants tells the query-builder to eager-load the nodes that are connected to
+// the "desktop_device_grants" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SessionQuery) WithDesktopDeviceGrants(opts ...func(*DesktopDeviceGrantQuery)) *SessionQuery {
+	query := (&DesktopDeviceGrantClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDesktopDeviceGrants = query
 	return _q
 }
 
@@ -482,10 +518,11 @@ func (_q *SessionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sess
 	var (
 		nodes       = []*Session{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [5]bool{
 			_q.withAccount != nil,
 			_q.withLoginGrants != nil,
 			_q.withDesktopLoginCodes != nil,
+			_q.withDesktopDeviceGrants != nil,
 			_q.withNostrChallenges != nil,
 		}
 	)
@@ -528,6 +565,15 @@ func (_q *SessionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Sess
 			func(n *Session) { n.Edges.DesktopLoginCodes = []*DesktopLoginCode{} },
 			func(n *Session, e *DesktopLoginCode) {
 				n.Edges.DesktopLoginCodes = append(n.Edges.DesktopLoginCodes, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDesktopDeviceGrants; query != nil {
+		if err := _q.loadDesktopDeviceGrants(ctx, query, nodes,
+			func(n *Session) { n.Edges.DesktopDeviceGrants = []*DesktopDeviceGrant{} },
+			func(n *Session, e *DesktopDeviceGrant) {
+				n.Edges.DesktopDeviceGrants = append(n.Edges.DesktopDeviceGrants, e)
 			}); err != nil {
 			return nil, err
 		}
@@ -616,6 +662,36 @@ func (_q *SessionQuery) loadDesktopLoginCodes(ctx context.Context, query *Deskto
 	}
 	query.Where(predicate.DesktopLoginCode(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(session.DesktopLoginCodesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SourceSession
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "source_session" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SessionQuery) loadDesktopDeviceGrants(ctx context.Context, query *DesktopDeviceGrantQuery, nodes []*Session, init func(*Session), assign func(*Session, *DesktopDeviceGrant)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Session)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(desktopdevicegrant.FieldSourceSession)
+	}
+	query.Where(predicate.DesktopDeviceGrant(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(session.DesktopDeviceGrantsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

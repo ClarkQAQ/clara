@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"clara/internal/coding"
+	"clara/internal/deviceagent/loginui"
 	"clara/internal/setting"
 	session "clara/internal/store/code"
 	"clara/pkg/core"
@@ -68,6 +69,7 @@ type app struct {
 	picker               *picker
 	pagerLines           int
 	setup                *setupForm
+	loginForm            *loginui.Form
 	question             *questionForm
 	questionForms        map[string]*questionForm
 	retryAnswer          *questionForm
@@ -223,6 +225,8 @@ func Run(ctx context.Context, options Options) (err error) {
 			}
 			if a.window != nil {
 				a.windowKey(input)
+			} else if a.loginForm != nil {
+				a.handleLogin(input)
 			} else if a.setup != nil {
 				if a.handleSetup(input) {
 					return nil
@@ -258,8 +262,8 @@ func Run(ctx context.Context, options Options) (err error) {
 				a.opLabel = fmt.Sprintf("Starting MCP servers (%d/%d) · %s", progress.Completed, progress.Total, name)
 			}
 			a.dirty = true
-		case address := <-a.loginLink:
-			a.view.message("notice", "Open this link to sign in to Clara Cloud\n"+address)
+		case message := <-a.loginLink:
+			a.view.message("notice", message)
 			a.dirty = true
 		case result := <-a.op:
 			a.op = nil
@@ -1000,6 +1004,9 @@ func (a *app) draw() error {
 
 func (a *app) pane() tui.Layout {
 	p := &a.view
+	if a.loginForm != nil {
+		return a.loginForm.Layout(&p.Screen, a.hints(loginui.Help))
+	}
 	if a.setup != nil {
 		return a.setup.layout(p, a.hints)
 	}

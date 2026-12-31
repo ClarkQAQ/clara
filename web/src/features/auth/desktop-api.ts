@@ -10,3 +10,12 @@ export async function authorizeDesktop(redirectURI: string, challenge: string): 
   })
   return checkHttpResponse(response, () => t('auth.deviceFailed')).json()
 }
+
+export async function decideDeviceGrant(userCode: string, approve: boolean) {
+  const response = await authorizedRequest(apiURL('/desktop/device/authorize'), {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({user_code: userCode, approve}),
+  })
+  checkHttpResponse(response, () => t('auth.deviceFailed'))
+}

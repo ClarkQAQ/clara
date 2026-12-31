@@ -4,6 +4,7 @@ package cloud
 
 import (
 	"clara/ent/cloud/account"
+	"clara/ent/cloud/desktopdevicegrant"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/logingrant"
 	"clara/ent/cloud/nostrchallenge"
@@ -235,6 +236,21 @@ func (_u *SessionUpdate) AddDesktopLoginCodes(v ...*DesktopLoginCode) *SessionUp
 	return _u.AddDesktopLoginCodeIDs(ids...)
 }
 
+// AddDesktopDeviceGrantIDs adds the "desktop_device_grants" edge to the DesktopDeviceGrant entity by IDs.
+func (_u *SessionUpdate) AddDesktopDeviceGrantIDs(ids ...string) *SessionUpdate {
+	_u.mutation.AddDesktopDeviceGrantIDs(ids...)
+	return _u
+}
+
+// AddDesktopDeviceGrants adds the "desktop_device_grants" edges to the DesktopDeviceGrant entity.
+func (_u *SessionUpdate) AddDesktopDeviceGrants(v ...*DesktopDeviceGrant) *SessionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDesktopDeviceGrantIDs(ids...)
+}
+
 // AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by IDs.
 func (_u *SessionUpdate) AddNostrChallengeIDs(ids ...string) *SessionUpdate {
 	_u.mutation.AddNostrChallengeIDs(ids...)
@@ -301,6 +317,27 @@ func (_u *SessionUpdate) RemoveDesktopLoginCodes(v ...*DesktopLoginCode) *Sessio
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDesktopLoginCodeIDs(ids...)
+}
+
+// ClearDesktopDeviceGrants clears all "desktop_device_grants" edges to the DesktopDeviceGrant entity.
+func (_u *SessionUpdate) ClearDesktopDeviceGrants() *SessionUpdate {
+	_u.mutation.ClearDesktopDeviceGrants()
+	return _u
+}
+
+// RemoveDesktopDeviceGrantIDs removes the "desktop_device_grants" edge to DesktopDeviceGrant entities by IDs.
+func (_u *SessionUpdate) RemoveDesktopDeviceGrantIDs(ids ...string) *SessionUpdate {
+	_u.mutation.RemoveDesktopDeviceGrantIDs(ids...)
+	return _u
+}
+
+// RemoveDesktopDeviceGrants removes "desktop_device_grants" edges to DesktopDeviceGrant entities.
+func (_u *SessionUpdate) RemoveDesktopDeviceGrants(v ...*DesktopDeviceGrant) *SessionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDesktopDeviceGrantIDs(ids...)
 }
 
 // ClearNostrChallenges clears all "nostr_challenges" edges to the NostrChallenge entity.
@@ -525,6 +562,51 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DesktopDeviceGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopDeviceGrantsTable,
+			Columns: []string{session.DesktopDeviceGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDesktopDeviceGrantsIDs(); len(nodes) > 0 && !_u.mutation.DesktopDeviceGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopDeviceGrantsTable,
+			Columns: []string{session.DesktopDeviceGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DesktopDeviceGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopDeviceGrantsTable,
+			Columns: []string{session.DesktopDeviceGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -802,6 +884,21 @@ func (_u *SessionUpdateOne) AddDesktopLoginCodes(v ...*DesktopLoginCode) *Sessio
 	return _u.AddDesktopLoginCodeIDs(ids...)
 }
 
+// AddDesktopDeviceGrantIDs adds the "desktop_device_grants" edge to the DesktopDeviceGrant entity by IDs.
+func (_u *SessionUpdateOne) AddDesktopDeviceGrantIDs(ids ...string) *SessionUpdateOne {
+	_u.mutation.AddDesktopDeviceGrantIDs(ids...)
+	return _u
+}
+
+// AddDesktopDeviceGrants adds the "desktop_device_grants" edges to the DesktopDeviceGrant entity.
+func (_u *SessionUpdateOne) AddDesktopDeviceGrants(v ...*DesktopDeviceGrant) *SessionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDesktopDeviceGrantIDs(ids...)
+}
+
 // AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by IDs.
 func (_u *SessionUpdateOne) AddNostrChallengeIDs(ids ...string) *SessionUpdateOne {
 	_u.mutation.AddNostrChallengeIDs(ids...)
@@ -868,6 +965,27 @@ func (_u *SessionUpdateOne) RemoveDesktopLoginCodes(v ...*DesktopLoginCode) *Ses
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDesktopLoginCodeIDs(ids...)
+}
+
+// ClearDesktopDeviceGrants clears all "desktop_device_grants" edges to the DesktopDeviceGrant entity.
+func (_u *SessionUpdateOne) ClearDesktopDeviceGrants() *SessionUpdateOne {
+	_u.mutation.ClearDesktopDeviceGrants()
+	return _u
+}
+
+// RemoveDesktopDeviceGrantIDs removes the "desktop_device_grants" edge to DesktopDeviceGrant entities by IDs.
+func (_u *SessionUpdateOne) RemoveDesktopDeviceGrantIDs(ids ...string) *SessionUpdateOne {
+	_u.mutation.RemoveDesktopDeviceGrantIDs(ids...)
+	return _u
+}
+
+// RemoveDesktopDeviceGrants removes "desktop_device_grants" edges to DesktopDeviceGrant entities.
+func (_u *SessionUpdateOne) RemoveDesktopDeviceGrants(v ...*DesktopDeviceGrant) *SessionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDesktopDeviceGrantIDs(ids...)
 }
 
 // ClearNostrChallenges clears all "nostr_challenges" edges to the NostrChallenge entity.
@@ -1122,6 +1240,51 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DesktopDeviceGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopDeviceGrantsTable,
+			Columns: []string{session.DesktopDeviceGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDesktopDeviceGrantsIDs(); len(nodes) > 0 && !_u.mutation.DesktopDeviceGrantsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopDeviceGrantsTable,
+			Columns: []string{session.DesktopDeviceGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DesktopDeviceGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopDeviceGrantsTable,
+			Columns: []string{session.DesktopDeviceGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

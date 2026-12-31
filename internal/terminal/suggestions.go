@@ -63,7 +63,7 @@ func (a *app) clearSuggestion() {
 
 func (a *app) canShowSuggestion() bool {
 	return !a.busy() && a.op == nil && a.attachmentResults == nil && len(a.attachments)+len(a.editor.images) == 0 &&
-		a.window == nil && a.picker == nil && a.question == nil && a.setup == nil
+		a.window == nil && a.picker == nil && a.question == nil && a.setup == nil && a.loginForm == nil
 }
 
 func (a *app) predicting() bool {

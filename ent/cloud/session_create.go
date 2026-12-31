@@ -4,6 +4,7 @@ package cloud
 
 import (
 	"clara/ent/cloud/account"
+	"clara/ent/cloud/desktopdevicegrant"
 	"clara/ent/cloud/desktoplogincode"
 	"clara/ent/cloud/logingrant"
 	"clara/ent/cloud/nostrchallenge"
@@ -211,6 +212,21 @@ func (_c *SessionCreate) AddDesktopLoginCodes(v ...*DesktopLoginCode) *SessionCr
 		ids[i] = v[i].ID
 	}
 	return _c.AddDesktopLoginCodeIDs(ids...)
+}
+
+// AddDesktopDeviceGrantIDs adds the "desktop_device_grants" edge to the DesktopDeviceGrant entity by IDs.
+func (_c *SessionCreate) AddDesktopDeviceGrantIDs(ids ...string) *SessionCreate {
+	_c.mutation.AddDesktopDeviceGrantIDs(ids...)
+	return _c
+}
+
+// AddDesktopDeviceGrants adds the "desktop_device_grants" edges to the DesktopDeviceGrant entity.
+func (_c *SessionCreate) AddDesktopDeviceGrants(v ...*DesktopDeviceGrant) *SessionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDesktopDeviceGrantIDs(ids...)
 }
 
 // AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by IDs.
@@ -466,6 +482,22 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(desktoplogincode.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DesktopDeviceGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.DesktopDeviceGrantsTable,
+			Columns: []string{session.DesktopDeviceGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

@@ -161,6 +161,8 @@ clara-code login http://localhost:8080
 clara-code device
 ```
 
+Over SSH, [choose Device code](docs/code/usage.md#using-clara-cloud) and open the Cloud link on your phone or computer. Check the code and approve without forwarding a port.
+
 On Windows, you can also double-click `clara-code.exe` in File Explorer to connect from the system tray without opening a terminal. To disconnect and keep your login, quit from the tray or press Ctrl+C in the terminal. [Manage connected computers](docs/device-agent/README.md)
 
 Try it from your phone while the device is connected. Mention the computer in Cloud and ask Clara to find a sunset photo in your Pictures folder, or read the Git diff in your project and draft release notes.
