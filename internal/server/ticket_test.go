@@ -50,14 +50,14 @@ func TestSignedDownloadRangeAndChangedContents(t *testing.T) {
 	}
 	handler := app.Handler(cfg)
 	recorder := httptest.NewRecorder()
-	read := httptest.NewRequest(http.MethodGet, result.Msg.Url, nil)
+	read := httptest.NewRequestWithContext(t.Context(), http.MethodGet, result.Msg.Url, nil)
 	read.Header.Set("Range", "bytes=2-4")
 	handler.ServeHTTP(recorder, read)
 	if recorder.Code != http.StatusPartialContent || recorder.Body.String() != "234" {
 		t.Fatalf("range %d %q", recorder.Code, recorder.Body.String())
 	}
 	recorder = httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodHead, result.Msg.Url, nil))
+	handler.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), http.MethodHead, result.Msg.Url, nil))
 	if recorder.Code != http.StatusOK || recorder.Header().Get("Content-Length") != "10" || recorder.Body.Len() != 0 {
 		t.Fatalf("HEAD %d %q %q", recorder.Code, recorder.Header().Get("Content-Length"), recorder.Body.String())
 	}
@@ -65,7 +65,7 @@ func TestSignedDownloadRangeAndChangedContents(t *testing.T) {
 		t.Fatal(err)
 	}
 	recorder = httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, result.Msg.Url, nil))
+	handler.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), http.MethodGet, result.Msg.Url, nil))
 	if recorder.Code != http.StatusNotFound {
 		t.Fatal("old ticket exposed changed contents")
 	}

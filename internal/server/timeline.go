@@ -321,9 +321,7 @@ func pendingTimelineQuestions(ctx context.Context, tx *ent.Tx, id string) ([]*v1
 		return nil, err
 	}
 	var result []*v1.Event
-	for _, row := range rows {
-		result = append(result, asEvent(row))
-	}
+	result = appendMapped(result, rows, asEvent)
 	return result, nil
 }
 
@@ -373,9 +371,7 @@ func contextRetryEvents(ctx context.Context, tx *ent.Tx, conversation string, op
 		return nil, err
 	}
 	result := make([]*v1.Event, 0, len(rows))
-	for _, row := range rows {
-		result = append(result, asEvent(row))
-	}
+	result = appendMapped(result, rows, asEvent)
 	return result, nil
 }
 

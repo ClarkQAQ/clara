@@ -211,7 +211,11 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	if !ids[chat.Msg.Conversation.Id] || !ids[opened.Msg.Conversation.Id] {
 		t.Fatalf("shortcut and full chat do not share workspace history: %+v", activity.Msg.Activities)
 	}
-	response, err := host.Client().Get(host.URL + citation)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, host.URL+citation, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := host.Client().Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}

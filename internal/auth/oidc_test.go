@@ -111,7 +111,7 @@ func TestOIDCNavigationFailureReturnsToTheWebApp(t *testing.T) {
 		{name: "protocol request", origin: oidcFixtureOrigin},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, test.origin+oidcFixtureCallback, nil)
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, test.origin+oidcFixtureCallback, nil)
 			request.Header.Set("Sec-Fetch-Mode", test.mode)
 			request.Header.Set("Sec-Fetch-Dest", test.destination)
 			result := sendOIDCCallback(flow, request)
@@ -133,7 +133,7 @@ func TestOIDCCallbackRequiresStartingWebOrigin(t *testing.T) {
 	const origin = "https://clara.example.test:8443"
 	start := httptest.NewRecorder()
 	query := url.Values{"redirect_uri": {"https://other.example.test"}}
-	flow.ServeHTTP(start, httptest.NewRequest(http.MethodGet, origin+oidcPath+"fixture/start?"+query.Encode(), nil))
+	flow.ServeHTTP(start, httptest.NewRequestWithContext(t.Context(), http.MethodGet, origin+oidcPath+"fixture/start?"+query.Encode(), nil))
 	location, err := start.Result().Location()
 	if start.Code != http.StatusFound || err != nil || location.Query().Get("redirect_uri") != origin+oidcFixtureCallback {
 		t.Fatalf("authorization did not use the Web origin: %d %v (%v)", start.Code, location, err)
@@ -145,7 +145,7 @@ func TestOIDCCallbackRequiresStartingWebOrigin(t *testing.T) {
 	claims := signedOIDCClaims{subject: "new-user", email: oidcFixtureEmail, verified: true}
 	callback := provider.callback(t, location.String(), cookies[0], claims)
 	for _, wrongOrigin := range []string{"https://other.example.test:8443", "https://clara.example.test:9443", "http://clara.example.test:8443"} {
-		request := httptest.NewRequest(http.MethodGet, wrongOrigin+callback.URL.RequestURI(), nil)
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, wrongOrigin+callback.URL.RequestURI(), nil)
 		request.AddCookie(cookies[0])
 		result := sendOIDCCallback(flow, request)
 		if result.Code != http.StatusBadRequest || len(result.Result().Cookies()) != 0 {
@@ -439,7 +439,7 @@ func oidcSignInForTest(t *testing.T, flow *OIDC, provider *oidcFixture, claims s
 	if len(query) > 0 {
 		startURL += "?" + query.Encode()
 	}
-	flow.ServeHTTP(start, httptest.NewRequest(http.MethodGet, startURL, nil))
+	flow.ServeHTTP(start, httptest.NewRequestWithContext(t.Context(), http.MethodGet, startURL, nil))
 	location, err := start.Result().Location()
 	if start.Code != http.StatusFound || err != nil || location.Query().Get("redirect_uri") != oidcFixtureOrigin+oidcFixtureCallback {
 		t.Fatalf("OIDC flow did not start with the loopback origin: %d %v (%v)", start.Code, location, err)
@@ -600,7 +600,7 @@ func (f *oidcFixture) callback(t *testing.T, destination string, cookie *http.Co
 	f.codes[code] = oidcFixtureCode{challenge: challenge, nonce: nonce, redirectURI: redirectURI, claims: claims}
 	f.mu.Unlock()
 	returnURL := url.Values{"state": {state}, "code": {code}}
-	callback := httptest.NewRequest(http.MethodGet, redirectURI+"?"+returnURL.Encode(), nil)
+	callback := httptest.NewRequestWithContext(t.Context(), http.MethodGet, redirectURI+"?"+returnURL.Encode(), nil)
 	callback.AddCookie(cookie)
 	return callback
 }

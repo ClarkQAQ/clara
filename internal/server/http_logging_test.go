@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -82,7 +83,7 @@ func TestEchoAPINamespace(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
-			request := httptest.NewRequest(test.method, test.path, strings.NewReader("{}"))
+			request := httptest.NewRequestWithContext(t.Context(), test.method, test.path, strings.NewReader("{}"))
 			request.Header.Set("Content-Type", "application/json")
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
@@ -136,7 +137,7 @@ func TestEchoRoutesAndAccessLogs(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.method+" "+test.target, func(t *testing.T) {
-			req := httptest.NewRequest(test.method, test.target, nil)
+			req := httptest.NewRequestWithContext(t.Context(), test.method, test.target, nil)
 			req.Header.Set(echo.HeaderXRequestID, "private-untrusted-id")
 			req.Header.Set("Authorization", "Bearer private-bearer")
 			response := httptest.NewRecorder()
@@ -205,7 +206,7 @@ func TestEchoAbortsResponseWhenCommittedHandlerPanics(t *testing.T) {
 	}
 	body, err := io.ReadAll(response.Body)
 	_ = response.Body.Close()
-	if response.StatusCode != http.StatusOK || string(body) != "prefix" || err != io.ErrUnexpectedEOF {
+	if response.StatusCode != http.StatusOK || string(body) != "prefix" || !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("response=%d %q, err=%v", response.StatusCode, body, err)
 	}
 	server.Close()
@@ -282,6 +283,7 @@ func TestEchoRelayWebSocketUpgrade(t *testing.T) {
 		handler.ServeHTTP(w, r)
 	}))
 	defer server.Close()
+	//nolint:bodyclose // websocket.Dial owns the handshake body, including on failure.
 	socket, handshake, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/api/v1/responses", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + token}}})
 	if err != nil {
 		t.Fatal(err)

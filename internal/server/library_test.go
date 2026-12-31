@@ -73,7 +73,7 @@ func newLibraryFixture(t *testing.T, cfg config.Env, database *store.Store, quot
 
 func (f libraryFixture) request(t *testing.T, account, method, route string, body []byte, want int) *httptest.ResponseRecorder {
 	t.Helper()
-	request := httptest.NewRequest(method, route, bytes.NewReader(body)).WithContext(t.Context())
+	request := httptest.NewRequestWithContext(t.Context(), method, route, bytes.NewReader(body))
 	if token := f.token[account]; token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -270,7 +270,7 @@ func TestLibraryEntryHTTPContentPreconditionsAndRanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := func(method, data, match, byteRange string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, url, strings.NewReader(data)).WithContext(ctx)
+		req := httptest.NewRequestWithContext(ctx, method, url, strings.NewReader(data))
 		req.Header.Set("Authorization", "Bearer "+f.token["one"])
 		if match != "" {
 			req.Header.Set("If-Match", match)

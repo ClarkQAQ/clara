@@ -77,7 +77,7 @@ func (s *smtpSender) send(ctx context.Context, recipient, subject, body string) 
 	if err := conn.SetDeadline(deadline); err != nil {
 		return err
 	}
-	var transport net.Conn = conn
+	transport := conn
 	if !s.startTLS {
 		secure := tls.Client(conn, s.tls)
 		if err := secure.HandshakeContext(ctx); err != nil {

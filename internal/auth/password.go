@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -20,9 +19,6 @@ const (
 	argonKeyLen  = 32
 	argonSaltLen = 16
 )
-
-// ErrPassword reports a hash that cannot be parsed or does not match.
-var ErrPassword = errors.New("password does not match")
 
 // HashPassword returns the encoded Argon2id hash of a password.
 func HashPassword(password string) (string, error) {

@@ -129,12 +129,8 @@ func (s *Server) ListMyRequestLogs(ctx context.Context, req *connect.Request[v1.
 	if !filter.HistoryOnly {
 		msg.Stats = asRequestStats(data)
 	}
-	for _, entry := range data.Running {
-		msg.Running = append(msg.Running, asMyRequestLog(entry))
-	}
-	for _, entry := range data.Entries {
-		msg.Entries = append(msg.Entries, asMyRequestLog(entry))
-	}
+	msg.Running = appendMapped(msg.Running, data.Running, asMyRequestLog)
+	msg.Entries = appendMapped(msg.Entries, data.Entries, asMyRequestLog)
 	return privateBillingResponse(msg), nil
 }
 

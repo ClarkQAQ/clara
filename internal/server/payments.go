@@ -32,9 +32,7 @@ func (s *Server) ListPaymentApplications(ctx context.Context, req *connect.Reque
 		return nil, s.billingError(ctx, err)
 	}
 	out := &v1.ListPaymentApplicationsResponse{NotifyUrl: service.NotifyURL()}
-	for _, row := range rows {
-		out.Applications = append(out.Applications, wireApplication(row))
-	}
+	out.Applications = appendMapped(out.Applications, rows, wireApplication)
 	return privateBillingResponse(out), nil
 }
 

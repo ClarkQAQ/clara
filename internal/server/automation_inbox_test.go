@@ -95,7 +95,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 
 	post := func(token, key, mediaType, body string, chunked bool, want int) map[string]string {
 		t.Helper()
-		request := httptest.NewRequest(http.MethodPost, "/api/automations/"+inbox.Automation.Id+"/inbox", strings.NewReader(body)).WithContext(ctx)
+		request := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/automations/"+inbox.Automation.Id+"/inbox", strings.NewReader(body))
 		request.Header.Set("Authorization", "Bearer "+token)
 		request.Header.Set("Content-Type", mediaType)
 		if key != "" {

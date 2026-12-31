@@ -11,54 +11,39 @@ import (
 )
 
 func (s *Server) MakeDirectory(ctx context.Context, req *connect.Request[v1.MakeDirectoryRequest]) (*connect.Response[v1.MakeDirectoryResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Blobs.Mkdir(ctx, account.ID, req.Msg.Path, 0755, false)
-	return response(&v1.MakeDirectoryResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.MakeDirectoryResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Blobs.Mkdir(ctx, accountID, req.Msg.Path, 0755, false)
+	})
 }
 
 func (s *Server) MoveFile(ctx context.Context, req *connect.Request[v1.MoveFileRequest]) (*connect.Response[v1.MoveFileResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Blobs.Rename(ctx, account.ID, req.Msg.From, req.Msg.To)
-	return response(&v1.MoveFileResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.MoveFileResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Blobs.Rename(ctx, accountID, req.Msg.From, req.Msg.To)
+	})
 }
 
 func (s *Server) CopyFile(ctx context.Context, req *connect.Request[v1.CopyFileRequest]) (*connect.Response[v1.CopyFileResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Blobs.Copy(ctx, account.ID, req.Msg.From, req.Msg.To)
-	return response(&v1.CopyFileResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.CopyFileResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Blobs.Copy(ctx, accountID, req.Msg.From, req.Msg.To)
+	})
 }
 
 func (s *Server) DeleteFile(ctx context.Context, req *connect.Request[v1.DeleteFileRequest]) (*connect.Response[v1.DeleteFileResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Blobs.Remove(ctx, account.ID, req.Msg.Path, req.Msg.Recursive)
-	return response(&v1.DeleteFileResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.DeleteFileResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Blobs.Remove(ctx, accountID, req.Msg.Path, req.Msg.Recursive)
+	})
 }
 
 func (s *Server) DeleteFiles(ctx context.Context, req *connect.Request[v1.DeleteFilesRequest]) (*connect.Response[v1.DeleteFilesResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	files := make([]blob.DeleteFileTarget, 0, len(req.Msg.Files))
-	for _, file := range req.Msg.Files {
-		files = append(files, blob.DeleteFileTarget{
-			ID: file.GetId(), Path: file.GetPath(), Recursive: file.GetRecursive(), ConversationFile: file.GetConversationFile(),
-		})
-	}
-	err = s.Blobs.DeleteFiles(ctx, account.ID, files)
-	return response(&v1.DeleteFilesResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.DeleteFilesResponse](ctx, s, req.Header(), func(accountID string) error {
+		files := make([]blob.DeleteFileTarget, 0, len(req.Msg.Files))
+		for _, file := range req.Msg.Files {
+			files = append(files, blob.DeleteFileTarget{
+				ID: file.GetId(), Path: file.GetPath(), Recursive: file.GetRecursive(), ConversationFile: file.GetConversationFile(),
+			})
+		}
+		return s.Blobs.DeleteFiles(ctx, accountID, files)
+	})
 }
 
 func (s *Server) ListConversationFiles(ctx context.Context, req *connect.Request[v1.ListConversationFilesRequest]) (*connect.Response[v1.ListConversationFilesResponse], error) {
@@ -120,25 +105,19 @@ func (s *Server) ListTrash(ctx context.Context, req *connect.Request[v1.ListTras
 }
 
 func (s *Server) RestoreTrash(ctx context.Context, req *connect.Request[v1.RestoreTrashRequest]) (*connect.Response[v1.RestoreTrashResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	return response(&v1.RestoreTrashResponse{}, s.rpcError(ctx, s.Blobs.RestoreTrash(ctx, account.ID, req.Msg.Id)))
+	return accountAction[v1.RestoreTrashResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Blobs.RestoreTrash(ctx, accountID, req.Msg.Id)
+	})
 }
 
 func (s *Server) PurgeTrash(ctx context.Context, req *connect.Request[v1.PurgeTrashRequest]) (*connect.Response[v1.PurgeTrashResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	return response(&v1.PurgeTrashResponse{}, s.rpcError(ctx, s.Blobs.PurgeTrash(ctx, account.ID, req.Msg.Id)))
+	return accountAction[v1.PurgeTrashResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Blobs.PurgeTrash(ctx, accountID, req.Msg.Id)
+	})
 }
 
 func (s *Server) ClearTrash(ctx context.Context, req *connect.Request[v1.ClearTrashRequest]) (*connect.Response[v1.ClearTrashResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	return response(&v1.ClearTrashResponse{}, s.rpcError(ctx, s.Blobs.ClearTrash(ctx, account.ID)))
+	return accountAction[v1.ClearTrashResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Blobs.ClearTrash(ctx, accountID)
+	})
 }

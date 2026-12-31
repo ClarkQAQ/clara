@@ -53,8 +53,7 @@ func (s *Server) automationInbox(w http.ResponseWriter, r *http.Request) {
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
-		var limit *http.MaxBytesError
-		if errors.As(err, &limit) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			fail(http.StatusRequestEntityTooLarge, "payload_too_large")
 		} else {
 			fail(http.StatusBadRequest, "invalid_request")

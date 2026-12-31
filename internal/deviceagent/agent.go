@@ -72,7 +72,12 @@ func Run(ctx context.Context, home string, showURL func(string), update func(Sta
 		return err
 	}
 	defer c.Close()
-	session, err := Login(ctx, home, "", showURL)
+	return c.ServeForeground(ctx, showURL, update)
+}
+
+// ServeForeground connects without the interactive tray or its sign-in loop.
+func (c *Connector) ServeForeground(ctx context.Context, showURL func(string), update func(State)) error {
+	session, err := Login(ctx, c.home, "", showURL)
 	if err != nil {
 		return err
 	}

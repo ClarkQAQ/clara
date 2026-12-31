@@ -182,6 +182,7 @@ func readBackupUpload(w http.ResponseWriter, r *http.Request, backupMaxSize int6
 	seen := make(map[string]bool, 4)
 	for {
 		part, err := reader.NextPart()
+		//nolint:errorlint // NextPart wraps EOF when the multipart boundary is truncated.
 		if err == io.EOF {
 			break
 		}
@@ -230,8 +231,7 @@ func readBackupUpload(w http.ResponseWriter, r *http.Request, backupMaxSize int6
 }
 
 func backupReadError(err error) error {
-	var size *http.MaxBytesError
-	if errors.As(err, &size) {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		return errBackupSize
 	}
 	return errBackupFile

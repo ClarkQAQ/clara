@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -61,7 +62,7 @@ func TestTransferDownloadKeepsScopeAndReadMetadata(t *testing.T) {
 	if transfer.Size != int64(len(image)) {
 		t.Fatalf("download size = %d", transfer.Size)
 	}
-	request := httptest.NewRequest(http.MethodGet, transfer.URL, nil).WithContext(t.Context())
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, transfer.URL, nil)
 	request.Header.Set("Range", "bytes=2-4")
 	response := httptest.NewRecorder()
 	app.Handler(app.Auth.Config).ServeHTTP(response, request)
@@ -171,7 +172,7 @@ func TestTransferDownloadRedirectAndHead(t *testing.T) {
 		{header: "If-None-Match", value: `"` + transfer.Revision + `"`, status: http.StatusNotModified},
 		{header: "If-Match", value: `"another-revision"`, status: http.StatusPreconditionFailed},
 	} {
-		request := httptest.NewRequest(http.MethodGet, transfer.URL, nil).WithContext(t.Context())
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, transfer.URL, nil)
 		request.Header.Set(test.header, test.value)
 		response := httptest.NewRecorder()
 		fixture.app.Handler(cfg).ServeHTTP(response, request)
@@ -192,7 +193,7 @@ func TestTransferDownloadRedirectAndHead(t *testing.T) {
 		if media.ContentType != "video/mp4" || media.Size != int64(len(mediaBytes)) {
 			t.Fatalf("preview metadata: %+v", media)
 		}
-		request := httptest.NewRequest(http.MethodGet, media.URL, nil).WithContext(t.Context())
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, media.URL, nil)
 		request.Header.Set("Range", "bytes=-4")
 		response := httptest.NewRecorder()
 		fixture.app.Handler(cfg).ServeHTTP(response, request)
@@ -210,7 +211,7 @@ func TestTransferDownloadRedirectAndHead(t *testing.T) {
 	mu.Lock()
 	objects["/fixture/private/"+transfer.Revision] = []byte("corrupt")
 	mu.Unlock()
-	request := httptest.NewRequest(http.MethodGet, transfer.URL, nil).WithContext(t.Context())
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, transfer.URL, nil)
 	request.Header.Set("Range", "bytes=0-2")
 	response := httptest.NewRecorder()
 	fixture.app.Handler(cfg).ServeHTTP(response, request)
@@ -245,7 +246,7 @@ func TestTransferDownloadWriteDeadline(t *testing.T) {
 			t.Fatalf("moving download wrote %d bytes after %v with deadline %v: %v", n, time.Since(start), sink.deadline, err)
 		}
 		sink.delay = 4 * time.Second
-		if n, err := w.Write(data); n != 0 || err != os.ErrDeadlineExceeded || !sink.deadline.IsZero() {
+		if n, err := w.Write(data); n != 0 || !errors.Is(err, os.ErrDeadlineExceeded) || !sink.deadline.IsZero() {
 			t.Fatalf("stalled download wrote %d bytes with deadline %v: %v", n, sink.deadline, err)
 		}
 	})

@@ -54,15 +54,11 @@ func (s *Server) prepareTransferUpload(w http.ResponseWriter, r *http.Request, a
 	}
 	if *req.Size > resolved.limit {
 		// Hints only refine diagnostics after a rejection. Actual bytes determine admission.
-		var reason error = blob.ErrTreeLimit
-		{
-			kind, limit := "file", resolved.limit
-			if n := s.Blobs.Limits().FileLimit(req.KindHint); n > 0 && n <= limit {
-				kind, limit = req.KindHint, n
-			}
-			reason = &blob.FileSizeError{Kind: kind, Limit: limit}
+		kind, limit := "file", resolved.limit
+		if n := s.Blobs.Limits().FileLimit(req.KindHint); n > 0 && n <= limit {
+			kind, limit = req.KindHint, n
 		}
-		s.transferUploadError(w, r, reason)
+		s.transferUploadError(w, r, &blob.FileSizeError{Kind: kind, Limit: limit})
 		return
 	}
 	plan, err := req.relayPlan(resolved.name)

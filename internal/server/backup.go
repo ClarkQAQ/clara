@@ -482,8 +482,14 @@ func (s *Server) planBackup(ctx context.Context, tx *ent.Tx, actor audit.Actor, 
 		plan.catalogAfter = file.Catalog.Clone()
 		plan.catalogAfter.Revision = plan.catalogBefore.Revision
 		plan.catalogAfter.PaymentVersion = plan.catalogBefore.PaymentVersion
-		if err := plan.catalogAfter.Normalize(); err != nil {
-			detail, _ := apperror.Details(err)
+		if err = plan.catalogAfter.Normalize(); err == nil {
+			err = s.billingService().ValidateContainerTargets(ctx, tx, plan.catalogAfter, false)
+		}
+		if err != nil {
+			detail, ok := apperror.Details(err)
+			if !ok {
+				return plan, err
+			}
 			plan.preview.Issues = append(plan.preview.Issues, backupIssue{Section: backupCatalog, Reason: detail.Reason, Params: detail.Params, Blocking: true})
 		}
 		referenced, err := plan.catalogAfter.ValidateToolChannels(ctx, tx, plan.tools.Pending)

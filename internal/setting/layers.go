@@ -120,8 +120,7 @@ func decodeConfig(fields map[string]any, origins map[string]string) (Config, err
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&c); err != nil {
-		var invalid *json.UnmarshalTypeError
-		if errors.As(err, &invalid) {
+		if invalid, ok := errors.AsType[*json.UnmarshalTypeError](err); ok {
 			return Config{}, fmt.Errorf("configuration %s: invalid value at %s", originFor(origins, invalid.Field), invalid.Field)
 		}
 		if value, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {

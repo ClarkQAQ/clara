@@ -64,8 +64,7 @@ func NewOIDC(auth Service, cfg config.Env) (*OIDC, error) {
 			return nil, errors.New("invalid OIDC_PROVIDERS entry")
 		}
 		issuer, err := url.Parse(parts[1])
-		if err != nil || issuer.Host == "" || issuer.User != nil || issuer.Fragment != "" ||
-			(issuer.Scheme != "https" && !(issuer.Scheme == "http" && (issuer.Hostname() == "127.0.0.1" || issuer.Hostname() == "localhost"))) {
+		if err != nil || !validOIDCIssuer(issuer) {
 			return nil, errors.New("invalid OpenID Connect issuer")
 		}
 		if _, exists := result.providers[parts[0]]; exists {
@@ -74,6 +73,14 @@ func NewOIDC(auth Service, cfg config.Env) (*OIDC, error) {
 		result.providers[parts[0]] = providerConfig{parts[0], parts[1], parts[2], parts[3]}
 	}
 	return result, nil
+}
+
+func validOIDCIssuer(issuer *url.URL) bool {
+	if issuer.Host == "" || issuer.User != nil || issuer.Fragment != "" {
+		return false
+	}
+	return issuer.Scheme == "https" ||
+		issuer.Scheme == "http" && (issuer.Hostname() == "127.0.0.1" || issuer.Hostname() == "localhost")
 }
 
 func (o *OIDC) Names() []string {

@@ -19,13 +19,7 @@ import (
 var deviceIcon []byte
 
 // A launch from Explorer has no terminal to fall back to.
-func runDevice(ctx context.Context, home string, stderr io.Writer) error {
-	connector, err := deviceagent.Open(home)
-	if err != nil {
-		return err
-	}
-	defer connector.Close()
-
+func runDevice(ctx context.Context, connector *deviceagent.Connector, stderr io.Writer) error {
 	report := func(s deviceagent.Status) {
 		if stderr == nil {
 			return

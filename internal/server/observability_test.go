@@ -357,8 +357,11 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		url := srv.URL + ticket.Msg.Url
-		response, err := srv.Client().Get(url)
+		download, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+ticket.Msg.Url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := srv.Client().Do(download)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -385,7 +388,7 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 		} else if exported.Input != nil || exported.Output != nil || strings.Contains(string(raw), "client body") {
 			t.Fatalf("metadata export contained body: %s", raw)
 		}
-		response, err = srv.Client().Get(url)
+		response, err = srv.Client().Do(download)
 		if err != nil {
 			t.Fatal(err)
 		}

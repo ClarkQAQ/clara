@@ -191,7 +191,7 @@ func TestTransferPreviewPrivateRangesAndRevisions(t *testing.T) {
 		{http.MethodGet, "bytes=0-2", `"older"`, "", http.StatusOK, body, ""},
 		{http.MethodGet, "bytes=0-2", "", `"` + grant.Revision + `"`, http.StatusNotModified, "", ""},
 	} {
-		req := httptest.NewRequest(item.method, grant.URL, nil).WithContext(t.Context())
+		req := httptest.NewRequestWithContext(t.Context(), item.method, grant.URL, nil)
 		req.Header.Set("Range", item.rangeValue)
 		req.Header.Set("If-Range", item.ifRange)
 		req.Header.Set("If-None-Match", item.ifNoneMatch)
@@ -227,7 +227,7 @@ func TestTransferUploadConditionalWorkspaceRelay(t *testing.T) {
 	}
 	save := func(draft string, want int) string {
 		t.Helper()
-		req := httptest.NewRequest(plan.Method, plan.URL, strings.NewReader(draft)).WithContext(t.Context())
+		req := httptest.NewRequestWithContext(t.Context(), plan.Method, plan.URL, strings.NewReader(draft))
 		req.Header.Set("Authorization", "Bearer "+fixture.token["one"])
 		req.Header.Set("If-Match", plan.Headers["If-Match"])
 		res := httptest.NewRecorder()

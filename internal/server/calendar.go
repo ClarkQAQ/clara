@@ -141,9 +141,7 @@ func (s *Server) ListCalendarEntries(ctx context.Context, req *connect.Request[v
 			return nil, err
 		}
 		out := &v1.ListCalendarEntriesResponse{NextCursor: page.NextCursor, Settings: asCalendarSettings(page.Settings)}
-		for _, entry := range page.Entries {
-			out.Entries = append(out.Entries, asCalendarEntry(entry))
-		}
+		out.Entries = appendMapped(out.Entries, page.Entries, asCalendarEntry)
 		return out, nil
 	})
 }

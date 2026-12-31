@@ -25,7 +25,7 @@ For a headless machine the browser must reach its loopback callback. Over SSH, f
 
 In **Settings → Devices**, hover over a local device or an [SSH host](../cloud/usage.md#connect-a-computer) to inspect the latest saved check. Cloud runs read-only system queries through the open connector or the host's SSH login, including configured jump hosts. No additional monitoring service is installed. SSH checks can record the first host fingerprint automatically.
 
-Cloud starts checking enabled devices on active accounts at startup and on connection or configuration changes. Computers must have a live connector. SSH must be enabled globally. Each device waits 60 seconds after a check finishes, including failures, so slow checks do not overlap. Only the latest result and last complete hardware specification are retained. Conversation activity is read separately when opening or refreshing a card.
+Cloud discovers enabled devices at startup and when connections, account access, sessions or configuration change. A failed discovery retries after 60 seconds or on the next change, whichever comes first. Computers must have a live connector. SSH must be enabled globally. Each device waits 60 seconds after a check finishes, including failures, so slow checks do not overlap. Only the latest result and last complete hardware specification are retained. Open cards refresh on device activity and terminal changes through the [page event stream](../cloud/api.md#page-events).
 
 | Reading | Source |
 | --- | --- |

@@ -163,22 +163,16 @@ func (i Images) Defaults() Images {
 	if i.MaxSourceBytes == 0 {
 		i.MaxSourceBytes = 16 << 20
 	}
-	if i.MaxPixels == 0 {
-		i.MaxPixels = 64_000_000
-	}
+	i.MaxPixels = cmp.Or(i.MaxPixels, 64_000_000)
 	if i.MaxDecodePixels == 0 {
 		i.MaxDecodePixels = max(64_000_000, i.MaxPixels)
 	}
-	if i.MaxDimension == 0 {
-		i.MaxDimension = 2048
-	}
+	i.MaxDimension = cmp.Or(i.MaxDimension, 2048)
 	return i
 }
 
 func (c Config) ImagesFor(name string) Images {
-	if name == "" {
-		name = c.DefaultModel
-	}
+	name = cmp.Or(name, c.DefaultModel)
 	return c.Models[name].ImageLimits(c.Images)
 }
 
@@ -266,9 +260,7 @@ func (c Config) SelectProvider(name string) (Config, error) {
 	c.ModelProvider = name
 	c.Models = make(map[string]Model, len(p.Models))
 	for id, m := range p.Models {
-		if m.ID == "" {
-			m.ID = id
-		}
+		m.ID = cmp.Or(m.ID, id)
 		m.Effort = m.DefaultReasoningLevel
 		if id == c.DefaultModel && c.ReasoningEffort != "" && m.Allows(c.ReasoningEffort) {
 			m.Effort = c.ReasoningEffort

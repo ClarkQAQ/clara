@@ -91,7 +91,7 @@ func TestNostrLoginAndDerivedSessionAdmission(t *testing.T) {
 	key := nostr.Generate()
 	sendLogin := func(header string, wantStatus int, wantReason string) *httptest.ResponseRecorder {
 		t.Helper()
-		request := httptest.NewRequest(http.MethodPost, "/api/nostr/login?source=web", strings.NewReader(body)).WithContext(ctx)
+		request := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/nostr/login?source=web", strings.NewReader(body))
 		request.Host = "cloud.example"
 		request.Header.Set("X-Forwarded-Proto", "https")
 		request.Header.Set("Content-Type", "application/json")

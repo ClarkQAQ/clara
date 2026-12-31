@@ -183,6 +183,7 @@ func validDesktopKey(value string) bool {
 
 func validDesktopVerifier(value string) bool {
 	return len(value) >= 43 && len(value) <= 128 && strings.IndexFunc(value, func(ch rune) bool {
-		return !(ch >= '0' && ch <= '9' || ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z' || strings.ContainsRune("-._~", ch))
+		alphanumeric := ch >= '0' && ch <= '9' || ch >= 'A' && ch <= 'Z' || ch >= 'a' && ch <= 'z'
+		return !alphanumeric && !strings.ContainsRune("-._~", ch)
 	}) < 0
 }

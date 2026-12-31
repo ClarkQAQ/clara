@@ -241,10 +241,8 @@ func (s *Server) MarkConversationRead(ctx context.Context, req *connect.Request[
 }
 
 func (s *Server) SetConversationLocked(ctx context.Context, req *connect.Request[v1.SetConversationLockedRequest]) (*connect.Response[v1.SetConversationLockedResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	value, err := s.Agents.Conversations.SetLocked(ctx, account.ID, req.Msg.Id, req.Msg.Locked)
-	return response(&v1.SetConversationLockedResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.SetConversationLockedResponse, error) {
+		value, err := s.Agents.Conversations.SetLocked(ctx, accountID, req.Msg.Id, req.Msg.Locked)
+		return &v1.SetConversationLockedResponse{Conversation: asConversation(value)}, err
+	})
 }

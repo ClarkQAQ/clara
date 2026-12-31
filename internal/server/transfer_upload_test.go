@@ -116,7 +116,7 @@ func TestTransferUploadRelayVirtualText(t *testing.T) {
 		if plan.Mode != "relay" || plan.Method != http.MethodPut || plan.URL != route || plan.Headers["If-Match"] != revision {
 			t.Fatalf("unexpected %s upload plan: %+v", kind, plan)
 		}
-		request := httptest.NewRequest(plan.Method, plan.URL, strings.NewReader(body)).WithContext(t.Context())
+		request := httptest.NewRequestWithContext(t.Context(), plan.Method, plan.URL, strings.NewReader(body))
 		request.Header.Set("Authorization", "Bearer "+fixture.token["one"])
 		request.Header.Set("If-Match", plan.Headers["If-Match"])
 		response := httptest.NewRecorder()
@@ -263,8 +263,8 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	fixture := testLibraryWithStore(t, cfg, database)
 	const route = "/api/transfers/uploads"
 	t.Run("same-origin relay", func(t *testing.T) {
-		request := httptest.NewRequest(http.MethodPost, route,
-			strings.NewReader(`{"target":{"kind":"file","path":"/relay.txt"},"size":7}`)).WithContext(t.Context())
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, route,
+			strings.NewReader(`{"target":{"kind":"file","path":"/relay.txt"},"size":7}`))
 		request.Header.Set("Authorization", "Bearer "+fixture.token["one"])
 		request.Header.Set(apipath.TransferModeHeader, "relay")
 		response := httptest.NewRecorder()

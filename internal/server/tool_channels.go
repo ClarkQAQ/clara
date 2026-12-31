@@ -53,9 +53,7 @@ func (s *Server) ListToolChannels(ctx context.Context, req *connect.Request[v1.L
 		return nil, s.rpcError(ctx, err)
 	}
 	out := &v1.ListToolChannelsResponse{DefaultLimits: s.Auth.Settings.Limits().ToolDefaults().Entries(), BillingCurrency: svc.Wallet.Currency}
-	for _, ch := range channels {
-		out.Channels = append(out.Channels, asToolChannel(ch))
-	}
+	out.Channels = appendMapped(out.Channels, channels, asToolChannel)
 	return connect.NewResponse(out), nil
 }
 

@@ -36,25 +36,21 @@ func asQueue(q chats.Queue) *v1.MessageQueue {
 	return result
 }
 func (s *Server) GetMessageQueue(ctx context.Context, req *connect.Request[v1.GetMessageQueueRequest]) (*connect.Response[v1.GetMessageQueueResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	q, err := s.Agents.Conversations.MessageQueue(ctx, account.ID, req.Msg.Id)
-	return response(&v1.GetMessageQueueResponse{Queue: asQueue(q)}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.GetMessageQueueResponse, error) {
+		q, err := s.Agents.Conversations.MessageQueue(ctx, accountID, req.Msg.Id)
+		return &v1.GetMessageQueueResponse{Queue: asQueue(q)}, err
+	})
 }
 func (s *Server) UpdateMessageQueue(ctx context.Context, req *connect.Request[v1.UpdateMessageQueueRequest]) (*connect.Response[v1.UpdateMessageQueueResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	msg := req.Msg
-	result, err := s.Agents.Conversations.ChangeQueue(ctx, account.ID, msg.Id, msg.MessageId, msg.Action, msg.Version, msg.RequestId)
-	out := &v1.UpdateMessageQueueResponse{Queue: asQueue(result.Queue), Withdrawn: asQueuedMessage(result.Withdrawn)}
-	for i := range result.Returned {
-		out.Returned = append(out.Returned, asQueuedMessage(&result.Returned[i]))
-	}
-	return response(out, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.UpdateMessageQueueResponse, error) {
+		msg := req.Msg
+		result, err := s.Agents.Conversations.ChangeQueue(ctx, accountID, msg.Id, msg.MessageId, msg.Action, msg.Version, msg.RequestId)
+		out := &v1.UpdateMessageQueueResponse{Queue: asQueue(result.Queue), Withdrawn: asQueuedMessage(result.Withdrawn)}
+		for i := range result.Returned {
+			out.Returned = append(out.Returned, asQueuedMessage(&result.Returned[i]))
+		}
+		return out, err
+	})
 }
 
 func asQuestionReplies(replies question.Replies) []*v1.QuestionReply {

@@ -14,82 +14,63 @@ import (
 )
 
 func (s *Server) SaveTemporaryConversation(ctx context.Context, req *connect.Request[v1.SaveTemporaryConversationRequest]) (*connect.Response[v1.SaveTemporaryConversationResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	value, err := s.Agents.Conversations.SaveTemporaryConversation(ctx, account.ID, req.Msg.Id)
-	return response(&v1.SaveTemporaryConversationResponse{Conversation: asConversation(value)}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.SaveTemporaryConversationResponse, error) {
+		value, err := s.Agents.Conversations.SaveTemporaryConversation(ctx, accountID, req.Msg.Id)
+		return &v1.SaveTemporaryConversationResponse{Conversation: asConversation(value)}, err
+	})
 }
 
 func (s *Server) DiscardTemporaryConversation(ctx context.Context, req *connect.Request[v1.DiscardTemporaryConversationRequest]) (*connect.Response[v1.DiscardTemporaryConversationResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Agents.Conversations.DiscardTemporaryConversation(ctx, account.ID, req.Msg.Id)
-	return response(&v1.DiscardTemporaryConversationResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.DiscardTemporaryConversationResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Agents.Conversations.DiscardTemporaryConversation(ctx, accountID, req.Msg.Id)
+	})
 }
 
 func (s *Server) BranchConversation(ctx context.Context, req *connect.Request[v1.BranchConversationRequest]) (*connect.Response[v1.BranchConversationResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	item, err := s.Agents.Conversations.BranchWithTitlePrefix(ctx, account.ID, req.Msg.Id, req.Msg.Title, req.Msg.MessageId, req.Msg.TitlePrefix)
-	return response(&v1.BranchConversationResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.BranchConversationResponse, error) {
+		item, err := s.Agents.Conversations.BranchWithTitlePrefix(ctx, accountID, req.Msg.Id, req.Msg.Title, req.Msg.MessageId, req.Msg.TitlePrefix)
+		return &v1.BranchConversationResponse{Conversation: asConversation(item)}, err
+	})
 }
 
 func (s *Server) RegenerateReply(ctx context.Context, req *connect.Request[v1.RegenerateReplyRequest]) (*connect.Response[v1.RegenerateReplyResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	msg := req.Msg
-	var edit *chats.TurnInputEdit
-	if msg.Edit != nil {
-		edit = &chats.TurnInputEdit{MessageID: msg.Edit.MessageId, Text: msg.Edit.Text, RequestID: msg.Edit.RequestId, ComposerContent: composerContent(msg.Edit.ComposerContent)}
-	}
-	turn, err := s.Agents.Conversations.Regenerate(ctx, account.ID, msg.Id, msg.GetTurnId(), msg.GetMessageId(), asModelSelection(msg.ModelSelection), edit)
-	return response(&v1.RegenerateReplyResponse{TurnId: turn, EditPending: err == nil && edit != nil && turn == ""}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.RegenerateReplyResponse, error) {
+		msg := req.Msg
+		var edit *chats.TurnInputEdit
+		if msg.Edit != nil {
+			edit = &chats.TurnInputEdit{MessageID: msg.Edit.MessageId, Text: msg.Edit.Text, RequestID: msg.Edit.RequestId, ComposerContent: composerContent(msg.Edit.ComposerContent)}
+		}
+		turn, err := s.Agents.Conversations.Regenerate(ctx, accountID, msg.Id, msg.GetTurnId(), msg.GetMessageId(), asModelSelection(msg.ModelSelection), edit)
+		return &v1.RegenerateReplyResponse{TurnId: turn, EditPending: err == nil && edit != nil && turn == ""}, err
+	})
 }
 
 func (s *Server) ContinueTurn(ctx context.Context, req *connect.Request[v1.ContinueTurnRequest]) (*connect.Response[v1.ContinueTurnResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	msg := req.Msg
-	err = s.Agents.Conversations.ContinueTurn(ctx, account.ID, msg.Id, msg.TurnId, msg.FailureSequence, asModelSelection(msg.ModelSelection))
-	return response(&v1.ContinueTurnResponse{TurnId: msg.TurnId}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.ContinueTurnResponse, error) {
+		msg := req.Msg
+		err := s.Agents.Conversations.ContinueTurn(ctx, accountID, msg.Id, msg.TurnId, msg.FailureSequence, asModelSelection(msg.ModelSelection))
+		return &v1.ContinueTurnResponse{TurnId: msg.TurnId}, err
+	})
 }
 
 func (s *Server) CompressConversation(ctx context.Context, req *connect.Request[v1.CompressConversationRequest]) (*connect.Response[v1.CompressConversationResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Agents.Context.Compress(ctx, account.ID, req.Msg.Id)
-	return response(&v1.CompressConversationResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.CompressConversationResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Agents.Context.Compress(ctx, accountID, req.Msg.Id)
+	})
 }
 
 func (s *Server) SetPlanMode(ctx context.Context, req *connect.Request[v1.SetPlanModeRequest]) (*connect.Response[v1.SetPlanModeResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Agents.Conversations.SetPlanMode(ctx, account.ID, req.Msg.Id, req.Msg.Enabled)
-	return response(&v1.SetPlanModeResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.SetPlanModeResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Agents.Conversations.SetPlanMode(ctx, accountID, req.Msg.Id, req.Msg.Enabled)
+	})
 }
 
 func (s *Server) ApprovePlan(ctx context.Context, req *connect.Request[v1.ApprovePlanRequest]) (*connect.Response[v1.ApprovePlanResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	msg := req.Msg
-	turn, err := s.Agents.Conversations.ApprovePlanWithDisplayText(ctx, account.ID, msg.Id, msg.MessageId, msg.DisplayText, asModelSelection(msg.ModelSelection))
-	return response(&v1.ApprovePlanResponse{TurnId: turn}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.ApprovePlanResponse, error) {
+		msg := req.Msg
+		turn, err := s.Agents.Conversations.ApprovePlanWithDisplayText(ctx, accountID, msg.Id, msg.MessageId, msg.DisplayText, asModelSelection(msg.ModelSelection))
+		return &v1.ApprovePlanResponse{TurnId: turn}, err
+	})
 }
 
 func asConversationPlan(value *ent.ConversationPlan) *v1.ConversationPlan {
@@ -101,13 +82,11 @@ func asConversationPlan(value *ent.ConversationPlan) *v1.ConversationPlan {
 }
 
 func (s *Server) ControlPlan(ctx context.Context, req *connect.Request[v1.ControlPlanRequest]) (*connect.Response[v1.ControlPlanResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	msg := req.Msg
-	plan, turn, err := s.Agents.Conversations.ControlPlan(ctx, account.ID, msg.Id, msg.PlanId, msg.Action)
-	return response(&v1.ControlPlanResponse{Plan: asConversationPlan(plan), TurnId: turn}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.ControlPlanResponse, error) {
+		msg := req.Msg
+		plan, turn, err := s.Agents.Conversations.ControlPlan(ctx, accountID, msg.Id, msg.PlanId, msg.Action)
+		return &v1.ControlPlanResponse{Plan: asConversationPlan(plan), TurnId: turn}, err
+	})
 }
 
 func (s *Server) SetMessageFeedback(ctx context.Context, req *connect.Request[v1.SetMessageFeedbackRequest]) (*connect.Response[v1.SetMessageFeedbackResponse], error) {
@@ -125,24 +104,19 @@ func (s *Server) SetMessageFeedback(ctx context.Context, req *connect.Request[v1
 }
 
 func (s *Server) GetToolCallDetails(ctx context.Context, req *connect.Request[v1.GetToolCallDetailsRequest]) (*connect.Response[v1.GetToolCallDetailsResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	input, output, more, err := s.Agents.Inspection.ToolCallPage(ctx, account.ID, req.Msg.Id, req.Msg.CallSequence, req.Msg.Offset)
-	return response(&v1.GetToolCallDetailsResponse{
-		Input: input.Detail, Output: output.Detail, Status: output.Status,
-		InputTruncated: input.Clipped, OutputTruncated: output.Clipped, NextOffset: output.Offset, HasMore: more, Incomplete: output.Incomplete,
-	}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.GetToolCallDetailsResponse, error) {
+		input, output, more, err := s.Agents.Inspection.ToolCallPage(ctx, accountID, req.Msg.Id, req.Msg.CallSequence, req.Msg.Offset)
+		return &v1.GetToolCallDetailsResponse{
+			Input: input.Detail, Output: output.Detail, Status: output.Status,
+			InputTruncated: input.Clipped, OutputTruncated: output.Clipped, NextOffset: output.Offset, HasMore: more, Incomplete: output.Incomplete,
+		}, err
+	})
 }
 
 func (s *Server) ConfirmInterruptedTurn(ctx context.Context, req *connect.Request[v1.ConfirmInterruptedTurnRequest]) (*connect.Response[v1.ConfirmInterruptedTurnResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Agents.Conversations.ConfirmInterruptedAt(ctx, account.ID, req.Msg.Id, req.Msg.TurnId, req.Msg.ConfirmationSequence)
-	return response(&v1.ConfirmInterruptedTurnResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.ConfirmInterruptedTurnResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Agents.Conversations.ConfirmInterruptedAt(ctx, accountID, req.Msg.Id, req.Msg.TurnId, req.Msg.ConfirmationSequence)
+	})
 }
 
 func (s *Server) RetryChannelDelivery(ctx context.Context, req *connect.Request[v1.RetryChannelDeliveryRequest]) (*connect.Response[v1.RetryChannelDeliveryResponse], error) {
@@ -177,28 +151,24 @@ func (s *Server) deliveryActionError(ctx context.Context, batch string, err erro
 }
 
 func (s *Server) SetConversationPresentation(ctx context.Context, req *connect.Request[v1.SetConversationPresentationRequest]) (*connect.Response[v1.SetConversationPresentationResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	msg := req.Msg
-	item, err := s.Agents.Conversations.SetPresentation(ctx, account.ID, msg.Id, chats.Presentation{Title: msg.Title, Color: msg.Color, Pinned: msg.Pinned, ModelAlias: msg.ModelAlias, Effort: msg.ReasoningEffort, RuntimeMode: msg.RuntimeMode, AvatarPath: msg.AvatarPath})
-	return response(&v1.SetConversationPresentationResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.SetConversationPresentationResponse, error) {
+		msg := req.Msg
+		item, err := s.Agents.Conversations.SetPresentation(ctx, accountID, msg.Id, chats.Presentation{Title: msg.Title, Color: msg.Color, Pinned: msg.Pinned, ModelAlias: msg.ModelAlias, Effort: msg.ReasoningEffort, RuntimeMode: msg.RuntimeMode, AvatarPath: msg.AvatarPath})
+		return &v1.SetConversationPresentationResponse{Conversation: asConversation(item)}, err
+	})
 }
 
 func (s *Server) ControlClara(ctx context.Context, req *connect.Request[v1.ControlClaraRequest]) (*connect.Response[v1.ControlClaraResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	action := map[v1.ClaraAction]string{
-		v1.ClaraAction_CLARA_ACTION_PAUSE:          "pause",
-		v1.ClaraAction_CLARA_ACTION_RESTART:        "restart",
-		v1.ClaraAction_CLARA_ACTION_RESET:          "reset",
-		v1.ClaraAction_CLARA_ACTION_CLEAR_MESSAGES: "clear_messages",
-	}[req.Msg.Action]
-	item, err := s.Agents.Conversations.ControlClara(ctx, account.ID, req.Msg.Id, action)
-	return response(&v1.ControlClaraResponse{Conversation: asConversation(item)}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.ControlClaraResponse, error) {
+		action := map[v1.ClaraAction]string{
+			v1.ClaraAction_CLARA_ACTION_PAUSE:          "pause",
+			v1.ClaraAction_CLARA_ACTION_RESTART:        "restart",
+			v1.ClaraAction_CLARA_ACTION_RESET:          "reset",
+			v1.ClaraAction_CLARA_ACTION_CLEAR_MESSAGES: "clear_messages",
+		}[req.Msg.Action]
+		item, err := s.Agents.Conversations.ControlClara(ctx, accountID, req.Msg.Id, action)
+		return &v1.ControlClaraResponse{Conversation: asConversation(item)}, err
+	})
 }
 
 func (s *Server) TerminalAction(ctx context.Context, req *connect.Request[v1.TerminalActionRequest]) (*connect.Response[v1.TerminalActionResponse], error) {

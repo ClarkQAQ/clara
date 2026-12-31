@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -182,9 +183,7 @@ func transferContentType(target transferTarget) string {
 }
 
 func attachmentName(name, fallback string) string {
-	if name == "" {
-		name = fallback
-	}
+	name = cmp.Or(name, fallback)
 	if len(name) > 255 {
 		name = strings.ToValidUTF8(name[:255], "")
 	}

@@ -11,7 +11,6 @@ import (
 const (
 	ProviderOpenSERP = "openserp"
 	ProviderDeepSeek = "deepseek"
-	MaxQueryRunes    = web.MaxWebQueryRunes
 )
 
 type Provider interface {

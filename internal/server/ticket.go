@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -105,9 +106,7 @@ func (s *Server) ticketDownload(w http.ResponseWriter, r *http.Request) {
 	if ticket.Target.Kind == "" {
 		ticket.Target = transferTarget{Kind: "file", Path: ticket.Path}
 	}
-	if ticket.Purpose == "" {
-		ticket.Purpose = "download"
-	}
+	ticket.Purpose = cmp.Or(ticket.Purpose, "download")
 	s.serveDownloadTicket(w, r, ticket)
 }
 

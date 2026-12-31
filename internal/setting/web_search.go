@@ -1,6 +1,7 @@
 package setting
 
 import (
+	"cmp"
 	"os"
 	"strings"
 
@@ -49,9 +50,7 @@ func (c Config) WebSearchProvider() (web.Searcher, error) {
 		if key == "" {
 			return nil, c.invalid("tools.web_search.api_key_env", "must name an environment variable containing a DeepSeek API key")
 		}
-		if baseURL == "" {
-			baseURL = web.DeepSeekWebSearchBaseURL
-		}
+		baseURL = cmp.Or(baseURL, web.DeepSeekWebSearchBaseURL)
 		provider, err := web.NewDeepSeek(web.DeepSeekConfig{BaseURL: baseURL, APIKey: key})
 		if err != nil {
 			return nil, c.invalid("tools.web_search.base_url", err.Error())

@@ -105,14 +105,12 @@ func (s *Server) SendClaraMessage(ctx context.Context, req *connect.Request[v1.S
 	return connect.NewResponse(&v1.SendClaraMessageResponse{TurnId: result.Msg.TurnId, MessageId: result.Msg.MessageId, Status: result.Msg.Status}), nil
 }
 func (s *Server) SetClaraMessageReaction(ctx context.Context, req *connect.Request[v1.SetClaraMessageReactionRequest]) (*connect.Response[v1.SetClaraMessageReactionResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	value, err := s.Agents.Messages.React(ctx, account.ID, req.Msg.Id, req.Msg.MessageId, req.Msg.Emoji)
-	return response(&v1.SetClaraMessageReactionResponse{State: &v1.ClaraMessageReactionState{
-		MessageId: value.MessageID, UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji, Version: value.Version,
-	}}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.SetClaraMessageReactionResponse, error) {
+		value, err := s.Agents.Messages.React(ctx, accountID, req.Msg.Id, req.Msg.MessageId, req.Msg.Emoji)
+		return &v1.SetClaraMessageReactionResponse{State: &v1.ClaraMessageReactionState{
+			MessageId: value.MessageID, UserEmoji: value.UserEmoji, ClaraEmoji: value.ClaraEmoji, Version: value.Version,
+		}}, err
+	})
 }
 
 type claraTimeline struct {
@@ -198,16 +196,14 @@ func (s *Server) RewriteClaraContext(ctx context.Context, req *connect.Request[v
 	return response(&v1.RewriteClaraContextResponse{}, s.rpcError(ctx, err))
 }
 func (s *Server) FoldConversation(ctx context.Context, req *connect.Request[v1.FoldConversationRequest]) (*connect.Response[v1.FoldConversationResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	c, err := s.Agents.Conversations.Get(ctx, account.ID, req.Msg.Id)
-	if err == nil && c.Kind != "ordinary" {
-		err = host.ErrNotOrdinary
-	}
-	if err == nil {
-		err = s.Agents.Context.Fold(ctx, account.ID, req.Msg.Id)
-	}
-	return response(&v1.FoldConversationResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.FoldConversationResponse](ctx, s, req.Header(), func(accountID string) error {
+		c, err := s.Agents.Conversations.Get(ctx, accountID, req.Msg.Id)
+		if err == nil && c.Kind != "ordinary" {
+			err = host.ErrNotOrdinary
+		}
+		if err == nil {
+			err = s.Agents.Context.Fold(ctx, accountID, req.Msg.Id)
+		}
+		return err
+	})
 }

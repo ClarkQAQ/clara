@@ -8,11 +8,7 @@ import (
 )
 
 const (
-	WeChat        = "wechat"
-	Alipay        = "alipay"
 	AlipayVibePay = "alipay_vibe_pay"
-	PayPal        = "paypal"
-	Stripe        = "stripe"
 	Debug         = "debug"
 
 	Missing    = "missing"

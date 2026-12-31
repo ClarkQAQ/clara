@@ -73,7 +73,7 @@ func TestAdminBlobLifecycle(t *testing.T) {
 		if err != nil || grant.Msg.ContentType != "text/markdown" {
 			t.Fatalf("grant %v %v", grant, err)
 		}
-		req := httptest.NewRequest(http.MethodGet, grant.Msg.Url, nil)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, grant.Msg.Url, nil)
 		req.Header.Set("Range", "bytes=2-4")
 		rec := httptest.NewRecorder()
 		s.Handler(s.Auth.Config).ServeHTTP(rec, req)

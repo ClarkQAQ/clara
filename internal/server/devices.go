@@ -20,9 +20,7 @@ func (s *Server) SearchDevices(ctx context.Context, req *connect.Request[v1.Sear
 		return nil, s.rpcError(ctx, err)
 	}
 	msg := &v1.SearchDevicesResponse{NextCursor: cursor}
-	for _, item := range devices {
-		msg.Devices = append(msg.Devices, asComposerDevice(item))
-	}
+	msg.Devices = appendMapped(msg.Devices, devices, asComposerDevice)
 	return connect.NewResponse(msg), nil
 }
 
@@ -45,9 +43,7 @@ func (s *Server) listDevices(ctx context.Context, accountID string, admin, disab
 		if err != nil {
 			return nil, s.rpcError(ctx, err)
 		}
-		for _, value := range keys {
-			msg.SshKeys = append(msg.SshKeys, sshKeyMessage(value))
-		}
+		msg.SshKeys = appendMapped(msg.SshKeys, keys, sshKeyMessage)
 		if len(msg.SshKeys) > 0 {
 			msg.PublicKey = msg.SshKeys[0].PublicKey
 		}
@@ -99,12 +95,9 @@ func (s *Server) CloseHostedTerminal(ctx context.Context, req *connect.Request[v
 }
 
 func (s *Server) RemovePendingTerminalClose(ctx context.Context, req *connect.Request[v1.RemovePendingTerminalCloseRequest]) (*connect.Response[v1.RemovePendingTerminalCloseResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Agents.Terminals.RemovePendingClose(ctx, account.ID, req.Msg.Id)
-	return response(&v1.RemovePendingTerminalCloseResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.RemovePendingTerminalCloseResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Agents.Terminals.RemovePendingClose(ctx, accountID, req.Msg.Id)
+	})
 }
 
 func (s *Server) sshAccount(ctx context.Context, header http.Header) (string, error) {
@@ -200,19 +193,13 @@ func sshKeyMessage(value *ent.SSHKey) *v1.SSHKey {
 }
 
 func (s *Server) RenameDesktopDevice(ctx context.Context, req *connect.Request[v1.RenameDesktopDeviceRequest]) (*connect.Response[v1.RenameDesktopDeviceResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Devices.RenameDesktop(ctx, account.ID, req.Msg.Id, req.Msg.Name)
-	return response(&v1.RenameDesktopDeviceResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.RenameDesktopDeviceResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Devices.RenameDesktop(ctx, accountID, req.Msg.Id, req.Msg.Name)
+	})
 }
 
 func (s *Server) SetDesktopDeviceEnabled(ctx context.Context, req *connect.Request[v1.SetDesktopDeviceEnabledRequest]) (*connect.Response[v1.SetDesktopDeviceEnabledResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Devices.SetDesktopEnabled(ctx, account.ID, req.Msg.Id, req.Msg.Enabled)
-	return response(&v1.SetDesktopDeviceEnabledResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.SetDesktopDeviceEnabledResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Devices.SetDesktopEnabled(ctx, accountID, req.Msg.Id, req.Msg.Enabled)
+	})
 }

@@ -38,7 +38,7 @@ func TestLibraryMemoryEditor(t *testing.T) {
 	put := func(token, match string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		body := bytes.NewBufferString(`{"title":"Edited title","description":"","tags":[],"markdown":"Edited body"}`)
-		request := httptest.NewRequest(http.MethodPut, route, body).WithContext(t.Context())
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPut, route, body)
 		request.Header.Set("Authorization", "Bearer "+fixture.token[token])
 		request.Header.Set("If-Match", match)
 		response := httptest.NewRecorder()
@@ -84,7 +84,7 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 			t.Fatalf("invalid empty file %s: %q, %v", route, initial.Body.String(), initial.Header())
 		}
 		put := func(body, match string, status int) *httptest.ResponseRecorder {
-			request := httptest.NewRequest(http.MethodPut, route, bytes.NewBufferString(body)).WithContext(ctx)
+			request := httptest.NewRequestWithContext(ctx, http.MethodPut, route, bytes.NewBufferString(body))
 			request.Header.Set("Authorization", "Bearer "+fixture.token["one"])
 			request.Header.Set("If-Match", match)
 			response := httptest.NewRecorder()
@@ -112,7 +112,7 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 	// The upload passes the HTTP ownership check before the project is deleted.
 	body, upload := io.Pipe()
 	defer upload.Close()
-	pending := httptest.NewRequest(http.MethodPut, projectRoute, body).WithContext(ctx)
+	pending := httptest.NewRequestWithContext(ctx, http.MethodPut, projectRoute, body)
 	pending.Header.Set("Authorization", "Bearer "+fixture.token["one"])
 	uploaded := make(chan *httptest.ResponseRecorder, 1)
 	go func() {

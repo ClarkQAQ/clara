@@ -31,16 +31,12 @@ func asAutomation(value automations.Automation) *v1.Automation {
 }
 
 func (s *Server) ListAutomations(ctx context.Context, req *connect.Request[v1.ListAutomationsRequest]) (*connect.Response[v1.ListAutomationsResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	values, err := s.Agents.Automation.List(ctx, account.ID)
-	msg := &v1.ListAutomationsResponse{}
-	for _, value := range values {
-		msg.Automations = append(msg.Automations, asAutomation(value))
-	}
-	return response(msg, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.ListAutomationsResponse, error) {
+		values, err := s.Agents.Automation.List(ctx, accountID)
+		msg := &v1.ListAutomationsResponse{}
+		msg.Automations = appendMapped(msg.Automations, values, asAutomation)
+		return msg, err
+	})
 }
 
 func (s *Server) PutAutomation(ctx context.Context, req *connect.Request[v1.PutAutomationRequest]) (*connect.Response[v1.PutAutomationResponse], error) {
@@ -80,12 +76,9 @@ func (s *Server) PutAutomation(ctx context.Context, req *connect.Request[v1.PutA
 }
 
 func (s *Server) DeleteAutomation(ctx context.Context, req *connect.Request[v1.DeleteAutomationRequest]) (*connect.Response[v1.DeleteAutomationResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Agents.Automation.Delete(ctx, account.ID, req.Msg.Id)
-	return response(&v1.DeleteAutomationResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.DeleteAutomationResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Agents.Automation.Delete(ctx, accountID, req.Msg.Id)
+	})
 }
 
 func (s *Server) ListAutomationMessages(ctx context.Context, req *connect.Request[v1.ListAutomationMessagesRequest]) (*connect.Response[v1.ListAutomationMessagesResponse], error) {
@@ -113,31 +106,25 @@ func (s *Server) ListAutomationMessages(ctx context.Context, req *connect.Reques
 }
 
 func (s *Server) AddAutomationMessage(ctx context.Context, req *connect.Request[v1.AddAutomationMessageRequest]) (*connect.Response[v1.AddAutomationMessageResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	input := req.Msg
-	id, err := s.Agents.Automation.AddAutomationMessage(ctx, account.ID, input.AutomationId, input.RequestId, input.Subject, input.Topic, input.Body)
-	return response(&v1.AddAutomationMessageResponse{MessageId: id}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.AddAutomationMessageResponse, error) {
+		input := req.Msg
+		id, err := s.Agents.Automation.AddAutomationMessage(ctx, accountID, input.AutomationId, input.RequestId, input.Subject, input.Topic, input.Body)
+		return &v1.AddAutomationMessageResponse{MessageId: id}, err
+	})
 }
 
 func (s *Server) DeleteAutomationMessage(ctx context.Context, req *connect.Request[v1.DeleteAutomationMessageRequest]) (*connect.Response[v1.DeleteAutomationMessageResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	cancelled, err := s.Agents.Automation.DeleteAutomationMessage(ctx, account.ID, req.Msg.AutomationId, req.Msg.MessageId)
-	return response(&v1.DeleteAutomationMessageResponse{DeliveryCancelled: cancelled}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.DeleteAutomationMessageResponse, error) {
+		cancelled, err := s.Agents.Automation.DeleteAutomationMessage(ctx, accountID, req.Msg.AutomationId, req.Msg.MessageId)
+		return &v1.DeleteAutomationMessageResponse{DeliveryCancelled: cancelled}, err
+	})
 }
 
 func (s *Server) RunAutomationNow(ctx context.Context, req *connect.Request[v1.RunAutomationNowRequest]) (*connect.Response[v1.RunAutomationNowResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	id, err := s.Agents.Automation.RunNow(ctx, account.ID, req.Msg.AutomationId, req.Msg.RequestId)
-	return response(&v1.RunAutomationNowResponse{Id: id}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.RunAutomationNowResponse, error) {
+		id, err := s.Agents.Automation.RunNow(ctx, accountID, req.Msg.AutomationId, req.Msg.RequestId)
+		return &v1.RunAutomationNowResponse{Id: id}, err
+	})
 }
 
 func (s *Server) GetAutomationInboxToken(ctx context.Context, req *connect.Request[v1.GetAutomationInboxTokenRequest]) (*connect.Response[v1.GetAutomationInboxTokenResponse], error) {
@@ -173,19 +160,15 @@ func asChannel(value channel.Binding) *v1.Channel {
 }
 
 func (s *Server) ListChannels(ctx context.Context, req *connect.Request[v1.ListChannelsRequest]) (*connect.Response[v1.ListChannelsResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	values, err := s.Channels.List(ctx, account.ID)
-	msg := &v1.ListChannelsResponse{}
-	for _, value := range values {
-		msg.Channels = append(msg.Channels, asChannel(value))
-	}
-	for _, bot := range s.Channels.BotPlatforms() {
-		msg.Bots = append(msg.Bots, &v1.ChannelBot{Platform: bot.Platform, Username: bot.Username})
-	}
-	return response(msg, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.ListChannelsResponse, error) {
+		values, err := s.Channels.List(ctx, accountID)
+		msg := &v1.ListChannelsResponse{}
+		msg.Channels = appendMapped(msg.Channels, values, asChannel)
+		for _, bot := range s.Channels.BotPlatforms() {
+			msg.Bots = append(msg.Bots, &v1.ChannelBot{Platform: bot.Platform, Username: bot.Username})
+		}
+		return msg, err
+	})
 }
 
 func (s *Server) PutChannel(ctx context.Context, req *connect.Request[v1.PutChannelRequest]) (*connect.Response[v1.PutChannelResponse], error) {
@@ -202,12 +185,9 @@ func (s *Server) PutChannel(ctx context.Context, req *connect.Request[v1.PutChan
 }
 
 func (s *Server) DeleteChannel(ctx context.Context, req *connect.Request[v1.DeleteChannelRequest]) (*connect.Response[v1.DeleteChannelResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	err = s.Channels.Delete(ctx, account.ID, req.Msg.Id)
-	return response(&v1.DeleteChannelResponse{}, s.rpcError(ctx, err))
+	return accountAction[v1.DeleteChannelResponse](ctx, s, req.Header(), func(accountID string) error {
+		return s.Channels.Delete(ctx, accountID, req.Msg.Id)
+	})
 }
 
 func (s *Server) CreateChannelPairing(ctx context.Context, req *connect.Request[v1.CreateChannelPairingRequest]) (*connect.Response[v1.CreateChannelPairingResponse], error) {
@@ -225,30 +205,24 @@ func (s *Server) CreateChannelPairing(ctx context.Context, req *connect.Request[
 }
 
 func (s *Server) CheckChannelPairing(ctx context.Context, req *connect.Request[v1.CheckChannelPairingRequest]) (*connect.Response[v1.CheckChannelPairingResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	status, err := s.Channels.CheckPairing(ctx, account.ID, req.Msg.Id)
-	return response(&v1.CheckChannelPairingResponse{Status: status}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.CheckChannelPairingResponse, error) {
+		status, err := s.Channels.CheckPairing(ctx, accountID, req.Msg.Id)
+		return &v1.CheckChannelPairingResponse{Status: status}, err
+	})
 }
 
 func (s *Server) StartWeChat(ctx context.Context, req *connect.Request[v1.StartWeChatRequest]) (*connect.Response[v1.StartWeChatResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	key, url, err := s.Channels.StartWeChat(ctx, account.ID)
-	return response(&v1.StartWeChatResponse{Id: key, Url: url}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.StartWeChatResponse, error) {
+		key, url, err := s.Channels.StartWeChat(ctx, accountID)
+		return &v1.StartWeChatResponse{Id: key, Url: url}, err
+	})
 }
 
 func (s *Server) CheckWeChat(ctx context.Context, req *connect.Request[v1.CheckWeChatRequest]) (*connect.Response[v1.CheckWeChatResponse], error) {
-	account, err := s.account(ctx, req.Header())
-	if err != nil {
-		return nil, err
-	}
-	status, err := s.Channels.CheckWeChat(ctx, account.ID, req.Msg.Id, req.Msg.Verification)
-	return response(&v1.CheckWeChatResponse{Status: status}, s.rpcError(ctx, err))
+	return accountRPC(ctx, s, req.Header(), func(accountID string) (*v1.CheckWeChatResponse, error) {
+		status, err := s.Channels.CheckWeChat(ctx, accountID, req.Msg.Id, req.Msg.Verification)
+		return &v1.CheckWeChatResponse{Status: status}, err
+	})
 }
 
 func (s *Server) ListAutomationRuns(ctx context.Context, req *connect.Request[v1.ListAutomationRunsRequest]) (*connect.Response[v1.ListAutomationRunsResponse], error) {

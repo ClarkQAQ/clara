@@ -149,7 +149,7 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 		api.Any("/v1/*", echo.WrapHandler(http.StripPrefix(apipath.Prefix, s.Relay)))
 		api.Any("/v1", appendTrailingSlash)
 	}
-	var root fs.FS = web.Assets()
+	root := web.Assets()
 	if cfg.WebRoot != "" {
 		root = os.DirFS(cfg.WebRoot)
 	}

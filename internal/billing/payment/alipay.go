@@ -32,7 +32,7 @@ var (
 	china          = time.FixedZone("CST", 8*3600)
 	ErrCredentials = errors.New("invalid Alipay RSA2 credentials")
 	ErrResponse    = errors.New("unverified Alipay response")
-	ErrUnknown     = errors.New("Alipay transaction status unknown")
+	ErrUnknown     = errors.New("Alipay transaction status unknown") //nolint:staticcheck // ST1005 exempts proper nouns such as Alipay.
 )
 
 type VibePay struct {
@@ -297,12 +297,13 @@ func (a *VibePay) QueryRefund(ctx context.Context, r Refund) (Result, error) {
 	if v.Refund != "" && v.Refund != r.ID {
 		return Result{}, ErrResponse
 	}
-	if v.RefundStatus == "REFUND_SUCCESS" {
+	switch v.RefundStatus {
+	case "REFUND_SUCCESS":
 		if v.Refund != r.ID || v.Order != r.PaymentID || v.Trade == "" || result.Amount == "" {
 			return Result{}, ErrResponse
 		}
 		result.State = Succeeded
-	} else if v.RefundStatus == "" {
+	case "":
 		result.State = Missing
 	}
 	return result, nil

@@ -25,7 +25,7 @@ func (a *app) searchConversations(text string) {
 		query.Query, query.After = a.historySearch.query, a.historySearch.next
 	}
 	a.operation("Searching conversations", func(ctx context.Context) operationResult {
-		page, err := a.conv.Search(ctx, query)
+		page, err := a.conv.Store.Search(ctx, query)
 		if err != nil {
 			return operationResult{err: err}
 		}
@@ -53,7 +53,7 @@ func (a *app) readMessage(results *picker, anchor *appwire.MessagePosition) {
 		return
 	}
 	a.operation("Reading message", func(ctx context.Context) operationResult {
-		page, err := a.conv.ReadMessages(ctx, appwire.MessageQuery{Anchor: *anchor})
+		page, err := a.conv.Store.ReadMessages(ctx, appwire.MessageQuery{Anchor: *anchor})
 		if err != nil {
 			return operationResult{err: err}
 		}

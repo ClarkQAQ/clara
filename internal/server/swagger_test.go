@@ -25,7 +25,7 @@ func TestSwaggerRoutes(t *testing.T) {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			t.Run(method+" "+test.path, func(t *testing.T) {
 				result := httptest.NewRecorder()
-				handler.ServeHTTP(result, httptest.NewRequest(method, test.path, nil))
+				handler.ServeHTTP(result, httptest.NewRequestWithContext(t.Context(), method, test.path, nil))
 				if result.Code != http.StatusOK || !strings.HasPrefix(result.Header().Get("Content-Type"), test.mediaType) {
 					t.Fatalf("status=%d, headers=%v", result.Code, result.Header())
 				}
@@ -41,17 +41,17 @@ func TestSwaggerRoutes(t *testing.T) {
 	}
 
 	redirect := httptest.NewRecorder()
-	handler.ServeHTTP(redirect, httptest.NewRequest(http.MethodGet, "/api/rpc/swagger?view=compact", nil))
+	handler.ServeHTTP(redirect, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/rpc/swagger?view=compact", nil))
 	if redirect.Code != http.StatusTemporaryRedirect || redirect.Header().Get("Location") != "/api/rpc/swagger/?view=compact" {
 		t.Fatalf("redirect status=%d, headers=%v", redirect.Code, redirect.Header())
 	}
 	unknown := httptest.NewRecorder()
-	handler.ServeHTTP(unknown, httptest.NewRequest(http.MethodGet, "/api/rpc/swagger/missing", nil))
+	handler.ServeHTTP(unknown, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/rpc/swagger/missing", nil))
 	if unknown.Code != http.StatusNotFound {
 		t.Fatalf("missing asset status=%d", unknown.Code)
 	}
 	post := httptest.NewRecorder()
-	handler.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/api/rpc/swagger/api.json", nil))
+	handler.ServeHTTP(post, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/rpc/swagger/api.json", nil))
 	if post.Code != http.StatusMethodNotAllowed || post.Header().Get("Allow") != "GET, HEAD" {
 		t.Fatalf("POST status=%d, headers=%v", post.Code, post.Header())
 	}

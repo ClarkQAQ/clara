@@ -303,9 +303,7 @@ func (s *Server) ListAccounts(ctx context.Context, req *connect.Request[v1.ListA
 		msg.NextCursor = base64.RawURLEncoding.EncodeToString(raw)
 		rows = rows[:limit]
 	}
-	for _, value := range rows {
-		msg.Accounts = append(msg.Accounts, asAccount(value))
-	}
+	msg.Accounts = appendMapped(msg.Accounts, rows, asAccount)
 	if input.IncludeBilling && len(rows) > 0 {
 		svc := s.billingService()
 		catalog, err := svc.Catalog(ctx)

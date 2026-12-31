@@ -93,7 +93,7 @@ func (s Service) RestoreCatalog(ctx context.Context, tx *ent.Tx, before, input S
 	if _, err := next.ValidateToolChannels(ctx, tx, nil); err != nil {
 		return Settings{}, err
 	}
-	if err := s.validateContainerTargets(ctx, tx, next); err != nil {
+	if err := s.ValidateContainerTargets(ctx, tx, next, true); err != nil {
 		return Settings{}, err
 	}
 	if reflect.DeepEqual(before, next) {

@@ -69,9 +69,7 @@ func (s *Server) ListRedemptionCodes(ctx context.Context, req *connect.Request[v
 		return nil, s.billingError(ctx, err)
 	}
 	result := &v1.ListRedemptionCodesResponse{NextBefore: next}
-	for _, row := range rows {
-		result.Codes = append(result.Codes, wireCode(row))
-	}
+	result.Codes = appendMapped(result.Codes, rows, wireCode)
 	return privateBillingResponse(result), nil
 }
 

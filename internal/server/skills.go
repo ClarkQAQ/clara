@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -35,9 +36,7 @@ func (s *Server) streamSkillPage(ctx context.Context, account string, req *v1.Li
 	if remaining < 0 {
 		return fs.ErrInvalid
 	}
-	if remaining == 0 {
-		remaining = 20
-	}
+	remaining = cmp.Or(remaining, 20)
 	key := fmt.Sprintf("%x:", sha256.Sum256([]byte(account+"\x00"+query)))
 	var after, last int64
 	if req.Cursor != "" {

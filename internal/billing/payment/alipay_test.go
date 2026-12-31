@@ -3,6 +3,7 @@ package payment
 import (
 	"crypto/rsa"
 	"crypto/x509"
+	"errors"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -23,7 +24,7 @@ func TestVibePayNotificationSignature(t *testing.T) {
 	}
 	p := VibePay{AppID: "20260001", SellerID: "20880001", public: key.(*rsa.PublicKey)}
 	notify := func(body string) (Result, error) {
-		req := httptest.NewRequest("POST", "/", strings.NewReader(body+url.QueryEscape(signature)))
+		req := httptest.NewRequestWithContext(t.Context(), "POST", "/", strings.NewReader(body+url.QueryEscape(signature)))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		return p.Notification(req)
 	}
@@ -32,7 +33,7 @@ func TestVibePayNotificationSignature(t *testing.T) {
 		result.PaidAt != time.Date(2026, 2, 3, 0, 0, 3, 0, time.UTC).UnixMilli() {
 		t.Fatalf("notification: %+v, %v", result, err)
 	}
-	if _, err := notify(strings.Replace(form, "%2B", "+", 1)); err != ErrResponse {
+	if _, err := notify(strings.Replace(form, "%2B", "+", 1)); !errors.Is(err, ErrResponse) {
 		t.Fatalf("changed subject: %v", err)
 	}
 }

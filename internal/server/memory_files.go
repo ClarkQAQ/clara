@@ -34,8 +34,7 @@ func (s *Server) libraryMemoryEntry(w http.ResponseWriter, r *http.Request, acco
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&input); err != nil {
-			var large *http.MaxBytesError
-			if errors.As(err, &large) {
+			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 				s.libraryError(w, r, blob.ErrTreeLimit)
 			} else {
 				s.libraryError(w, r, fs.ErrInvalid)

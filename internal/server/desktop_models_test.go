@@ -233,6 +233,7 @@ func TestDesktopModelLogoutDisconnectsDevice(t *testing.T) {
 		defer site.Close()
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
+		//nolint:bodyclose // websocket.Dial owns the handshake body, including on failure.
 		conn, _, err := websocket.Dial(ctx, site.URL+"/api/desktop/connect?version=2", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + token}}})
 		if err != nil {
 			t.Fatal(err)

@@ -1,6 +1,7 @@
 package setting
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -31,13 +32,6 @@ type LoadOptions struct {
 	SkipCloud, DeferCloud bool
 }
 
-func Load() (Config, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return Config{}, err
-	}
-	return LoadWith(context.Background(), LoadOptions{Cwd: cwd, Root: cwd})
-}
 func LoadWith(ctx context.Context, o LoadOptions) (Config, error) {
 	home, err := Home()
 	if err != nil {
@@ -101,9 +95,7 @@ func loadWith(ctx context.Context, o LoadOptions, home string) (Config, error) {
 	explicitLocal := env["model_provider"] != nil && connection["base_url"] != nil
 	savedCloud := layers.savedCloud() && env["model_provider"] == nil
 	if len(connection) > 0 && !savedCloud && (!cloudID(selected) || providers[selected] != nil || explicitLocal) {
-		if selected == "" {
-			selected = "environment"
-		}
+		selected = cmp.Or(selected, "environment")
 		env["model_provider"] = selected
 		env["model_providers"] = map[string]any{selected: connection}
 	}
@@ -175,9 +167,7 @@ func loadWith(ctx context.Context, o LoadOptions, home string) (Config, error) {
 	return c, nil
 }
 func canonical(path string) (string, error) {
-	if path == "" {
-		path = "."
-	}
+	path = cmp.Or(path, ".")
 	path, err := filepath.Abs(path)
 	if err != nil {
 		return "", err

@@ -68,9 +68,7 @@ func (s *Server) ListShareLinks(ctx context.Context, req *connect.Request[v1.Sha
 	}
 	links, err := s.Blobs.ListShareLinks(ctx, account.ID, shareTarget(req.Msg), box)
 	result := &v1.ListShareLinksResponse{}
-	for _, link := range links {
-		result.Links = append(result.Links, shareLink(link))
-	}
+	result.Links = appendMapped(result.Links, links, shareLink)
 	return sharingResponse(s, ctx, result, err)
 }
 

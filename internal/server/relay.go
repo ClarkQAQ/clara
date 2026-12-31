@@ -33,9 +33,7 @@ func (s *Server) ListModelChannels(ctx context.Context, req *connect.Request[v1.
 	}
 	values, err := s.Relay.Channels(ctx)
 	msg := &v1.ListModelChannelsResponse{DefaultLimits: s.Auth.Settings.Limits().ChannelDefaults().Entries()}
-	for _, value := range values {
-		msg.Channels = append(msg.Channels, asModelChannel(value))
-	}
+	msg.Channels = appendMapped(msg.Channels, values, asModelChannel)
 	return response(msg, s.rpcError(ctx, err))
 }
 
@@ -151,9 +149,7 @@ func (s *Server) ListRoutingOptions(ctx context.Context, req *connect.Request[v1
 		return nil, s.rpcError(ctx, err)
 	}
 	result := &v1.ListRoutingOptionsResponse{Total: int32(total)}
-	for _, value := range values {
-		result.Options = append(result.Options, asRoutingOption(value))
-	}
+	result.Options = appendMapped(result.Options, values, asRoutingOption)
 	if len(values) > 0 && int(input.Offset)+len(values) < total {
 		next := input.Offset + int32(len(values))
 		result.NextOffset = &next

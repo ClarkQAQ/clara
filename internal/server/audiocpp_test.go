@@ -149,6 +149,7 @@ func TestAudioCPPLiveDictation(t *testing.T) {
 	defer server.Close()
 	dial := func(token string) *websocket.Conn {
 		t.Helper()
+		//nolint:bodyclose // websocket.Dial owns the handshake body, including on failure.
 		conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/api/asr/live", nil)
 		if err != nil {
 			t.Fatal(err)

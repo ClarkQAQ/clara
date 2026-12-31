@@ -188,7 +188,7 @@ func (f *vibeFixture) notify(t *testing.T, o *v1.BillingOrder, overrides map[str
 	if overrides["sign"] != "" {
 		form.Set("sign", "invalid")
 	}
-	r := httptest.NewRequest(http.MethodPost, f.Billing.NotifyURL(), strings.NewReader(form.Encode()))
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, f.Billing.NotifyURL(), strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return r
 }
