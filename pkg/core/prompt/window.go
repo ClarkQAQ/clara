@@ -160,13 +160,14 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 		if at < last || at > len(history) {
 			return errors.New("invalid context input anchor")
 		}
+		// Compare input positions before moving them past an open tool group.
+		last = at
 		for at < len(history) && !completeTools(history[:at]) {
 			at++
 		}
 		if !completeTools(history[:at]) {
 			return errors.New("no safe context insertion boundary")
 		}
-		last = at
 		changes, snapshot, err := diff(w.Snapshot, next, loaded)
 		if err != nil {
 			return err
@@ -182,6 +183,12 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 			w.Entries = append(w.Entries, ContextEntry{At: at, Changes: changes})
 		}
 		return nil
+	}
+	recordInput := func(input InputSnapshot) error {
+		if input.At < w.MessageCount {
+			return nil
+		}
+		return record(input.At, input.Apply(w.Snapshot))
 	}
 	first, lastInput := len(history), len(history)
 	for i := w.MessageCount; i < len(history); i++ {
@@ -201,6 +208,7 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 	pinned := func(f Fragment) bool {
 		return managed[key(f)] || slices.ContainsFunc(inputs, func(input InputSnapshot) bool { return input.replaces(f) })
 	}
+	pending := inputs
 	if initial && len(inputs) > 0 {
 		var prefix []Fragment
 		for _, f := range current {
@@ -212,6 +220,13 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 			return nil, w, err
 		}
 	} else if !initial && first < lastInput {
+		// A compacted suffix can retain step updates before its first user message.
+		for len(pending) > 0 && pending[0].At < first {
+			if err := recordInput(pending[0]); err != nil {
+				return nil, w, err
+			}
+			pending = pending[1:]
+		}
 		var policy []Fragment
 		for _, f := range current {
 			if f.Role == model.MessageRoleDeveloper && !pinned(f) {
@@ -227,11 +242,8 @@ func (w Window) PrepareInputs(history []model.Message, current []Fragment, base 
 			return nil, w, err
 		}
 	}
-	for _, input := range inputs {
-		if input.At < w.MessageCount {
-			continue
-		}
-		if err := record(input.At, input.Apply(w.Snapshot)); err != nil {
+	for _, input := range pending {
+		if err := recordInput(input); err != nil {
 			return nil, w, err
 		}
 	}

@@ -190,6 +190,33 @@ func TestWindowDoesNotSplitToolsAndResetsForForkedHistory(t *testing.T) {
 	}
 }
 
+func TestWindowOrdersInputsBeforeMovingPastParallelTools(t *testing.T) {
+	history := []model.Message{
+		submission("start"),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{
+			model.ToolCallPart{ToolCallID: "a"}, model.ToolCallPart{ToolCallID: "b"},
+		}},
+		{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: "a"}}},
+		{Role: model.MessageRoleTool, Content: []model.MessagePart{model.ToolResultPart{ToolCallID: "b"}}},
+		submission("continue"),
+	}
+	first := prompt.Fragment{Role: model.MessageRoleUser, Kind: "plan", Text: "first update"}
+	second := prompt.Fragment{Role: model.MessageRoleUser, Kind: "tasks", Text: "second update"}
+	inputs := []prompt.InputSnapshot{{At: 2, Fragments: []prompt.Fragment{first}}, {At: 3, Fragments: []prompt.Fragment{second}}}
+	current := []prompt.Fragment{first, second}
+	request, _, err := (prompt.Window{}).PrepareInputs(history, current, "", inputs)
+	if err != nil || len(request) != 6 || !reflect.DeepEqual(request[:4], history[:4]) ||
+		!strings.Contains(windowText(request[4:5]), first.Text) || !strings.Contains(windowText(request[4:5]), second.Text) {
+		t.Fatalf("context split a parallel tool round: %v\n%s", err, windowText(request))
+	}
+	for _, at := range []int{1, len(history) + 1} {
+		inputs[1].At = at
+		if _, _, err := (prompt.Window{}).PrepareInputs(history, current, "", inputs); err == nil {
+			t.Fatalf("accepted invalid second anchor %d", at)
+		}
+	}
+}
+
 func TestWindowCompactionSeesHistoricalContextWithoutManagementMetadata(t *testing.T) {
 	history := []model.Message{submission("yesterday's task")}
 	_, window, err := (prompt.Window{}).Prepare(history, windowFragments("old clock"))

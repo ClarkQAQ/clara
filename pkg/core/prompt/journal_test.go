@@ -153,6 +153,49 @@ func TestWindowMigrationCutAndRemap(t *testing.T) {
 	}
 }
 
+func TestRemapKeepsPlanUpdateBeforeRetainedInputs(t *testing.T) {
+	history := []model.Message{
+		submission("start"),
+		{Role: model.MessageRoleAssistant, Content: []model.MessagePart{model.TextPart{Text: "finished"}}},
+		submission("review"), submission("continue"),
+	}
+	plan := prompt.Fragment{Role: model.MessageRoleUser, Kind: "plan", Source: "host", Text: "in progress"}
+	_, w, err := (prompt.Window{}).Prepare(history[:1], []prompt.Fragment{plan})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan.Text = "all steps done"
+	_, w, err = w.Prepare(history[:1], []prompt.Fragment{plan})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, w, err = w.PrepareInputs(history, nil, "", []prompt.InputSnapshot{{At: 2, Kinds: []string{"plan"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	retained := slices.Clone(history)
+	retained[0] = model.NewUserMessage("summary")
+	retained[0].Metadata = &model.MessageMetadata{Kind: "handoff"}
+	mapped, err := restored(t, w).Remap(retained, []int{0, 1, 2, 3, 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := restored(t, mapped)
+	request, err := saved.Prefix(retained)
+	if err != nil || !saved.Matches(retained) {
+		t.Fatal("failed to restore remapped window", err)
+	}
+	text := windowText(request)
+	for _, want := range []string{"in progress", "summary", plan.Text, "finished", "no longer applies", "review", "continue"} {
+		_, rest, ok := strings.Cut(text, want)
+		if !ok {
+			t.Fatalf("missing or misplaced %q in compacted history:\n%s", want, windowText(request))
+		}
+		text = rest
+	}
+}
+
 func TestLazyProviderScheduling(t *testing.T) {
 	var reads int
 	version := "one"
