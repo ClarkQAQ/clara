@@ -14,7 +14,9 @@ import (
 const HomeGreetingsPath = "/GREETINGS.txt"
 
 //go:embed defaults/greetings.txt
-var defaultHomeGreetings []byte
+var builtinHomeGreetings []byte
+
+var defaultHomeGreetings = accountDefault(HomeGreetings, builtinHomeGreetings)
 
 func UsesDefaultHomeGreetings(greetings []string) bool {
 	return slices.Equal(greetings, greetingLines(defaultHomeGreetings))

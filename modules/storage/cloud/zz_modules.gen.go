@@ -2,4 +2,5 @@
 
 package blob
 
+var accountTemplates = map[string][]byte{}
 var scopePolicies = map[string]scopePolicy{}

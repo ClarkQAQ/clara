@@ -15,9 +15,16 @@ var defaultChatInstructions []byte
 //go:embed defaults/agent.md
 var defaultAgentInstructions []byte
 
+func accountDefault(scope Scope, defaultBody []byte) []byte {
+	if body, ok := accountTemplates[string(scope)]; ok {
+		return body
+	}
+	return defaultBody
+}
+
 var instructionDefaults = map[Scope][]byte{
-	Instructions:         defaultChatInstructions,
-	ResidentInstructions: defaultAgentInstructions,
+	Instructions:         accountDefault(Instructions, defaultChatInstructions),
+	ResidentInstructions: accountDefault(ResidentInstructions, defaultAgentInstructions),
 }
 
 // DefaultInstructions returns the new-account template for an instruction scope.

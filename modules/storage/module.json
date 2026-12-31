@@ -73,6 +73,12 @@
     }
   ],
   "points": {
+    "storage.defaults": {
+      "go": "cloud",
+      "name": "accountTemplates",
+      "type": "[]byte",
+      "many": true
+    },
     "storage.scopes": {
       "go": "cloud",
       "name": "scopePolicies",
