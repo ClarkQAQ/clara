@@ -1,8 +1,9 @@
 import { t } from '../../../shared/i18n'
-import { useState, type ReactNode } from 'react'
+import { useState, type ReactNode, type Ref } from 'react'
 import { SettingsGroup } from '../../../shared/ui/forms/settings-components'
 import type { ToolKind } from '../../billing/tool-rights'
 import { compactionFields, LimitRow, readLimit, readLimits, timeoutFields, upstreamTimeoutFields, type Limit } from '../system/limit-fields'
+import { ModelSection } from './model-section'
 
 type Scope = ToolKind | 'breeze' | 'model' | 'channel' | 'codex' | 'mcp'
 
@@ -47,8 +48,8 @@ export function scopeOverrides(form: FormData, scope: Scope) {
   return readLimits(form, fields()[scope])
 }
 
-export function ProcessingLimits({scope, defaults, overrides, children}: {
-  scope: Scope; defaults: Record<string, bigint>; overrides?: Record<string, bigint>; children?: ReactNode
+export function ProcessingLimits({scope, defaults, overrides, children, ref}: {
+  scope: Scope; defaults: Record<string, bigint>; overrides?: Record<string, bigint>; children?: ReactNode; ref?: Ref<HTMLDivElement>
 }) {
   const items = fields()[scope]
   const [wait, setWait] = useState(overrides?.upstream_header_timeout)
@@ -59,7 +60,7 @@ export function ProcessingLimits({scope, defaults, overrides, children}: {
       // Preserve the last valid placeholder during editing.
     }
   }
-  return <SettingsGroup className="config-section admin-form-group" title={t('admin.nav.limits')} headingLevel="h3">
+  const content = <>
     {items.map(item => {
       const [name] = item
       const inherited = name === 'upstream_idle_timeout' && wait ? wait : defaults[name]
@@ -67,5 +68,7 @@ export function ProcessingLimits({scope, defaults, overrides, children}: {
         onMeasure={name === 'upstream_header_timeout' ? updateWait : undefined} />
     })}
     {children}
-  </SettingsGroup>
+  </>
+  if (scope === 'model') return <ModelSection title={t('admin.nav.limits')} ref={ref}>{content}</ModelSection>
+  return <SettingsGroup className="config-section admin-form-group" title={t('admin.nav.limits')} headingLevel="h3">{content}</SettingsGroup>
 }

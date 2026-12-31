@@ -634,7 +634,7 @@ export default {
   'admin.pricing.default': ['默认价格', 'Default price'],
   'admin.pricing.defaultName': ['默认价格名称', 'Default price name'],
   'admin.pricing.input': ['输入', 'Input'],
-  'admin.pricing.million': ['每百万 token 单价', 'Price per million tokens'],
+  'admin.pricing.million': ['每百万 token', 'Per million tokens'],
   'admin.pricing.nameRequired': ['请填写默认价格名称', 'Enter a name for the default price'],
   'admin.pricing.nextDay': ['结束时间（次日）', 'End time (next day)'],
   'admin.pricing.output': ['输出', 'Output'],

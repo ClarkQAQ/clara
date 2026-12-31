@@ -1,12 +1,12 @@
 import { t } from '../../../shared/i18n'
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { createRuleDraft, createTimeRangeDraft, defaultPricingTimezone, type PriceDraft, type RuleDraft, type TimeRangeDraft, type TokenPrices } from './admin-model-pricing-values'
 import { DateTimePicker } from '../../../shared/ui/date/date-time-picker'
 import { AsyncSelect } from '../../../shared/ui/dropdown'
 import { ChipSelect, Switch } from '../../../shared/ui/form-controls'
 import { PlusIcon, TrashIcon } from '../../../shared/ui/openai-icons'
-import { SettingsGroup } from '../../../shared/ui/forms/settings-components'
 import { TooltipButton } from '../../../shared/ui/tooltip'
+import { ModelSection } from '../models/model-section'
 import './admin-model-pricing.css'
 
 const timezones = Intl.supportedValuesOf?.('timeZone') ?? []
@@ -49,9 +49,10 @@ function TokenPriceFields({ prices, change, base = false }: {
   </div>
 }
 
-function RuleTimeRanges({ ranges, ruleIndex, change }: {
+function RuleTimeRanges({ ranges, ruleIndex, timezone, change }: {
   ranges: TimeRangeDraft[]
   ruleIndex: number
+  timezone: string
   change: (ranges: TimeRangeDraft[]) => void
 }) {
   function editRange(id: number, values: Partial<Omit<TimeRangeDraft, 'id'>>) {
@@ -59,10 +60,10 @@ function RuleTimeRanges({ ranges, ruleIndex, change }: {
   }
   return <>
     {ranges.map((range, index) => <div className="model-price-time-range" key={range.id} role="group" aria-label={t('admin.pricing.range', {index: index + 1})}>
-      <DateTimePicker mode="time" label={t('admin.startTime')} required value={range.startTime}
+      <DateTimePicker mode="time" label={t('admin.startTime')} timezone={timezone} required value={range.startTime}
         onChange={startTime => editRange(range.id, { startTime })} />
       <DateTimePicker mode="time" label={range.endTime && range.startTime && range.endTime < range.startTime ? t('admin.pricing.nextDay') : t('admin.endTime')}
-        required value={range.endTime} onChange={endTime => editRange(range.id, { endTime })} />
+        timezone={timezone} required value={range.endTime} onChange={endTime => editRange(range.id, { endTime })} />
       {ranges.length > 1 && <TooltipButton className="icon danger" tooltip={t('admin.pricing.removeRange')} label={t('admin.pricing.removeRangeAt', {period: ruleIndex + 1, range: index + 1})}
         onClick={() => change(ranges.filter(item => item.id !== range.id))}><TrashIcon aria-hidden="true" /></TooltipButton>}
     </div>)}
@@ -72,10 +73,12 @@ function RuleTimeRanges({ ranges, ruleIndex, change }: {
   </>
 }
 
-export function ModelPriceEditor({ currency, draft, change }: {
+export function ModelPriceEditor({ currency, draft, change, priceRef, recurringRef }: {
   currency: string
   draft: PriceDraft
   change: (draft: PriceDraft) => void
+  priceRef: Ref<HTMLDivElement>
+  recurringRef: Ref<HTMLDivElement>
 }) {
   const [timezoneNames] = useState(() => {
     const sorted = [...timezones, draft.timezone].sort()
@@ -94,23 +97,24 @@ export function ModelPriceEditor({ currency, draft, change }: {
     change({ ...draft, rules: draft.rules.map(rule => rule.id === id ? { ...rule, ...values } : rule) })
   }
 
+  const unit = <small>{currency && t('admin.pricing.currency') + ' ' + currency + ' · '}{t('admin.pricing.million')}</small>
   return <>
-    <SettingsGroup className="config-section admin-form-group" title={t('admin.pricing.million')} headingLevel="h3"
-      actions={<Switch label={t('admin.pricing.configure')} checked={draft.enabled} onChange={event => change({ ...draft, enabled: event.target.checked })} />}>
+    <ModelSection title={t('column.price')} ref={priceRef}>
+      <Switch label={t('admin.pricing.configure')} checked={draft.enabled} onChange={event => change({ ...draft, enabled: event.target.checked })} />
       {draft.enabled && <>
-        {currency && <small>{t('admin.pricing.currency')} {currency}</small>}
+        {unit}
         <label>{t('admin.pricing.defaultName')}
           <input value={draft.name} required onChange={event => change({ ...draft, name: event.target.value })} />
         </label>
         <TokenPriceFields prices={draft} change={values => change({ ...draft, ...values })} base />
       </>}
-    </SettingsGroup>
-    {draft.enabled && <SettingsGroup className="config-section admin-form-group" title={t('admin.pricing.recurring')} headingLevel="h3" actions={
-        <button type="button" className="chip" onClick={() => change({ ...draft, rules: [...draft.rules, createRuleDraft()] })}>
-          <PlusIcon aria-hidden="true" />{t('admin.pricing.addPeriod')}
-        </button>
-    }>
+    </ModelSection>
+    {draft.enabled && <ModelSection title={t('admin.pricing.recurring')} ref={recurringRef}>
+      <button type="button" className="chip" onClick={() => change({ ...draft, rules: [...draft.rules, createRuleDraft()] })}>
+        <PlusIcon aria-hidden="true" />{t('admin.pricing.addPeriod')}
+      </button>
       {draft.rules.length > 0 && <>
+        {unit}
         <div className="model-price-timezone">
           <span className="field-label">{t('admin.pricing.timezone')}</span>
           <AsyncSelect label={t('admin.pricing.timezone')} selected={{ value: draft.timezone, label: draft.timezone }}
@@ -128,11 +132,11 @@ export function ModelPriceEditor({ currency, draft, change }: {
             <input value={rule.name} required onChange={event => editRule(rule.id, { name: event.target.value })} />
           </label>
           <Switch label={t('admin.pricing.allDay')} checked={rule.allDay} onChange={event => editRule(rule.id, { allDay: event.target.checked })} />
-          {!rule.allDay && <RuleTimeRanges ranges={rule.timeRanges} ruleIndex={index}
+          {!rule.allDay && <RuleTimeRanges ranges={rule.timeRanges} ruleIndex={index} timezone={draft.timezone}
             change={timeRanges => editRule(rule.id, { timeRanges })} />}
           <TokenPriceFields prices={rule} change={values => editRule(rule.id, values)} />
         </div>)}
       </>}
-    </SettingsGroup>}
+    </ModelSection>}
   </>
 }

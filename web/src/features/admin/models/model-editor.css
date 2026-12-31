@@ -5,6 +5,17 @@
 .model-editor .panel-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; padding:12px var(--form-gutter); }
 .model-editor .panel-edit > .error { padding:6px var(--form-gutter); }
 .model-editor .panel-edit > .panel-actions { flex:none; padding:8px var(--form-gutter); border-top:1px solid var(--line); }
+.managed-model-editor .panel-edit fieldset { --settings-group-gap:0px; --panel-fieldset-gap:0px; }
+.model-section > .settings-disclosure-trigger {
+  min-height:48px;
+  justify-content:space-between;
+  font-size:calc(16rem / 14);
+  font-weight:550;
+  color:var(--foreground);
+}
+.model-section > .settings-disclosure-trigger:is(:hover,:focus-visible) > svg { color:var(--foreground); }
+.model-section > .config-advanced-fields { padding-block:12px 20px; }
+.model-section > .config-advanced-fields > small { color:var(--muted); font-size:0.8571rem; }
 .config-section { display:grid; gap:12px; min-width:0; border-top:1px solid var(--line); padding:16px 0; }
 .config-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .config-heading h3 { margin:0; font-size:1rem; font-weight:650; }

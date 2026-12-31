@@ -1,6 +1,7 @@
+import { usePageChange } from '../../../shared/api/page-events'
 import { t } from '../../../shared/i18n'
 import { ArrowDown } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import type { ManagedModel, ModelCandidate } from '../../../rpc/cloud/v1/models_pb'
 import { api } from '../../../shared/api/api'
 import { DisplayError } from '../../../shared/errors/errors'
@@ -14,6 +15,7 @@ import { ArrowUpIcon, PlusIcon, TrashIcon } from '../../../shared/ui/openai-icon
 import { defaultEffortLabel, effortOrder } from '../../chat/composer/models/reasoning'
 import { ModelPriceEditor } from '../billing/admin-model-pricing'
 import { createModelPriceDraft, modelPriceInput } from '../billing/admin-model-pricing-values'
+import { ModelSection } from './model-section'
 import { ProcessingLimits, scopeOverrides } from './processing-limits'
 import { routingOptions, rowID } from './routing-options'
 
@@ -21,10 +23,28 @@ const modalityOptions = () => [['text',t('admin.model.text')],['image',t('admin.
 
 type Candidate = Pick<ModelCandidate,'channelId'|'upstreamModel'|'keyId'|'channelName'|'keyName'>
 
+function readSection<T>(ref: RefObject<HTMLDivElement | null>, read: () => T): T {
+  try {
+    return read()
+  } catch (error) {
+    const section = ref.current?.closest('details')
+    if (section) {
+      section.open = true
+      section.querySelector('summary')?.focus()
+    }
+    throw error
+  }
+}
+
 export function ModelEditor({value,defaults,currency,close,refresh}: {value?:ManagedModel;defaults:Record<string,bigint>;currency:string;close:()=>void;refresh:()=>Promise<void>}) {
+  const limitsSection = useRef<HTMLDivElement>(null)
+  const candidatesSection = useRef<HTMLDivElement>(null)
+  const priceSection = useRef<HTMLDivElement>(null)
+  const recurringSection = useRef<HTMLDivElement>(null)
   const [candidates,setCandidates]=useState(()=>value?.candidates.map(item=>({channelId:item.channelId,upstreamModel:item.upstreamModel,keyId:item.keyId,channelName:item.channelName,keyName:item.keyName,row:rowID()}))??[])
   const [originalActive]=useState(()=>candidates[value?.active??0])
   const providers = usePanel(signal => api.listModelChannels({}, {signal}))
+  usePageChange('models', () => void providers.refresh(true))
   const active = Math.max(0, candidates.findIndex(item => item.row === originalActive?.row))
   const channel = providers.data?.channels.find(item => item.id === candidates[active]?.channelId)
   const [pricing,setPricing]=useState(()=>createModelPriceDraft(value?.price))
@@ -50,9 +70,11 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
   function update(row:string,change:Partial<Candidate>) {
     setCandidates(list=>list.map(item=>item.row===row?{...item,...change}:item))
   }
-  return <EditDialog className="model-editor" title={value?t('admin.model.edit'):t('admin.model.new')} close={close} save={async data=>{
+  return <EditDialog className="model-editor managed-model-editor" title={value?t('admin.model.edit'):t('admin.model.new')} close={close} save={async data=>{
     if (!modalities.length) throw new DisplayError(() => t('admin.model.selectInput'))
-    if(candidates.some(item=>!item.channelId || !item.upstreamModel)) throw new DisplayError(() => t('admin.model.selectUpstream'))
+    readSection(candidatesSection, () => {
+      if(candidates.some(item=>!item.channelId || !item.upstreamModel)) throw new DisplayError(() => t('admin.model.selectUpstream'))
+    })
     const target=candidates[active]
     const same=target?.channelId===originalActive?.channelId && target?.upstreamModel===originalActive?.upstreamModel && target?.keyId===originalActive?.keyId
     await api.putManagedModel({model:{
@@ -63,8 +85,8 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
       modalities,reasoningLevels:reasoning?levels.map(({level,displayName})=>({level,displayName})):[],
       automatic:field(data,'mode')==='automatic',active,activeKeyId:same?value?.activeKeyId:target?.keyId,revision:value?.revision??0n,
       candidates:candidates.map(({channelId,upstreamModel,keyId})=>({channelId,upstreamModel,keyId})),
-      price:modelPriceInput(pricing),
-      limitOverrides: providers.data ? scopeOverrides(data, 'model') : value?.limitOverrides,
+      price: readSection(pricing.name.trim() ? recurringSection : priceSection, () => modelPriceInput(pricing)),
+      limitOverrides: providers.data ? readSection(limitsSection, () => scopeOverrides(data, 'model')) : value?.limitOverrides,
     }})
     await refresh()
   }}>
@@ -82,22 +104,22 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
       </div>
       <ChipSelect label={t('admin.model.modalities')} options={modalityOptions()} value={modalities} change={setModalities} />
     </SettingsGroup>
-    <SettingsGroup className="config-section admin-form-group" title={t('admin.model.prompts')} headingLevel="h3">
+    <ModelSection title={t('admin.model.prompts')}>
       <label>{t('admin.model.allRequestsPrompt')}
         <RoundedTextarea name="allRequestsPrompt" rows={3} defaultValue={value?.allRequestsPrompt} />
       </label>
       <label>{t('admin.model.agentPrompt')}
         <RoundedTextarea name="agentPrompt" rows={3} defaultValue={value?.agentPrompt} />
       </label>
-    </SettingsGroup>
+    </ModelSection>
     {providers.data
-      ? <ProcessingLimits scope="model" defaults={{
+      ? <ProcessingLimits scope="model" ref={limitsSection} defaults={{
         ...defaults, ...channel?.limitOverrides,
         upstream_idle_timeout: channel?.limitOverrides.upstream_idle_timeout || channel?.limitOverrides.upstream_header_timeout || defaults.upstream_idle_timeout,
       }} overrides={value?.limitOverrides} />
       : <PanelStatus busy={providers.busy} error={providers.error} refresh={() => void providers.refresh()} />}
-    <SettingsGroup className="config-section admin-form-group" title={t('admin.model.effort')} headingLevel="h3"
-      actions={<Switch label={t('admin.model.enableEffort')} checked={reasoning} onChange={event=>setReasoning(event.target.checked)} />}>
+    <ModelSection title={t('admin.model.effort')}>
+      <Switch label={t('admin.model.enableEffort')} checked={reasoning} onChange={event=>setReasoning(event.target.checked)} />
       {reasoning && <>
         {levels.length>0 && <div className="reasoning-mapping mapping-labels"><span>{t('admin.model.fixed')}</span><span>{t('admin.account.displayName')}</span></div>}
         {levels.map(item=><div className="reasoning-mapping" key={item.row}>
@@ -113,8 +135,8 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
         </div>)}
         <button type="button" className="chip" disabled={!available.length} onClick={addLevel}><PlusIcon />{t('admin.plan.addTier')}</button>
       </>}
-    </SettingsGroup>
-    <SettingsGroup className="config-section admin-form-group" title={t('admin.model.candidates')} headingLevel="h3">
+    </ModelSection>
+    <ModelSection title={t('admin.model.candidates')} ref={candidatesSection}>
       <label>{t('admin.model.routing')}<select name="mode" defaultValue={value?.automatic?'automatic':'manual'}><option value="manual">{t('admin.model.pin')}</option><option value="automatic">{t('admin.model.failover')}</option></select></label>
       <div className="upstream-candidates">
         {candidates.map((item,index)=><div className="upstream-candidate" key={item.row}>
@@ -137,7 +159,7 @@ export function ModelEditor({value,defaults,currency,close,refresh}: {value?:Man
           </div>)}
         <button type="button" className="chip" onClick={()=>setCandidates(items=>[...items,{row:rowID(),channelId:'',channelName:'',upstreamModel:'',keyId:'',keyName:''}])}><PlusIcon />{t('admin.model.addCandidate')}</button>
       </div>
-    </SettingsGroup>
-    <ModelPriceEditor currency={currency} draft={pricing} change={setPricing} />
+    </ModelSection>
+    <ModelPriceEditor currency={currency} draft={pricing} change={setPricing} priceRef={priceSection} recurringRef={recurringSection} />
   </EditDialog>
 }
