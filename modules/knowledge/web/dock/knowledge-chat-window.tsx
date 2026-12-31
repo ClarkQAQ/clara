@@ -52,7 +52,7 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
 
   useEffect(() => {
     setMenu(undefined)
-  }, [dock, target?.pageId,fileId])
+  }, [dock, target?.pageId, target?.record, fileId])
 
   useEffect(() => {
     if (dragging) setMenu(undefined)
@@ -106,7 +106,7 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
       <header className="knowledge-chat-header" hidden={!dock || minimized}>
         <TooltipButton ref={toggle} className="icon" label={expanded ? t('knowledge.collapse') : t('knowledge.expand')} aria-expanded={expanded}
           onClick={() => expand(!expanded)}>{expanded ? <Minus aria-hidden="true" /> : <PlusIcon />}</TooltipButton>
-        <button type="button" className="knowledge-chat-title" aria-label={fileId?t('knowledge.switchFile'):t('knowledge.switchPage')} aria-haspopup="menu" title={conversation?.title}
+        <button type="button" className="knowledge-chat-title" aria-label={fileId ? t('knowledge.switchFile') : target?.record ? t('chat.switchRecord') : t('knowledge.switchPage')} aria-haspopup="menu" title={conversation?.title}
           aria-expanded={menu?.kind === 'chats'} onClick={event => setMenu(menu?.kind === 'chats' ? undefined : {kind: 'chats', anchor: event.currentTarget})}>
           <span>{conversation?.title ?? t('app.newChat')}</span><ChevronDownIcon />
         </button>
@@ -128,7 +128,7 @@ export function KnowledgeChatWindow({accountId, dock, bubble, visible, target, f
           selectPosition(event.key === 'ArrowLeft' ? 'bottom-left' : 'bottom-right')
         }}><MessageCircle aria-hidden="true" /></TooltipButton>}
     </section>
-    {dock && menu?.kind === 'chats' && <SidebarMenu anchor={menu.anchor} label={fileId?t('knowledge.switchFile'):t('knowledge.switchPage')} close={closeMenu}
+    {dock && menu?.kind === 'chats' && <SidebarMenu anchor={menu.anchor} label={fileId ? t('knowledge.switchFile') : target?.record ? t('chat.switchRecord') : t('knowledge.switchPage')} close={closeMenu}
       preferAbove className="knowledge-chat-switcher"
       items={[{id: 'new', label: t('app.newChat'), icon: <ComposeIcon />, action: () => {closeMenu();create()}}]}
       groups={[

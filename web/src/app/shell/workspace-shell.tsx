@@ -328,7 +328,7 @@ function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useCon
             onMissing={dock ? () => selectDock('') : chat.temporary ? () => choose('chat') : clearActive}
             goHome={() => choose('chat')} openConversation={(id, opening) => choose('chat', id, opening)} openChatSearch={openChatSearch}
             catalog={catalog} choice={modelChoice} changeModel={changeModel} modelSave={modelSave} refreshCatalog={refreshCatalog} report={report}
-            project={dock ? dockProject : project} draft={chat.temporary ? temporaryDraft : drafts.conversation(chat.id)} activity={activities.get(chat.id)}
+            project={dock ? dockProject : project} draft={chat.temporary ? temporaryDraft : drafts.conversation(chat.id, knowledgeContext)} activity={activities.get(chat.id)}
             pendingTarget={workspace.target?.id === chat.id ? workspace.target : undefined} clearTarget={() => workspace.setTarget(undefined)} pageActive={chatActive} chatOpen={chatOpen} speechCache={speechCache}
             claraTopbar={mobileClara ? claraTopbar : null} viewPlans={chat.clara ? viewPlans : undefined}
             shareFace={shareChatFace} sidebarFaceVisible={sidebarFaceVisible}

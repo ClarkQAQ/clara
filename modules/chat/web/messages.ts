@@ -1,4 +1,6 @@
 export default {
+  'chat.switchRecord': ['切换记录会话', 'Switch record conversation'],
+  'error.reason.chat_record_unavailable': ['记录不可用，请恢复访问后重试。', 'The record is unavailable. Restore access and retry.'],
   'chat.terminal.title': ['终端', 'Terminal'],
   'chat.terminal.defaultName': ['终端 {number}', 'Terminal {number}'],
   'chat.terminal.new': ['新建终端', 'New terminal'],

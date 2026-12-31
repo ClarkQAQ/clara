@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import { isInlinePart, legacyParts, textParts, type InlinePart } from './editor/composer-content'
-import type { KnowledgeChatReference } from '@clara/knowledge/web/dock/knowledge-chat-context'
+import { recordKey, type KnowledgeChatReference } from '@clara/knowledge/web/dock/knowledge-chat-context'
 import type { Conversation } from '../../../../web/src/rpc/cloud/v1/conversations_pb'
 
 export type ComposerAttachment = {path: string; name: string; directory?: boolean; staged?: boolean; mime?: string; image?: File; failure?: string; retryFile?: File}
@@ -27,7 +27,7 @@ function readContent(key: string): ComposerContent {
     const saved = JSON.parse(raw)
     const {parts, text, attachments, skills, knowledge, quote, knowledgeContext} = saved
     const namedPath = (item: ComposerAttachment) => typeof item?.path === 'string' && typeof item.name === 'string'
-    const reference = (item: KnowledgeChatReference) => typeof item?.pageId === 'string'
+    const reference = (item: KnowledgeChatReference) => typeof item?.pageId === 'string' || !!recordKey(item)
     let content: InlinePart[] = []
     if (Array.isArray(parts)) {
       content = parts.filter(isInlinePart)
@@ -129,7 +129,7 @@ export class ComposerDraft {
     // A send has one reply target and one page context. Keep conflicting
     // drafts separate so the next send cannot silently change either target.
     if ((restored.quote && current.quote && restored.quote.id !== current.quote.id) ||
-      (restored.knowledgeContext && current.knowledgeContext && restored.knowledgeContext.pageId !== current.knowledgeContext.pageId)) {
+      (restored.knowledgeContext && current.knowledgeContext && (restored.knowledgeContext.pageId !== current.knowledgeContext.pageId || recordKey(restored.knowledgeContext) !== recordKey(current.knowledgeContext)))) {
       const {deferred = [], ...draft} = current
       this.edit({...restored, deferred: [draft, ...deferred]})
       return
@@ -170,9 +170,13 @@ export function createComposerDrafts(account: string) {
     home(source?: ChatSource) {
       if (!source) return get('home')
       if ('fileId' in source) return get('file:' + source.fileId)
-      return get('page:' + source.pageId)
+      const key = recordKey(source)
+      return get(key ? 'record:' + key : 'page:' + source.pageId)
     },
-    conversation: (id: string) => get('chat:' + id),
+    conversation(id: string, context?: KnowledgeChatReference) {
+      const key = recordKey(context)
+      return get('chat:' + id + (key ? ':record:' + key : ''))
+    },
   }
 }
 

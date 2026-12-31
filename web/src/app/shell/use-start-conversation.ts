@@ -2,7 +2,7 @@ import { t } from '../../shared/i18n'
 import React, { useState } from 'react'
 import { api } from '../../shared/api/api'
 import { DisplayError } from '../../shared/errors/errors'
-import { isKnowledgeChatCandidate, knowledgeChatMeta } from '@clara/knowledge/web/dock/knowledge-chat-context'
+import { isKnowledgeChatCandidate, knowledgeChatMeta, recordKey } from '@clara/knowledge/web/dock/knowledge-chat-context'
 import type { ModelChoice } from '@clara/chat/web/composer/models/reasoning'
 import type { ComposerSubmission } from '@clara/chat/web/composer/composer-submission'
 import { discardTemporary, type useTemporaryChat } from '@clara/chat/web/use-temporary-chat'
@@ -43,7 +43,7 @@ export function useStartConversation({navigationVersion, dockState, temporarySes
       if (!submission.conversation) {
         const result = await api.createConversation({ projectId, requestId: submission.requestId, temporary: !!session, fallbackTitle: submission.fallbackTitle, planMode: submission.planMode,
           temporaryPersonalization: submission.temporaryPersonalization,
-          meta: options.knowledgeContext?.pageId ? knowledgeChatMeta(options.knowledgeContext) : undefined })
+          meta: options.knowledgeContext && (options.knowledgeContext.pageId || recordKey(options.knowledgeContext)) ? knowledgeChatMeta(options.knowledgeContext) : undefined })
         if (!result.conversation) throw new DisplayError(() => t('app.createFailed'))
         submission.conversation = result.conversation
         if (session) {
