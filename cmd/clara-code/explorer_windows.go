@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"clara/internal/cli"
+	"clara/internal/selected/cli/code"
 	"clara/pkg/util/filelock"
 	"golang.org/x/sys/windows"
 )
