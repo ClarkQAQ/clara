@@ -1,54 +1,54 @@
-import { DeviceNavigation } from '../../features/connections/device-status-card'
+import { DeviceNavigation } from '@clara/connections/web/device-status-card'
 import { t } from '../../shared/i18n'
 import { useLimits } from '../../shared/api/limits'
 import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Bookmark } from 'lucide-react'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { api } from '../../shared/api/api'
-import { tokenKey, clearSessionToken, sessionTokenStorage } from '../../shared/api/browser-session'
+import { tokenKey, clearSessionToken, sessionTokenStorage } from '@clara/account/web/browser-session'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { DisplayError } from '../../shared/errors/errors'
 import type { Conversation } from '../../rpc/cloud/v1/conversations_pb'
 import type { SidebarGroup } from '../../rpc/cloud/v1/preferences_pb'
-import { useSidebarBilling } from '../../features/settings/account/account-usage'
-import { effectivePlan, planLabel } from '../../features/billing/billing-display'
-import { isSecuritySubpage } from '../../features/settings/settings-route'
+import { useSidebarBilling } from '@clara/settings/web/account/account-usage'
+import { effectivePlan, planLabel } from '@clara/billing/web/billing-display'
+import { isSecuritySubpage } from '@clara/settings/web/settings-route'
 import { usePwaUpdateGuard } from '../pwa/pwa-context'
-import { WorkspaceUploads } from '../../features/library/uploads/upload-tasks'
-import { createMessageSpeechCache } from '../../features/chat/messages/speech/message-speech-audio'
+import { WorkspaceUploads } from '@clara/storage/web/uploads/upload-tasks'
+import { createMessageSpeechCache } from '@clara/chat/web/messages/speech/message-speech-audio'
 import { Dialog } from '../../shared/ui/dialog'
-import type { AutomationDraft } from '../../features/automations/use-automations'
-import { KnowledgeChatWindow } from '../../features/knowledge/dock/knowledge-chat-window'
-import { refreshKnowledgeDirectory } from '../../features/knowledge/knowledge-data'
-import { confirmKnowledgeNavigation } from '../../features/knowledge/knowledge-route'
+import type { AutomationDraft } from '@clara/automation/web/use-automations'
+import { KnowledgeChatWindow } from '@clara/knowledge/web/dock/knowledge-chat-window'
+import { refreshKnowledgeDirectory } from '@clara/knowledge/web/knowledge-data'
+import { confirmKnowledgeNavigation } from '@clara/knowledge/web/knowledge-route'
 import { PreferencesProvider } from '../../shared/preferences/preferences'
-import { defaultPersonalAgentName, PersonalAgentNameContext } from '../../features/personal-agent/personal-agent-name'
-import { InlineNavigation } from '../../features/chat/messages/inline-reference'
-import type { ComposerLibrarySelection } from '../../features/chat/composer/attachments/composer-library'
-import { ProjectIcon } from '../../features/chat/sidebar/project-settings'
-import { ReplyNotices } from '../../features/chat/timeline/reply-notices'
-import { useConversationWorkspace } from '../../features/chat/timeline/conversation-activity'
-import { SharedClaraFaceProvider } from '../../features/personal-agent/face/clara-face-shared'
-import { composerLibraryBatch } from '../../features/chat/composer/attachments/composer-attachments'
-import { ChatSearch } from '../../features/chat/sidebar/chat-search'
-import { ChatHome } from '../../features/chat/chat-home'
-import { ComposerDraftsContext, createComposerDrafts, useComposerDrafts, type ChatSource } from '../../features/chat/composer/home-composer-draft'
-import { TemporaryPersonalization } from '../../features/chat/temporary-personalization'
+import { defaultPersonalAgentName, PersonalAgentNameContext } from '@clara/personal-agent/web/personal-agent-name'
+import { InlineNavigation } from '@clara/chat/web/messages/inline-reference'
+import type { ComposerLibrarySelection } from '@clara/chat/web/composer/attachments/composer-library'
+import { ProjectIcon } from '@clara/chat/web/sidebar/project-settings'
+import { ReplyNotices } from '@clara/chat/web/timeline/reply-notices'
+import { useConversationWorkspace } from '@clara/chat/web/timeline/conversation-activity'
+import { SharedClaraFaceProvider } from '@clara/personal-agent/web/face/clara-face-shared'
+import { composerLibraryBatch } from '@clara/chat/web/composer/attachments/composer-attachments'
+import { ChatSearch } from '@clara/chat/web/sidebar/chat-search'
+import { ChatHome } from '@clara/chat/web/chat-home'
+import { ComposerDraftsContext, createComposerDrafts, useComposerDrafts, type ChatSource } from '@clara/chat/web/composer/home-composer-draft'
+import { TemporaryPersonalization } from '@clara/chat/web/temporary-personalization'
 import { ArrowLeftIcon, SidebarIcon, TemporaryChatIcon } from '../../shared/ui/openai-icons'
 import { IconButton } from '../../shared/ui/icon-button'
-import type { TimelineTitle } from '../../features/chat/timeline/timeline-state'
-import { ComposerEnvironment } from '../../features/chat/composer/composer-environment'
-import { useModelChoice } from '../../features/chat/composer/models/use-model-choice'
+import type { TimelineTitle } from '@clara/chat/web/timeline/timeline-state'
+import { ComposerEnvironment } from '@clara/chat/web/composer/composer-environment'
+import { useModelChoice } from '@clara/chat/web/composer/models/use-model-choice'
 import { useNavigationDrawer } from './use-navigation-drawer'
-import { useTemporaryChat } from '../../features/chat/use-temporary-chat'
+import { useTemporaryChat } from '@clara/chat/web/use-temporary-chat'
 import { useWorkspaceDock } from './use-workspace-dock'
 import { type ShellProps, type WorkspacePage, useWorkspaceNavigation } from './use-workspace-navigation'
 import { WorkspaceSidebar } from './workspace-sidebar'
 import { useStartConversation } from './use-start-conversation'
 import { WorkspacePages } from './workspace-pages'
-import { Composer } from '../../features/chat/composer/composer'
+import { Composer } from '@clara/chat/web/composer/composer'
 
-const Chat = lazy(() => import('../../features/chat/chat').then(module => ({default: module.Chat})))
+const Chat = lazy(() => import('@clara/chat/web/chat').then(module => ({default: module.Chat})))
 
 export function Shell(props: ShellProps) {
   const workspace = useConversationWorkspace()
@@ -69,15 +69,15 @@ function retentionLabel(ms: number) {
 function WorkspaceShell(props: ShellProps & {workspace: ReturnType<typeof useConversationWorkspace>}) {
   const {temporary_ttl} = useLimits()
   const {workspace, account, setAccount, workspaceHash, updateWorkspace, admin, settings,
-    spaceRoute, calendarSection, securityReturn} = props
+    spaceRoute, moduleSection, securityReturn} = props
   const [active, setActive] = useState(() => new URLSearchParams(workspaceHash.slice(1)).get('chat') ?? '')
   const drafts = useComposerDrafts()
   const [draftProject, setDraftProject] = useState('')
   const [workspacePage, setPage] = useState<WorkspacePage>('chat')
-  const calendarOpen = calendarSection !== undefined
+  const moduleOpen = moduleSection !== undefined
   const managementOpen = admin !== undefined || settings !== undefined
   const settingsSubpage = settings !== undefined && isSecuritySubpage(settings)
-  const page = admin ? 'admin' : settings ? 'settings' : spaceRoute ? 'spaces' : calendarOpen ? 'calendar' : workspacePage
+  const page = admin ? 'admin' : settings ? 'settings' : spaceRoute ? 'spaces' : moduleOpen ? 'module' : workspacePage
   const [speechCache] = useState(createMessageSpeechCache)
   const [fullSource, setFullSource] = useState<ChatSource | undefined>(() => {
     const saved = history.state?.chatSource

@@ -1,0 +1,87 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@clara/account/*": [
+        "../modules/account/*"
+      ],
+      "@clara/admin/*": [
+        "../modules/admin/*"
+      ],
+      "@clara/agent/*": [
+        "../modules/agent/*"
+      ],
+      "@clara/audit/*": [
+        "../modules/audit/*"
+      ],
+      "@clara/automation/*": [
+        "../modules/automation/*"
+      ],
+      "@clara/billing/*": [
+        "../modules/billing/*"
+      ],
+      "@clara/calendar/*": [
+        "../modules/calendar/*"
+      ],
+      "@clara/channels/*": [
+        "../modules/channels/*"
+      ],
+      "@clara/chat/*": [
+        "../modules/chat/*"
+      ],
+      "@clara/cli/*": [
+        "../modules/cli/*"
+      ],
+      "@clara/cloud/*": [
+        "../modules/cloud/*"
+      ],
+      "@clara/coding/*": [
+        "../modules/coding/*"
+      ],
+      "@clara/connections/*": [
+        "../modules/connections/*"
+      ],
+      "@clara/containers/*": [
+        "../modules/containers/*"
+      ],
+      "@clara/devices/*": [
+        "../modules/devices/*"
+      ],
+      "@clara/documents/*": [
+        "../modules/documents/*"
+      ],
+      "@clara/knowledge/*": [
+        "../modules/knowledge/*"
+      ],
+      "@clara/media/*": [
+        "../modules/media/*"
+      ],
+      "@clara/models/*": [
+        "../modules/models/*"
+      ],
+      "@clara/observability/*": [
+        "../modules/observability/*"
+      ],
+      "@clara/personal-agent/*": [
+        "../modules/personal-agent/*"
+      ],
+      "@clara/runs/*": [
+        "../modules/runs/*"
+      ],
+      "@clara/search/*": [
+        "../modules/search/*"
+      ],
+      "@clara/settings/*": [
+        "../modules/settings/*"
+      ],
+      "@clara/sharing/*": [
+        "../modules/sharing/*"
+      ],
+      "@clara/storage/*": [
+        "../modules/storage/*"
+      ],
+      "@clara/terminal/*": [
+        "../modules/terminal/*"
+      ]
+    }
+  }
+}

@@ -3,9 +3,9 @@ import { applyLocale, browserLocale } from './src/shared/i18n/locale'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Checkbox } from './src/shared/ui/checkbox'
-import { ClaraFace, type ClaraFaceProps, type ClaraFaceState, type FaceExpression } from './src/features/personal-agent/face/clara-face'
-import { faceExpressions, type FacePose } from './src/features/personal-agent/face/face-poses'
-import { SharedClaraFace, SharedClaraFaceProvider } from './src/features/personal-agent/face/clara-face-shared'
+import { ClaraFace, type ClaraFaceProps, type ClaraFaceState, type FaceExpression } from '@clara/personal-agent/web/face/clara-face'
+import { faceExpressions, type FacePose } from '@clara/personal-agent/web/face/face-poses'
+import { SharedClaraFace, SharedClaraFaceProvider } from '@clara/personal-agent/web/face/clara-face-shared'
 import './face-preview.css'
 
 applyLocale(browserLocale())

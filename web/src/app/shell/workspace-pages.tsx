@@ -1,26 +1,25 @@
 import { t } from '../../shared/i18n'
 import React, { lazy, Suspense, useState } from 'react'
 import { useErrorReporter } from '../../shared/errors/error-provider'
-import { settingsPageSection } from '../../features/settings/settings-route'
-import { AutomationsPage } from '../../features/automations/automations'
-import { useAutomations, type AutomationDraft } from '../../features/automations/use-automations'
-import { TrashPage } from '../../features/library/assets/trash-page'
-import { SharedStoragePage } from '../../features/sharing/storage-sharing'
-import { KnowledgeChatTargetContext } from '../../features/knowledge/dock/knowledge-chat-context'
-import { LibraryHistory, type LibraryPages } from '../../features/library/browser/library-pages'
-import { LibraryBrowser } from '../../features/library/library-browser'
-import { LibraryFileView } from '../../features/library/viewer/library-file-view'
-import type { CalendarView } from '../../features/calendar/calendar-date'
-import type { ComposerLibrarySelection } from '../../features/chat/composer/attachments/composer-library'
-import type { useConversationWorkspace } from '../../features/chat/timeline/conversation-activity'
-import { BillingPage, SettingsPage } from '../../features/settings/settings-page'
-import { ArchivedChats } from '../../features/settings/archived-chats'
+import { settingsPageSection } from '@clara/settings/web/settings-route'
+import { AutomationsPage } from '@clara/automation/web/modules.gen'
+import { useAutomations, type AutomationDraft } from '@clara/automation/web/use-automations'
+import { TrashPage } from '@clara/storage/web/assets/trash-page'
+import { SharedStoragePage } from '@clara/sharing/web/storage-sharing'
+import { KnowledgeChatTargetContext } from '@clara/knowledge/web/dock/knowledge-chat-context'
+import { LibraryHistory, type LibraryPages } from '@clara/storage/web/browser/library-pages'
+import { LibraryBrowser } from '@clara/storage/web/library-browser'
+import { LibraryFileView } from '@clara/storage/web/viewer/library-file-view'
+import { ModulePages } from './module-pages'
+import type { ComposerLibrarySelection } from '@clara/chat/web/composer/attachments/composer-library'
+import type { useConversationWorkspace } from '@clara/chat/web/timeline/conversation-activity'
+import { BillingPage, SettingsPage } from '@clara/settings/web/settings-page'
+import { ArchivedChats } from '@clara/settings/web/archived-chats'
 import type { useWorkspaceDock } from './use-workspace-dock'
 import type { ShellProps, Page, useWorkspaceNavigation } from './use-workspace-navigation'
 
-const AdminPage = lazy(() => import('../../features/admin/admin').then(module => ({default: module.AdminPage})))
-const KnowledgeSpaceView = lazy(() => import('../../features/knowledge/knowledge-spaces').then(module => ({default:module.KnowledgeSpaceView})))
-const CalendarPage = lazy(() => import('../../features/calendar/calendar').then(module => ({default:module.CalendarPage})))
+const AdminPage = lazy(() => import('@clara/admin/web/admin').then(module => ({default: module.AdminPage})))
+const KnowledgeSpaceView = lazy(() => import('@clara/knowledge/web/knowledge-spaces').then(module => ({default:module.KnowledgeSpaceView})))
 
 export function WorkspacePages({shell, routes, dockState, page, showPlans, setShowPlans, planName, viewPlans,
   taskDraft, setTaskDraft, logout, startLibraryChat, workspace}: {
@@ -39,15 +38,13 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
   workspace: ReturnType<typeof useConversationWorkspace>
 }) {
   const {account, setAccount, admin, settings, openSettings, spaceRoute, sharedRoute, updateSharedStorage,
-    calendarSection, securityReturn, consumeSecurityReturn} = shell
-  const {searchFolderVersion, openLibrary, openSpace, openCalendar, choose} = routes
+    moduleSection, securityReturn, consumeSecurityReturn} = shell
+  const {searchFolderVersion, openLibrary, openSpace, openModule, choose} = routes
   const {setKnowledgeTarget, viewer, fileReferences} = dockState
   const {conversations} = workspace
   const report = useErrorReporter()
   const libraryHistory = React.useMemo(() => new Map<string, LibraryPages>(), [account.id])
   const [scheduleID, setScheduleID] = useState('')
-  const [calendarDate, setCalendarDate] = useState<string>()
-  const [calendarView, setCalendarView] = useState<CalendarView>('month')
   const schedule = useAutomations(page === 'schedule', id => setScheduleID(current => current === id ? '' : current))
 
   return <>
@@ -72,10 +69,7 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
     {page==='schedule' && (
       <AutomationsPage viewPlans={viewPlans} item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
         edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />)}
-    {page==='calendar' && calendarSection && <Suspense fallback={<section className="workspace-page" role="status">{t('common.loading')}</section>}>
-      <CalendarPage date={calendarDate} select={setCalendarDate} view={calendarView}
-        setView={setCalendarView} section={calendarSection} choose={openCalendar} />
-    </Suspense>}
+    <ModulePages section={page === 'module' ? moduleSection : undefined} navigate={openModule} account={account} />
     {settings === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
     {viewer.id && <LibraryFileView key={viewer.id} accountId={account.id} viewer={{...viewer,...fileReferences}} openChat={id=>choose('chat',id)}/>}
   </>

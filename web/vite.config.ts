@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Connect } from 'vite'
 import react from '@vitejs/plugin-react'
 import { isAppPage, settingsPages } from './src/app/routing/app-routes.ts'
+import { moduleAliases } from './module-paths.ts'
 import { buildChunks } from './build-chunks.ts'
 import { officePreviewAssets } from './file-format-office-assets.ts'
 import { pdfPreviewAssets } from './file-format-pdf-assets.ts'
@@ -48,7 +49,7 @@ export default defineConfig({
   },
   resolve: {
     // Video.js only imports c, which ships with React 19.
-    alias: {'react-compiler-runtime': 'react/compiler-runtime'},
+    alias: {...moduleAliases, 'react-compiler-runtime': 'react/compiler-runtime'},
   },
   build: {
     assetsDir: 'assets/versioned',
@@ -73,7 +74,7 @@ export default defineConfig({
     },
   ],
   server: {
-    fs: {allow: [fileURLToPath(new URL('.', import.meta.url))]},
+    fs: {allow: ['.', '../modules', '../custom'].map(path => fileURLToPath(new URL(path, import.meta.url)))},
     proxy: {
       '^/api(?:[/?]|$)': {target: backend, ws: true},
     },

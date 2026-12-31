@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { ErrorProvider } from './shared/errors/error-provider'
 import { Application } from './app/main'
 import { ServerStatusProvider } from './shared/api/server-status'
-import { readLoginReturn } from './features/auth/login-return'
+import { readLoginReturn } from '@clara/account/web/login-return'
 
 document.documentElement.dataset.theme = localStorage.getItem('clara.theme') || 'dark'
 document.documentElement.dataset.accent = localStorage.getItem('clara.accent') || 'pink'

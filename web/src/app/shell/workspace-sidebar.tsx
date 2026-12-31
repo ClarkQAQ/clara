@@ -1,19 +1,20 @@
+import { destinationFor } from './module-pages'
 import { t } from '../../shared/i18n'
 import { useMemo } from 'react'
 import { Lock } from 'lucide-react'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import type { Conversation } from '../../rpc/cloud/v1/conversations_pb'
 import type { SidebarGroup } from '../../rpc/cloud/v1/preferences_pb'
-import type { useSidebarBilling } from '../../features/settings/account/account-usage'
-import { ManagementNavigation, settingsNavGroups } from '../../features/settings/settings-navigation'
-import { isSecuritySubpage, settingsPageSection } from '../../features/settings/settings-route'
-import { adminNavGroups } from '../../features/admin/admin-route'
+import type { useSidebarBilling } from '@clara/settings/web/account/account-usage'
+import { ManagementNavigation, settingsNavGroups } from '@clara/settings/web/settings-navigation'
+import { isSecuritySubpage, settingsPageSection } from '@clara/settings/web/settings-route'
+import { adminNavGroups } from '@clara/admin/web/admin-route'
 import { SidebarResize } from './sidebar-resize'
 import { WorkspaceDestinations } from './workspace-destinations'
-import { claraBrandName } from '../../features/personal-agent/personal-agent-name'
-import { SidebarConversations } from '../../features/chat/sidebar/sidebar-conversations'
-import { conversationIndicator, type useConversationWorkspace, type ConversationIndicator } from '../../features/chat/timeline/conversation-activity'
-import { ClaraAvatar, defaultPersonalAgentAvatarPath } from '../../features/personal-agent/clara-avatar'
+import { claraBrandName } from '@clara/personal-agent/web/personal-agent-name'
+import { SidebarConversations } from '@clara/chat/web/sidebar/sidebar-conversations'
+import { conversationIndicator, type useConversationWorkspace, type ConversationIndicator } from '@clara/chat/web/timeline/conversation-activity'
+import { ClaraAvatar, defaultPersonalAgentAvatarPath } from '@clara/personal-agent/web/clara-avatar'
 import { ComposeIcon, SearchIcon, SidebarIcon } from '../../shared/ui/openai-icons'
 import { IconButton } from '../../shared/ui/icon-button'
 import type { useNavigationDrawer } from './use-navigation-drawer'
@@ -94,7 +95,7 @@ export function WorkspaceSidebar({shell, navigation, routes, workspace, billing,
           rename={setRenameItem} report={report} projects={projects}
           activeProject={workspaceChatSelected ? activeProject : ''} newProjectChat={newProjectChat} activity={indicators} titlePending={titlePending}
           visible={sidebar || drawer}>
-          <WorkspaceDestinations active={page === 'spaces' ? 'files' : page === 'calendar' ? 'reminders' : page}
+          <WorkspaceDestinations active={page === 'spaces' ? 'files' : page === 'module' ? destinationFor(shell.moduleSection) : page}
             choose={destination} visible={mobile ? drawer : sidebar} />
         </SidebarConversations>
       </div>

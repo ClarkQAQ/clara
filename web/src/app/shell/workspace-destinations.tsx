@@ -1,9 +1,9 @@
+import { destinations as moduleDestinations } from './module-pages'
 import { t } from '../../shared/i18n'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
-  Bell,
   CalendarCheck,
   Folder,
   GripVertical,
@@ -18,11 +18,11 @@ import { sidebarDestinations, type Destination } from './sidebar-destination-pre
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import './workspace-destinations.css'
 
-const destinations = () => ({
+const destinations = (): Record<Destination, readonly [string, LucideIcon]> => ({
   files: [t('app.library'), Folder],
-  reminders: [t('app.reminders'), Bell],
+  ...Object.fromEntries(Object.entries(moduleDestinations).map(([id, item]) => [id, [item.label(), item.icon] as const])),
   schedule: [t('app.automations'), CalendarCheck],
-} as const satisfies Record<Destination, readonly [string, LucideIcon]>)
+})
 
 export function WorkspaceDestinations({ active, choose, visible }: {
   active?: string

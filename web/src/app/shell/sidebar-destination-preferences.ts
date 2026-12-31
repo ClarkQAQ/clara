@@ -1,4 +1,6 @@
-const ids = ['files', 'reminders', 'schedule'] as const
+import { destinations } from './module-pages'
+
+const ids = ['files', ...Object.keys(destinations), 'schedule']
 export type Destination = typeof ids[number]
 
 function isDestination(id: string): id is Destination {

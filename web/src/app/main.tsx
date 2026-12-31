@@ -1,37 +1,37 @@
 import { t } from '../shared/i18n'
-import { notifyLibraryChanged } from '../features/library/library-nodes'
-import { refreshKnowledgeDirectory } from '../features/knowledge/knowledge-data'
+import { notifyLibraryChanged } from '@clara/storage/web/library-nodes'
+import { refreshKnowledgeDirectory } from '@clara/knowledge/web/knowledge-data'
 import { usePageChange, usePageConnection } from '../shared/api/page-events'
 import { useLayoutEffect } from 'react'
 import { applyLocale, browserLocale } from '../shared/i18n/locale'
 import { PreferencesProvider } from '../shared/preferences/preferences'
-import { tokenKey } from '../shared/api/browser-session'
-import { accountNameWithIdentity } from '../shared/lib/account-identity'
-import { deviceSettingsPath, settingsPath } from '../features/settings/settings-route'
+import { tokenKey } from '@clara/account/web/browser-session'
+import { accountNameWithIdentity } from '@clara/account/web/account-identity'
+import { deviceSettingsPath, settingsPath } from '@clara/settings/web/settings-route'
 import { AppNotices } from './shell/app-notices'
 import { PwaProvider } from './pwa/pwa'
-import { UploadTasksProvider } from '../features/library/uploads/upload-tasks'
+import { UploadTasksProvider } from '@clara/storage/web/uploads/upload-tasks'
 import { useServerStatus } from '../shared/api/server-status'
-import { adminPath, rememberedAdminSection } from '../features/admin/admin-route'
+import { adminPath, rememberedAdminSection } from '@clara/admin/web/admin-route'
 import { appPages, canonicalPagePath } from './routing/app-routes'
-import { ShareLanding } from '../features/sharing/share-landing'
-import { calendarSectionAt } from '../features/calendar/calendar-route'
-import { DesktopAuthorization } from '../features/auth/desktop-auth'
-import { ClaraMark, Login } from '../features/auth/login'
-import { type AppStartup, useSession } from '../features/auth/use-session'
+import { ShareLanding } from '@clara/sharing/web/share-landing'
+import { moduleSectionAt } from './shell/module-pages'
+import { DesktopAuthorization } from '@clara/account/web/desktop-auth'
+import { ClaraMark, Login } from '@clara/account/web/login'
+import { type AppStartup, useSession } from '@clara/account/web/use-session'
 import { useAppNavigation } from './routing/use-app-navigation'
 import { Shell } from './shell/workspace-shell'
 
 import './styles/style.css'
-import '../features/knowledge/knowledge-spaces.css'
-import '../features/chat/timeline/agent-timeline.css'
+import '@clara/knowledge/web/knowledge-spaces.css'
+import '@clara/chat/web/timeline/agent-timeline.css'
 import './styles/appearance.css'
-import '../features/chat/composer/composer.css'
-import '../features/personal-agent/clara-chat.css'
-import '../features/chat/tasks/delegation.css'
-import '../features/chat/temporary-chat.css'
+import '@clara/chat/web/composer/composer.css'
+import '@clara/personal-agent/web/clara-chat.css'
+import '@clara/chat/web/tasks/delegation.css'
+import '@clara/chat/web/temporary-chat.css'
 import './shell/workspace-account.css'
-import '../features/library/library-workspace.css'
+import '@clara/storage/web/library-workspace.css'
 
 function App(startup: AppStartup) {
   const {
@@ -47,7 +47,7 @@ function App(startup: AppStartup) {
   const {
     path, setPath, inviteToken, workspaceHash, inAdmin, section, settings, sharedRoute, spaceRoute,
     navigateManagement, returnToWorkspace, leaveManagement, updateSpaceRoute, updateSharedStorage,
-    updateCalendarRoute, updateWorkspace,
+    updateModuleRoute, updateWorkspace,
   } = useAppNavigation(account)
 
   useLayoutEffect(() => {
@@ -95,7 +95,7 @@ function App(startup: AppStartup) {
         settings === 'securityPassword' && next === 'security')}
       leaveManagement={leaveManagement} openWorkspace={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
       sharedRoute={sharedRoute} updateSharedStorage={updateSharedStorage}
-      calendarSection={calendarSectionAt(path)} updateCalendarRoute={updateCalendarRoute}
+      moduleSection={moduleSectionAt(path)} updateModuleRoute={updateModuleRoute}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} /></UploadTasksProvider>
 }
 

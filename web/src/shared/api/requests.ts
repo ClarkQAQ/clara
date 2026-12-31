@@ -1,6 +1,6 @@
 import { downloadRequest } from './transfer-idle'
 import { t } from '../i18n'
-import { sessionToken } from './browser-session'
+import { sessionToken } from '@clara/account/web/browser-session'
 import { DisplayError } from '../errors/errors'
 import { uploadRequest, type UploadProgress } from './upload-request'
 

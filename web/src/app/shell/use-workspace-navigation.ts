@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
 import type { Conversation } from '../../rpc/cloud/v1/conversations_pb'
-import type { SecurityReturn } from '../../features/auth/account-security-auth'
-import type { SettingsSection } from '../../features/settings/settings-route'
-import type { AdminSection } from '../../features/admin/admin-route'
-import type { SharedStorageRoute } from '../../features/sharing/share-route'
-import { confirmKnowledgeNavigation, knowledgePath, type KnowledgeRoute } from '../../features/knowledge/knowledge-route'
-import type { useLibraryViewer } from '../../features/library/viewer/use-library-viewer'
-import { libraryFileID } from '../../features/library/library-id'
+import type { SecurityReturn } from '@clara/account/web/account-security-auth'
+import type { SettingsSection } from '@clara/settings/web/settings-route'
+import type { AdminSection } from '@clara/admin/web/admin-route'
+import type { SharedStorageRoute } from '@clara/sharing/web/share-route'
+import { confirmKnowledgeNavigation, knowledgePath, type KnowledgeRoute } from '@clara/knowledge/web/knowledge-route'
+import type { useLibraryViewer } from '@clara/storage/web/viewer/use-library-viewer'
+import { libraryFileID } from '@clara/storage/web/library-id'
 import type { Destination } from './sidebar-destination-preferences'
-import type { CalendarSection } from '../../features/calendar/calendar-route'
-import type { DeviceReference } from '../../features/chat/composer/editor/composer-content'
+import { destinations } from './module-pages'
+import type { DeviceReference } from '@clara/chat/web/composer/editor/composer-content'
 import type { useNavigationDrawer } from './use-navigation-drawer'
-import type { useTemporaryChat } from '../../features/chat/use-temporary-chat'
+import type { useTemporaryChat } from '@clara/chat/web/use-temporary-chat'
 
 export type ShellProps = {
   account: Account
@@ -29,14 +29,14 @@ export type ShellProps = {
   updateSpaceRoute: (route?: KnowledgeRoute) => void
   sharedRoute?: SharedStorageRoute
   updateSharedStorage: (entryId?: string) => void
-  calendarSection?: CalendarSection
-  updateCalendarRoute: (section?: CalendarSection) => void
+  moduleSection?: string
+  updateModuleRoute: (section?: string) => void
   securityReturn?: SecurityReturn
   consumeSecurityReturn: () => void
 }
 
 export type WorkspacePage = 'chat' | 'schedule'
-export type Page = WorkspacePage | 'spaces' | 'calendar' | 'settings' | 'admin'
+export type Page = WorkspacePage | 'spaces' | 'module' | 'settings' | 'admin'
 
 export function useWorkspaceNavigation({props, navigation, viewer, session, navigationVersion,
   setHomeDraft, page, setPage, openChat}: {
@@ -51,10 +51,10 @@ export function useWorkspaceNavigation({props, navigation, viewer, session, navi
   openChat: (id: string, opening?: Conversation) => void
 }) {
   const {admin, settings, openSettings, openAdmin, leaveManagement, openWorkspace,
-    spaceRoute, updateSpaceRoute, calendarSection, updateCalendarRoute, updateSharedStorage} = props
+    spaceRoute, updateSpaceRoute, moduleSection, updateModuleRoute, updateSharedStorage} = props
   const {drawer, sidebar, mobile, setDrawer, setRailMenu, setSearch, navButton, profileButton} = navigation
   const {temporary, endTemporary} = session
-  const calendarOpen = calendarSection !== undefined
+  const moduleOpen = moduleSection !== undefined
   const managementOpen = admin !== undefined || settings !== undefined
   const [searchFolderVersion, setSearchFolderVersion] = useState(0)
   const main = useRef<HTMLElement>(null)
@@ -76,8 +76,8 @@ export function useWorkspaceNavigation({props, navigation, viewer, session, navi
 
   const showingSpaces = !!spaceRoute
   useLayoutEffect(() => {
-    if ((showingSpaces || calendarOpen) && temporary.current) prepareNavigation()
-  }, [showingSpaces, calendarOpen, prepareNavigation])
+    if ((showingSpaces || moduleOpen) && temporary.current) prepareNavigation()
+  }, [showingSpaces, moduleOpen, prepareNavigation])
 
   function openSpace(route: KnowledgeRoute = {}) {
     if (viewer.id && !viewer.close()) return false
@@ -93,7 +93,7 @@ export function useWorkspaceNavigation({props, navigation, viewer, session, navi
     prepareNavigation()
     if (managementOpen) openWorkspace()
     if (spaceRoute) updateSpaceRoute()
-    if (calendarOpen) updateCalendarRoute()
+    if (moduleOpen) updateModuleRoute()
     setPage(next)
     if (next === 'chat') {
       openChat(id, opening)
@@ -134,11 +134,11 @@ export function useWorkspaceNavigation({props, navigation, viewer, session, navi
     })
   }
 
-  function openCalendar(section: CalendarSection = 'reminders') {
+  function openModule(section: string) {
     if (viewer.id && !viewer.close()) return false
     if (spaceRoute && !confirmKnowledgeNavigation()) return false
     prepareNavigation()
-    if (section !== calendarSection) updateCalendarRoute(section)
+    if (section !== moduleSection) updateModuleRoute(section)
     if (drawer) requestAnimationFrame(() => navButton.current?.focus())
     return true
   }
@@ -179,14 +179,14 @@ export function useWorkspaceNavigation({props, navigation, viewer, session, navi
   }, [])
 
   function destination(id:Destination) {
-    if (id === 'reminders') openCalendar('reminders')
+    if (destinations[id]) openModule(destinations[id].routes[0])
     else if (id === 'schedule') {
       if (!viewer.id || viewer.close()) openSchedule()
-    } else openLibrary(id)
+    } else if (id === 'files') openLibrary(id)
   }
 
   return {
     main, searchFolderVersion, choose, openSpace, openSetting, openManagement, returnToApp,
-    openCalendar, openLibrary, openLibraryFolder, destination,
+    openModule, openLibrary, openLibraryFolder, destination,
   }
 }

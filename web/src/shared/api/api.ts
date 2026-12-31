@@ -1,10 +1,8 @@
-import { t } from '../i18n'
 import { createClient } from '@connectrpc/connect'
 import { createConnectTransport, type ConnectTransportOptions } from '@connectrpc/connect-web'
-import { sessionToken, storeBrowserSession } from './browser-session'
-import { DisplayError } from '../errors/errors'
+import { sessionToken } from '@clara/account/web/browser-session'
 import { CloudService } from '../../rpc/cloud/v1/cloud_pb'
-import { applyWebTimeouts, webTimeouts } from './timeouts'
+import { applyWebTimeouts } from './timeouts'
 import { apiURL } from './requests'
 
 const rpcOptions: ConnectTransportOptions = {
@@ -32,12 +30,4 @@ export function loadWebTimeouts() {
     .then(({limits}) => applyWebTimeouts(limits))
     .catch(() => {})
     .finally(() => { bootstrap = undefined })
-}
-
-export function acceptBrowserSession(token: string, signal?: AbortSignal) {
-  return storeBrowserSession(token, async candidate => {
-    const {account} = await api.getAccount({}, {signal, timeoutMs: webTimeouts.http_timeout, headers: {Authorization: 'Bearer ' + candidate}})
-    if (!account) throw new DisplayError(() => t('auth.loadFailed'))
-    return account
-  }, signal)
 }

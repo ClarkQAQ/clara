@@ -3,13 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useErrorReporter } from '../../shared/errors/error-provider'
 import { DisplayError } from '../../shared/errors/errors'
 import type { Account } from '../../rpc/cloud/v1/accounts_pb'
-import { isManagementPath, settingsPath, settingsSection, workspaceReturnPath } from '../../features/settings/settings-route'
-import { adminPath, adminSection, rememberedAdminSection } from '../../features/admin/admin-route'
+import { isManagementPath, settingsPath, settingsSection, workspaceReturnPath } from '@clara/settings/web/settings-route'
+import { adminPath, adminSection, rememberedAdminSection } from '@clara/admin/web/admin-route'
 import { appPages, canonicalPagePath } from './app-routes'
-import { shareInviteToken, sharedStoragePath, sharedStorageRoute } from '../../features/sharing/share-route'
-import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute } from '../../features/knowledge/knowledge-route'
-import { calendarPath, type CalendarSection } from '../../features/calendar/calendar-route'
-import { conversationHash } from '../../features/chat/messages/inline-reference'
+import { shareInviteToken, sharedStoragePath, sharedStorageRoute } from '@clara/sharing/web/share-route'
+import { confirmKnowledgeNavigation, knowledgePath, knowledgeRoute, type KnowledgeRoute } from '@clara/knowledge/web/knowledge-route'
+import { modulePath } from '../shell/module-pages'
+import { conversationHash } from '@clara/chat/web/messages/inline-reference'
 
 export function useAppNavigation(account?: Account) {
   const report = useErrorReporter()
@@ -68,10 +68,10 @@ export function useAppNavigation(account?: Account) {
     setPath(destination)
   }
 
-  function updateCalendarRoute(section?: CalendarSection) {
+  function updateModuleRoute(section?: string) {
     if (!section) returnToWorkspace()
     else {
-      const destination = calendarPath(section)
+      const destination = modulePath(section)
       if (canonicalPagePath(location.pathname) !== destination) history.pushState({workspaceHash: workspaceHash.current}, '', destination)
       setPath(destination)
     }
@@ -128,6 +128,6 @@ export function useAppNavigation(account?: Account) {
   return {
     path, setPath, inviteToken, workspaceHash, inAdmin, section, settings, sharedRoute, spaceRoute,
     navigateManagement, returnToWorkspace, leaveManagement, updateSpaceRoute, updateSharedStorage,
-    updateCalendarRoute, updateWorkspace,
+    updateModuleRoute, updateWorkspace,
   }
 }

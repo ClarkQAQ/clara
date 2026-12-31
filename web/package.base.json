@@ -1,0 +1,37 @@
+{
+  "name": "clara-cloud-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run generate:rpc && vite",
+    "build": "bun run generate:rpc && bun run check:i18n && tsc --noEmit && vite build && bun run generate:wiki && bun build-pwa.ts",
+    "check:i18n": "bun check-i18n.ts",
+    "typecheck": "tsc --noEmit",
+    "generate:rpc": "go tool clara-modules web",
+    "generate:wiki": "bun build-wiki.ts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.12.1",
+    "@connectrpc/connect": "^2.1.2",
+    "@connectrpc/connect-web": "^2.1.2",
+    "@js-temporal/polyfill": "0.5.1",
+    "lucide-react": "^1.47.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-markdown": "^10.1.0"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "1.76.0",
+    "@bufbuild/protoc-gen-es": "^2.12.1",
+    "@types/markdown-it": "^14.2.0",
+    "@types/markdown-it-footnote": "3.0.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0"
+  },
+  "overrides": {
+    "uuid": "11.1.1"
+  }
+}
