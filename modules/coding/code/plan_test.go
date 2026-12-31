@@ -46,8 +46,15 @@ func TestACPPlanModeAfterApproval(t *testing.T) {
 				if approvedDocumentCount(call, document) != 1 {
 					return nil, errors.New("missing or duplicated approval document")
 				}
-				if step == 2 {
-					return toolReply("clara__plan__update", map[string]any{"status": "completed", "summary": "Verified",
+				switch step {
+				case 2:
+					return toolReply("clara__plan__update", map[string]any{
+						"plan": []map[string]string{{"step": "Check the result", "status": "in_progress"}}}, step), nil
+				case 3:
+					if !strings.Contains(contextText(call.Prompt), `"step":"Check the result","status":"in_progress"`) {
+						return nil, errors.New("missing checklist after the first progress update")
+					}
+					return toolReply("clara__plan__update", map[string]any{"outcome": "completed", "summary": "Verified",
 						"plan": []map[string]string{{"step": "Check the result", "status": "completed"}}}, step), nil
 				}
 				return demoText("Verified."), nil
@@ -162,7 +169,7 @@ func TestApprovedPlanWaitPauseAndRestore(t *testing.T) {
 			}
 			return demoText("Still verifying."), nil
 		case 4:
-			return toolReply("clara__plan__update", map[string]any{"status": "completed", "summary": "Verified",
+			return toolReply("clara__plan__update", map[string]any{"outcome": "completed", "summary": "Verified",
 				"plan": []map[string]string{{"step": "Check the result", "status": "completed"}}}, step), nil
 		default:
 			return demoText("Verified."), nil

@@ -130,6 +130,12 @@ Use [`tool.Func`](../../examples/custom-tool/main.go) for a typed handler, or `t
 
 `Definition.OutputSchema` describes the value received by a script. Use `tool.TextSchema()` for plain text, `tool.ResultSchema[T]()` for the JSON representation of a Go type and `tool.UnionSchema(...)` for alternative results. For recursive types and custom JSON encodings, provide an explicit schema. Set `Result.ScriptValue` when the script needs a different value from the displayed text. SDK clients can inspect `model.FunctionTool.OutputSchema` on the local catalog. The provider request omits this field.
 
+### Plan updates
+
+`clara__plan__update` tracks each step in `plan[].status` (`pending`, `in_progress` or `completed`). At most one step can be in progress. `plan.UpdateTool` requires a checklist.
+
+For approved plans, `plan.UpdateTracked` also accepts `outcome` with a nonblank `summary`. Omit `outcome` while work continues. Report `completed` after verifying every step or `blocked` for an external dependency. The same call can update the checklist and report the outcome. Hosts read `plan.Update.Outcome`. A top-level `status` is invalid.
+
 ### Question tools
 
 Register `question.Tools()` and call `question.Bind(&call)` after installing host callbacks. Collect each completed step once with `question.Collect(step.Messages)`. The collector reads nested receipts. Save the batch with the step for recovery. A synchronous question pauses the script until the answer arrives. An asynchronous question returns a posting receipt and lets the script continue.

@@ -18,6 +18,8 @@ In ordinary chats, `channel` identifies the source of a message. The conversatio
 
 Cloud enables all [tool groups](../code/tool-groups.md) available to the current role and task. This also applies to resumed work and child tasks. Older account and conversation settings that disabled groups have no effect.
 
+Cloud and Code share the [plan update contract](../code/core.md#plan-updates). Only approved plans accept an `outcome` and `summary`.
+
 Under **Settings → Personalization**, **Expand execution while running** controls whether the active group opens automatically in ordinary chats. The optional `appearance.expandExecution` defaults to false. Theme imports and appearance resets preserve this preference. Finished groups start collapsed. Manual choices apply to the selected group or step. The personal chat hides execution groups regardless of this preference.
 
 `GetToolCallDetails` reads running commands and saved results with the same UTF-8 byte cursor. Start at offset zero and advance by `nextOffset`. While status is `running`, `hasMore` only describes the current snapshot. More output may arrive after the last page. Match live chunks by call sequence and byte offset, and read any missing range before appending newer output. A finished call can be inspected without rerunning it.

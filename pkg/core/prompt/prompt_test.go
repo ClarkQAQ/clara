@@ -90,8 +90,15 @@ func TestPlanProposalInstructions(t *testing.T) {
 	}
 	config.Subagent, config.Mode = false, prompt.Execute
 	execute := prompt.System(config)
-	if strings.Contains(execute, "<proposed_plan>") || !strings.Contains(execute, "# Execution checklist") {
+	if strings.Contains(execute, "<proposed_plan>") || !strings.Contains(execute, "# Execution checklist") || !strings.Contains(execute, "plan[].status") {
 		t.Error("expected only checklist instructions during execution")
+	}
+	config.Approved = true
+	approved := prompt.System(config)
+	for _, field := range []string{"plan[].status", "outcome", "summary"} {
+		if !strings.Contains(approved, field) {
+			t.Errorf("approved plan instructions omitted %q", field)
+		}
 	}
 }
 

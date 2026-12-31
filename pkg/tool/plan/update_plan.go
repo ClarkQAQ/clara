@@ -30,8 +30,8 @@ type Update struct {
 	Explanation string `json:"explanation,omitempty"`
 	Steps       []Step `json:"plan,omitempty" description:"Replace the checklist, or omit to keep it."`
 	Append      bool   `json:"append,omitempty" description:"Append this batch of steps to the existing checklist."`
-	Status      string `json:"status,omitempty" enum:"completed,blocked" description:"Requires summary. Complete only after verifying every step."`
-	Summary     string `json:"summary,omitempty" description:"Nonblank outcome or blocker when reporting status."`
+	Outcome     string `json:"outcome,omitempty" enum:"completed,blocked" description:"Omit for progress updates. Complete only after verifying every step."`
+	Summary     string `json:"summary,omitempty" description:"Required with outcome. Summarize verification or the blocker."`
 }
 
 type Store interface {
@@ -93,7 +93,7 @@ func UpdateTool(store Store) toolapi.Tool {
 func UpdateTracked(apply func(context.Context, Update) error) toolapi.Tool {
 	return toolapi.Func(toolapi.Definition{
 		Name: "clara__plan__update", Effects: []toolapi.Effect{toolapi.EffectState}, OutputSchema: toolapi.TextSchema(),
-		Description: "Update the approved plan checklist or report its outcome. Keep at most one step in progress. Use blocked when progress needs input or an external change.",
+		Description: "Update the approved checklist or report its outcome. Keep at most one step in progress.",
 	}, func(ctx context.Context, update Update) (toolapi.Result, error) {
 		if err := apply(ctx, update); err != nil {
 			return toolapi.Result{}, err
@@ -121,17 +121,17 @@ func Validate(current State, update Update) (State, error) {
 	if progress > 1 {
 		return State{}, errs.New(errs.CodeInvalidArgument, "keep at most one step in progress")
 	}
-	switch update.Status {
+	switch update.Outcome {
 	case "":
 		return current, nil
 	case "completed", "blocked":
 		if strings.TrimSpace(update.Summary) == "" {
-			return State{}, errs.New(errs.CodeInvalidArgument, "status requires a nonblank summary")
+			return State{}, errs.New(errs.CodeInvalidArgument, "outcome requires a nonblank summary")
 		}
 	default:
 		return State{}, errs.New(errs.CodeInvalidArgument, "invalid plan outcome")
 	}
-	if update.Status == "completed" && (len(current.Steps) == 0 || slices.ContainsFunc(current.Steps, func(step Step) bool {
+	if update.Outcome == "completed" && (len(current.Steps) == 0 || slices.ContainsFunc(current.Steps, func(step Step) bool {
 		return step.Status != "completed"
 	})) {
 		return State{}, errs.New(errs.CodeInvalidArgument, "complete every plan step before reporting completion")

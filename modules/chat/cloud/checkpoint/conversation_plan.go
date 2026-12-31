@@ -36,7 +36,7 @@ func CheckpointPlanClock(ctx context.Context, tx *ent.Tx, j turnstate.Job, at in
 }
 
 func (state *State) AppendPlanContinuation(turn string) {
-	continuation := model.NewUserMessage("Continue executing the approved plan. Make concrete progress on the remaining steps. Report verified completion or a concrete blocker in codemode with await tools.clara__plan__update(args).")
+	continuation := model.NewUserMessage("Continue executing the approved plan. Report verified completion or a concrete blocker with tools.clara__plan__update.")
 	continuation.Metadata = &model.MessageMetadata{Kind: model.MessageKindInternalTurn, TurnID: turn}
 	state.AppendPendingInputs(continuation)
 }

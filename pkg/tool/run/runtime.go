@@ -237,7 +237,7 @@ func (r *Runtime) review(ctx context.Context, history []model.Message, candidate
 			return decision, err
 		}
 		if status == "active" {
-			decision.Feedback = "Complete the approved acceptance criteria and clara__plan__update with the outcome before delivering."
+			decision.Feedback = "Report verified completion or a concrete blocker with tools.clara__plan__update before finishing."
 			return decision, nil
 		}
 	}

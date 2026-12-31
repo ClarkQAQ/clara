@@ -221,7 +221,7 @@ return {dir, workspace: await tools.clara__source__list({})}`), nil
 			return DemoText("Implemented the demo plan."), nil
 		}
 		return &model.Response{Content: model.ResponseContent{
-			DemoToolCall("demo-plan-complete", "clara__plan__update", `{"plan":[{"step":"Implement and check the demo plan","status":"completed"}],"status":"completed","summary":"Verified the demo plan."}`),
+			DemoToolCall("demo-plan-complete", "clara__plan__update", `{"plan":[{"step":"Implement and check the demo plan","status":"completed"}],"outcome":"completed","summary":"Verified the demo plan."}`),
 		}, FinishReason: model.FinishReasonToolCalls}, nil
 	}
 	if strings.Contains(body, "QUESTION_UI_TEST") || strings.Contains(body, "QUEUE_HOLD_TEST") {

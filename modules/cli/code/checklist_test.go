@@ -43,7 +43,7 @@ func TestChecklistPTY(t *testing.T) {
 		case strings.Contains(body, "fixture_checklist_v1"):
 			select {
 			case <-next:
-				update("fixture_checklist_v2", `{"plan":[{"step":"Inspect files","status":"completed"},{"step":"Verify changes","status":"completed"}],"status":"completed","summary":"Checks passed"}`)
+				update("fixture_checklist_v2", `{"plan":[{"step":"Inspect files","status":"completed"},{"step":"Verify changes","status":"completed"}],"outcome":"completed","summary":"Checks passed"}`)
 			case <-r.Context().Done():
 				return
 			}

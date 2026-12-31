@@ -107,8 +107,8 @@ func TestWorkflowOutputSchemas(t *testing.T) {
 func TestWorkflowInputDependencies(t *testing.T) {
 	ordinary := plantool.UpdateTool(&plantool.Memory{}).Info()
 	tracked := plantool.UpdateTracked(nil).Info()
-	if !slices.Contains(ordinary.Required, "plan") || ordinary.Parameters["status"] != nil ||
-		slices.Contains(tracked.Required, "plan") || tracked.Parameters["status"] == nil {
+	if !slices.Contains(ordinary.Required, "plan") || ordinary.Parameters["status"] != nil || ordinary.Parameters["outcome"] != nil ||
+		slices.Contains(tracked.Required, "plan") || tracked.Parameters["status"] != nil || tracked.Parameters["outcome"] == nil {
 		t.Fatal("ordinary and approved checklist schemas must match their available operations")
 	}
 	terminal := terminaltool.NewManager(func(context.Context, terminaltool.Request) (terminaltool.Frame, error) {

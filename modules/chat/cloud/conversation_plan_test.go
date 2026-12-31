@@ -126,28 +126,30 @@ func TestApprovedPlanContinuesInTheSameTurnUntilVerified(t *testing.T) {
 	if err != nil || fresh.PlanMode {
 		t.Fatalf("approval did not exit plan mode: %v", err)
 	}
+	update := func(id, input string) model.StreamResponse {
+		return agenttest.ResidentPartsStream(
+			agenttest.FixtureToolCall(id, "clara__plan__update", input),
+			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+		)
+	}
 	fixture := &agenttest.CapturedPromptModel{Reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
-		if strings.Count(agenttest.PromptLayerText(call, model.MessageRoleUser), "Verified delivery") != 1 {
+		text := agenttest.PromptLayerText(call, model.MessageRoleUser)
+		if strings.Count(text, "Verified delivery") != 1 {
 			t.Error("approved plan is missing or duplicated in execution context")
 		}
-		return func(yield func(model.StreamPart) bool) {
-			if step == 2 {
-				if !yield(agenttest.FixtureToolCall("verified", "clara__plan__update", `{"plan":[{"step":"Verify delivery","status":"completed"}],"status":"completed","summary":"Checked the delivered fixture."}`)) {
-					return
-				}
-				yield(model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls})
-				return
+		switch step {
+		case 1:
+			return update("progress", `{"plan":[{"step":"Verify delivery","status":"in_progress"}]}`), nil
+		case 2:
+			if !strings.Contains(text, `"step":"Verify delivery","status":"in_progress"`) {
+				t.Error("missing checklist after the first progress update")
 			}
-			message := "Only the first step is complete."
-			if step > 2 {
-				message = "Delivery verified."
-			}
-			if yield(model.StreamPart{Type: model.StreamPartTypeTextStart, ID: "answer"}) &&
-				yield(model.StreamPart{Type: model.StreamPartTypeTextDelta, ID: "answer", Delta: message}) &&
-				yield(model.StreamPart{Type: model.StreamPartTypeTextEnd, ID: "answer"}) {
-				yield(model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonStop})
-			}
-		}, nil
+			return agenttest.ResidentTextStream("Verification is in progress."), nil
+		case 3:
+			return update("verified", `{"plan":[{"step":"Verify delivery","status":"completed"}],"outcome":"completed","summary":"Checked the delivered fixture."}`), nil
+		default:
+			return agenttest.ResidentTextStream("Delivery verified."), nil
+		}
 	}}
 	s.Model = fixture
 	if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
@@ -158,8 +160,8 @@ func TestApprovedPlanContinuesInTheSameTurnUntilVerified(t *testing.T) {
 		t.Fatalf("finished plan = %+v, %v", plan, err)
 	}
 	agenttest.CountTest(t, 2, s.DB.Run.Query().Where(run.ConversationIDEQ(chat.ID)))
-	if len(fixture.Calls) != 3 {
-		t.Fatalf("expected the early answer, verification, and final response, got %d model calls", len(fixture.Calls))
+	if len(fixture.Calls) != 4 {
+		t.Fatalf("expected progress, early answer, verification, and final response, got %d model calls", len(fixture.Calls))
 	}
 	if err := s.Conversations.PromoteQueues(ctx); err != nil {
 		t.Fatal(err)
@@ -313,7 +315,7 @@ func interruptTestPlan(t *testing.T, s *agent.Service, conversation, status stri
 		{Step: "Check device", Status: "in_progress"},
 	}}
 	if status == checkpoint.PlanBlocked {
-		update.Status, update.Summary = checkpoint.PlanBlocked, "Device offline"
+		update.Outcome, update.Summary = checkpoint.PlanBlocked, "Device offline"
 	}
 	if err := s.Conversations.UpdateTrackedPlan(ctx, j, state, update); err != nil {
 		t.Fatal(err)
@@ -507,7 +509,7 @@ func TestQuestionResumesOnlyTheOriginatingPlan(t *testing.T) {
 				t.Error("answer missing from resumed plan")
 			}
 			return agenttest.ResidentPartsStream(
-				agenttest.FixtureToolCall("done", "clara__plan__update", `{"plan":[{"step":"Pick a target","status":"completed"}],"status":"completed","summary":"Picked mobile."}`),
+				agenttest.FixtureToolCall("done", "clara__plan__update", `{"plan":[{"step":"Pick a target","status":"completed"}],"outcome":"completed","summary":"Picked mobile."}`),
 				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls}), nil
 		}
 		return agenttest.ResidentTextStream("Done."), nil

@@ -333,7 +333,7 @@ func (s *Service) UpdateTrackedPlan(ctx context.Context, j turnstate.Job, state 
 		if err := tx.ConversationPlan.UpdateOneID(row.ID).SetChecklist(raw).Exec(ctx); err != nil {
 			return err
 		}
-		next.PlanOutcome, next.PlanSummary = update.Status, strings.TrimSpace(update.Summary)
+		next.PlanOutcome, next.PlanSummary = update.Outcome, strings.TrimSpace(update.Summary)
 		if err := checkpoint.WriteCheckpoint(ctx, s.DB, tx, j, &next); err != nil {
 			return err
 		}

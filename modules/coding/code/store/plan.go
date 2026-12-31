@@ -396,9 +396,9 @@ func (s *Store) UpdateTrackedPlan(ctx context.Context, id string, update plantoo
 		return err
 	}
 	next.PlanSteps = checklist
-	if update.Status != "" {
+	if update.Outcome != "" {
 		plan := *next.Meta.Plan
-		plan.Status, plan.Summary = update.Status, strings.TrimSpace(update.Summary)
+		plan.Status, plan.Summary = update.Outcome, strings.TrimSpace(update.Summary)
 		next.Meta.Plan = &plan
 	}
 	return s.saveCheckpoint(ctx, next, false, turnChanges{})

@@ -69,7 +69,7 @@ func TestPlanTimeAcrossCheckpointsPauseAndReopen(t *testing.T) {
 		check(1750)
 		start("run_second", false)
 		time.Sleep(3 * time.Second)
-		if err := store.UpdateTrackedPlan(ctx, plan.ID, plantool.Update{Status: PlanCompleted,
+		if err := store.UpdateTrackedPlan(ctx, plan.ID, plantool.Update{Outcome: PlanCompleted,
 			Summary: "Verified", Steps: []plantool.Step{{Step: "Test", Status: "completed"}}}); err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +160,7 @@ func TestTurnPlanOutcomeSurvivesReopen(t *testing.T) {
 				t.Fatal(err)
 			}
 			steps := []plantool.Step{{Step: "Inspect", Status: "completed"}}
-			update := plantool.Update{Steps: steps, Status: tc.outcome}
+			update := plantool.Update{Steps: steps, Outcome: tc.outcome}
 			if tc.outcome != "" {
 				update.Summary = "Checked the output."
 			}
