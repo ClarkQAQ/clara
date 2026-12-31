@@ -2,8 +2,7 @@ import { type ReactPortal } from 'react'
 import { createPortal } from 'react-dom'
 import { closeHistory, undo } from 'prosemirror-history'
 import { TextSelection, type EditorState } from 'prosemirror-state'
-import { Decoration, DecorationSet, EditorView } from 'prosemirror-view'
-import { t } from '../../../../shared/i18n'
+import { EditorView } from 'prosemirror-view'
 import { transferFiles } from '../../../../shared/lib/transfer-files'
 import { inlineText } from './composer-content'
 import { clipboardParts, composerClipboard, composerFragment, composerParts, composerState, insertParts, searchQuery, separateEdit, startSearch } from './composer-editor-state'
@@ -19,20 +18,25 @@ function suggestedSuffix({doc, selection}: EditorState, suggestion?: string) {
   return suggestion.startsWith(prefix) ? suggestion.slice(prefix.length) : ''
 }
 
-export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorProps}, setPortals: React.Dispatch<React.SetStateAction<ReactPortal[]>>) {
+export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorProps},
+  setPortals: React.Dispatch<React.SetStateAction<ReactPortal[]>>, setSuffix: (suffix: string) => void) {
   let menu: ReturnType<typeof startSearch>
   let substituted = false
-  let suggestion = props.current.suggestion
+
+  function suggestion() {
+    return menu ? '' : suggestedSuffix(view.state, props.current.suggestion)
+  }
 
   function acceptSuggestion() {
-    const suffix = suggestedSuffix(view.state, suggestion)
-    if (!suffix || menu || !view.editable || view.composing) return
+    const suffix = suggestion()
+    if (!suffix || !view.editable || view.composing) return
     publish(insertParts(view.state, [{case: 'text', value: suffix}]))
     props.current.onDismissSuggestion?.()
     view.focus()
   }
 
   function rememberSelection() {
+    setSuffix(suggestion())
     const {selectionRef} = props.current
     const {from, to} = view.state.selection
     if (selectionRef) selectionRef.current = {from, to}
@@ -53,6 +57,7 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
     const changed = !view.state.doc.eq(state.doc)
     view.updateState(state)
     if (menu) {
+      setSuffix('')
       const {original, priority, trigger} = menu
       const query = searchQuery(original, state, trigger)
       if (query === undefined) closeMenu(true)
@@ -80,28 +85,6 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
     state: composerState(composerFragment(props.current.parts), props.current.selectionRef?.current),
     editable: () => !props.current.readOnly,
     attributes: (state): Record<string, string> => state.doc.content.size ? {} : {'data-empty': 'true'},
-    decorations(state) {
-      const suffix = suggestedSuffix(state, suggestion)
-      if (!suffix) return null
-      const widget = Decoration.widget(state.doc.content.size, () => {
-        const preview = document.createElement('span')
-        preview.className = 'composer-suggestion'
-        preview.dataset.text = suffix
-        preview.onmousedown = event => {
-          event.preventDefault()
-          if (event.target === preview) view.focus()
-        }
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.tabIndex = -1
-        button.setAttribute('aria-label', t('chat.composer.acceptSuggestion', {text: suffix}))
-        button.setAttribute('aria-keyshortcuts', 'Tab')
-        button.onclick = acceptSuggestion
-        preview.append(button)
-        return preview
-      }, {key: suffix, stopEvent: () => true, ignoreSelection: true})
-      return DecorationSet.create(state.doc, [widget])
-    },
     nodeViews: {
       reference(node) {
         const dom = document.createElement('span')
@@ -153,7 +136,7 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
       if (menu && props.current.onMenuKey?.(event)) return true
       if (!menu && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey &&
         (event.key === 'Tab' || event.key === 'Escape') &&
-        (suggestedSuffix(view.state, suggestion) || (event.key === 'Escape' && props.current.predicting))) {
+        (suggestion() || (event.key === 'Escape' && props.current.predicting))) {
         event.stopPropagation()
         if (event.key === 'Tab') acceptSuggestion()
         else props.current.onDismissSuggestion?.()
@@ -207,6 +190,7 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
     openMenu() {
       if (menu || !view.editable || !props.current.onSearch) return
       menu = {original: view.state, priority: 'default', trigger: ''}
+      setSuffix('')
       props.current.onSearch({priority: 'default', query: ''})
       view.focus()
     },
@@ -243,6 +227,7 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
 
   return {
     handle,
+    acceptSuggestion,
     sync() {
       const content = composerFragment(props.current.parts)
       if (!(menu?.original ?? view.state).doc.content.eq(content)) {
@@ -252,10 +237,8 @@ export function mountEditor(dom: HTMLElement, props: {current: ComposerEditorPro
         rememberSelection()
       }
       const editable = !props.current.readOnly
-      if (view.editable !== editable || suggestion !== props.current.suggestion) {
-        suggestion = props.current.suggestion
-        view.setProps({editable: () => editable})
-      }
+      if (view.editable !== editable) view.setProps({editable: () => editable})
+      setSuffix(suggestion())
     },
     destroy() {
       view.destroy()

@@ -1,4 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type ReactPortal, type Ref } from 'react'
+import { t } from '../../../../shared/i18n'
 import { type InlinePart } from './composer-content'
 import { type ComposerRange, type ComposerSearch } from './composer-editor-state'
 import 'prosemirror-view/style/prosemirror.css'
@@ -45,21 +46,30 @@ export function ComposerEditor(props: ComposerEditorProps) {
   const mount = useRef<HTMLDivElement>(null)
   const editor = useRef<ReturnType<typeof mountEditor>>(undefined)
   const latest = useRef(props)
+  const [suffix, setSuffix] = useState('')
   const [portals, setPortals] = useState<ReactPortal[]>([])
   useLayoutEffect(() => { latest.current = props })
   useLayoutEffect(() => {
-    const instance = mountEditor(mount.current!, latest, setPortals)
+    const instance = mountEditor(mount.current!, latest, setPortals, setSuffix)
     editor.current = instance
     return () => instance.destroy()
   }, [props.selectionRef])
-  useLayoutEffect(() => editor.current?.sync(), [props.parts, props.readOnly, props.suggestion])
+  useLayoutEffect(() => editor.current?.sync(), [props.parts, props.readOnly, props.suggestion, props.selectionRef])
   useImperativeHandle(props.ref, () => editor.current!.handle, [props.selectionRef])
 
   return <>
-    <div ref={mount} className="composer-field" role="textbox" aria-multiline="true" tabIndex={0}
-      aria-label={props.label} aria-readonly={props.readOnly || undefined} aria-invalid={props.invalid || undefined}
-      aria-placeholder={props.suggestion ?? props.placeholder} data-placeholder={props.placeholder}
-      data-predicting={props.predicting || undefined} hidden={props.hidden} />
+    <div className="composer-field" hidden={props.hidden}>
+      <div ref={mount} className="composer-text" role="textbox" aria-multiline="true" tabIndex={0}
+        aria-label={props.label} aria-readonly={props.readOnly || undefined} aria-invalid={props.invalid || undefined}
+        aria-placeholder={props.suggestion ?? props.placeholder} data-placeholder={props.placeholder}
+        data-predicting={props.predicting || undefined} />
+      {suffix && <div className="composer-suggestion" data-prefix={props.suggestion?.slice(0, -suffix.length)}>
+        <span aria-hidden="true">{suffix}</span>
+        <button type="button" tabIndex={-1} aria-label={t('chat.composer.acceptSuggestion', {text: suffix})}
+          aria-keyshortcuts="Tab" onMouseDown={event => event.preventDefault()}
+          onClick={() => editor.current?.acceptSuggestion()}>Tab</button>
+      </div>}
+    </div>
     {portals}
   </>
 }

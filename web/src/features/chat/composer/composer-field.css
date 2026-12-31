@@ -27,7 +27,7 @@
   line-height: 1.5;
 }
 .composer[data-file-drag='true'] { border-color: var(--accent); }
-.composer .composer-field[data-empty]::before { color: var(--muted); }
+.composer .composer-text[data-empty]::before { color: var(--muted); }
 .composer-device-error {
   margin: 0 7px;
   color: var(--foreground);

@@ -100,7 +100,8 @@ export function useReminderTiming(draft: CalendarDraft, inline: boolean, visible
     {customDate && <div className="calendar-reminder-custom-date" ref={dateFields}>
       <DateTimePicker mode="date" label={t('calendar.date')} ref={dateField} timezone={draft.timezone} value={date}
         onChange={setDate} required disabled={busy || !visible} />
-      <DateTimePicker mode="time" label={t('calendar.time')} value={time} onChange={setTime} disabled={busy || !visible} />
+      <DateTimePicker mode="time" label={t('calendar.time')} timezone={draft.timezone}
+        value={time} onChange={setTime} disabled={busy || !visible} />
     </div>}
   </>
 

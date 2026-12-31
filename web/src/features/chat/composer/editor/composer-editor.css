@@ -4,7 +4,12 @@
   overflow-wrap: anywhere;
   cursor: text;
 }
-.composer-field[data-empty]:not(:has(.composer-suggestion))::before {
+.composer-field:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.composer-text, .composer-suggestion { grid-area: 1 / 1; }
+.composer-text[data-empty]:only-child::before {
   content: attr(data-placeholder);
   position: absolute;
   inset-inline: 0;
@@ -14,16 +19,16 @@
   text-overflow: ellipsis;
   pointer-events: none;
 }
-.composer-field[data-predicting][data-composing]::before {
+.composer-text[data-predicting][data-composing]::before {
   display: none;
 }
 @media (forced-colors: none) {
-  .composer[data-tip] .composer-field[data-empty]::before,
-  .composer-field[data-predicting][data-empty]::before,
-  .composer-suggestion::before {
+  .composer[data-tip] .composer-text[data-empty]::before,
+  .composer-text[data-predicting][data-empty]::before,
+  .composer-suggestion > span {
     opacity: .76;
   }
-  [data-reduced-motion='false'] .composer-field[data-predicting][data-empty]::before {
+  [data-reduced-motion='false'] .composer-text[data-predicting][data-empty]::before {
     box-sizing: border-box;
     width: fit-content;
     max-width: 100%;
@@ -36,17 +41,21 @@
 .composer-field [contenteditable='false'] {
   user-select: all;
 }
-.composer-field .composer-suggestion {
+.composer-suggestion {
+  position: relative;
   color: var(--muted);
+  white-space: break-spaces;
+  font-variant-ligatures: none;
   user-select: none;
+  pointer-events: none;
 }
 .composer-suggestion::before {
-  content: attr(data-text);
+  content: attr(data-prefix);
+  visibility: hidden;
 }
-.composer-field[data-composing] .composer-suggestion {
-  display: none;
-}
+.composer-text[data-composing] + .composer-suggestion { display: none; }
 .composer-suggestion > button {
+  pointer-events: auto;
   margin-inline-start: 8px;
   padding: 0 4px;
   border: 1px solid var(--edge);
@@ -55,7 +64,6 @@
   line-height: 1.4;
   vertical-align: 1px;
 }
-.composer-suggestion > button::before { content: 'Tab'; }
 .composer-suggestion > button:hover {
   color: var(--text-secondary);
   background: var(--hover);

@@ -1,7 +1,8 @@
 import { t, useLocale } from '../../i18n'
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock } from 'lucide-react'
-import { calendarDate, calendarDateLabel, calendarMonthLabel, calendarMonthWeeks, calendarToday, calendarWeekdays, type CalendarDate } from '../../lib/calendar-date'
+import { accountLocalInput } from '../../lib/account-time'
+import { calendarDate, calendarDateLabel, calendarMonthLabel, calendarMonthWeeks, calendarWeekdays, type CalendarDate } from '../../lib/calendar-date'
 import { dateTimeInputText, dateTimeInputValue, type DateTimeMode } from '../../lib/date-time-value'
 import { FloatingOptions } from '../dropdown'
 import { TooltipButton } from '../tooltip'
@@ -15,7 +16,7 @@ const lastDate = calendarDate('9999-12-31')
 type DateTimePickerProps = {
   mode: DateTimeMode
   label: string
-  timezone?: string
+  timezone: string
   name?: string
   value?: string
   defaultValue?: string
@@ -29,6 +30,34 @@ function pickerField(value: string) {
   return { value, text: dateTimeInputText(value) }
 }
 
+function currentHint(mode: DateTimeMode, timezone: string, now = Date.now()) {
+  const local = accountLocalInput(now, timezone)
+  if (mode === 'date-time') return dateTimeInputText(local)
+  const [date, time] = local.split('T')
+  return mode === 'date' ? date : time
+}
+
+function useCurrentHint(mode: DateTimeMode, timezone: string, enabled: boolean) {
+  const [hint, setHint] = useState('')
+  useLayoutEffect(() => {
+    if (!enabled) return
+    let timer: number
+    function refresh() {
+      window.clearTimeout(timer)
+      const now = Date.now()
+      setHint(currentHint(mode, timezone, now))
+      if (!document.hidden) timer = window.setTimeout(refresh, 60_000 - now % 60_000)
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [enabled, mode, timezone])
+  return enabled ? hint : ''
+}
+
 export function DateTimePicker({ mode, label, timezone, name, value, defaultValue = '', onChange, required, disabled, ref }: DateTimePickerProps) {
   const language = useLocale()
   const id = useId()
@@ -38,10 +67,13 @@ export function DateTimePicker({ mode, label, timezone, name, value, defaultValu
   const openingControl = useRef<HTMLElement>(null)
   const initialFocus = useRef<HTMLButtonElement>(null)
   const [field, setField] = useState(() => pickerField(value ?? defaultValue))
+  const [hintDismissed, setHintDismissed] = useState(false)
   const [selection, setSelection] = useState<{ day: string; time: string; today: string }>()
   const normalized = dateTimeInputValue(field.text, mode)
   const invalid = normalized === undefined || !!required && normalized === '' && field.text !== ''
   const open = !!selection && !disabled
+  const hint = useCurrentHint(mode, timezone, !field.text && !hintDismissed)
+  const canAccept = !!hint && !open && !disabled
 
   if (value !== undefined && value !== field.value) setField(pickerField(value))
   useImperativeHandle(ref, () => input.current!, [])
@@ -62,6 +94,7 @@ export function DateTimePicker({ mode, label, timezone, name, value, defaultValu
     const form = input.current?.form
     function reset() {
       setField(pickerField(value ?? defaultValue))
+      setHintDismissed(false)
       setSelection(undefined)
     }
     form?.addEventListener('reset', reset)
@@ -70,15 +103,38 @@ export function DateTimePicker({ mode, label, timezone, name, value, defaultValu
 
   function edit(text: string) {
     const parsed = dateTimeInputValue(text, mode)
+    setHintDismissed(false)
     setField({ text, value: parsed ?? field.value })
     if (parsed !== undefined && parsed !== field.value) onChange?.(parsed)
   }
 
+  function acceptHint() {
+    edit(currentHint(mode, timezone))
+  }
+
+  function inputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (open || event.defaultPrevented || event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.altKey && event.key === 'ArrowDown') {
+      event.preventDefault()
+      show(event.currentTarget)
+      return
+    }
+    if (!canAccept || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      acceptHint()
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      setHintDismissed(true)
+    }
+  }
+
   function show(control: HTMLElement) {
     openingControl.current = control
-    const today = calendarToday(timezone ?? 'UTC')
+    const [today, now] = accountLocalInput(Date.now(), timezone).split('T')
     const [day, time] = mode === 'time' ? ['', field.value] : field.value.split('T')
-    setSelection({ day: day || (mode === 'date-time' ? today : ''), time: time || '00:00', today })
+    setSelection({ day: day || today, time: time || now, today })
   }
 
   function dismiss(restoreFocus = false) {
@@ -108,15 +164,15 @@ export function DateTimePicker({ mode, label, timezone, name, value, defaultValu
     <label htmlFor={id}>{label}</label>
     <div className="date-time-input" ref={anchor}>
       <input type="text" id={id} ref={input} value={field.text} className="date-time-text"
-        placeholder={fieldFormats[mode]} autoComplete="off" spellCheck={false} required={required} disabled={disabled}
-        aria-invalid={invalid || undefined} onChange={event => edit(event.target.value)} onBlur={() => {
+        placeholder={hint} aria-keyshortcuts={canAccept ? 'Tab' : undefined}
+        autoComplete="off" spellCheck={false} required={required} disabled={disabled}
+        aria-invalid={invalid || undefined} onKeyDown={inputKeyDown} onChange={event => edit(event.target.value)} onBlur={() => {
+          setHintDismissed(false)
           if (normalized !== undefined && field.text !== dateTimeInputText(normalized)) setField(pickerField(normalized))
-        }} onKeyDown={event => {
-          if (event.altKey && event.key === 'ArrowDown' && !open) {
-            event.preventDefault()
-            show(event.currentTarget)
-          }
         }} />
+      {canAccept && <button type="button" className="date-time-accept" tabIndex={-1}
+        aria-label={t('shared.select', { label: hint })} onMouseDown={event => event.preventDefault()}
+        onClick={acceptHint}>Tab</button>}
       <TooltipButton label={t('shared.select', { label })} className="icon date-time-trigger" disabled={disabled}
         aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id + '-picker' : undefined}
         onClick={event => open ? dismiss() : show(event.currentTarget)}>

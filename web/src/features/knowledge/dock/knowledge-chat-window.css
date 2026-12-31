@@ -167,7 +167,7 @@
   border: 0;
   box-shadow: none;
 }
-.knowledge-chat-workspace[data-docked='true'] .composer .composer-field[data-empty]::before {
+.knowledge-chat-workspace[data-docked='true'] .composer .composer-text[data-empty]::before {
   color: color-mix(in srgb, var(--muted) 82%, var(--panel));
 }
 .knowledge-chat-workspace[data-docked='true'] .add-anchor .icon {

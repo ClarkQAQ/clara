@@ -5,7 +5,7 @@ export function useComposerLayout(form: RefObject<HTMLFormElement | null>, input
   useLayoutEffect(() => {
     if (suspended) return
     const container = form.current
-    const field = input.current?.dom
+    const field = input.current?.dom.parentElement
     if (!container || !field) return
     if (!compact) {
       delete container.dataset.expanded

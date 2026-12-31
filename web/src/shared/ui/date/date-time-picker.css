@@ -4,12 +4,41 @@
   min-width: 0;
 }
 
-.date-time-input { position: relative; }
+.date-time-input {
+  position: relative;
+  container-type: inline-size;
+}
 .date-time-field .date-time-input > input {
   width: 100%;
   min-height: var(--action-height);
   padding-inline-end: 36px;
   font-variant-numeric: tabular-nums;
+}
+
+.date-time-accept {
+  display: none;
+  position: absolute;
+  inset-inline-end: 36px;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  padding: 0 4px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  font-size: .75em;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.date-time-accept:hover { color: var(--text-secondary); background: var(--hover); }
+
+@container (min-width: calc(5ch + 80px)) {
+  [data-mode='time'] .date-time-text:focus + .date-time-accept { display: block; }
+}
+@container (min-width: calc(10ch + 80px)) {
+  [data-mode='date'] .date-time-text:focus + .date-time-accept { display: block; }
+}
+@container (min-width: calc(16ch + 80px)) {
+  [data-mode='date-time'] .date-time-text:focus + .date-time-accept { display: block; }
 }
 
 .date-time-input > .date-time-trigger {
