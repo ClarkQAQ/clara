@@ -563,7 +563,7 @@ func (c *Conversation) call(mode prompt.Mode, tracked *planRun) core.AgentStream
 		case modelapi.StreamPartTypeReasoningStart, modelapi.StreamPartTypeReasoningEnd:
 			c.Store.ObserveReply(part)
 			fallthrough
-		case modelapi.StreamPartTypeTextStart, modelapi.StreamPartTypeTextEnd:
+		case modelapi.StreamPartTypeTextStart, modelapi.StreamPartTypeTextEnd, modelapi.StreamPartTypeToolInputStart:
 			return c.Session.Emit(context.Background(), string(part.Type), part)
 		}
 		return nil

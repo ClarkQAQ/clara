@@ -111,7 +111,7 @@ func (a *app) onToolActivity(activity session.ToolActivity) {
 		}
 	}
 	a.flushStream()
-	a.activity.quiet = false
+	a.activity.lastText = time.Time{}
 	for i, cell := range a.view.history {
 		if cell.Tool != nil && cell.Tool.Key() == activity.Key() {
 			snapshot := activity

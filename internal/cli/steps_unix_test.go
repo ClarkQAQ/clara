@@ -20,8 +20,14 @@ func scriptStepsServer(t *testing.T, continueStream <-chan struct{}) *atomic.Int
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		if requests.Add(1) == 1 {
-			fmt.Fprint(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"reasoning_content":"First thought.\n\nSecond thought.\nFurther detail."}}]}`+"\n\n")
-			if continueStream != nil {
+			for _, delta := range []string{
+				`{"reasoning_content":"First thought.\n\nSecond thought.\nFurther detail."}`,
+				`{"content":"Before the command.","tool_calls":[{"index":0,"id":"script","type":"function","function":{"name":"codemode","arguments":""}}]}`,
+			} {
+				fmt.Fprintf(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":%s}]}`+"\n\n", delta)
+				if continueStream == nil {
+					continue
+				}
 				w.(http.Flusher).Flush()
 				select {
 				case <-continueStream:
@@ -29,9 +35,8 @@ func scriptStepsServer(t *testing.T, continueStream <-chan struct{}) *atomic.Int
 					return
 				}
 			}
-			fmt.Fprint(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"content":"Before the command."}}]}`+"\n\n")
 			code := `await tools.shell({command:"printf 'live%s\\n' FIRST; while [ ! -f gate ]; do sleep 0.04; done; i=1; while [ $i -le 1100 ]; do printf 'line%s%04d\\n' - $i; i=$((i+1)); done; printf 'step%s\\n' 1 2 3 4 5 6 7 8 9 10 11",timeout:15}); return "short" + " result"`
-			fmt.Fprintf(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"script","type":"function","function":{"name":"codemode","arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n", scriptArguments(code))
+			fmt.Fprintf(w, "data: "+`{"id":"steps","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":%q}}]},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n", scriptArguments(code))
 			return
 		}
 		fmt.Fprint(w, "data: "+`{"id":"final","choices":[{"index":0,"delta":{"content":"All recorded."},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
@@ -121,7 +126,7 @@ func TestInlineScriptStepsPTY(t *testing.T) {
 }
 
 func TestInlineScriptSteeringInTmux(t *testing.T) {
-	continueStream := make(chan struct{})
+	continueStream := make(chan struct{}, 1)
 	requests := scriptStepsServer(t, continueStream)
 	cwd := t.TempDir()
 	const pageLines, total = 200, 6
@@ -169,6 +174,14 @@ func TestInlineScriptSteeringInTmux(t *testing.T) {
 	call("send-keys", "-t", "cursor", "Inspect", "Enter")
 	if live := wait("Further detail."); strings.Contains(live, "First thought.") || strings.Contains(live, "Second thought.") || strings.Contains(live, "Thinking") || strings.Count(live, "(esc to interrupt)") != 1 {
 		t.Fatalf("live reasoning was not limited to the latest line:\n%s", live)
+	}
+	continueStream <- struct{}{}
+	wait("Before the command.")
+	generating := wait("(esc to interrupt)")
+	checkHidden(generating)
+	if strings.Contains(generating, "Tools(") || strings.Count(generating, "(esc to interrupt)") != 1 ||
+		!strings.Contains(generating, "(esc to interrupt)\n\n──") {
+		t.Fatalf("unexpected activity before script execution:\n%s", generating)
 	}
 	close(continueStream)
 	live := wait("  └ liveFIRST")

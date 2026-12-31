@@ -201,7 +201,7 @@ func TestLongStreamGapSurvivesResizeToolAndInterruption(t *testing.T) {
 	a.run = &core.Run{ID: "long"}
 	a.stopRun = func() {}
 	a.activity.start()
-	a.activity.quiet = true
+	a.activity.lastText = time.Now()
 	for _, size := range [][2]int{{60, 24}, {22, 12}, {60, 24}, {10, 6}, {3, 2}} {
 		screen := newScreen(size[0], size[1])
 		a.view.Output = screen

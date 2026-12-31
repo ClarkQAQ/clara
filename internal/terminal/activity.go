@@ -13,7 +13,7 @@ import (
 type activityState struct {
 	started    time.Time
 	thinking   bool
-	quiet      bool
+	lastText   time.Time
 	header     string
 	retry      *session.RetryStatus
 	retryUntil time.Time
@@ -23,7 +23,12 @@ type activityState struct {
 var workingVerbs = []string{"Proofing", "Considering", "Pondering", "Brewing", "Exploring", "Composing", "Crafting", "Checking", "Cogitating"}
 
 func (s *activityState) start() {
-	*s = activityState{started: time.Now(), header: workingVerbs[rand.IntN(len(workingVerbs))]}
+	s.started = time.Now()
+	s.startStep()
+}
+
+func (s *activityState) startStep() {
+	*s = activityState{started: s.started, header: workingVerbs[rand.IntN(len(workingVerbs))]}
 }
 
 func elapsedCompact(duration time.Duration) string {
@@ -57,7 +62,7 @@ func (a *app) interruptHint() string {
 
 func (a *app) activityRows(now time.Time) []string {
 	p := &a.view
-	if (a.run == nil && a.op == nil) || (a.op == nil && a.activity.quiet && a.activity.retry == nil && a.activity.failure == nil) {
+	if a.run == nil && a.op == nil {
 		return nil
 	}
 	header := a.activity.header

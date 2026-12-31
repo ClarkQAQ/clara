@@ -633,11 +633,13 @@ func watch(ctx context.Context, conversation *core.Session, store *session.Store
 			return false
 		}
 	}
+	toolInput := false
 	for {
 		event, err := conversation.NextEvent(ctx, cursor)
 		var gap *core.GapError
 		switch {
 		case errors.As(err, &gap):
+			toolInput = false
 			cursor = gap.Earliest - 1
 			if !send(runEvent{gap: true}) {
 				return
@@ -668,10 +670,21 @@ func watch(ctx context.Context, conversation *core.Session, store *session.Store
 			}
 			send(update)
 			return
-		case "input.delivered", "text_start", "text_delta", "text_end", "reasoning_start", "reasoning_delta", "reasoning_end", "tool.activity", "tool.result", "step.completed", session.ChecklistKind, "team", "runtime", "model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
-			if !send(runEvent{event: event}) {
-				return
+		case "tool_input_start", "tool_input_delta":
+			// Only the transition affects the display. The animation ticks independently.
+			if toolInput {
+				continue
 			}
+			toolInput = true
+		case "input.delivered", "text_start", "text_delta", "text_end", "reasoning_start", "reasoning_delta", "reasoning_end",
+			"tool.activity", "tool.result", "step.completed", session.ChecklistKind, "team", "runtime",
+			"model.started", "model.responding", "model.retry", "model.stream_reset", "model.error", session.ContextCompactedKind, session.GoalUpdatedKind:
+			toolInput = false
+		default:
+			continue
+		}
+		if !send(runEvent{event: event}) {
+			return
 		}
 	}
 }
@@ -785,40 +798,30 @@ func (a *app) onRunEvent(update runEvent) {
 		a.activity.retry = nil
 	case "model.started":
 		a.thoughts = nil
-		a.activity.thinking = false
+		a.activity.startStep()
 		a.stepHistoryStart = a.view.droppedCells + len(a.view.history)
-		a.activity.quiet = false
 		a.streamID = ""
-		a.activity.header = workingVerbs[rand.IntN(len(workingVerbs))]
-		a.activity.retry = nil
-		a.activity.failure = nil
-	case "text_start":
+	case "text_start", "text_delta":
 		a.activity.thinking = false
-		a.activity.quiet = true
 		var part model.StreamPart
-		if json.Unmarshal(event.Data, &part) == nil {
-			if !planning && a.streamID != "" && a.streamID != part.ID {
-				a.flushStream()
-			}
-			a.streamID = part.ID
-			a.activity.retry = nil
+		if json.Unmarshal(event.Data, &part) != nil {
+			break
 		}
-	case "text_delta":
-		a.activity.thinking = false
-		a.activity.quiet = true
-		var chunk model.StreamPart
-		if json.Unmarshal(event.Data, &chunk) == nil {
-			if !planning && a.streamID != "" && a.streamID != chunk.ID {
-				a.flushStream()
-			}
-			a.streamID = chunk.ID
-			a.activity.retry = nil
-			if planning {
-				a.stream += chunk.Delta
-			} else if !planning {
-				a.stream += tui.Clean(chunk.Delta)
-			}
-			a.sawText = a.sawText || chunk.Delta != ""
+		if !planning && a.streamID != "" && a.streamID != part.ID {
+			a.flushStream()
+		}
+		a.streamID = part.ID
+		a.activity.retry = nil
+		if event.Kind == "text_start" || part.Delta == "" {
+			break
+		}
+		a.sawText = true
+		if !planning {
+			part.Delta = tui.Clean(part.Delta)
+		}
+		a.stream += part.Delta
+		if strings.TrimSpace(part.Delta) != "" {
+			a.activity.lastText = time.Now()
 		}
 	case "text_end":
 		var part model.StreamPart
@@ -830,6 +833,9 @@ func (a *app) onRunEvent(update runEvent) {
 		}
 	case "reasoning_start", "reasoning_delta", "reasoning_end":
 		a.activity.thinking = event.Kind != "reasoning_end"
+		if a.activity.thinking {
+			a.activity.lastText = time.Time{}
+		}
 		if event.Truncated {
 			a.resyncNeeded = true
 			break
@@ -856,6 +862,10 @@ func (a *app) onRunEvent(update runEvent) {
 		if json.Unmarshal(event.Data, &failure) == nil {
 			a.activity.failure = &failure
 		}
+	case "tool_input_start", "tool_input_delta":
+		a.activity.thinking = false
+		a.activity.lastText = time.Time{}
+		a.activity.retry = nil
 	case "tool.activity":
 		a.activity.thinking = false
 		var activity session.ToolActivity
@@ -919,7 +929,7 @@ func (a *app) discardStream() {
 	a.reflow = a.reflow || len(a.committedRows) > 0 || len(a.view.history) != len(history)
 	a.stream, a.streamID, a.sawText = "", "", false
 	a.committedRows = nil
-	a.activity.quiet, a.activity.header = false, ""
+	a.activity.lastText, a.activity.header = time.Time{}, ""
 }
 
 func (a *app) streamCells(streaming bool) []session.Cell {
@@ -1090,9 +1100,10 @@ func (a *app) pane() tui.Layout {
 	var lines []string
 	hasActivity := false
 	maxRows := max(0, height-len(input.Rows)-len(footer))
-	showActivity := a.stream == "" || a.activity.retry != nil
 	ordinary := a.op == nil && a.activity.retry == nil && a.activity.failure == nil
-	if showActivity && len(a.toolGroup) > 0 {
+	// Providers can buffer a tool call while the preceding text block is still open.
+	showActivity := !ordinary || now.Sub(a.activity.lastText) >= time.Second
+	if len(a.toolGroup) > 0 {
 		hint := ""
 		if ordinary && a.run != nil {
 			hint = a.interruptHint()

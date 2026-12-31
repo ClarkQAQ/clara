@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	session "clara/internal/store/code"
@@ -56,6 +57,77 @@ func TestToolGroupUpdatesInPlaceAndCommitsOnce(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestToolInputRestoresActivityAfterReply(t *testing.T) {
+	for _, tc := range []struct {
+		name, event string
+		end, plan   bool
+	}{
+		{"closed text", "tool_input_start", true, false},
+		{"open text", "tool_input_start", false, false},
+		{"buffered plan", "tool_input_delta", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := testApp(t)
+			a.run, a.runPlanning = &core.Run{ID: "run"}, tc.plan
+			screen := newScreen(a.view.Width, a.view.Height)
+			a.view.Output = screen
+			emit := func(kind string, data any) {
+				body, _ := json.Marshal(data)
+				a.onRunEvent(runEvent{event: core.Event{Kind: kind, Data: body}})
+			}
+			draw := func() string {
+				t.Helper()
+				if err := a.draw(); err != nil {
+					t.Fatal(err)
+				}
+				return strings.Join(screen.lines(), "\n")
+			}
+			emit("model.started", nil)
+			emit("text_delta", model.StreamPart{ID: "text", Delta: "Preparing the script."})
+			if tc.end {
+				emit("text_end", model.StreamPart{ID: "text"})
+			}
+			emit(tc.event, model.StreamPart{ID: "call", ToolCallName: "shell", Delta: "partial arguments"})
+			live := draw()
+			if strings.Count(live, "Preparing the script.") != 1 || strings.Contains(live, "partial arguments") ||
+				!strings.Contains(screen.lines()[screen.y-3], a.activity.header+" (esc to interrupt)") {
+				t.Fatalf("missing activity during tool generation:\n%s", live)
+			}
+			tool := session.NewToolActivity(model.ToolCallContent{ToolCallID: "call", ToolName: "shell", Input: `{"command":"pwd"}`}, time.Now())
+			emit("tool.activity", tool)
+			live = draw()
+			if strings.Count(live, "Preparing the script.") != 1 || strings.Count(live, "(esc to interrupt)") != 1 ||
+				!strings.Contains(live, "Shell(pwd)") || strings.Contains(live, a.activity.header) {
+				t.Fatalf("tool did not replace generation activity:\n%s", live)
+			}
+		})
+	}
+}
+
+func TestActivityDuringBufferedModelOutput(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := testApp(t)
+		a.run = &core.Run{ID: "run"}
+		a.activity.start()
+		reply := runEvent{event: core.Event{Kind: "text_delta", Data: []byte(`{"delta":"more"}`)}}
+		a.onRunEvent(reply)
+		time.Sleep(time.Second - time.Millisecond)
+		if strings.Contains(strings.Join(a.pane().Rows, "\n"), "to interrupt") {
+			t.Fatal("activity displaced a streaming reply")
+		}
+		time.Sleep(time.Millisecond)
+		row := a.pane().Rows[0]
+		time.Sleep(100 * time.Millisecond)
+		if !strings.Contains(row, a.activity.header+" (esc to interrupt)") || row == a.pane().Rows[0] {
+			t.Fatalf("missing animation while waiting for output: %q", row)
+		}
+		a.onRunEvent(reply)
+		if strings.Contains(strings.Join(a.pane().Rows, "\n"), "to interrupt") {
+			t.Fatal("activity stayed visible when text resumed")
+		}
+	})
 }
 
 func TestLiveToolSharesInterruptHint(t *testing.T) {
@@ -293,7 +365,7 @@ func TestStreamResetRebuildsOnlyTheCurrentAttempt(t *testing.T) {
 			if err := a.draw(); err != nil {
 				t.Fatal(err)
 			}
-			if a.stream != "" || a.streamID != "" || a.sawText || len(a.committedRows) != 0 || a.activity.quiet || a.activity.header == "Old title" {
+			if a.stream != "" || a.streamID != "" || a.sawText || len(a.committedRows) != 0 || !a.activity.lastText.IsZero() || a.activity.header == "Old title" {
 				t.Fatalf("old attempt state remained: %q %+v", a.stream, a.activity)
 			}
 			if len(a.view.history) != 2 || !strings.Contains(screen.String(), "Completed step.") ||

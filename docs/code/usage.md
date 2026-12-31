@@ -278,7 +278,7 @@ Clara requests the Kitty keyboard protocol. For Shift+Enter in tmux, use `set -s
 
 ### Progress and tool output
 
-While Clara waits for the model, an animated indicator and a short activity label appear above the composer, including during plan execution. Streaming reasoning, tool calls and reply text take their place.
+An animated indicator and a short activity label appear above the composer while Clara waits for the model, including during plan execution. Streaming text takes their place. The indicator returns as soon as the model starts generating tool arguments. If the provider buffers output, it returns after one second without new reply text. Live reasoning and running tools show their own indicator.
 
 While a tool runs, the interrupt shortcut appears next to its elapsed time when space permits. Parallel calls share one shortcut on the last running tool. Approved plan execution and Persistent turns show one timer at the right end of the status line below the composer. A standalone Persistent turn starts its own timer.
 
