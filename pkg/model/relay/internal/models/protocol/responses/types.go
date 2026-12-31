@@ -4,6 +4,8 @@ package responses
 import (
 	"encoding/json"
 	"strings"
+
+	"clara/pkg/model/relay/internal/models/protocol"
 )
 
 // CreateRequest is the OpenResponses request body.
@@ -31,23 +33,7 @@ type CreateRequest struct {
 // MarshalJSON merges provider extension fields into the request.
 func (r CreateRequest) MarshalJSON() ([]byte, error) {
 	type alias CreateRequest
-	raw, err := json.Marshal(alias(r))
-	if err != nil {
-		return nil, err
-	}
-	if len(r.Extra) == 0 {
-		return raw, nil
-	}
-	fields := map[string]json.RawMessage{}
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return nil, err
-	}
-	for key, value := range r.Extra {
-		if _, exists := fields[key]; !exists {
-			fields[key] = value
-		}
-	}
-	return json.Marshal(fields)
+	return protocol.WithExtra(alias(r), r.Extra)
 }
 
 // Tool is one function tool.

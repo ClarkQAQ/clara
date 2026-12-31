@@ -1,5 +1,7 @@
 package openai
 
+import "cmp"
+
 // ChatCompletionAccumulator rebuilds a [ChatCompletion] from the chunks of a
 // streamed chat completion, so the assembled message, tool calls, logprobs and
 // usage can be read the same way as a non-streamed response.
@@ -9,24 +11,12 @@ type ChatCompletionAccumulator struct {
 
 // AddChunk merges a chunk into the accumulated completion.
 func (a *ChatCompletionAccumulator) AddChunk(chunk ChatCompletionChunk) {
-	if a.ID == "" {
-		a.ID = chunk.ID
-	}
-	if a.Object == "" {
-		a.Object = chunk.Object
-	}
-	if a.Created == 0 {
-		a.Created = chunk.Created
-	}
-	if a.Model == "" {
-		a.Model = chunk.Model
-	}
-	if a.SystemFingerprint == "" {
-		a.SystemFingerprint = chunk.SystemFingerprint
-	}
-	if a.ServiceTier == "" {
-		a.ServiceTier = ChatCompletionServiceTier(chunk.ServiceTier)
-	}
+	a.ID = cmp.Or(a.ID, chunk.ID)
+	a.Object = cmp.Or(a.Object, chunk.Object)
+	a.Created = cmp.Or(a.Created, chunk.Created)
+	a.Model = cmp.Or(a.Model, chunk.Model)
+	a.SystemFingerprint = cmp.Or(a.SystemFingerprint, chunk.SystemFingerprint)
+	a.ServiceTier = cmp.Or(a.ServiceTier, ChatCompletionServiceTier(chunk.ServiceTier))
 	if chunk.Usage.TotalTokens != 0 || chunk.Usage.PromptTokens != 0 || chunk.Usage.CompletionTokens != 0 {
 		a.Usage = chunk.Usage
 	}
@@ -59,12 +49,8 @@ func (a *ChatCompletionAccumulator) addChoice(chunk ChatCompletionChunkChoice) {
 			choice.Message.ToolCalls = append(choice.Message.ToolCalls, ChatCompletionMessageToolCallUnion{})
 		}
 		toolCall := &choice.Message.ToolCalls[toolIndex]
-		if toolCall.ID == "" {
-			toolCall.ID = delta.ID
-		}
-		if toolCall.Type == "" {
-			toolCall.Type = delta.Type
-		}
+		toolCall.ID = cmp.Or(toolCall.ID, delta.ID)
+		toolCall.Type = cmp.Or(toolCall.Type, delta.Type)
 		toolCall.Function.Name += delta.Function.Name
 		toolCall.Function.Arguments += delta.Function.Arguments
 	}

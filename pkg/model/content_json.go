@@ -6,238 +6,104 @@ import (
 	"fmt"
 )
 
-// contentJSON is a helper type for JSON serialization of Content in Response.
+// All model variants use the same envelope. Payloads keep the historical
+// field names and omissions, including fields used only at runtime.
 type contentJSON struct {
 	Type string          `json:"type"`
 	Data json.RawMessage `json:"data"`
 }
 
-// messagePartJSON is a helper type for JSON serialization of MessagePart.
-type messagePartJSON struct {
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
+func marshalContent(kind string, payload any) ([]byte, error) {
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(contentJSON{Type: kind, Data: data})
 }
 
-// toolResultOutputJSON is a helper type for JSON serialization of ToolResultOutputContent.
-type toolResultOutputJSON struct {
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
+func unmarshalData[T any](data []byte, dst *T) error {
+	var envelope contentJSON
+	if err := json.Unmarshal(data, &envelope); err != nil {
+		return err
+	}
+	var value T
+	if err := json.Unmarshal(envelope.Data, &value); err != nil {
+		return err
+	}
+	*dst = value
+	return nil
 }
 
-// toolJSON is a helper type for JSON serialization of Tool.
-type toolJSON struct {
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
+type textContentData struct {
+	Text             string           `json:"text"`
+	ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
 }
 
-// MarshalJSON implements json.Marshaler for TextContent.
 func (t TextContent) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		Text             string           `json:"text"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}{
-		Text:             t.Text,
-		ProviderMetadata: t.ProviderMetadata,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(contentJSON{
-		Type: string(ContentTypeText),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(t.GetType()), textContentData(t))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for TextContent.
 func (t *TextContent) UnmarshalJSON(data []byte) error {
-	var cj contentJSON
-	if err := json.Unmarshal(data, &cj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		Text             string           `json:"text"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}
-
-	if err := json.Unmarshal(cj.Data, &aux); err != nil {
-		return err
-	}
-
-	t.Text = aux.Text
-
-	t.ProviderMetadata = aux.ProviderMetadata
-
-	return nil
+	return unmarshalData(data, (*textContentData)(t))
 }
 
-// MarshalJSON implements json.Marshaler for ReasoningContent.
 func (r ReasoningContent) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		Text             string           `json:"text"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}{
-		Text:             r.Text,
-		ProviderMetadata: r.ProviderMetadata,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(contentJSON{
-		Type: string(ContentTypeReasoning),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(r.GetType()), textContentData(r))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ReasoningContent.
 func (r *ReasoningContent) UnmarshalJSON(data []byte) error {
-	var cj contentJSON
-	if err := json.Unmarshal(data, &cj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		Text             string           `json:"text"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}
-
-	if err := json.Unmarshal(cj.Data, &aux); err != nil {
-		return err
-	}
-
-	r.Text = aux.Text
-
-	r.ProviderMetadata = aux.ProviderMetadata
-
-	return nil
+	return unmarshalData(data, (*textContentData)(r))
 }
 
-// MarshalJSON implements json.Marshaler for FileContent.
+type fileContentData struct {
+	MediaType        string           `json:"media_type"`
+	Data             []byte           `json:"data"`
+	ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
+}
+
 func (f FileContent) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		MediaType        string           `json:"media_type"`
-		Data             []byte           `json:"data"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}{
-		MediaType:        f.MediaType,
-		Data:             f.Data,
-		ProviderMetadata: f.ProviderMetadata,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(contentJSON{
-		Type: string(ContentTypeFile),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(f.GetType()), fileContentData(f))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for FileContent.
 func (f *FileContent) UnmarshalJSON(data []byte) error {
-	var cj contentJSON
-	if err := json.Unmarshal(data, &cj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		MediaType        string           `json:"media_type"`
-		Data             []byte           `json:"data"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}
-
-	if err := json.Unmarshal(cj.Data, &aux); err != nil {
-		return err
-	}
-
-	f.MediaType = aux.MediaType
-	f.Data = aux.Data
-
-	f.ProviderMetadata = aux.ProviderMetadata
-
-	return nil
+	return unmarshalData(data, (*fileContentData)(f))
 }
 
-// MarshalJSON implements json.Marshaler for SourceContent.
+type sourceContentData struct {
+	SourceType       SourceType       `json:"source_type"`
+	ID               string           `json:"id"`
+	URL              string           `json:"url,omitempty"`
+	Title            string           `json:"title,omitempty"`
+	MediaType        string           `json:"media_type,omitempty"`
+	Filename         string           `json:"filename,omitempty"`
+	ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
+}
+
 func (s SourceContent) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		SourceType       SourceType       `json:"source_type"`
-		ID               string           `json:"id"`
-		URL              string           `json:"url,omitempty"`
-		Title            string           `json:"title,omitempty"`
-		MediaType        string           `json:"media_type,omitempty"`
-		Filename         string           `json:"filename,omitempty"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}{
-		SourceType:       s.SourceType,
-		ID:               s.ID,
-		URL:              s.URL,
-		Title:            s.Title,
-		MediaType:        s.MediaType,
-		Filename:         s.Filename,
-		ProviderMetadata: s.ProviderMetadata,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(contentJSON{
-		Type: string(ContentTypeSource),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(s.GetType()), sourceContentData(s))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for SourceContent.
 func (s *SourceContent) UnmarshalJSON(data []byte) error {
-	var cj contentJSON
-	if err := json.Unmarshal(data, &cj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		SourceType       SourceType       `json:"source_type"`
-		ID               string           `json:"id"`
-		URL              string           `json:"url,omitempty"`
-		Title            string           `json:"title,omitempty"`
-		MediaType        string           `json:"media_type,omitempty"`
-		Filename         string           `json:"filename,omitempty"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}
-
-	if err := json.Unmarshal(cj.Data, &aux); err != nil {
-		return err
-	}
-
-	s.SourceType = aux.SourceType
-	s.ID = aux.ID
-	s.URL = aux.URL
-	s.Title = aux.Title
-	s.MediaType = aux.MediaType
-	s.Filename = aux.Filename
-
-	s.ProviderMetadata = aux.ProviderMetadata
-
-	return nil
+	return unmarshalData(data, (*sourceContentData)(s))
 }
 
-// MarshalJSON implements json.Marshaler for ToolCallContent.
+type toolCallContentData struct {
+	ToolCallID       string           `json:"tool_call_id"`
+	ToolName         string           `json:"tool_name"`
+	Input            string           `json:"input"`
+	ProviderExecuted bool             `json:"provider_executed"`
+	ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
+	Invalid          bool             `json:"invalid,omitempty"`
+	ValidationError  *string          `json:"validation_error,omitempty"`
+}
+
 func (t ToolCallContent) MarshalJSON() ([]byte, error) {
 	var validationErrMsg *string
 	if t.ValidationError != nil {
 		msg := t.ValidationError.Error()
 		validationErrMsg = &msg
 	}
-	dataBytes, err := json.Marshal(struct {
-		ToolCallID       string           `json:"tool_call_id"`
-		ToolName         string           `json:"tool_name"`
-		Input            string           `json:"input"`
-		ProviderExecuted bool             `json:"provider_executed"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-		Invalid          bool             `json:"invalid,omitempty"`
-		ValidationError  *string          `json:"validation_error,omitempty"`
-	}{
+	return marshalContent(string(t.GetType()), toolCallContentData{
 		ToolCallID:       t.ToolCallID,
 		ToolName:         t.ToolName,
 		Input:            t.Input,
@@ -246,34 +112,11 @@ func (t ToolCallContent) MarshalJSON() ([]byte, error) {
 		Invalid:          t.Invalid,
 		ValidationError:  validationErrMsg,
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(contentJSON{
-		Type: string(ContentTypeToolCall),
-		Data: json.RawMessage(dataBytes),
-	})
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ToolCallContent.
 func (t *ToolCallContent) UnmarshalJSON(data []byte) error {
-	var cj contentJSON
-	if err := json.Unmarshal(data, &cj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		ToolCallID       string           `json:"tool_call_id"`
-		ToolName         string           `json:"tool_name"`
-		Input            string           `json:"input"`
-		ProviderExecuted bool             `json:"provider_executed"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-		Invalid          bool             `json:"invalid,omitempty"`
-		ValidationError  *string          `json:"validation_error,omitempty"`
-	}
-
-	if err := json.Unmarshal(cj.Data, &aux); err != nil {
+	var aux toolCallContentData
+	if err := unmarshalData(data, &aux); err != nil {
 		return err
 	}
 
@@ -291,16 +134,17 @@ func (t *ToolCallContent) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON implements json.Marshaler for ToolResultContent.
+type toolResultContentData[T any] struct {
+	ToolCallID       string           `json:"tool_call_id"`
+	ToolName         string           `json:"tool_name"`
+	Result           T                `json:"result"`
+	ClientMetadata   string           `json:"client_metadata,omitempty"`
+	ProviderExecuted bool             `json:"provider_executed"`
+	ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
+}
+
 func (t ToolResultContent) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		ToolCallID       string                  `json:"tool_call_id"`
-		ToolName         string                  `json:"tool_name"`
-		Result           ToolResultOutputContent `json:"result"`
-		ClientMetadata   string                  `json:"client_metadata,omitempty"`
-		ProviderExecuted bool                    `json:"provider_executed"`
-		ProviderMetadata ProviderMetadata        `json:"provider_metadata,omitempty"`
-	}{
+	return marshalContent(string(t.GetType()), toolResultContentData[ToolResultOutputContent]{
 		ToolCallID:       t.ToolCallID,
 		ToolName:         t.ToolName,
 		Result:           t.Result,
@@ -308,33 +152,11 @@ func (t ToolResultContent) MarshalJSON() ([]byte, error) {
 		ProviderExecuted: t.ProviderExecuted,
 		ProviderMetadata: t.ProviderMetadata,
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(contentJSON{
-		Type: string(ContentTypeToolResult),
-		Data: json.RawMessage(dataBytes),
-	})
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ToolResultContent.
 func (t *ToolResultContent) UnmarshalJSON(data []byte) error {
-	var cj contentJSON
-	if err := json.Unmarshal(data, &cj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		ToolCallID       string           `json:"tool_call_id"`
-		ToolName         string           `json:"tool_name"`
-		Result           json.RawMessage  `json:"result"`
-		ClientMetadata   string           `json:"client_metadata,omitempty"`
-		ProviderExecuted bool             `json:"provider_executed"`
-		ProviderMetadata ProviderMetadata `json:"provider_metadata,omitempty"`
-	}
-
-	if err := json.Unmarshal(cj.Data, &aux); err != nil {
+	var aux toolResultContentData[json.RawMessage]
+	if err := unmarshalData(data, &aux); err != nil {
 		return err
 	}
 
@@ -355,71 +177,32 @@ func (t *ToolResultContent) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON implements json.Marshaler for ToolResultOutputContentText.
+type toolResultOutputContentTextData ToolResultOutputContentText
+
 func (t ToolResultOutputContentText) MarshalJSON() ([]byte, error) {
-	type alias ToolResultOutputContentText
-	dataBytes, err := json.Marshal(alias(t))
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(toolResultOutputJSON{
-		Type: string(ToolResultContentTypeText),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(t.GetType()), toolResultOutputContentTextData(t))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ToolResultOutputContentText.
 func (t *ToolResultOutputContentText) UnmarshalJSON(data []byte) error {
-	var tr toolResultOutputJSON
-	if err := json.Unmarshal(data, &tr); err != nil {
-		return err
-	}
-
-	type alias ToolResultOutputContentText
-	var temp alias
-
-	if err := json.Unmarshal(tr.Data, &temp); err != nil {
-		return err
-	}
-
-	*t = ToolResultOutputContentText(temp)
-	return nil
+	return unmarshalData(data, (*toolResultOutputContentTextData)(t))
 }
 
-// MarshalJSON implements json.Marshaler for ToolResultOutputContentError.
+type toolResultOutputContentErrorData struct {
+	Error string `json:"error"`
+}
+
 func (t ToolResultOutputContentError) MarshalJSON() ([]byte, error) {
 	errMsg := ""
 	if t.Error != nil {
 		errMsg = t.Error.Error()
 	}
-	dataBytes, err := json.Marshal(struct {
-		Error string `json:"error"`
-	}{
-		Error: errMsg,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(toolResultOutputJSON{
-		Type: string(ToolResultContentTypeError),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(t.GetType()), toolResultOutputContentErrorData{
+		Error: errMsg})
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ToolResultOutputContentError.
 func (t *ToolResultOutputContentError) UnmarshalJSON(data []byte) error {
-	var tr toolResultOutputJSON
-	if err := json.Unmarshal(data, &tr); err != nil {
-		return err
-	}
-
-	var temp struct {
-		Error string `json:"error"`
-	}
-
-	if err := json.Unmarshal(tr.Data, &temp); err != nil {
+	var temp toolResultOutputContentErrorData
+	if err := unmarshalData(data, &temp); err != nil {
 		return err
 	}
 	if temp.Error != "" {
@@ -428,275 +211,101 @@ func (t *ToolResultOutputContentError) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON implements json.Marshaler for ToolResultOutputContentMedia.
+type toolResultOutputContentMediaData ToolResultOutputContentMedia
+
 func (t ToolResultOutputContentMedia) MarshalJSON() ([]byte, error) {
-	type alias ToolResultOutputContentMedia
-	dataBytes, err := json.Marshal(alias(t))
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(toolResultOutputJSON{
-		Type: string(ToolResultContentTypeMedia),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(t.GetType()), toolResultOutputContentMediaData(t))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ToolResultOutputContentMedia.
 func (t *ToolResultOutputContentMedia) UnmarshalJSON(data []byte) error {
-	var tr toolResultOutputJSON
-	if err := json.Unmarshal(data, &tr); err != nil {
-		return err
-	}
-
-	type alias ToolResultOutputContentMedia
-	var temp alias
-
-	if err := json.Unmarshal(tr.Data, &temp); err != nil {
-		return err
-	}
-
-	*t = ToolResultOutputContentMedia(temp)
-	return nil
+	return unmarshalData(data, (*toolResultOutputContentMediaData)(t))
 }
 
-// MarshalJSON implements json.Marshaler for TextPart.
+type textPartData struct {
+	Text            string          `json:"text"`
+	ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
+}
+
 func (t TextPart) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		Text            string          `json:"text"`
-		ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
-	}{
+	return marshalContent(string(t.GetType()), textPartData{
 		Text:            t.Text,
 		ProviderOptions: t.ProviderOptions,
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(messagePartJSON{
-		Type: string(ContentTypeText),
-		Data: json.RawMessage(dataBytes),
-	})
 }
 
-// UnmarshalJSON implements json.Unmarshaler for TextPart.
 func (t *TextPart) UnmarshalJSON(data []byte) error {
-	var mpj messagePartJSON
-	if err := json.Unmarshal(data, &mpj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		Text            string          `json:"text"`
-		ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
-	}
-
-	if err := json.Unmarshal(mpj.Data, &aux); err != nil {
+	var aux textPartData
+	if err := unmarshalData(data, &aux); err != nil {
 		return err
 	}
 
 	t.Text = aux.Text
-
 	t.ProviderOptions = aux.ProviderOptions
 
 	return nil
 }
 
-// MarshalJSON implements json.Marshaler for ReasoningPart.
+type reasoningPartData struct {
+	Text            string          `json:"text"`
+	ItemID          string          `json:"item_id,omitempty"`
+	Encrypted       *string         `json:"encrypted,omitempty"`
+	ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
+}
+
 func (r ReasoningPart) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		Text            string          `json:"text"`
-		ItemID          string          `json:"item_id,omitempty"`
-		Encrypted       *string         `json:"encrypted,omitempty"`
-		ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
-	}{
-		Text:            r.Text,
-		ItemID:          r.ItemID,
-		Encrypted:       r.Encrypted,
-		ProviderOptions: r.ProviderOptions,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(messagePartJSON{
-		Type: string(ContentTypeReasoning),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(r.GetType()), reasoningPartData(r))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ReasoningPart.
 func (r *ReasoningPart) UnmarshalJSON(data []byte) error {
-	var mpj messagePartJSON
-	if err := json.Unmarshal(data, &mpj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		Text            string          `json:"text"`
-		ItemID          string          `json:"item_id,omitempty"`
-		Encrypted       *string         `json:"encrypted,omitempty"`
-		ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
-	}
-
-	if err := json.Unmarshal(mpj.Data, &aux); err != nil {
-		return err
-	}
-
-	r.Text = aux.Text
-	r.ItemID = aux.ItemID
-	r.Encrypted = aux.Encrypted
-
-	r.ProviderOptions = aux.ProviderOptions
-
-	return nil
+	return unmarshalData(data, (*reasoningPartData)(r))
 }
 
-// MarshalJSON implements json.Marshaler for FilePart.
+type filePartData struct {
+	Filename        string          `json:"filename"`
+	Data            []byte          `json:"data"`
+	MediaType       string          `json:"media_type"`
+	ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
+}
+
 func (f FilePart) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		Filename        string          `json:"filename"`
-		Data            []byte          `json:"data"`
-		MediaType       string          `json:"media_type"`
-		ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
-	}{
-		Filename:        f.Filename,
-		Data:            f.Data,
-		MediaType:       f.MediaType,
-		ProviderOptions: f.ProviderOptions,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(messagePartJSON{
-		Type: string(ContentTypeFile),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(f.GetType()), filePartData(f))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for FilePart.
 func (f *FilePart) UnmarshalJSON(data []byte) error {
-	var mpj messagePartJSON
-	if err := json.Unmarshal(data, &mpj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		Filename        string          `json:"filename"`
-		Data            []byte          `json:"data"`
-		MediaType       string          `json:"media_type"`
-		ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
-	}
-
-	if err := json.Unmarshal(mpj.Data, &aux); err != nil {
-		return err
-	}
-
-	f.Filename = aux.Filename
-	f.Data = aux.Data
-	f.MediaType = aux.MediaType
-
-	f.ProviderOptions = aux.ProviderOptions
-
-	return nil
+	return unmarshalData(data, (*filePartData)(f))
 }
 
-// MarshalJSON implements json.Marshaler for ToolCallPart.
+type toolCallPartData struct {
+	ToolCallID       string          `json:"tool_call_id"`
+	ToolName         string          `json:"tool_name"`
+	Input            string          `json:"input"`
+	ProviderExecuted bool            `json:"provider_executed"`
+	ProviderOptions  ProviderOptions `json:"provider_options,omitempty"`
+}
+
 func (t ToolCallPart) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		ToolCallID       string          `json:"tool_call_id"`
-		ToolName         string          `json:"tool_name"`
-		Input            string          `json:"input"`
-		ProviderExecuted bool            `json:"provider_executed"`
-		ProviderOptions  ProviderOptions `json:"provider_options,omitempty"`
-	}{
-		ToolCallID:       t.ToolCallID,
-		ToolName:         t.ToolName,
-		Input:            t.Input,
-		ProviderExecuted: t.ProviderExecuted,
-		ProviderOptions:  t.ProviderOptions,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(messagePartJSON{
-		Type: string(ContentTypeToolCall),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(t.GetType()), toolCallPartData(t))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ToolCallPart.
 func (t *ToolCallPart) UnmarshalJSON(data []byte) error {
-	var mpj messagePartJSON
-	if err := json.Unmarshal(data, &mpj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		ToolCallID       string          `json:"tool_call_id"`
-		ToolName         string          `json:"tool_name"`
-		Input            string          `json:"input"`
-		ProviderExecuted bool            `json:"provider_executed"`
-		ProviderOptions  ProviderOptions `json:"provider_options,omitempty"`
-	}
-
-	if err := json.Unmarshal(mpj.Data, &aux); err != nil {
-		return err
-	}
-
-	t.ToolCallID = aux.ToolCallID
-	t.ToolName = aux.ToolName
-	t.Input = aux.Input
-	t.ProviderExecuted = aux.ProviderExecuted
-
-	t.ProviderOptions = aux.ProviderOptions
-
-	return nil
+	return unmarshalData(data, (*toolCallPartData)(t))
 }
 
-// MarshalJSON implements json.Marshaler for ToolResultPart.
+type toolResultPartData[T any] struct {
+	ToolCallID       string          `json:"tool_call_id"`
+	Output           T               `json:"output"`
+	ProviderExecuted bool            `json:"provider_executed"`
+	ProviderOptions  ProviderOptions `json:"provider_options,omitempty"`
+	ClientMetadata   string          `json:"client_metadata,omitempty"`
+}
+
 func (t ToolResultPart) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		ToolCallID       string                  `json:"tool_call_id"`
-		Output           ToolResultOutputContent `json:"output"`
-		ProviderExecuted bool                    `json:"provider_executed"`
-		ProviderOptions  ProviderOptions         `json:"provider_options,omitempty"`
-		ClientMetadata   string                  `json:"client_metadata,omitempty"`
-	}{
-		ToolCallID:       t.ToolCallID,
-		Output:           t.Output,
-		ProviderExecuted: t.ProviderExecuted,
-		ProviderOptions:  t.ProviderOptions,
-		ClientMetadata:   t.ClientMetadata,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(messagePartJSON{
-		Type: string(ContentTypeToolResult),
-		Data: json.RawMessage(dataBytes),
-	})
+	return marshalContent(string(t.GetType()), toolResultPartData[ToolResultOutputContent](t))
 }
 
-// UnmarshalJSON implements json.Unmarshaler for ToolResultPart.
 func (t *ToolResultPart) UnmarshalJSON(data []byte) error {
-	var mpj messagePartJSON
-	if err := json.Unmarshal(data, &mpj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		ToolCallID       string          `json:"tool_call_id"`
-		Output           json.RawMessage `json:"output"`
-		ProviderExecuted bool            `json:"provider_executed"`
-		ProviderOptions  ProviderOptions `json:"provider_options,omitempty"`
-		ClientMetadata   string          `json:"client_metadata,omitempty"`
-	}
-
-	if err := json.Unmarshal(mpj.Data, &aux); err != nil {
+	var aux toolResultPartData[json.RawMessage]
+	if err := unmarshalData(data, &aux); err != nil {
 		return err
 	}
 
@@ -716,6 +325,46 @@ func (t *ToolResultPart) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+type functionToolData struct {
+	Name            string          `json:"name"`
+	Description     string          `json:"description"`
+	InputSchema     map[string]any  `json:"input_schema"`
+	ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
+}
+
+func (f FunctionTool) MarshalJSON() ([]byte, error) {
+	return marshalContent(string(f.GetType()), functionToolData{
+		Name:            f.Name,
+		Description:     f.Description,
+		InputSchema:     f.InputSchema,
+		ProviderOptions: f.ProviderOptions,
+	})
+}
+
+func (f *FunctionTool) UnmarshalJSON(data []byte) error {
+	var aux functionToolData
+	if err := unmarshalData(data, &aux); err != nil {
+		return err
+	}
+
+	f.Name = aux.Name
+	f.Description = aux.Description
+	f.InputSchema = aux.InputSchema
+	f.ProviderOptions = aux.ProviderOptions
+
+	return nil
+}
+
+type providerDefinedToolData ProviderDefinedTool
+
+func (p ProviderDefinedTool) MarshalJSON() ([]byte, error) {
+	return marshalContent(string(p.GetType()), providerDefinedToolData(p))
+}
+
+func (p *ProviderDefinedTool) UnmarshalJSON(data []byte) error {
+	return unmarshalData(data, (*providerDefinedToolData)(p))
+}
+
 // UnmarshalJSON implements json.Unmarshaler for Message.
 func (m *Message) UnmarshalJSON(data []byte) error {
 	var aux struct {
@@ -730,7 +379,6 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 	}
 
 	m.Role = aux.Role
-
 	m.Content = make([]MessagePart, len(aux.Content))
 	for i, rawPart := range aux.Content {
 		part, err := UnmarshalMessagePart(rawPart)
@@ -746,92 +394,9 @@ func (m *Message) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON implements json.Marshaler for FunctionTool.
-func (f FunctionTool) MarshalJSON() ([]byte, error) {
-	dataBytes, err := json.Marshal(struct {
-		Name            string          `json:"name"`
-		Description     string          `json:"description"`
-		InputSchema     map[string]any  `json:"input_schema"`
-		ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
-	}{
-		Name:            f.Name,
-		Description:     f.Description,
-		InputSchema:     f.InputSchema,
-		ProviderOptions: f.ProviderOptions,
-	})
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(toolJSON{
-		Type: string(ToolTypeFunction),
-		Data: json.RawMessage(dataBytes),
-	})
-}
-
-// UnmarshalJSON implements json.Unmarshaler for FunctionTool.
-func (f *FunctionTool) UnmarshalJSON(data []byte) error {
-	var tj toolJSON
-	if err := json.Unmarshal(data, &tj); err != nil {
-		return err
-	}
-
-	var aux struct {
-		Name            string          `json:"name"`
-		Description     string          `json:"description"`
-		InputSchema     map[string]any  `json:"input_schema"`
-		ProviderOptions ProviderOptions `json:"provider_options,omitempty"`
-	}
-
-	if err := json.Unmarshal(tj.Data, &aux); err != nil {
-		return err
-	}
-
-	f.Name = aux.Name
-	f.Description = aux.Description
-	f.InputSchema = aux.InputSchema
-
-	f.ProviderOptions = aux.ProviderOptions
-
-	return nil
-}
-
-// MarshalJSON implements json.Marshaler for ProviderDefinedTool.
-func (p ProviderDefinedTool) MarshalJSON() ([]byte, error) {
-	type alias ProviderDefinedTool
-	dataBytes, err := json.Marshal(alias(p))
-	if err != nil {
-		return nil, err
-	}
-
-	return json.Marshal(toolJSON{
-		Type: string(ToolTypeProviderDefined),
-		Data: json.RawMessage(dataBytes),
-	})
-}
-
-// UnmarshalJSON implements json.Unmarshaler for ProviderDefinedTool.
-func (p *ProviderDefinedTool) UnmarshalJSON(data []byte) error {
-	var tj toolJSON
-	if err := json.Unmarshal(data, &tj); err != nil {
-		return err
-	}
-
-	type alias ProviderDefinedTool
-	var aux alias
-
-	if err := json.Unmarshal(tj.Data, &aux); err != nil {
-		return err
-	}
-
-	*p = ProviderDefinedTool(aux)
-
-	return nil
-}
-
 // UnmarshalTool unmarshals JSON into the appropriate Tool type.
 func UnmarshalTool(data []byte) (Tool, error) {
-	var tj toolJSON
+	var tj contentJSON
 	if err := json.Unmarshal(data, &tj); err != nil {
 		return nil, err
 	}
@@ -905,7 +470,7 @@ func UnmarshalContent(data []byte) (Content, error) {
 
 // UnmarshalMessagePart unmarshals JSON into the appropriate MessagePart type.
 func UnmarshalMessagePart(data []byte) (MessagePart, error) {
-	var mpj messagePartJSON
+	var mpj contentJSON
 	if err := json.Unmarshal(data, &mpj); err != nil {
 		return nil, err
 	}
@@ -952,7 +517,7 @@ func UnmarshalToolResultOutputContent(data []byte) (ToolResultOutputContent, err
 		return nil, nil
 	}
 
-	var troj toolResultOutputJSON
+	var troj contentJSON
 	if err := json.Unmarshal(data, &troj); err != nil {
 		return nil, err
 	}

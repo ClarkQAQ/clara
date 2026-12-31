@@ -1,6 +1,7 @@
 package prompt
 
 import (
+	"cmp"
 	"context"
 
 	"clara/pkg/core"
@@ -53,12 +54,8 @@ func (c Compactor) Prepare(ctx context.Context, step core.PrepareStepFunctionOpt
 		ModelLimits() (int64, int64, []string)
 	}); ok {
 		size, output, _ := limits.ModelLimits()
-		if c.BudgetTokens == 0 {
-			c.BudgetTokens = size
-		}
-		if c.MaxOutputTokens == 0 {
-			c.MaxOutputTokens = output
-		}
+		c.BudgetTokens = cmp.Or(c.BudgetTokens, size)
+		c.MaxOutputTokens = cmp.Or(c.MaxOutputTokens, output)
 	}
 	if c.BudgetTokens <= 0 {
 		c.BudgetTokens = DefaultContextWindow

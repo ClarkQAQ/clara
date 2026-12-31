@@ -2,6 +2,7 @@
 package prompt
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"fmt"
@@ -67,10 +68,7 @@ func renderSection(name string, config Config, tools map[string]bool) string {
 	}
 	var out strings.Builder
 	t := template.Must(template.New(name).Parse(templateText(name)))
-	identity := config.Identity
-	if identity == "" {
-		identity = "Clara Code"
-	}
+	identity := cmp.Or(config.Identity, "Clara Code")
 	data := struct {
 		Parameters
 		Identity string

@@ -2,6 +2,7 @@
 package relay
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 
 	"clara/pkg/model/relay/internal/models"
 	"clara/pkg/model/relay/internal/models/completions"
+	"clara/pkg/model/relay/internal/models/protocol"
 	"clara/pkg/model/relay/internal/models/responses"
 	"github.com/klauspost/compress/zstd"
 )
@@ -64,15 +66,11 @@ func New(config Config) (*Handler, error) {
 	if config.MaxRequestBodyBytes < 0 {
 		return nil, errors.New("relay: negative request size")
 	}
-	if config.MaxRequestBodyBytes == 0 {
-		config.MaxRequestBodyBytes = MaxRequestBodyBytes
-	}
+	config.MaxRequestBodyBytes = cmp.Or(config.MaxRequestBodyBytes, MaxRequestBodyBytes)
 	if config.WebSocketLifetime < 0 {
 		return nil, errors.New("relay: negative WebSocket lifetime")
 	}
-	if config.WebSocketLifetime == 0 {
-		config.WebSocketLifetime = time.Hour
-	}
+	config.WebSocketLifetime = cmp.Or(config.WebSocketLifetime, time.Hour)
 	if len(config.Upstreams) == 0 {
 		return nil, errors.New("relay: at least one upstream is required")
 	}
@@ -136,30 +134,17 @@ func (h *Handler) model(modelName string) (models.Model, Upstream, error) {
 	if !ok {
 		return nil, Upstream{}, fmt.Errorf("relay: no upstream for model %q", modelName)
 	}
-	modelID := upstream.Model
-	if modelID == "" {
-		modelID = modelName
+	modelID := cmp.Or(upstream.Model, modelName)
+	cfg := protocol.Config{
+		BaseURL: upstream.BaseURL, APIKey: upstream.APIKey, Model: modelID,
+		Headers: upstream.Headers, HTTPClient: upstream.HTTPClient,
 	}
 	switch upstream.Protocol {
 	case ProtocolResponses:
-		var doer responses.HTTPDoer
-		if upstream.HTTPClient != nil {
-			doer = upstream.HTTPClient
-		}
-		adapter, err := responses.New(responses.Config{
-			BaseURL: upstream.BaseURL, APIKey: upstream.APIKey, Model: modelID,
-			Headers: upstream.Headers, HTTPClient: doer,
-		})
+		adapter, err := responses.New(cfg)
 		return adapter, upstream, err
 	case ProtocolCompletions:
-		var doer completions.HTTPDoer
-		if upstream.HTTPClient != nil {
-			doer = upstream.HTTPClient
-		}
-		adapter, err := completions.New(completions.Config{
-			BaseURL: upstream.BaseURL, APIKey: upstream.APIKey, Model: modelID,
-			Headers: upstream.Headers, HTTPClient: doer,
-		})
+		adapter, err := completions.New(cfg)
 		return adapter, upstream, err
 	default:
 		return nil, upstream, errors.New("relay: invalid upstream protocol")
@@ -233,9 +218,7 @@ func ReadRequestBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
 
 // ReadRequestBodyLimit enforces the caller's decoded model request budget.
 func ReadRequestBodyLimit(w http.ResponseWriter, r *http.Request, limit int) ([]byte, error) {
-	if limit == 0 {
-		limit = MaxRequestBodyBytes
-	}
+	limit = cmp.Or(limit, MaxRequestBodyBytes)
 	defer r.Body.Close()
 	body := r.Body
 	if strings.EqualFold(r.Header.Get("Content-Encoding"), "zstd") {

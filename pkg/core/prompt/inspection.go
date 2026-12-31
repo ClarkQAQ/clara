@@ -1,6 +1,10 @@
 package prompt
 
-import "clara/pkg/model"
+import (
+	"cmp"
+
+	"clara/pkg/model"
+)
 
 // Preview describes one active fragment or one change in the assembled request.
 // Before is the one-based transcript index following the change. MessageCount+1
@@ -56,10 +60,7 @@ func (w Window) Inspect(base string) (active, injections []Preview) {
 			if p.Text == "" {
 				continue
 			}
-			p.Operation = change.Operation
-			if p.Operation == "" {
-				p.Operation = "add"
-			}
+			p.Operation = cmp.Or(change.Operation, "add")
 			positions[key(change.Fragment)] = p.Before
 			injections = append(injections, p)
 		}

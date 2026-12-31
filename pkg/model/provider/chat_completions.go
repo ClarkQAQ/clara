@@ -345,7 +345,7 @@ func (o languageModel) Generate(ctx context.Context, call yuzu.Call) (*yuzu.Resp
 	if err != nil {
 		return nil, err
 	}
-	response, err := o.client.ChatCompletions(ctx, *params, capture.requestOptions(o.headerFunc, append(callUARequestOptions(call), callHeadersRequestOptions(call)...))...)
+	response, err := o.client.ChatCompletions(ctx, *params, capture.requestOptions(o.headerFunc, requestHeaders(call.UserAgent, call.Headers))...)
 	if err != nil {
 		return nil, toProviderErr(err)
 	}
@@ -443,7 +443,7 @@ func (o languageModel) Stream(ctx context.Context, call yuzu.Call) (yuzu.StreamR
 		IncludeUsage: openai.Bool(true),
 	}
 
-	stream := o.client.ChatCompletionsStream(ctx, *params, capture.requestOptions(o.headerFunc, append(callUARequestOptions(call), callHeadersRequestOptions(call)...))...)
+	stream := o.client.ChatCompletionsStream(ctx, *params, capture.requestOptions(o.headerFunc, requestHeaders(call.UserAgent, call.Headers))...)
 	activeText := map[int64]bool{}
 	toolCalls := make(map[toolIndex]*streamToolCall)
 
@@ -824,31 +824,12 @@ func (o languageModel) StreamObject(ctx context.Context, call yuzu.ObjectCall) (
 	}
 }
 
-func (o languageModel) generateObjectWithJSONMode(ctx context.Context, call yuzu.ObjectCall) (*yuzu.ObjectResponse, error) {
-	jsonSchemaMap := schema.ToMap(call.Schema)
-
-	addAdditionalPropertiesFalse(jsonSchemaMap)
-
-	schemaName := call.SchemaName
-	if schemaName == "" {
-		schemaName = "response"
-	}
-
-	modelCall := yuzu.Call{
-		Prompt:           call.Prompt,
-		MaxOutputTokens:  call.MaxOutputTokens,
-		Temperature:      call.Temperature,
-		TopP:             call.TopP,
-		PresencePenalty:  call.PresencePenalty,
-		FrequencyPenalty: call.FrequencyPenalty,
-		ProviderOptions:  call.ProviderOptions,
-	}
-
-	params, warnings, err := o.prepareParams(modelCall)
+func (o languageModel) prepareObjectParams(call yuzu.ObjectCall) (*openai.ChatCompletionNewParams, []yuzu.CallWarning, error) {
+	schemaName, jsonSchemaMap := strictObjectSchema(call)
+	params, warnings, err := o.prepareParams(objectModelCall(call))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-
 	params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{
 		OfJSONSchema: &openai.ResponseFormatJSONSchemaParam{
 			JSONSchema: openai.ResponseFormatJSONSchemaJSONSchemaParam{
@@ -860,7 +841,16 @@ func (o languageModel) generateObjectWithJSONMode(ctx context.Context, call yuzu
 		},
 	}
 
-	response, err := o.client.ChatCompletions(ctx, *params, append(objectCallUARequestOptions(call), objectCallHeadersRequestOptions(call)...)...)
+	return params, warnings, nil
+}
+
+func (o languageModel) generateObjectWithJSONMode(ctx context.Context, call yuzu.ObjectCall) (*yuzu.ObjectResponse, error) {
+	params, warnings, err := o.prepareObjectParams(call)
+	if err != nil {
+		return nil, err
+	}
+
+	response, err := o.client.ChatCompletions(ctx, *params, requestHeaders(call.UserAgent, call.Headers)...)
 	if err != nil {
 		return nil, toProviderErr(err)
 	}
@@ -877,22 +867,13 @@ func (o languageModel) generateObjectWithJSONMode(ctx context.Context, call yuzu
 	choice := response.Choices[0]
 	jsonText := choice.Message.Content
 
-	var obj any
-	if call.RepairText != nil {
-		obj, err = schema.ParseAndValidateWithRepair(ctx, jsonText, call.Schema, call.RepairText)
-	} else {
-		obj, err = schema.ParseAndValidate(jsonText, call.Schema)
-	}
+	obj, err := schema.ParseAndValidateWithRepair(ctx, jsonText, call.Schema, call.RepairText)
 
 	usage, _ := o.usageFunc(*response)
 	finishReason := o.mapFinishReasonFunc(choice.FinishReason)
 
 	if err != nil {
-		if nogErr, ok := errors.AsType[*yuzu.NoObjectGeneratedError](err); ok {
-			nogErr.Usage = usage
-			nogErr.FinishReason = finishReason
-		}
-		return nil, err
+		return nil, objectParseError(err, usage, finishReason)
 	}
 
 	return &yuzu.ObjectResponse{
@@ -905,46 +886,16 @@ func (o languageModel) generateObjectWithJSONMode(ctx context.Context, call yuzu
 }
 
 func (o languageModel) streamObjectWithJSONMode(ctx context.Context, call yuzu.ObjectCall) (yuzu.ObjectStreamResponse, error) {
-	jsonSchemaMap := schema.ToMap(call.Schema)
-
-	addAdditionalPropertiesFalse(jsonSchemaMap)
-
-	schemaName := call.SchemaName
-	if schemaName == "" {
-		schemaName = "response"
-	}
-
-	modelCall := yuzu.Call{
-		Prompt:           call.Prompt,
-		MaxOutputTokens:  call.MaxOutputTokens,
-		Temperature:      call.Temperature,
-		TopP:             call.TopP,
-		PresencePenalty:  call.PresencePenalty,
-		FrequencyPenalty: call.FrequencyPenalty,
-		ProviderOptions:  call.ProviderOptions,
-	}
-
-	params, warnings, err := o.prepareParams(modelCall)
+	params, warnings, err := o.prepareObjectParams(call)
 	if err != nil {
 		return nil, err
-	}
-
-	params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{
-		OfJSONSchema: &openai.ResponseFormatJSONSchemaParam{
-			JSONSchema: openai.ResponseFormatJSONSchemaJSONSchemaParam{
-				Name:        schemaName,
-				Description: openai.NewOpt(call.SchemaDescription),
-				Schema:      jsonSchemaMap,
-				Strict:      openai.NewOpt(true),
-			},
-		},
 	}
 
 	params.StreamOptions = openai.ChatCompletionStreamOptionsParam{
 		IncludeUsage: openai.Bool(true),
 	}
 
-	stream := o.client.ChatCompletionsStream(ctx, *params, append(objectCallUARequestOptions(call), objectCallHeadersRequestOptions(call)...)...)
+	stream := o.client.ChatCompletionsStream(ctx, *params, requestHeaders(call.UserAgent, call.Headers)...)
 
 	return func(yield func(yuzu.ObjectStreamPart) bool) {
 		defer stream.Close()

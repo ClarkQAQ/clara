@@ -24,22 +24,6 @@ type ToolChoice struct {
 	Name string `json:"name,omitempty"`
 }
 
-// RequestOptions configures inference for an Agent and its sessions.
-type RequestOptions struct {
-	ReasoningEffort  string
-	ReasoningSummary string
-	MaxOutputTokens  *int
-	OutputFormat     json.RawMessage
-}
-
-// Apply adds the configured inference options to a request.
-func (o RequestOptions) Apply(r *Request) {
-	r.ReasoningEffort = o.ReasoningEffort
-	r.ReasoningSummary = o.ReasoningSummary
-	r.MaxOutputTokens = o.MaxOutputTokens
-	r.OutputFormat = o.OutputFormat
-}
-
 // Request is one model inference request.
 type Request struct {
 	CodeModeFormat     json.RawMessage
@@ -105,7 +89,6 @@ const (
 	FinishLength        FinishReason = "length"
 	FinishToolCalls     FinishReason = "tool_calls"
 	FinishContentFilter FinishReason = "content_filter"
-	FinishError         FinishReason = "error"
 	FinishOther         FinishReason = "other"
 )
 

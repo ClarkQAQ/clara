@@ -24,7 +24,6 @@ const (
 type Status string
 
 const (
-	StatusInProgress Status = "in_progress"
 	StatusCompleted  Status = "completed"
 	StatusIncomplete Status = "incomplete"
 )
@@ -146,14 +145,6 @@ func UserText(text string) Message {
 
 func Assistant(parts ...Part) Message {
 	return Message{Role: RoleAssistant, Status: StatusCompleted, Parts: cloneParts(parts)}
-}
-
-func System(text string) Message {
-	return Message{Role: RoleSystem, Status: StatusCompleted, Parts: []Part{Text(text)}}
-}
-
-func Developer(text string) Message {
-	return Message{Role: RoleDeveloper, Status: StatusCompleted, Parts: []Part{Text(text)}}
 }
 
 func ToolMessage(results ...ToolResult) Message {
@@ -285,4 +276,11 @@ func boolInt(value bool) int {
 // DataURL returns an RFC 2397 data URL for image or file content.
 func DataURL(data []byte, mime string) string {
 	return "data:" + mime + ";base64," + base64.StdEncoding.EncodeToString(data)
+}
+
+func (image *Image) Source() string {
+	if image.URL != "" || len(image.Data) == 0 {
+		return image.URL
+	}
+	return DataURL(image.Data, cmp.Or(image.MIME, "image/png"))
 }

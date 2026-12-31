@@ -15,12 +15,6 @@ func (p *paramObj) SetExtraFields(extras map[string]any) { p.extras = extras }
 // ExtraFields returns the non-standard fields of the object.
 func (p paramObj) ExtraFields() map[string]any { return p.extras }
 
-// Optional is the interface implemented by every [Opt].
-type Optional interface {
-	Valid() bool
-	IsZero() bool
-}
-
 type optStatus int8
 
 const (
@@ -30,8 +24,7 @@ const (
 )
 
 // Opt holds an optional parameter of type T. The zero value is omitted from
-// the request, so callers must use [NewOpt] to send a value and [Null] to send
-// an explicit JSON null.
+// the request, so use [NewOpt] to send a value (including zero).
 type Opt[T any] struct {
 	Value  T
 	status optStatus
@@ -39,9 +32,6 @@ type Opt[T any] struct {
 
 // NewOpt returns an [Opt] holding the given value.
 func NewOpt[T any](value T) Opt[T] { return Opt[T]{Value: value, status: optIncluded} }
-
-// Null returns an [Opt] that serializes as JSON null.
-func Null[T any]() Opt[T] { return Opt[T]{status: optNull} }
 
 // Valid reports whether the value is set to something other than null.
 func (o Opt[T]) Valid() bool { return o.status == optIncluded }
@@ -101,14 +91,8 @@ func IsOmitted(value any) bool {
 // String returns an optional string parameter.
 func String(value string) Opt[string] { return NewOpt(value) }
 
-// Int returns an optional integer parameter.
-func Int(value int64) Opt[int64] { return NewOpt(value) }
-
 // Bool returns an optional boolean parameter.
 func Bool(value bool) Opt[bool] { return NewOpt(value) }
-
-// Float returns an optional float parameter.
-func Float(value float64) Opt[float64] { return NewOpt(value) }
 
 // marshalObject serializes a parameter struct, filling discriminator defaults
 // and merging non-standard fields.

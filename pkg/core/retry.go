@@ -141,8 +141,7 @@ func normalizeStreamError(err error) error {
 	if isAbortError(err) || (!errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF)) {
 		return err
 	}
-	var provider *ProviderError
-	if errors.As(err, &provider) {
+	if provider, ok := errors.AsType[*ProviderError](err); ok {
 		if provider.StatusCode != 0 || provider.AuthError || provider.IsContextTooLarge() {
 			return err
 		}
@@ -234,15 +233,13 @@ func isAuthError(err *ProviderError) bool {
 // level transport errors. The latter two categories may not be wrapped
 // in ProviderError when they occur outside the provider's error handler.
 func isRetryableError(err error) bool {
-	var providerErr *ProviderError
-	if errors.As(err, &providerErr) {
+	if providerErr, ok := errors.AsType[*ProviderError](err); ok {
 		return providerErr.IsRetryable()
 	}
 	if isAbortError(err) || model.IsContextOverflowError(err) {
 		return false
 	}
-	var netErr net.Error
-	if errors.As(err, &netErr) {
+	if _, ok := errors.AsType[net.Error](err); ok {
 		return true
 	}
 	return model.IsTransportError(err)

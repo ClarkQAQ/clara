@@ -2,6 +2,7 @@ package openai
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -168,10 +169,7 @@ func (c Client) doRequest(ctx context.Context, path string, params any, stream b
 	if err != nil {
 		return nil, err
 	}
-	baseURL := config.baseURL
-	if baseURL == "" {
-		baseURL = DefaultBaseURL
-	}
+	baseURL := cmp.Or(config.baseURL, DefaultBaseURL)
 	url := strings.TrimSuffix(baseURL, "/") + "/" + path
 	send := config.transport()
 

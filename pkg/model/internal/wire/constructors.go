@@ -66,16 +66,6 @@ func FileContentPart(file ChatCompletionContentPartFileFileParam) ChatCompletion
 	return ChatCompletionContentPartUnionParam{OfFile: &ChatCompletionContentPartFileParam{File: file}}
 }
 
-// ImageContentPart builds an image content part.
-func ImageContentPart(imageURL ChatCompletionContentPartImageImageURLParam) ChatCompletionContentPartUnionParam {
-	return ChatCompletionContentPartUnionParam{OfImageURL: &ChatCompletionContentPartImageParam{ImageURL: imageURL}}
-}
-
-// InputAudioContentPart builds an audio content part.
-func InputAudioContentPart(inputAudio ChatCompletionContentPartInputAudioInputAudioParam) ChatCompletionContentPartUnionParam {
-	return ChatCompletionContentPartUnionParam{OfInputAudio: &ChatCompletionContentPartInputAudioParam{InputAudio: inputAudio}}
-}
-
 // ResponseInputItemParamOfMessage builds a message item for the Responses API.
 func ResponseInputItemParamOfMessage[T string | ResponseInputMessageContentListParam](content T, role EasyInputMessageRole) ResponseInputItemUnionParam {
 	var message EasyInputMessageParam

@@ -141,8 +141,7 @@ func (m *ProviderError) IsContextTooLarge() bool {
 // IsContextOverflowError also recognizes provider SDKs returning plain errors.
 // Structured status and codes take precedence over untrusted message text.
 func IsContextOverflowError(err error) bool {
-	var provider *ProviderError
-	if errors.As(err, &provider) {
+	if provider, ok := errors.AsType[*ProviderError](err); ok {
 		return provider.IsContextTooLarge()
 	}
 	return err != nil && IsContextOverflow(0, "", err.Error())

@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -108,10 +109,7 @@ func parseResponsesInput(input any, target Protocol) ([]message.Message, error) 
 			if err != nil {
 				return nil, err
 			}
-			role := message.Role(value.Role)
-			if role == "" {
-				role = message.RoleUser
-			}
+			role := cmp.Or(message.Role(value.Role), message.RoleUser)
 			if target == ProtocolCompletions && role == message.RoleAssistant && len(out) > 0 {
 				previous := out[len(out)-1]
 				if previous.Role == message.RoleAssistant && slices.ContainsFunc(previous.Parts, func(p message.Part) bool {
@@ -273,9 +271,7 @@ func parseToolChoice(value any) *models.ToolChoice {
 		Function struct{ Name string } `json:"function"`
 	}
 	if json.Unmarshal(raw, &specific) == nil {
-		if specific.Name == "" {
-			specific.Name = specific.Function.Name
-		}
+		specific.Name = cmp.Or(specific.Name, specific.Function.Name)
 		if specific.Name != "" {
 			return &models.ToolChoice{Mode: "specific", Name: specific.Name}
 		}
@@ -436,9 +432,7 @@ func responseItems(msg message.Message, custom bool) []any {
 }
 
 func assistantItem(phase string, part map[string]any) map[string]any {
-	if phase == "" {
-		phase = "final_answer"
-	}
+	phase = cmp.Or(phase, "final_answer")
 	return map[string]any{"type": "message", "id": id.New("msg"), "status": "completed", "role": "assistant", "phase": phase, "content": []any{part}}
 }
 

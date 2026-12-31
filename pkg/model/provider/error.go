@@ -20,8 +20,7 @@ var (
 )
 
 func toProviderErr(err error) error {
-	var apiErr *openai.Error
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[*openai.Error](err); ok {
 		message := toProviderErrMessage(apiErr)
 		providerErr := &yuzu.ProviderError{
 			Title:           cmp.Or(yuzu.ErrorTitleForStatusCode(apiErr.StatusCode), "provider request failed"),
@@ -42,8 +41,7 @@ func toProviderErr(err error) error {
 
 	// Mid-stream SSE error events surface as *openai.StreamError, not
 	// *openai.Error, so they need their own classification path.
-	var streamErr *openai.StreamError
-	if errors.As(err, &streamErr) {
+	if streamErr, ok := errors.AsType[*openai.StreamError](err); ok {
 		return toProviderErrFromStreamError(streamErr)
 	}
 

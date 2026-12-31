@@ -1,7 +1,11 @@
 // Package completions defines the Chat Completions wire model used by Clara Core.
 package completions
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"clara/pkg/model/relay/internal/models/protocol"
+)
 
 // Request is a Chat Completions request.
 type Request struct {
@@ -25,23 +29,7 @@ type Request struct {
 // MarshalJSON merges provider extension fields into the request.
 func (r Request) MarshalJSON() ([]byte, error) {
 	type alias Request
-	raw, err := json.Marshal(alias(r))
-	if err != nil {
-		return nil, err
-	}
-	if len(r.Extra) == 0 {
-		return raw, nil
-	}
-	fields := map[string]json.RawMessage{}
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return nil, err
-	}
-	for key, value := range r.Extra {
-		if _, exists := fields[key]; !exists {
-			fields[key] = value
-		}
-	}
-	return json.Marshal(fields)
+	return protocol.WithExtra(alias(r), r.Extra)
 }
 
 // StreamOptions requests usage in the final streamed chunk.
@@ -92,20 +80,6 @@ type ToolCall struct {
 type FunctionCall struct {
 	Name      string `json:"name"`
 	Arguments string `json:"arguments"`
-}
-
-type Response struct {
-	ID      string   `json:"id"`
-	Object  string   `json:"object"`
-	Model   string   `json:"model"`
-	Choices []Choice `json:"choices"`
-	Usage   *Usage   `json:"usage"`
-}
-
-type Choice struct {
-	Index        int     `json:"index"`
-	Message      Message `json:"message"`
-	FinishReason string  `json:"finish_reason"`
 }
 
 type Usage struct {

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,31 +20,12 @@ import (
 	openai "clara/pkg/model/internal/wire"
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
+	"clara/pkg/model/relay/internal/models/protocol"
 	wire "clara/pkg/model/relay/internal/models/protocol/responses"
 	"clara/pkg/util/errs"
-	"clara/pkg/util/httputil"
 )
 
-const defaultUserAgent = "clara-core/dev"
-
-// HTTPDoer is the HTTP client contract used by the adapter.
-type HTTPDoer interface {
-	Do(*http.Request) (*http.Response, error)
-}
-
-// Config configures one OpenResponses endpoint.
-type Config struct {
-	BaseURL       string
-	APIKey        string
-	Model         string
-	Provider      string
-	Headers       http.Header
-	HTTPClient    HTTPDoer
-	UserAgent     string
-	ContextWindow int
-	MaxOutput     int
-	MaxRetries    int
-}
+type Config = protocol.Config
 
 // Client talks to one OpenResponses-compatible endpoint.
 type Client struct {
@@ -55,28 +35,10 @@ type Client struct {
 
 // New creates a Responses model. BaseURL is required.
 func New(config Config) (*Client, error) {
-	config.BaseURL = strings.TrimRight(strings.TrimSpace(config.BaseURL), "/")
-	if config.BaseURL == "" {
-		return nil, errors.New("responses: base URL is required")
-	}
-	parsed, err := url.Parse(config.BaseURL)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, fmt.Errorf("responses: invalid base URL %q", config.BaseURL)
-	}
-	if strings.TrimSpace(config.Model) == "" {
-		return nil, errors.New("responses: model is required")
-	}
-	config.Headers = config.Headers.Clone()
-	if config.HTTPClient == nil {
-		config.HTTPClient = httputil.Client(0)
+	if err := config.Prepare("responses"); err != nil {
+		return nil, err
 	}
 	config.MaxRetries = min(5, max(0, config.MaxRetries))
-	if config.UserAgent == "" {
-		config.UserAgent = defaultUserAgent
-	}
-	if config.Provider == "" {
-		config.Provider = "responses"
-	}
 	return &Client{
 		config: config,
 		info: models.Info{
@@ -111,9 +73,7 @@ func (c *Client) Stream(ctx context.Context, request models.Request) (models.Str
 }
 
 func (c *Client) requestBody(request models.Request) ([]byte, error) {
-	if request.Model == "" {
-		request.Model = c.config.Model
-	}
+	request.Model = cmp.Or(request.Model, c.config.Model)
 	custom := len(request.CodeModeFormat) != 0 && model.SupportsCodeModeSource(request.Model, c.config.BaseURL)
 	input, include, err := toInput(request.Messages, custom)
 	if err != nil {
@@ -206,36 +166,7 @@ func toInput(messages []message.Message, custom bool) ([]any, []string, error) {
 		switch msg.Role {
 		case message.RoleSystem, message.RoleDeveloper, message.RoleUser:
 			content := make([]any, 0, len(msg.Parts))
-			for _, part := range msg.Parts {
-				switch part.Type {
-				case message.PartText:
-					content = append(content, wire.InputText{Type: "input_text", Text: part.Text})
-				case message.PartImage:
-					if part.Image == nil {
-						continue
-					}
-					value := part.Image.URL
-					if value == "" && len(part.Image.Data) > 0 {
-						mime := part.Image.MIME
-						if mime == "" {
-							mime = "image/png"
-						}
-						value = message.DataURL(part.Image.Data, mime)
-					}
-					content = append(content, wire.ImageInput{
-						Type: "input_image", ImageURL: value, Detail: part.Image.Detail,
-					})
-				case message.PartFile:
-					if part.File == nil {
-						continue
-					}
-					item := wire.FileInput{Type: "input_file", Filename: part.File.Filename, FileURL: part.File.URL}
-					if len(part.File.Data) > 0 {
-						item.FileData = message.DataURL(part.File.Data, part.File.MIME)
-					}
-					content = append(content, item)
-				}
-			}
+			content = appendContent(content, msg.Parts)
 			items = append(items, wire.InputMessage{
 				Type: "message", ID: msg.ID, Role: string(msg.Role),
 				Status: string(msg.Status), Content: content,
@@ -323,38 +254,7 @@ func toolOutput(result *message.ToolResult) any {
 	if result.Output != "" {
 		content = append(content, wire.InputText{Type: "input_text", Text: result.Output})
 	}
-	for _, nested := range result.Content {
-		switch nested.Type {
-		case message.PartText:
-			content = append(content, wire.InputText{Type: "input_text", Text: nested.Text})
-		case message.PartImage:
-			if nested.Image == nil {
-				continue
-			}
-			value := nested.Image.URL
-			if value == "" && len(nested.Image.Data) > 0 {
-				mime := nested.Image.MIME
-				if mime == "" {
-					mime = "image/png"
-				}
-				value = message.DataURL(nested.Image.Data, mime)
-			}
-			content = append(content, wire.ImageInput{
-				Type: "input_image", ImageURL: value, Detail: nested.Image.Detail,
-			})
-		case message.PartFile:
-			if nested.File == nil {
-				continue
-			}
-			item := wire.FileInput{
-				Type: "input_file", Filename: nested.File.Filename, FileURL: nested.File.URL,
-			}
-			if len(nested.File.Data) > 0 {
-				item.FileData = message.DataURL(nested.File.Data, nested.File.MIME)
-			}
-			content = append(content, item)
-		}
-	}
+	content = appendContent(content, result.Content)
 	if len(content) == 1 {
 		if text, ok := content[0].(wire.InputText); ok {
 			return text.Text
@@ -373,24 +273,9 @@ func appendUnique(values []string, value string) []string {
 }
 
 func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) {
-	client := c.config.HTTPClient
-	endpoint := c.config.BaseURL + "/responses"
 	var lastErr error
 	for attempt := 0; attempt <= c.config.MaxRetries; attempt++ {
-		request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-		if err != nil {
-			return nil, err
-		}
-		request.Header.Set("Content-Type", "application/json")
-		request.Header.Set("Accept", "text/event-stream")
-		request.Header.Set("User-Agent", c.config.UserAgent)
-		for key, values := range c.config.Headers {
-			request.Header[key] = append([]string(nil), values...)
-		}
-		if c.config.APIKey != "" {
-			request.Header.Set("Authorization", "Bearer "+c.config.APIKey)
-		}
-		response, err := client.Do(request)
+		response, err := c.config.Post(ctx, "/responses", body)
 		if err == nil && response.StatusCode >= 200 && response.StatusCode < 300 {
 			return response, nil
 		}
@@ -779,10 +664,7 @@ func fromResponse(resource wire.ResponseResource, replayReasoning bool) (*models
 			if call.Type == "custom_tool_call" {
 				call.Arguments = openai.CodeModeArguments(call.Input)
 			}
-			callID := call.CallID
-			if callID == "" {
-				callID = call.ID
-			}
+			callID := cmp.Or(call.CallID, call.ID)
 			assistant.Parts = append(assistant.Parts, message.ToolCallPart(message.ToolCall{
 				ID: callID, Name: call.Name, Arguments: call.Arguments,
 			}))
@@ -851,4 +733,31 @@ func decodeContent(content any) ([]message.Part, error) {
 		}
 	}
 	return out, nil
+}
+
+func appendContent(content []any, parts []message.Part) []any {
+	for _, part := range parts {
+		switch part.Type {
+		case message.PartText:
+			content = append(content, wire.InputText{Type: "input_text", Text: part.Text})
+		case message.PartImage:
+			if part.Image == nil {
+				continue
+			}
+			value := part.Image.Source()
+			content = append(content, wire.ImageInput{
+				Type: "input_image", ImageURL: value, Detail: part.Image.Detail,
+			})
+		case message.PartFile:
+			if part.File == nil {
+				continue
+			}
+			item := wire.FileInput{Type: "input_file", Filename: part.File.Filename, FileURL: part.File.URL}
+			if len(part.File.Data) > 0 {
+				item.FileData = message.DataURL(part.File.Data, part.File.MIME)
+			}
+			content = append(content, item)
+		}
+	}
+	return content
 }

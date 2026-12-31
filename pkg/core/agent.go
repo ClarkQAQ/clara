@@ -476,7 +476,7 @@ func NewAgent(model LanguageModel, opts ...AgentOption) Agent {
 	}
 }
 
-func (a *agent) prepareCall(call AgentCall) AgentCall {
+func (a *agent) prepareCall(call *AgentStreamCall) {
 	call.MaxOutputTokens = cmp.Or(call.MaxOutputTokens, a.settings.maxOutputTokens)
 	call.Temperature = cmp.Or(call.Temperature, a.settings.temperature)
 	call.TopP = cmp.Or(call.TopP, a.settings.topP)
@@ -510,8 +510,6 @@ func (a *agent) prepareCall(call AgentCall) AgentCall {
 		maps.Copy(headers, call.Headers)
 	}
 	call.Headers = headers
-
-	return call
 }
 
 // Generate implements Agent.
@@ -752,31 +750,8 @@ func (a *agent) Stream(ctx context.Context, opts AgentStreamCall) (*AgentResult,
 }
 
 func (a *agent) run(ctx context.Context, opts AgentStreamCall, generate bool) (final *AgentResult, failure error) {
-	// Convert AgentStreamCall to AgentCall for preparation
-	call := AgentCall{
-		Prompt:           opts.Prompt,
-		Files:            opts.Files,
-		Messages:         opts.Messages,
-		MaxOutputTokens:  opts.MaxOutputTokens,
-		Temperature:      opts.Temperature,
-		TopP:             opts.TopP,
-		TopK:             opts.TopK,
-		PresencePenalty:  opts.PresencePenalty,
-		FrequencyPenalty: opts.FrequencyPenalty,
-		ActiveTools:      opts.ActiveTools,
-		ToolChoice:       opts.ToolChoice,
-		Headers:          opts.Headers,
-		ProviderOptions:  opts.ProviderOptions,
-		MaxRetries:       opts.MaxRetries,
-		OnRetry:          opts.OnRetry,
-		OnAuthRefresh:    opts.OnAuthRefresh,
-		ModelProvider:    opts.ModelProvider,
-		StopWhen:         opts.StopWhen,
-		PrepareStep:      opts.PrepareStep,
-		RepairToolCall:   opts.RepairToolCall,
-	}
-
-	call = a.prepareCall(call)
+	call := opts
+	a.prepareCall(&call)
 
 	initialPrompt, err := a.createPrompt(a.settings.systemPrompt, call.Prompt, call.Messages, call.Files...)
 	if err != nil {

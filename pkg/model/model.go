@@ -44,17 +44,21 @@ func (r ResponseContent) Text() string {
 	return ""
 }
 
-// Reasoning returns all reasoning content parts.
-func (r ResponseContent) Reasoning() []ReasoningContent {
-	var reasoning []ReasoningContent
-	for _, c := range r {
-		if c.GetType() == ContentTypeReasoning {
-			if reasoningContent, ok := AsContentType[ReasoningContent](c); ok {
-				reasoning = append(reasoning, reasoningContent)
+func contentOfType[T Content](parts ResponseContent, kind ContentType) []T {
+	var out []T
+	for _, part := range parts {
+		if part.GetType() == kind {
+			if value, ok := AsContentType[T](part); ok {
+				out = append(out, value)
 			}
 		}
 	}
-	return reasoning
+	return out
+}
+
+// Reasoning returns all reasoning content parts.
+func (r ResponseContent) Reasoning() []ReasoningContent {
+	return contentOfType[ReasoningContent](r, ContentTypeReasoning)
 }
 
 // ReasoningText returns all reasoning content as a concatenated string.
@@ -68,54 +72,22 @@ func (r ResponseContent) ReasoningText() string {
 
 // Files returns all file content parts.
 func (r ResponseContent) Files() []FileContent {
-	var files []FileContent
-	for _, c := range r {
-		if c.GetType() == ContentTypeFile {
-			if fileContent, ok := AsContentType[FileContent](c); ok {
-				files = append(files, fileContent)
-			}
-		}
-	}
-	return files
+	return contentOfType[FileContent](r, ContentTypeFile)
 }
 
 // Sources returns all source content parts.
 func (r ResponseContent) Sources() []SourceContent {
-	var sources []SourceContent
-	for _, c := range r {
-		if c.GetType() == ContentTypeSource {
-			if sourceContent, ok := AsContentType[SourceContent](c); ok {
-				sources = append(sources, sourceContent)
-			}
-		}
-	}
-	return sources
+	return contentOfType[SourceContent](r, ContentTypeSource)
 }
 
 // ToolCalls returns all tool call content parts.
 func (r ResponseContent) ToolCalls() []ToolCallContent {
-	var toolCalls []ToolCallContent
-	for _, c := range r {
-		if c.GetType() == ContentTypeToolCall {
-			if toolCallContent, ok := AsContentType[ToolCallContent](c); ok {
-				toolCalls = append(toolCalls, toolCallContent)
-			}
-		}
-	}
-	return toolCalls
+	return contentOfType[ToolCallContent](r, ContentTypeToolCall)
 }
 
 // ToolResults returns all tool result content parts.
 func (r ResponseContent) ToolResults() []ToolResultContent {
-	var toolResults []ToolResultContent
-	for _, c := range r {
-		if c.GetType() == ContentTypeToolResult {
-			if toolResultContent, ok := AsContentType[ToolResultContent](c); ok {
-				toolResults = append(toolResults, toolResultContent)
-			}
-		}
-	}
-	return toolResults
+	return contentOfType[ToolResultContent](r, ContentTypeToolResult)
 }
 
 // Response represents a response from a language model.

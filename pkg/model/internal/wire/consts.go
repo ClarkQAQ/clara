@@ -1,15 +1,7 @@
 package openai
 
-// Reasoning effort levels accepted by the chat completions and responses APIs.
-const (
-	ReasoningEffortNone    ReasoningEffort = "none"
-	ReasoningEffortMinimal ReasoningEffort = "minimal"
-	ReasoningEffortLow     ReasoningEffort = "low"
-	ReasoningEffortMedium  ReasoningEffort = "medium"
-	ReasoningEffortHigh    ReasoningEffort = "high"
-	ReasoningEffortXhigh   ReasoningEffort = "xhigh"
-	ReasoningEffortMax     ReasoningEffort = "max"
-)
+// ReasoningEffortHigh requests high reasoning effort.
+const ReasoningEffortHigh ReasoningEffort = "high"
 
 // EasyInputMessageRole is the author role of a Responses API message item.
 const (
@@ -29,15 +21,5 @@ const (
 // WebSearchToolTypeWebSearch marks the hosted web search tool.
 const WebSearchToolTypeWebSearch WebSearchToolType = "web_search"
 
-// Search context sizes accepted by the hosted web search tool.
-const (
-	WebSearchToolSearchContextSizeLow    WebSearchToolSearchContextSize = "low"
-	WebSearchToolSearchContextSizeMedium WebSearchToolSearchContextSize = "medium"
-	WebSearchToolSearchContextSizeHigh   WebSearchToolSearchContextSize = "high"
-)
-
-// ResponseNewParamsTruncation controls how a truncated response is handled.
-const (
-	ResponseNewParamsTruncationAuto     ResponseNewParamsTruncation = "auto"
-	ResponseNewParamsTruncationDisabled ResponseNewParamsTruncation = "disabled"
-)
+// ResponseNewParamsTruncationAuto enables automatic truncation.
+const ResponseNewParamsTruncationAuto ResponseNewParamsTruncation = "auto"

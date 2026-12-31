@@ -89,36 +89,26 @@ type MessageMetadata struct {
 // MessageKindInternalTurn identifies a turn started by the host.
 const MessageKindInternalTurn = "internal_turn"
 
-// AsContentType converts a Content interface to a specific content type.
-func AsContentType[T Content](content Content) (T, bool) {
-	var zero T
-	if content == nil {
-		return zero, false
-	}
-	switch v := any(content).(type) {
+func asValue[T any](value any) (T, bool) {
+	switch v := value.(type) {
 	case T:
 		return v, true
 	case *T:
 		return *v, true
 	default:
+		var zero T
 		return zero, false
 	}
 }
 
+// AsContentType converts a Content interface to a specific content type.
+func AsContentType[T Content](content Content) (T, bool) {
+	return asValue[T](content)
+}
+
 // AsMessagePart converts a MessagePart interface to a specific message part type.
 func AsMessagePart[T MessagePart](content MessagePart) (T, bool) {
-	var zero T
-	if content == nil {
-		return zero, false
-	}
-	switch v := any(content).(type) {
-	case T:
-		return v, true
-	case *T:
-		return *v, true
-	default:
-		return zero, false
-	}
+	return asValue[T](content)
 }
 
 // MessagePart represents a part of a message content.
@@ -322,18 +312,7 @@ func (t ToolResultOutputContentMedia) GetType() ToolResultContentType {
 
 // AsToolResultOutputType converts a ToolResultOutputContent interface to a specific type.
 func AsToolResultOutputType[T ToolResultOutputContent](content ToolResultOutputContent) (T, bool) {
-	var zero T
-	if content == nil {
-		return zero, false
-	}
-	switch v := any(content).(type) {
-	case T:
-		return v, true
-	case *T:
-		return *v, true
-	default:
-		return zero, false
-	}
+	return asValue[T](content)
 }
 
 // ContentType represents the type of content.

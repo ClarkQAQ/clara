@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -19,31 +18,12 @@ import (
 	openai "clara/pkg/model/internal/wire"
 	"clara/pkg/model/relay/internal/message"
 	"clara/pkg/model/relay/internal/models"
+	"clara/pkg/model/relay/internal/models/protocol"
 	wire "clara/pkg/model/relay/internal/models/protocol/completions"
 	"clara/pkg/util/errs"
-	"clara/pkg/util/httputil"
 )
 
-const defaultUserAgent = "clara-core/dev"
-
-// HTTPDoer is the HTTP client contract used by the adapter.
-type HTTPDoer interface {
-	Do(*http.Request) (*http.Response, error)
-}
-
-// Config configures one Chat Completions endpoint.
-type Config struct {
-	BaseURL       string
-	APIKey        string
-	Model         string
-	Provider      string
-	Headers       http.Header
-	HTTPClient    HTTPDoer
-	UserAgent     string
-	ContextWindow int
-	MaxOutput     int
-	MaxRetries    int
-}
+type Config = protocol.Config
 
 // Client talks to one Chat Completions-compatible endpoint.
 type Client struct {
@@ -53,26 +33,8 @@ type Client struct {
 
 // New creates a Chat Completions model. BaseURL is required.
 func New(config Config) (*Client, error) {
-	config.BaseURL = strings.TrimRight(strings.TrimSpace(config.BaseURL), "/")
-	if config.BaseURL == "" {
-		return nil, errors.New("completions: base URL is required")
-	}
-	parsed, err := url.Parse(config.BaseURL)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, fmt.Errorf("completions: invalid base URL %q", config.BaseURL)
-	}
-	if strings.TrimSpace(config.Model) == "" {
-		return nil, errors.New("completions: model is required")
-	}
-	config.Headers = config.Headers.Clone()
-	if config.HTTPClient == nil {
-		config.HTTPClient = httputil.Client(0)
-	}
-	if config.UserAgent == "" {
-		config.UserAgent = defaultUserAgent
-	}
-	if config.Provider == "" {
-		config.Provider = "completions"
+	if err := config.Prepare("completions"); err != nil {
+		return nil, err
 	}
 	return &Client{
 		config: config,
@@ -105,9 +67,7 @@ func (c *Client) Stream(ctx context.Context, request models.Request) (models.Str
 }
 
 func (c *Client) requestBody(request models.Request) ([]byte, error) {
-	if request.Model == "" {
-		request.Model = c.config.Model
-	}
+	request.Model = cmp.Or(request.Model, c.config.Model)
 	messages, err := toMessages(request)
 	if err != nil {
 		return nil, err
@@ -224,14 +184,7 @@ func completionToolContent(result *message.ToolResult) any {
 			if nested.Image == nil {
 				continue
 			}
-			value := nested.Image.URL
-			if value == "" && len(nested.Image.Data) > 0 {
-				mime := nested.Image.MIME
-				if mime == "" {
-					mime = "image/png"
-				}
-				value = message.DataURL(nested.Image.Data, mime)
-			}
+			value := nested.Image.Source()
 			parts = append(parts, wire.ContentPart{
 				Type: "image_url", ImageURL: &wire.ImageURL{URL: value, Detail: nested.Image.Detail},
 			})
@@ -252,14 +205,7 @@ func userContent(msg message.Message) (any, error) {
 				continue
 			}
 			multimodal = true
-			value := part.Image.URL
-			if value == "" && len(part.Image.Data) > 0 {
-				mime := part.Image.MIME
-				if mime == "" {
-					mime = "image/png"
-				}
-				value = message.DataURL(part.Image.Data, mime)
-			}
+			value := part.Image.Source()
 			parts = append(parts, wire.ContentPart{
 				Type: "image_url", ImageURL: &wire.ImageURL{URL: value, Detail: part.Image.Detail},
 			})
@@ -277,22 +223,7 @@ func userContent(msg message.Message) (any, error) {
 }
 
 func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) {
-	client := c.config.HTTPClient
-	endpoint := c.config.BaseURL + "/chat/completions"
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Accept", "text/event-stream")
-	request.Header.Set("User-Agent", c.config.UserAgent)
-	for key, values := range c.config.Headers {
-		request.Header[key] = append([]string(nil), values...)
-	}
-	if c.config.APIKey != "" {
-		request.Header.Set("Authorization", "Bearer "+c.config.APIKey)
-	}
-	response, err := client.Do(request)
+	response, err := c.config.Post(ctx, "/chat/completions", body)
 	if err != nil {
 		return nil, err
 	}
@@ -405,10 +336,7 @@ func (s *stream) accept(chunk wire.StreamChunk) error {
 			s.finishReason = choice.FinishReason
 		}
 		delta := choice.Delta
-		reasoning := delta.ReasoningContent
-		if reasoning == "" {
-			reasoning = delta.Reasoning
-		}
+		reasoning := cmp.Or(delta.ReasoningContent, delta.Reasoning)
 		s.addDelta(&s.reasoning, models.StreamReasoningDelta, reasoning)
 		s.addDelta(&s.text, models.StreamTextDelta, delta.Content)
 		s.addDelta(&s.refusal, models.StreamRefusalDelta, delta.Refusal)

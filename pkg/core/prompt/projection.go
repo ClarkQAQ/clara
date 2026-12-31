@@ -1,6 +1,7 @@
 package prompt
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -95,10 +96,7 @@ func (w *Window) Observe(messages []model.Message, definitions []model.ToolInfo,
 		report.Reason = "truncated"
 	}
 	for _, change := range w.changes {
-		op := change.Operation
-		if op == "" {
-			op = "add"
-		}
+		op := cmp.Or(change.Operation, "add")
 		report.Changes = append(report.Changes, FragmentDelta{Kind: change.Fragment.Kind, Operation: op, Tokens: tokensForBytes(len(change.Render()))})
 	}
 	// Keep the last metered prefix when a successful response omits usage.

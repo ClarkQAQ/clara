@@ -1,9 +1,9 @@
 package provider
 
 import (
-	yuzu "clara/pkg/model"
-	openai "clara/pkg/model/internal/wire"
 	"strings"
+
+	openai "clara/pkg/model/internal/wire"
 )
 
 // DefaultUserAgent is the User-Agent sent when the caller sets neither
@@ -67,44 +67,11 @@ func CallHeaders(headers map[string]string) (map[string]string, bool) {
 	return nil, false
 }
 
-// callUARequestOptions returns per-request options that override the
-// client-level User-Agent header when the Call carries agent-level UA
-// setting.
-func callUARequestOptions(call yuzu.Call) []openai.RequestOption {
-	if ua, ok := CallUserAgent(call.UserAgent); ok {
-		return []openai.RequestOption{openai.WithHeader("User-Agent", ua)}
+func requestHeaders(userAgent string, headers map[string]string) []openai.RequestOption {
+	var opts []openai.RequestOption
+	if ua, ok := CallUserAgent(userAgent); ok {
+		opts = append(opts, openai.WithHeader("User-Agent", ua))
 	}
-	return nil
-}
-
-// objectCallUARequestOptions returns per-request options that override the
-// client-level User-Agent header when the ObjectCall carries agent-level UA
-// setting.
-func objectCallUARequestOptions(call yuzu.ObjectCall) []openai.RequestOption {
-	if ua, ok := CallUserAgent(call.UserAgent); ok {
-		return []openai.RequestOption{openai.WithHeader("User-Agent", ua)}
-	}
-	return nil
-}
-
-func callHeadersRequestOptions(call yuzu.Call) []openai.RequestOption {
-	headers, ok := CallHeaders(call.Headers)
-	if !ok {
-		return nil
-	}
-	opts := make([]openai.RequestOption, 0, len(headers))
-	for k, v := range headers {
-		opts = append(opts, openai.WithHeader(k, v))
-	}
-	return opts
-}
-
-func objectCallHeadersRequestOptions(call yuzu.ObjectCall) []openai.RequestOption {
-	headers, ok := CallHeaders(call.Headers)
-	if !ok {
-		return nil
-	}
-	opts := make([]openai.RequestOption, 0, len(headers))
 	for k, v := range headers {
 		opts = append(opts, openai.WithHeader(k, v))
 	}
