@@ -30,7 +30,8 @@ export type ShellProps = {
   sharedRoute?: SharedStorageRoute
   updateSharedStorage: (entryId?: string) => void
   moduleSection?: string
-  updateModuleRoute: (section?: string) => void
+  modulePathname: string
+  updateModuleRoute: (section?: string, params?: Record<string, string>) => void
   securityReturn?: SecurityReturn
   consumeSecurityReturn: () => void
 }
@@ -134,11 +135,11 @@ export function useWorkspaceNavigation({props, navigation, viewer, session, navi
     })
   }
 
-  function openModule(section: string) {
+  function openModule(section: string, params?: Record<string, string>) {
     if (viewer.id && !viewer.close()) return false
     if (spaceRoute && !confirmKnowledgeNavigation()) return false
     prepareNavigation()
-    if (section !== moduleSection) updateModuleRoute(section)
+    updateModuleRoute(section, params)
     if (drawer) requestAnimationFrame(() => navButton.current?.focus())
     return true
   }

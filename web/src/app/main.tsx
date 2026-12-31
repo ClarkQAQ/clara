@@ -95,7 +95,7 @@ function App(startup: AppStartup) {
         settings === 'securityPassword' && next === 'security')}
       leaveManagement={leaveManagement} openWorkspace={()=>returnToWorkspace()} spaceRoute={spaceRoute} updateSpaceRoute={updateSpaceRoute}
       sharedRoute={sharedRoute} updateSharedStorage={updateSharedStorage}
-      moduleSection={moduleSectionAt(path)} updateModuleRoute={updateModuleRoute}
+      modulePathname={path} moduleSection={moduleSectionAt(path)} updateModuleRoute={updateModuleRoute}
       securityReturn={securityReturn} consumeSecurityReturn={consumeSecurityReturn} /></UploadTasksProvider>
 }
 

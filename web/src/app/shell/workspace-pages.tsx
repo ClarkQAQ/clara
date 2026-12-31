@@ -69,7 +69,7 @@ export function WorkspacePages({shell, routes, dockState, page, showPlans, setSh
     {page==='schedule' && (
       <AutomationsPage viewPlans={viewPlans} item={schedule.items.find(item=>item.id===scheduleID)} draft={taskDraft}
         edit={setTaskDraft} close={()=>setTaskDraft(undefined)} pick={setScheduleID} store={schedule} />)}
-    <ModulePages section={page === 'module' ? moduleSection : undefined} navigate={openModule} account={account} />
+    <ModulePages path={shell.modulePathname} section={page === 'module' ? moduleSection : undefined} navigate={openModule} account={account} />
     {settings === 'archive' && <ArchivedChats conversations={conversations} open={id => choose('chat', id)} report={report} />}
     {viewer.id && <LibraryFileView key={viewer.id} accountId={account.id} viewer={{...viewer,...fileReferences}} openChat={id=>choose('chat',id)}/>}
   </>

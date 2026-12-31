@@ -68,10 +68,10 @@ export function useAppNavigation(account?: Account) {
     setPath(destination)
   }
 
-  function updateModuleRoute(section?: string) {
+  function updateModuleRoute(section?: string, params?: Record<string, string>) {
     if (!section) returnToWorkspace()
     else {
-      const destination = modulePath(section)
+      const destination = modulePath(section, params)
       if (canonicalPagePath(location.pathname) !== destination) history.pushState({workspaceHash: workspaceHash.current}, '', destination)
       setPath(destination)
     }

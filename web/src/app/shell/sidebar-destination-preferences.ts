@@ -1,6 +1,7 @@
 import { destinations } from './module-pages'
 
-const ids = ['files', ...Object.keys(destinations), 'schedule']
+const orderOf = (id: string) => id === 'files' ? 0 : id === 'schedule' ? 100 : destinations[id].order ?? 50
+const ids = ['files', ...Object.keys(destinations), 'schedule'].sort((a, b) => orderOf(a) - orderOf(b))
 export type Destination = typeof ids[number]
 
 function isDestination(id: string): id is Destination {
