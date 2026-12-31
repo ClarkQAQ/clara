@@ -1744,7 +1744,9 @@ func (x *SearchHit) GetMessage() *ChatMessage {
 
 // Lists the current account's persistent conversations.
 type ListConversationsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Match a business record in conversation metadata or an individual input.
+	Record        *KnowledgeReference `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1777,6 +1779,13 @@ func (x *ListConversationsRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListConversationsRequest.ProtoReflect.Descriptor instead.
 func (*ListConversationsRequest) Descriptor() ([]byte, []int) {
 	return file_cloud_v1_conversations_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListConversationsRequest) GetRecord() *KnowledgeReference {
+	if x != nil {
+		return x.Record
+	}
+	return nil
 }
 
 // Persistent conversations on the current account.
@@ -8994,8 +9003,9 @@ const file_cloud_v1_conversations_proto_rawDesc = "" +
 	"\tSearchHit\x12'\n" +
 	"\x0fconversation_id\x18\x01 \x01(\tR\x0econversationId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12/\n" +
-	"\amessage\x18\x03 \x01(\v2\x15.cloud.v1.ChatMessageR\amessage\"\x1a\n" +
-	"\x18ListConversationsRequest\"Y\n" +
+	"\amessage\x18\x03 \x01(\v2\x15.cloud.v1.ChatMessageR\amessage\"P\n" +
+	"\x18ListConversationsRequest\x124\n" +
+	"\x06record\x18\x01 \x01(\v2\x1c.cloud.v1.KnowledgeReferenceR\x06record\"Y\n" +
 	"\x19ListConversationsResponse\x12<\n" +
 	"\rconversations\x18\x01 \x03(\v2\x16.cloud.v1.ConversationR\rconversations\"\xf0\x04\n" +
 	"\x14ConversationActivity\x12\x0e\n" +
@@ -9734,97 +9744,98 @@ var file_cloud_v1_conversations_proto_depIdxs = []int32{
 	113, // 16: cloud.v1.Event.model_change:type_name -> cloud.v1.ModelSelectionChange
 	8,   // 17: cloud.v1.Event.question_message:type_name -> cloud.v1.ChatMessage
 	8,   // 18: cloud.v1.SearchHit.message:type_name -> cloud.v1.ChatMessage
-	4,   // 19: cloud.v1.ListConversationsResponse.conversations:type_name -> cloud.v1.Conversation
-	18,  // 20: cloud.v1.ListConversationActivityResponse.activities:type_name -> cloud.v1.ConversationActivity
-	4,   // 21: cloud.v1.ConversationWorkspaceEntry.conversation:type_name -> cloud.v1.Conversation
-	18,  // 22: cloud.v1.ConversationWorkspaceEntry.activity:type_name -> cloud.v1.ConversationActivity
-	120, // 23: cloud.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> cloud.v1.SidebarSettings
-	22,  // 24: cloud.v1.ConversationWorkspaceSnapshot.entries:type_name -> cloud.v1.ConversationWorkspaceEntry
-	121, // 25: cloud.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> cloud.v1.SidebarState
-	23,  // 26: cloud.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
-	22,  // 27: cloud.v1.ConversationWorkspaceChanges.upserts:type_name -> cloud.v1.ConversationWorkspaceEntry
-	121, // 28: cloud.v1.ConversationWorkspaceChanges.sidebar:type_name -> cloud.v1.SidebarState
-	23,  // 29: cloud.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
-	2,   // 30: cloud.v1.TimelineSubscriptionError.code:type_name -> cloud.v1.TimelineSubscriptionCode
-	24,  // 31: cloud.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> cloud.v1.ConversationWorkspaceSnapshot
-	25,  // 32: cloud.v1.WatchConversationWorkspaceResponse.changes:type_name -> cloud.v1.ConversationWorkspaceChanges
-	14,  // 33: cloud.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> cloud.v1.Event
-	26,  // 34: cloud.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> cloud.v1.TimelineSubscriptionError
-	4,   // 35: cloud.v1.SetConversationLockedResponse.conversation:type_name -> cloud.v1.Conversation
-	117, // 36: cloud.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
-	4,   // 37: cloud.v1.CreateConversationResponse.conversation:type_name -> cloud.v1.Conversation
-	4,   // 38: cloud.v1.SaveTemporaryConversationResponse.conversation:type_name -> cloud.v1.Conversation
-	117, // 39: cloud.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
-	4,   // 40: cloud.v1.UpdateConversationResponse.conversation:type_name -> cloud.v1.Conversation
-	8,   // 41: cloud.v1.GetTimelineResponse.messages:type_name -> cloud.v1.ChatMessage
-	12,  // 42: cloud.v1.GetTimelineResponse.turns:type_name -> cloud.v1.Turn
-	14,  // 43: cloud.v1.GetTimelineResponse.process:type_name -> cloud.v1.Event
-	64,  // 44: cloud.v1.GetTimelineResponse.queue:type_name -> cloud.v1.MessageQueue
-	47,  // 45: cloud.v1.GetTimelineResponse.context_operations:type_name -> cloud.v1.ContextOperation
-	14,  // 46: cloud.v1.GetTimelineResponse.pending_questions:type_name -> cloud.v1.Event
-	46,  // 47: cloud.v1.GetTimelineResponse.turn_files:type_name -> cloud.v1.TurnFiles
-	85,  // 48: cloud.v1.GetTimelineResponse.plan:type_name -> cloud.v1.ConversationPlan
-	85,  // 49: cloud.v1.GetTimelineResponse.pending_plan:type_name -> cloud.v1.ConversationPlan
-	45,  // 50: cloud.v1.GetTimelineResponse.editable_input:type_name -> cloud.v1.EditableTurnInput
-	44,  // 51: cloud.v1.GetTimelineResponse.prompt_suggestion:type_name -> cloud.v1.PromptSuggestion
-	49,  // 52: cloud.v1.EditableTurnInput.composer_content:type_name -> cloud.v1.ComposerContent
-	8,   // 53: cloud.v1.TurnFiles.messages:type_name -> cloud.v1.ChatMessage
-	50,  // 54: cloud.v1.ComposerContent.parts:type_name -> cloud.v1.ComposerPart
-	122, // 55: cloud.v1.ComposerPart.skill:type_name -> cloud.v1.Skill
-	52,  // 56: cloud.v1.ComposerPart.wiki:type_name -> cloud.v1.ComposerWiki
-	51,  // 57: cloud.v1.ComposerPart.chat:type_name -> cloud.v1.ComposerChat
-	123, // 58: cloud.v1.ComposerPart.device:type_name -> cloud.v1.ComposerDevice
-	122, // 59: cloud.v1.ResolveComposerReferencesResponse.skills:type_name -> cloud.v1.Skill
-	52,  // 60: cloud.v1.ResolveComposerReferencesResponse.wiki:type_name -> cloud.v1.ComposerWiki
-	48,  // 61: cloud.v1.SendMessageRequest.model_selection:type_name -> cloud.v1.ModelSelection
-	55,  // 62: cloud.v1.SendMessageRequest.skills:type_name -> cloud.v1.ComposerSkill
-	119, // 63: cloud.v1.SendMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	119, // 64: cloud.v1.SendMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
-	49,  // 65: cloud.v1.SendMessageRequest.composer_content:type_name -> cloud.v1.ComposerContent
-	48,  // 66: cloud.v1.RegenerateReplyRequest.model_selection:type_name -> cloud.v1.ModelSelection
-	59,  // 67: cloud.v1.RegenerateReplyRequest.edit:type_name -> cloud.v1.TurnInputEdit
-	49,  // 68: cloud.v1.TurnInputEdit.composer_content:type_name -> cloud.v1.ComposerContent
-	48,  // 69: cloud.v1.ContinueTurnRequest.model_selection:type_name -> cloud.v1.ModelSelection
-	5,   // 70: cloud.v1.QueuedMessage.attachments:type_name -> cloud.v1.FileAttachment
-	55,  // 71: cloud.v1.QueuedMessage.skills:type_name -> cloud.v1.ComposerSkill
-	6,   // 72: cloud.v1.QueuedMessage.source:type_name -> cloud.v1.MessageSource
-	119, // 73: cloud.v1.QueuedMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
-	119, // 74: cloud.v1.QueuedMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
-	49,  // 75: cloud.v1.QueuedMessage.composer_content:type_name -> cloud.v1.ComposerContent
-	10,  // 76: cloud.v1.QueuedMessage.question_replies:type_name -> cloud.v1.QuestionReply
-	63,  // 77: cloud.v1.MessageQueue.messages:type_name -> cloud.v1.QueuedMessage
-	64,  // 78: cloud.v1.GetMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
-	64,  // 79: cloud.v1.UpdateMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
-	63,  // 80: cloud.v1.UpdateMessageQueueResponse.withdrawn:type_name -> cloud.v1.QueuedMessage
-	63,  // 81: cloud.v1.UpdateMessageQueueResponse.returned:type_name -> cloud.v1.QueuedMessage
-	14,  // 82: cloud.v1.WatchConversationResponse.event:type_name -> cloud.v1.Event
-	15,  // 83: cloud.v1.SearchMessagesResponse.hits:type_name -> cloud.v1.SearchHit
-	116, // 84: cloud.v1.AnswerQuestionRequest.answers:type_name -> cloud.v1.AnswerQuestionRequest.AnswersEntry
-	4,   // 85: cloud.v1.BranchConversationResponse.conversation:type_name -> cloud.v1.Conversation
-	48,  // 86: cloud.v1.ApprovePlanRequest.model_selection:type_name -> cloud.v1.ModelSelection
-	85,  // 87: cloud.v1.ControlPlanResponse.plan:type_name -> cloud.v1.ConversationPlan
-	0,   // 88: cloud.v1.SetMessageFeedbackRequest.feedback:type_name -> cloud.v1.MessageFeedback
-	0,   // 89: cloud.v1.SetMessageFeedbackResponse.feedback:type_name -> cloud.v1.MessageFeedback
-	4,   // 90: cloud.v1.SetConversationPresentationResponse.conversation:type_name -> cloud.v1.Conversation
-	3,   // 91: cloud.v1.ControlClaraRequest.action:type_name -> cloud.v1.ClaraAction
-	4,   // 92: cloud.v1.ControlClaraResponse.conversation:type_name -> cloud.v1.Conversation
-	48,  // 93: cloud.v1.GetConversationContextRequest.model_selection:type_name -> cloud.v1.ModelSelection
-	105, // 94: cloud.v1.GetConversationContextResponse.runtime:type_name -> cloud.v1.ConversationContextRuntime
-	106, // 95: cloud.v1.GetConversationContextResponse.recent_usage:type_name -> cloud.v1.ConversationContextUsage
-	107, // 96: cloud.v1.GetConversationContextResponse.prompts:type_name -> cloud.v1.ConversationContextPrompt
-	108, // 97: cloud.v1.GetConversationContextResponse.messages:type_name -> cloud.v1.ConversationContextMessage
-	110, // 98: cloud.v1.GetConversationContextResponse.tools:type_name -> cloud.v1.ConversationContextTool
-	107, // 99: cloud.v1.GetConversationContextResponse.injections:type_name -> cloud.v1.ConversationContextPrompt
-	104, // 100: cloud.v1.GetConversationContextResponse.last_prefix:type_name -> cloud.v1.ConversationContextPrefix
-	109, // 101: cloud.v1.ConversationContextMessage.parts:type_name -> cloud.v1.ConversationContextPart
-	14,  // 102: cloud.v1.GetTaskHistoryResponse.events:type_name -> cloud.v1.Event
-	48,  // 103: cloud.v1.ModelSelectionChange.previous:type_name -> cloud.v1.ModelSelection
-	48,  // 104: cloud.v1.ModelSelectionChange.current:type_name -> cloud.v1.ModelSelection
-	105, // [105:105] is the sub-list for method output_type
-	105, // [105:105] is the sub-list for method input_type
-	105, // [105:105] is the sub-list for extension type_name
-	105, // [105:105] is the sub-list for extension extendee
-	0,   // [0:105] is the sub-list for field type_name
+	119, // 19: cloud.v1.ListConversationsRequest.record:type_name -> cloud.v1.KnowledgeReference
+	4,   // 20: cloud.v1.ListConversationsResponse.conversations:type_name -> cloud.v1.Conversation
+	18,  // 21: cloud.v1.ListConversationActivityResponse.activities:type_name -> cloud.v1.ConversationActivity
+	4,   // 22: cloud.v1.ConversationWorkspaceEntry.conversation:type_name -> cloud.v1.Conversation
+	18,  // 23: cloud.v1.ConversationWorkspaceEntry.activity:type_name -> cloud.v1.ConversationActivity
+	120, // 24: cloud.v1.ConversationWorkspaceSidebarSettings.settings:type_name -> cloud.v1.SidebarSettings
+	22,  // 25: cloud.v1.ConversationWorkspaceSnapshot.entries:type_name -> cloud.v1.ConversationWorkspaceEntry
+	121, // 26: cloud.v1.ConversationWorkspaceSnapshot.sidebar:type_name -> cloud.v1.SidebarState
+	23,  // 27: cloud.v1.ConversationWorkspaceSnapshot.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
+	22,  // 28: cloud.v1.ConversationWorkspaceChanges.upserts:type_name -> cloud.v1.ConversationWorkspaceEntry
+	121, // 29: cloud.v1.ConversationWorkspaceChanges.sidebar:type_name -> cloud.v1.SidebarState
+	23,  // 30: cloud.v1.ConversationWorkspaceChanges.sidebar_settings:type_name -> cloud.v1.ConversationWorkspaceSidebarSettings
+	2,   // 31: cloud.v1.TimelineSubscriptionError.code:type_name -> cloud.v1.TimelineSubscriptionCode
+	24,  // 32: cloud.v1.WatchConversationWorkspaceResponse.snapshot:type_name -> cloud.v1.ConversationWorkspaceSnapshot
+	25,  // 33: cloud.v1.WatchConversationWorkspaceResponse.changes:type_name -> cloud.v1.ConversationWorkspaceChanges
+	14,  // 34: cloud.v1.WatchConversationWorkspaceResponse.timeline_event:type_name -> cloud.v1.Event
+	26,  // 35: cloud.v1.WatchConversationWorkspaceResponse.timeline_error:type_name -> cloud.v1.TimelineSubscriptionError
+	4,   // 36: cloud.v1.SetConversationLockedResponse.conversation:type_name -> cloud.v1.Conversation
+	117, // 37: cloud.v1.CreateConversationRequest.meta:type_name -> google.protobuf.Struct
+	4,   // 38: cloud.v1.CreateConversationResponse.conversation:type_name -> cloud.v1.Conversation
+	4,   // 39: cloud.v1.SaveTemporaryConversationResponse.conversation:type_name -> cloud.v1.Conversation
+	117, // 40: cloud.v1.UpdateConversationRequest.meta_patch:type_name -> google.protobuf.Struct
+	4,   // 41: cloud.v1.UpdateConversationResponse.conversation:type_name -> cloud.v1.Conversation
+	8,   // 42: cloud.v1.GetTimelineResponse.messages:type_name -> cloud.v1.ChatMessage
+	12,  // 43: cloud.v1.GetTimelineResponse.turns:type_name -> cloud.v1.Turn
+	14,  // 44: cloud.v1.GetTimelineResponse.process:type_name -> cloud.v1.Event
+	64,  // 45: cloud.v1.GetTimelineResponse.queue:type_name -> cloud.v1.MessageQueue
+	47,  // 46: cloud.v1.GetTimelineResponse.context_operations:type_name -> cloud.v1.ContextOperation
+	14,  // 47: cloud.v1.GetTimelineResponse.pending_questions:type_name -> cloud.v1.Event
+	46,  // 48: cloud.v1.GetTimelineResponse.turn_files:type_name -> cloud.v1.TurnFiles
+	85,  // 49: cloud.v1.GetTimelineResponse.plan:type_name -> cloud.v1.ConversationPlan
+	85,  // 50: cloud.v1.GetTimelineResponse.pending_plan:type_name -> cloud.v1.ConversationPlan
+	45,  // 51: cloud.v1.GetTimelineResponse.editable_input:type_name -> cloud.v1.EditableTurnInput
+	44,  // 52: cloud.v1.GetTimelineResponse.prompt_suggestion:type_name -> cloud.v1.PromptSuggestion
+	49,  // 53: cloud.v1.EditableTurnInput.composer_content:type_name -> cloud.v1.ComposerContent
+	8,   // 54: cloud.v1.TurnFiles.messages:type_name -> cloud.v1.ChatMessage
+	50,  // 55: cloud.v1.ComposerContent.parts:type_name -> cloud.v1.ComposerPart
+	122, // 56: cloud.v1.ComposerPart.skill:type_name -> cloud.v1.Skill
+	52,  // 57: cloud.v1.ComposerPart.wiki:type_name -> cloud.v1.ComposerWiki
+	51,  // 58: cloud.v1.ComposerPart.chat:type_name -> cloud.v1.ComposerChat
+	123, // 59: cloud.v1.ComposerPart.device:type_name -> cloud.v1.ComposerDevice
+	122, // 60: cloud.v1.ResolveComposerReferencesResponse.skills:type_name -> cloud.v1.Skill
+	52,  // 61: cloud.v1.ResolveComposerReferencesResponse.wiki:type_name -> cloud.v1.ComposerWiki
+	48,  // 62: cloud.v1.SendMessageRequest.model_selection:type_name -> cloud.v1.ModelSelection
+	55,  // 63: cloud.v1.SendMessageRequest.skills:type_name -> cloud.v1.ComposerSkill
+	119, // 64: cloud.v1.SendMessageRequest.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	119, // 65: cloud.v1.SendMessageRequest.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	49,  // 66: cloud.v1.SendMessageRequest.composer_content:type_name -> cloud.v1.ComposerContent
+	48,  // 67: cloud.v1.RegenerateReplyRequest.model_selection:type_name -> cloud.v1.ModelSelection
+	59,  // 68: cloud.v1.RegenerateReplyRequest.edit:type_name -> cloud.v1.TurnInputEdit
+	49,  // 69: cloud.v1.TurnInputEdit.composer_content:type_name -> cloud.v1.ComposerContent
+	48,  // 70: cloud.v1.ContinueTurnRequest.model_selection:type_name -> cloud.v1.ModelSelection
+	5,   // 71: cloud.v1.QueuedMessage.attachments:type_name -> cloud.v1.FileAttachment
+	55,  // 72: cloud.v1.QueuedMessage.skills:type_name -> cloud.v1.ComposerSkill
+	6,   // 73: cloud.v1.QueuedMessage.source:type_name -> cloud.v1.MessageSource
+	119, // 74: cloud.v1.QueuedMessage.knowledge_references:type_name -> cloud.v1.KnowledgeReference
+	119, // 75: cloud.v1.QueuedMessage.knowledge_context:type_name -> cloud.v1.KnowledgeReference
+	49,  // 76: cloud.v1.QueuedMessage.composer_content:type_name -> cloud.v1.ComposerContent
+	10,  // 77: cloud.v1.QueuedMessage.question_replies:type_name -> cloud.v1.QuestionReply
+	63,  // 78: cloud.v1.MessageQueue.messages:type_name -> cloud.v1.QueuedMessage
+	64,  // 79: cloud.v1.GetMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
+	64,  // 80: cloud.v1.UpdateMessageQueueResponse.queue:type_name -> cloud.v1.MessageQueue
+	63,  // 81: cloud.v1.UpdateMessageQueueResponse.withdrawn:type_name -> cloud.v1.QueuedMessage
+	63,  // 82: cloud.v1.UpdateMessageQueueResponse.returned:type_name -> cloud.v1.QueuedMessage
+	14,  // 83: cloud.v1.WatchConversationResponse.event:type_name -> cloud.v1.Event
+	15,  // 84: cloud.v1.SearchMessagesResponse.hits:type_name -> cloud.v1.SearchHit
+	116, // 85: cloud.v1.AnswerQuestionRequest.answers:type_name -> cloud.v1.AnswerQuestionRequest.AnswersEntry
+	4,   // 86: cloud.v1.BranchConversationResponse.conversation:type_name -> cloud.v1.Conversation
+	48,  // 87: cloud.v1.ApprovePlanRequest.model_selection:type_name -> cloud.v1.ModelSelection
+	85,  // 88: cloud.v1.ControlPlanResponse.plan:type_name -> cloud.v1.ConversationPlan
+	0,   // 89: cloud.v1.SetMessageFeedbackRequest.feedback:type_name -> cloud.v1.MessageFeedback
+	0,   // 90: cloud.v1.SetMessageFeedbackResponse.feedback:type_name -> cloud.v1.MessageFeedback
+	4,   // 91: cloud.v1.SetConversationPresentationResponse.conversation:type_name -> cloud.v1.Conversation
+	3,   // 92: cloud.v1.ControlClaraRequest.action:type_name -> cloud.v1.ClaraAction
+	4,   // 93: cloud.v1.ControlClaraResponse.conversation:type_name -> cloud.v1.Conversation
+	48,  // 94: cloud.v1.GetConversationContextRequest.model_selection:type_name -> cloud.v1.ModelSelection
+	105, // 95: cloud.v1.GetConversationContextResponse.runtime:type_name -> cloud.v1.ConversationContextRuntime
+	106, // 96: cloud.v1.GetConversationContextResponse.recent_usage:type_name -> cloud.v1.ConversationContextUsage
+	107, // 97: cloud.v1.GetConversationContextResponse.prompts:type_name -> cloud.v1.ConversationContextPrompt
+	108, // 98: cloud.v1.GetConversationContextResponse.messages:type_name -> cloud.v1.ConversationContextMessage
+	110, // 99: cloud.v1.GetConversationContextResponse.tools:type_name -> cloud.v1.ConversationContextTool
+	107, // 100: cloud.v1.GetConversationContextResponse.injections:type_name -> cloud.v1.ConversationContextPrompt
+	104, // 101: cloud.v1.GetConversationContextResponse.last_prefix:type_name -> cloud.v1.ConversationContextPrefix
+	109, // 102: cloud.v1.ConversationContextMessage.parts:type_name -> cloud.v1.ConversationContextPart
+	14,  // 103: cloud.v1.GetTaskHistoryResponse.events:type_name -> cloud.v1.Event
+	48,  // 104: cloud.v1.ModelSelectionChange.previous:type_name -> cloud.v1.ModelSelection
+	48,  // 105: cloud.v1.ModelSelectionChange.current:type_name -> cloud.v1.ModelSelection
+	106, // [106:106] is the sub-list for method output_type
+	106, // [106:106] is the sub-list for method input_type
+	106, // [106:106] is the sub-list for extension type_name
+	106, // [106:106] is the sub-list for extension extendee
+	0,   // [0:106] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_conversations_proto_init() }

@@ -22,6 +22,7 @@ import (
 	speechtools "clara/internal/selected/media/agent/speech"
 	blob "clara/internal/selected/storage/cloud"
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -71,7 +72,29 @@ func asKnowledgeContext(ref *chatlog.KnowledgeReference) *v1.KnowledgeReference 
 	if ref == nil {
 		return nil
 	}
+	if ref.Record != "" {
+		out := new(v1.KnowledgeReference)
+		if err := protojson.Unmarshal([]byte(ref.Record), out); err != nil {
+			return nil
+		}
+		return out
+	}
 	return &v1.KnowledgeReference{PageId: ref.PageID}
+}
+
+func fromKnowledgeContext(value *v1.KnowledgeReference) (*chatlog.KnowledgeReference, error) {
+	if value == nil {
+		return nil, nil
+	}
+	raw, err := protojson.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var ref chatlog.KnowledgeReference
+	if err := json.Unmarshal(raw, &ref); err != nil {
+		return nil, err
+	}
+	return &ref, nil
 }
 
 func asMessage(value *ent.Message) *v1.ChatMessage {
@@ -134,7 +157,9 @@ func sendMessageKey(key, sendKey string) string {
 func asKnowledgeReferences(references []chatlog.KnowledgeReference) []*v1.KnowledgeReference {
 	var result []*v1.KnowledgeReference
 	for _, ref := range references {
-		result = append(result, &v1.KnowledgeReference{PageId: ref.PageID})
+		if value := asKnowledgeContext(&ref); value != nil {
+			result = append(result, value)
+		}
 	}
 	return result
 }
@@ -175,7 +200,24 @@ func AsEvent(value *ent.Event) *v1.Event {
 
 func (s ChatAPI) ListConversations(ctx context.Context, req *connect.Request[v1.ListConversationsRequest]) (*connect.Response[v1.ListConversationsResponse], error) {
 	return endpoint.AccountRPC(ctx, s.Context, req.Header(), func(accountID string) (*v1.ListConversationsResponse, error) {
-		items, err := listedConversations(ctx, s.Auth.DB.Client, accountID)
+		var items []*ent.Conversation
+		var err error
+		if req.Msg.Record != nil {
+			ref, e := fromKnowledgeContext(req.Msg.Record)
+			if e != nil || ref.Record == "" {
+				return nil, host.ErrInvalid
+			}
+			err = s.Auth.DB.Read(ctx, func(tx *ent.Tx) error {
+				fields, _, err := ref.ResolveRecord(ctx, tx.Client(), accountID)
+				if err != nil {
+					return err
+				}
+				items, err = recordConversations(ctx, tx.Client(), accountID, fields)
+				return err
+			})
+		} else {
+			items, err = listedConversations(ctx, s.Auth.DB.Client, accountID)
+		}
 		msg := &v1.ListConversationsResponse{}
 		msg.Conversations = endpoint.AppendMapped(msg.Conversations, items, AsConversation)
 		return msg, err
@@ -237,11 +279,15 @@ func (s ChatAPI) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 	}
 	refs := make([]chatlog.KnowledgeReference, 0, len(msg.KnowledgeReferences))
 	for _, ref := range msg.KnowledgeReferences {
-		refs = append(refs, chatlog.KnowledgeReference{PageID: ref.GetPageId()})
+		value, err := fromKnowledgeContext(ref)
+		if err != nil || value == nil {
+			return nil, s.RPCError(ctx, host.ErrInvalid)
+		}
+		refs = append(refs, *value)
 	}
-	var knowledgeContext *chatlog.KnowledgeReference
-	if msg.KnowledgeContext != nil {
-		knowledgeContext = &chatlog.KnowledgeReference{PageID: msg.KnowledgeContext.PageId}
+	knowledgeContext, err := fromKnowledgeContext(msg.KnowledgeContext)
+	if err != nil {
+		return nil, s.RPCError(ctx, host.ErrInvalid)
 	}
 	result, err := s.Agents.Conversations.Submit(ctx, account.ID, msg.Id, chats.SubmitInput{
 		Text: msg.Text, ReplyTo: msg.ReplyTo, RequestID: msg.RequestId, Paths: msg.AttachmentPaths,

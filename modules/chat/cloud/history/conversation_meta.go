@@ -18,7 +18,7 @@ func DecodeKnowledgeContext(raw json.RawMessage) (*KnowledgeReference, error) {
 	if err := json.Unmarshal(raw, &ref); err != nil {
 		return nil, err
 	}
-	if ref.PageID == "" {
+	if ref == (KnowledgeReference{}) {
 		return nil, nil
 	}
 	if !KnowledgeReferenceWellFormed(ref) {
@@ -46,13 +46,23 @@ func ConversationKnowledgeContext(chat *ent.Conversation) (*KnowledgeReference, 
 	if err := json.Unmarshal(object.Context, &value); err != nil {
 		return nil, apperror.Wrap(host.ErrInvalid, "conversation_context_invalid", "Invalid conversation context", nil)
 	}
+	if value.Kind == "record" {
+		var record struct{ Reference KnowledgeReference }
+		if err := json.Unmarshal(object.Context, &record); err != nil || record.Reference.Record == "" {
+			return nil, host.ErrInvalid
+		}
+		return &record.Reference, nil
+	}
 	if value.Kind != "knowledge" {
 		return nil, nil
 	}
-	var ref KnowledgeReference
-	if err := json.Unmarshal(object.Context, &ref); err != nil {
+	var page struct {
+		PageID string `json:"pageId"`
+	}
+	if err := json.Unmarshal(object.Context, &page); err != nil {
 		return nil, apperror.Wrap(host.ErrInvalid, "conversation_knowledge_context_invalid", "Invalid page context", nil)
 	}
+	ref := KnowledgeReference{PageID: page.PageID}
 	if !KnowledgeReferenceWellFormed(ref) {
 		return nil, host.ErrInvalid
 	}

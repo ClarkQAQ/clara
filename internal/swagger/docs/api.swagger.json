@@ -14015,6 +14015,16 @@
     },
     "v1ListConversationsRequest": {
       "type": "object",
+      "properties": {
+        "record": {
+          "description": "Match a business record in conversation metadata or an individual input.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/v1KnowledgeReference"
+            }
+          ]
+        }
+      },
       "description": "Lists the current account's persistent conversations."
     },
     "v1ListConversationsResponse": {

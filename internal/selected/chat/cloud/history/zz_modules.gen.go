@@ -37,6 +37,7 @@ const DeviceLookupPrompt = impl.DeviceLookupPrompt
 
 var EncodeKnowledgeReferences = impl.EncodeKnowledgeReferences
 var HasDeliveredInput = impl.HasDeliveredInput
+var HasRecordContexts = impl.HasRecordContexts
 
 type HistorySource = impl.HistorySource
 

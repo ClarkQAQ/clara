@@ -210,7 +210,7 @@ func (s *Service) EnqueueSubmission(ctx context.Context, account, conversation s
 	if (len(in.KnowledgeReferences) > 0 || in.KnowledgeContext != nil) && source != nil {
 		return result, host.ErrInvalid
 	}
-	if in.KnowledgeContext != nil && (in.KnowledgeContext.PageID != "") &&
+	if in.KnowledgeContext != nil && *in.KnowledgeContext != (chatlog.KnowledgeReference{}) &&
 		!chatlog.KnowledgeReferenceWellFormed(*in.KnowledgeContext) {
 		return result, host.ErrInvalid
 	}
@@ -1103,6 +1103,11 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			}
 			if item == nil {
 				return ErrQueueChanged
+			}
+			if action != "remove" && item.KnowledgeContext != nil && item.KnowledgeContext.Record != "" {
+				if _, _, err := item.KnowledgeContext.ResolveRecord(ctx, tx.Client(), account); err != nil {
+					return err
+				}
 			}
 			if action == "withdraw" && item.Role != "user" {
 				return apperror.Wrap(host.ErrInvalid, "queue_personal_agent_draft_invalid", "Personal Agent messages can only be canceled or used to steer a run", nil)

@@ -21,6 +21,12 @@
       "name": "toolActivity",
       "many": true
     },
+    "chat.contexts": {
+      "go": "cloud/history",
+      "name": "recordContexts",
+      "type": "contextResolver",
+      "many": true
+    },
     "agent.category": {
       "go": "cloud/activity",
       "name": "categories",

@@ -8,6 +8,7 @@ type KnowledgeAccess = impl.KnowledgeAccess
 
 var KnowledgePageURL = impl.KnowledgePageURL
 
+type RecordContext = impl.RecordContext
 type Service = impl.Service
 
 var UnavailableKnowledge = impl.UnavailableKnowledge

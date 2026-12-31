@@ -19,15 +19,21 @@ func (s *Service) ValidateKnowledgeReferences(ctx context.Context, client *ent.C
 	if len(refs) == 0 {
 		return nil
 	}
-	if s.Knowledge == nil {
-		return host.ErrInvalid
-	}
 	seen := make(map[chatlog.KnowledgeReference]bool, len(refs))
 	for _, ref := range refs {
 		if !chatlog.KnowledgeReferenceWellFormed(ref) || seen[ref] {
 			return host.ErrInvalid
 		}
 		seen[ref] = true
+		if ref.Record != "" {
+			if _, _, err := ref.ResolveRecord(ctx, client, account); err != nil {
+				return err
+			}
+			continue
+		}
+		if s.Knowledge == nil {
+			return host.ErrInvalid
+		}
 		if err := s.Knowledge.AuthorizeReference(ctx, client, account, ref.PageID, false); err != nil {
 			return err
 		}
@@ -35,10 +41,16 @@ func (s *Service) ValidateKnowledgeReferences(ctx context.Context, client *ent.C
 	return nil
 }
 
+type RecordContext struct {
+	Message string `json:"message"`
+	Text    string `json:"text"`
+}
+
 type KnowledgeAccess struct {
 	Enabled  bool
 	Writable bool
 	Sources  []knowledge.Reference
+	Records  []RecordContext
 	context  *chatlog.KnowledgeReference
 }
 
@@ -47,7 +59,7 @@ func UnavailableKnowledge(err error) bool {
 }
 
 func (s *Service) ActiveKnowledgeAccess(ctx context.Context, j turnstate.Job) (access KnowledgeAccess, err error) {
-	if s.Knowledge == nil {
+	if s.Knowledge == nil && !chatlog.HasRecordContexts() {
 		return access, nil
 	}
 	err = s.DB.Read(ctx, func(tx *ent.Tx) error {
@@ -59,26 +71,47 @@ func (s *Service) ActiveKnowledgeAccess(ctx context.Context, j turnstate.Job) (a
 		if err != nil {
 			return err
 		}
-		access.Enabled, access.Writable = true, !j.InPlanMode()
+		access.Enabled, access.Writable = s.Knowledge != nil, s.Knowledge != nil && !j.InPlanMode()
 		var references []chatlog.KnowledgeReference
 		rows, err := client.TurnInput.Query().Where(turninput.TurnIDEQ(j.Turn), turninput.DeliveredEQ(true),
 			turninput.HasRunWith(run.ConversationIDEQ(j.Conversation))).WithMessage().Order(ent.Desc(turninput.FieldID)).All(ctx)
 		if err != nil {
 			return err
 		}
+		resolve := func(ref chatlog.KnowledgeReference, key string) error {
+			_, text, err := ref.ResolveRecord(ctx, client, j.Account)
+			if err != nil {
+				return err
+			}
+			access.Records = append(access.Records, RecordContext{Message: key, Text: text})
+			return nil
+		}
 		for i, row := range rows {
 			msg := row.Edges.Message
-			if i == 0 {
-				access.context, err = chatlog.DecodeKnowledgeContext(msg.KnowledgeContext)
-				if err != nil {
+			frozen, err := chatlog.DecodeKnowledgeContext(msg.KnowledgeContext)
+			if err != nil {
+				return err
+			}
+			if frozen != nil && frozen.Record != "" {
+				if err := resolve(*frozen, msg.Key); err != nil {
 					return err
 				}
+			} else if i == 0 {
+				access.context = frozen
 			}
 			selected, err := chatlog.DecodeKnowledgeReferences(msg.KnowledgeReferences)
 			if err != nil {
 				return err
 			}
-			references = append(references, selected...)
+			for _, ref := range selected {
+				if ref.Record != "" {
+					if err := resolve(ref, msg.Key); err != nil {
+						return err
+					}
+				} else {
+					references = append(references, ref)
+				}
+			}
 		}
 		if len(rows) == 0 {
 			access.context, err = chatlog.ConversationKnowledgeContext(chat)
@@ -86,8 +119,21 @@ func (s *Service) ActiveKnowledgeAccess(ctx context.Context, j turnstate.Job) (a
 				return err
 			}
 		}
+		if access.context != nil && access.context.Record != "" && j.Turn != "" {
+			// A pending turn has no delivered inputs yet. Its messages carry their own snapshots.
+			access.context = nil
+		}
+		if access.context != nil && access.context.Record != "" {
+			if err := resolve(*access.context, ""); err != nil {
+				return err
+			}
+			access.context = nil
+		}
 		if access.context != nil {
 			references = append([]chatlog.KnowledgeReference{*access.context}, references...)
+		}
+		if s.Knowledge == nil {
+			return nil
 		}
 		seen := make(map[chatlog.KnowledgeReference]bool)
 		for _, ref := range references {

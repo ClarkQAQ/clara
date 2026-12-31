@@ -2100,6 +2100,7 @@ Authorization: Bearer {{token}}
 
 ### ListConversations
 # ListConversations lists conversations visible to the current account.
+# record (cloud.v1.KnowledgeReference) — Match a business record in conversation metadata or an individual input.
 # @name ListConversations
 POST {{host}}/cloud.v1.CloudService/ListConversations
 Content-Type: application/json
@@ -2107,7 +2108,11 @@ Accept: application/json
 Connect-Protocol-Version: 1
 Authorization: Bearer {{token}}
 
-{}
+{
+  "record": {
+    "pageId": "<pageId>"
+  }
+}
 
 ### ListConversationActivity
 # ListConversationActivity reads conversation execution states, unread progress, and latest reply previews for the current account.

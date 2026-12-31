@@ -84,7 +84,7 @@ func EqualConversationMeta(a, b json.RawMessage) bool {
 }
 
 func encodeKnowledgeContext(ref *chatlog.KnowledgeReference) json.RawMessage {
-	if ref == nil || ref.PageID == "" {
+	if ref == nil || *ref == (chatlog.KnowledgeReference{}) {
 		return json.RawMessage("{}")
 	}
 	raw, _ := json.Marshal(ref)

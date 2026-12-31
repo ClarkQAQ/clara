@@ -314,7 +314,10 @@ message SearchHit {
 }
 
 // Lists the current account's persistent conversations.
-message ListConversationsRequest {}
+message ListConversationsRequest {
+  // Match a business record in conversation metadata or an individual input.
+  KnowledgeReference record = 1;
+}
 
 // Persistent conversations on the current account.
 message ListConversationsResponse {
