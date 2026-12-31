@@ -78,8 +78,10 @@ func execute(command string) error {
 	s.report(os.Stdout)
 	switch command {
 	case "plan":
-		_, err := s.cloudService()
-		return err
+		if _, _, err := s.protoInputs(); err != nil {
+			return err
+		}
+		return nil
 	case "sync", "generate", "ent", "rpc", "web":
 	default:
 		return fmt.Errorf("usage: go tool clara-modules [plan|sync|generate [--force]|ent|rpc|web|packages [subdir]|review]")

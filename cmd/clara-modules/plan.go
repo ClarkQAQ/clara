@@ -14,6 +14,7 @@ import (
 )
 
 type module struct {
+	ProtoFields    map[string][]protoField `json:"protoFields,omitempty"`
 	Tools          []string
 	GoDependencies map[string]string
 	Tracks         []string
@@ -280,6 +281,11 @@ func (s *selection) report(w io.Writer) {
 	for _, id := range keys(s.Active) {
 		m := s.Active[id]
 		fmt.Fprintf(w, "%s [%s] requires %v\n", id, m.Dir, m.Requires)
+		for _, msg := range keys(m.ProtoFields) {
+			for _, field := range m.ProtoFields[msg] {
+				fmt.Fprintf(w, "  Protobuf %s.%s = %d (%s)\n", msg, field.Name, field.Number, field.Type)
+			}
+		}
 		for _, name := range keys(m.GoDependencies) {
 			fmt.Fprintf(w, "  Go %s@%s\n", name, m.GoDependencies[name])
 		}

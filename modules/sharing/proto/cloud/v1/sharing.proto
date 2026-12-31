@@ -25,6 +25,7 @@ message ShareLinkEmpty {}
 message ShareTarget {
   // Set exactly one resource ID.
   string entry_id = 1;
+  // clara:fields
 }
 
 message ShareLinkOptions {
@@ -86,4 +87,5 @@ message ShareLinkPreview {
   string role = 5;
   // Destination IDs are returned only when the account already has access.
   string entry_id = 6;
+  // clara:fields
 }

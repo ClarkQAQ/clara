@@ -33,6 +33,7 @@ message KnowledgePageKey {
 
 message KnowledgeReference {
   string page_id = 2;
+  // clara:fields
 }
 
 message KnowledgePage {

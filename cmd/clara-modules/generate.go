@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func (s *selection) protocols(goRPC, webRPC bool) error {
+func (s *selection) protoInputs() (map[string]string, map[string][]byte, error) {
 	// Buf must see a single logical module. Preserve descriptor paths even when
 	// source ownership changes, including for imports across business boundaries.
 	files := map[string]string{}
@@ -36,37 +36,53 @@ func (s *selection) protocols(goRPC, webRPC bool) error {
 			return nil
 		})
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
+	}
+	data := map[string][]byte{}
+	for _, name := range keys(files) {
+		b, err := os.ReadFile(files[name])
+		if err != nil {
+			return nil, nil, err
+		}
+		data[name] = b
+	}
+	service, err := s.cloudService()
+	if err != nil {
+		return nil, nil, err
+	}
+	if service != nil {
+		name := filepath.FromSlash(cloudProto)
+		owner := s.Active["cloud"].Dir + "/proto/" + cloudProto + ".tmpl"
+		if old := files[name]; old != "" {
+			return nil, nil, conflict(cloudProto, old, owner)
+		}
+		files[name], data[name] = owner, service
+	}
+	return files, data, s.extendMessages(files, data)
+}
+
+func (s *selection) protocols(goRPC, webRPC bool) error {
+	files, data, err := s.protoInputs()
+	if err != nil {
+		return err
 	}
 	tmp, err := os.MkdirTemp("", "clara-proto-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(tmp)
-	files["../buf.yaml"] = "buf.yaml"
-	for name, path := range files {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if err = write(filepath.Join(tmp, "proto", name), b); err != nil {
-			return err
-		}
-	}
-	service, err := s.cloudService()
+	cfg, err := os.ReadFile("buf.yaml")
 	if err != nil {
 		return err
 	}
-	if service != nil {
-		name := filepath.FromSlash(cloudProto)
-		if old := files[name]; old != "" {
-			return conflict(cloudProto, old, s.Active["cloud"].Dir+"/proto/"+cloudProto+".tmpl")
-		}
-		if err := write(filepath.Join(tmp, "proto", name), service); err != nil {
+	if err = write(filepath.Join(tmp, "buf.yaml"), cfg); err != nil {
+		return err
+	}
+	for name, b := range data {
+		if err = write(filepath.Join(tmp, "proto", name), b); err != nil {
 			return err
 		}
-		files[name] = s.Active["cloud"].Dir
 	}
 	bin, err := filepath.Abs("web/node_modules/.bin")
 	if err != nil {
