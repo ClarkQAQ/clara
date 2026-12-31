@@ -100,30 +100,36 @@ func (s Service) updateContainers(ctx context.Context, tx *ent.Tx, settings Sett
 	})
 }
 
-func (s Settings) UsesContainerPool(id string) bool {
-	return slices.ContainsFunc(s.Tiers, func(t Tier) bool { return slices.Contains(t.Containers.PoolIDs, id) })
+func (s Settings) UsesContainerNode(id string) bool {
+	return slices.ContainsFunc(s.Tiers, func(t Tier) bool { return slices.Contains(t.Containers.NodeIDs, id) })
 }
 
 func (s Settings) UsesContainerImage(id string) bool {
 	return slices.ContainsFunc(s.Tiers, func(t Tier) bool { return t.Containers.ImageID == id })
 }
 
-func (s Service) validateContainerTargets(ctx context.Context, tx *ent.Tx, settings Settings) error {
+func (s Service) ValidateContainerTargets(ctx context.Context, tx *ent.Tx, settings Settings, lock bool) error {
 	if !slices.ContainsFunc(settings.Tiers, func(t Tier) bool { return t.Containers.Count > 0 }) {
 		return nil
 	}
-	return ledger.Edit(ctx, s.DB, tx, func(st *spec.State) error {
-		for _, tier := range settings.Tiers {
-			p := tier.Containers
-			if p.ImageID != "" && st.Images[p.ImageID] == nil {
-				return apperror.Wrap(ErrInvalid, "container_invalid_policy", "The selected container image does not exist", nil)
-			}
-			for _, pool := range p.PoolIDs {
-				if st.Pools[pool] == nil {
-					return apperror.Wrap(ErrInvalid, "container_invalid_policy", "A selected container pool does not exist", nil)
-				}
+	st, err := ledger.SnapshotInTx(ctx, s.DB, tx, lock)
+	if err != nil {
+		return err
+	}
+	for _, tier := range settings.Tiers {
+		p := tier.Containers
+		// An upgraded tier with no eligible nodes remains readable until an administrator edits it.
+		if p.Count > 0 && len(p.NodeIDs) == 0 {
+			return apperror.Wrap(ErrInvalid, "container_invalid_target", "Select at least one container node", nil)
+		}
+		if p.ImageID != "" && st.Images[p.ImageID] == nil {
+			return apperror.Wrap(ErrInvalid, "container_invalid_policy", "The selected container image does not exist", nil)
+		}
+		for _, id := range p.NodeIDs {
+			if st.Nodes[id] == nil {
+				return apperror.Wrap(ErrInvalid, "container_invalid_target", "A selected container node does not exist", nil)
 			}
 		}
-		return nil
-	})
+	}
+	return nil
 }

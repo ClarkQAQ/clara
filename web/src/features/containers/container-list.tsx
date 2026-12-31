@@ -11,7 +11,7 @@ import type { SidebarMenuItem } from '../../shared/ui/sidebar-menu'
 import { AdminEntityButton } from '../admin/admin-components'
 import { action } from './api'
 import { Assignment } from './assignment'
-import { ContainerStatus, Details, Resources, Retention } from './details'
+import { ContainerAccount, ContainerStatus, Details, Resources, Retention } from './details'
 import { Files } from './files'
 import { Logs } from './logs'
 import { readOnly, type Container, type State } from './model'
@@ -96,7 +96,7 @@ export function ContainerList({state, admin, refresh}: {state: State; admin: boo
         'column.status', 'column.expiry', 'column.actions']}
       rows={items.map(item => ({id: item.id, cells: [
         <AdminEntityButton label={item.name} detail={state.nodes[item.nodeId]?.name || item.id} onClick={details(item)} />,
-        <>{item.accountId}<small>{t(item.source === 'manual' ? 'container.manual' : 'container.subscription')}</small></>,
+        <><ContainerAccount item={item} state={state} /><small>{t(item.source === 'manual' ? 'container.manual' : 'container.subscription')}</small></>,
         <Resources item={item} />, <ContainerStatus item={item} />, <Retention item={item} />, controls(item),
       ]}))} /> :
       <SettingsGroup className="container-list">

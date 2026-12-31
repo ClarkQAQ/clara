@@ -137,7 +137,7 @@ func cancelWake(st *spec.State, c *spec.Container) {
 	if c.Grant != "active" || c.Policy.AlwaysRunning || c.ManualStop || c.Status == "running" || c.Status == "starting" || c.Desired != "running" {
 		return
 	}
-	if c.Policy.PoolChange != "immediate" && pending(st, c.ID) == nil {
+	if c.Policy.NodeChange != "immediate" && pending(st, c.ID) == nil {
 		c.TargetNodeID = ""
 	}
 	c.Desired = "stopped"
@@ -223,9 +223,9 @@ func (s *Service) await(ctx context.Context, owner, id string) error {
 	if req != nil {
 		defer s.leaveWake(id, req)
 	}
+	changes, stop := s.db.WatchContainerChanges()
+	defer stop()
 	s.signal()
-	ticker := time.NewTicker(100 * time.Millisecond)
-	defer ticker.Stop()
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -250,10 +250,15 @@ func (s *Service) await(ctx context.Context, owner, id string) error {
 		if c.Wait == "node" || c.Wait == "image" {
 			return offline
 		}
+		var expires <-chan time.Time
+		if c.ValidUntil > 0 {
+			expires = time.After(time.Until(time.UnixMilli(c.ValidUntil)))
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-ticker.C:
+		case <-changes:
+		case <-expires:
 		}
 	}
 }

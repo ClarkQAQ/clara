@@ -7,20 +7,19 @@ import (
 	"clara/internal/container/spec"
 )
 
-func poolFixture() (spec.State, spec.Policy) {
+func nodeFixture() (spec.State, spec.Policy) {
 	s := spec.NewState()
-	s.Pools["dev"] = &spec.Pool{ID: "dev", Name: "Development"}
-	s.Nodes["a"] = &spec.Node{ID: "a", PoolIDs: []string{"default", "dev"}, CPUs: 2, MemoryMiB: 2048, DiskMiB: 4096, Online: true}
-	s.Nodes["b"] = &spec.Node{ID: "b", PoolIDs: []string{"dev"}, CPUs: 4, MemoryMiB: 4096, DiskMiB: 8192, Online: true}
+	s.Nodes["a"] = &spec.Node{ID: "a", CPUs: 2, MemoryMiB: 2048, DiskMiB: 4096, Online: true}
+	s.Nodes["b"] = &spec.Node{ID: "b", CPUs: 4, MemoryMiB: 4096, DiskMiB: 8192, Online: true}
 	s.Images["img"] = &spec.Image{ID: "img", Size: 256 << 20, Platform: "linux/amd64", Digest: "v1"}
 	s.Settings.DefaultImageID = "img"
-	p := spec.Policy{Count: 1, CPUs: 2, MemoryMiB: 2048, DiskMiB: 1024, PoolIDs: []string{"default", "dev"}}
+	p := spec.Policy{Count: 1, CPUs: 2, MemoryMiB: 2048, DiskMiB: 1024, NodeIDs: []string{"a", "b"}}
 	p.Normalize()
 	return s, p
 }
 
-func TestCapacitySharedPoolsAndImageSpace(t *testing.T) {
-	s, p := poolFixture()
+func TestNodeCapacityAndImageSpace(t *testing.T) {
+	s, p := nodeFixture()
 	p.Count = 3
 	holds, err := Plan(&s, "user", p, 1)
 	if err != nil || holds[0].NodeID != "b" || holds[1].NodeID != "a" || holds[2].NodeID != "b" {
@@ -29,11 +28,11 @@ func TestCapacitySharedPoolsAndImageSpace(t *testing.T) {
 	p.Placement = "priority"
 	holds, err = Plan(&s, "user", p, 1)
 	if err != nil || holds[0].NodeID != "a" {
-		t.Fatalf("pool priority: %+v %v", holds, err)
+		t.Fatalf("node priority: %+v %v", holds, err)
 	}
 	p.Count = 4
 	if _, err := Plan(&s, "user", p, 1); !errors.Is(err, ErrCapacity) {
-		t.Fatal("shared pool counted twice")
+		t.Fatal("node capacity exceeded")
 	}
 	s.Holds["order"] = holds
 	s.Volumes["disk"] = &spec.Volume{ID: "disk", NodeID: "b", SizeMiB: 64}
@@ -49,10 +48,72 @@ func TestCapacitySharedPoolsAndImageSpace(t *testing.T) {
 	}
 }
 
+func TestExplicitNodeTargets(t *testing.T) {
+	s, p := nodeFixture()
+	s.Nodes["a"].Online = false
+	p.NodeIDs = nil
+	if _, err := Plan(&s, "user", p, 1); !errors.Is(err, ErrCapacity) {
+		t.Fatal("empty selection allowed placement")
+	}
+	p.NodeID = "a"
+	if _, err := Plan(&s, "user", p, 1); !errors.Is(err, ErrCapacity) {
+		t.Fatal("pinned request fell back to an unselected node")
+	}
+	p.NodeID = ""
+	p.NodeIDs = []string{"a"}
+	p.AutoMigrate = true
+	c := &spec.Container{ID: "c", Source: "manual", Grant: "active", Policy: p, Status: "pending"}
+	s.Containers[c.ID] = c
+	Schedule(&s, 1)
+	if c.NodeID != "" || c.Wait != "capacity" {
+		t.Fatal("queued request fell back to an unselected node")
+	}
+	s.Nodes["a"].Online = true
+	Schedule(&s, 2)
+	if c.NodeID != "a" || c.Policy.NodeID != "a" || c.Applied.NodeID != "a" || len(c.Policy.NodeIDs) != 0 || c.Policy.AutoMigrate {
+		t.Fatalf("manual assignment did not pin its first binding: %+v", c)
+	}
+}
+
+func TestPlanNodeChangeWithoutResize(t *testing.T) {
+	s, p := nodeFixture()
+	c := &spec.Container{ID: "c", AccountID: "user", Source: "subscription", NodeID: "a", ImageID: "img",
+		Grant: "active", Status: "running", Desired: "running", Policy: p, Applied: p}
+	s.Containers[c.ID] = c
+	s.Volumes["v"] = &spec.Volume{ID: "v", NodeID: "a", ContainerID: c.ID, SizeMiB: 500}
+	p.NodeIDs = []string{"b"}
+	s.Nodes["b"].CPUs = p.CPUs
+	s.Nodes["b"].DiskMiB = p.DiskMiB + 500 + 256 - 1
+	holds, err := Plan(&s, "user", p, 1)
+	if err != nil || len(holds) != 1 || holds[0] != (spec.Hold{}) {
+		t.Fatalf("keep should preserve the current binding: %+v %v", holds, err)
+	}
+	p.NodeChange = "next_start"
+	if _, err := Plan(&s, "user", p, 1); !errors.Is(err, ErrCapacity) {
+		t.Fatal("admitted migration without space for the volume and image")
+	}
+	s.Nodes["b"].DiskMiB++
+	for _, timing := range []string{"next_start", "immediate"} {
+		p.NodeChange = timing
+		holds, err = Plan(&s, "user", p, 1)
+		if err != nil || len(holds) != 1 || holds[0].NodeID != "b" || holds[0].DiskMiB != p.DiskMiB+500 {
+			t.Fatalf("missing destination hold: %+v %v", holds, err)
+		}
+		Sync(&s, Grant{AccountID: "user", Policy: p}, 1, holds)
+		Schedule(&s, 1)
+		if timing == "next_start" && c.TargetNodeID != "" || timing == "immediate" && c.TargetNodeID != "b" {
+			t.Fatalf("wrong migration timing for %s: %+v", timing, c)
+		}
+	}
+	if _, err := Plan(&s, "user", p, 2); err != nil {
+		t.Fatalf("in-flight destination was charged twice: %v", err)
+	}
+}
+
 func TestMigrationAndIdleCapacity(t *testing.T) {
-	s, p := poolFixture()
+	s, p := nodeFixture()
 	p.Placement = "priority"
-	c := &spec.Container{ID: "c", Source: "manual", Grant: "active", Policy: p, Desired: "stopped", Status: "pending"}
+	c := &spec.Container{ID: "c", Source: "subscription", Grant: "active", Policy: p, Desired: "stopped", Status: "pending"}
 	s.Containers[c.ID] = c
 	Schedule(&s, 1)
 	if c.NodeID != "a" || Fits(&s, s.Nodes["a"], 1, 0, 0) {
@@ -78,13 +139,13 @@ func TestMigrationAndIdleCapacity(t *testing.T) {
 	}
 	c.Policy.AutoMigrate = true
 	c.Policy.NodeID = "a"
-	c.Policy.PoolIDs = nil
+	c.Policy.NodeIDs = nil
 	Schedule(&s, 6)
 	if c.TargetNodeID != "" {
 		t.Fatal("pinned instance migrated")
 	}
 	c.Policy.NodeID = ""
-	c.Policy.PoolIDs = []string{"default", "dev"}
+	c.Policy.NodeIDs = []string{"a", "b"}
 	s.Volumes["v"] = &spec.Volume{ID: "v", NodeID: "a", SizeMiB: 500, ContainerID: c.ID}
 	Schedule(&s, 7)
 	if c.TargetNodeID != "b" || c.Wait != "migration" || c.NodeID != "a" || Fits(&s, s.Nodes["b"], 3, 0, 0) || Fits(&s, s.Nodes["b"], 0, 0, 6413) {
@@ -92,13 +153,12 @@ func TestMigrationAndIdleCapacity(t *testing.T) {
 	}
 }
 
-func TestResizeAndPoolChange(t *testing.T) {
-	s, p := poolFixture()
-	c := &spec.Container{ID: "c", NodeID: "a", ImageID: "img", Source: "manual", Grant: "active", Applied: p, Policy: p, Desired: "running", Status: "running"}
+func TestResizeAndNodeChange(t *testing.T) {
+	s, p := nodeFixture()
+	c := &spec.Container{ID: "c", NodeID: "a", ImageID: "img", Source: "subscription", Grant: "active", Applied: p, Policy: p, Desired: "running", Status: "running"}
 	s.Containers[c.ID] = c
-	s.Nodes["a"].PoolIDs = []string{"default"}
-	p.PoolIDs = []string{"dev"}
-	p.PoolChange = "next_start"
+	p.NodeIDs = []string{"b"}
+	p.NodeChange = "next_start"
 	p.CPUs++
 	if err := Resize(c, p); err != nil {
 		t.Fatal(err)
@@ -129,9 +189,9 @@ func TestResizeAndPoolChange(t *testing.T) {
 }
 
 func TestSubscriptionQueueAndRetention(t *testing.T) {
-	s, p := poolFixture()
+	s, p := nodeFixture()
 	p.Count = 3
-	p.PoolIDs = []string{"default"}
+	p.NodeIDs = []string{"a"}
 	p.Start = "immediate"
 	g := Grant{AccountID: "owner", TierID: "tier", SubscriptionID: 9, ValidUntil: 100, Policy: p}
 	Sync(&s, g, 1, nil)
@@ -176,7 +236,7 @@ func TestSubscriptionQueueAndRetention(t *testing.T) {
 }
 
 func TestMigrationSourceReleasedOnlyAfterCleanup(t *testing.T) {
-	s, p := poolFixture()
+	s, p := nodeFixture()
 	c := &spec.Container{ID: "c", NodeID: "b", ImageID: "img", Grant: "active", Status: "stopped", Policy: p, Applied: p}
 	s.Containers[c.ID] = c
 	j := &spec.Job{ID: "m", Action: "migrate", Phase: "cleanup", State: "waiting", NodeID: "a", Target: c.ID, SourceDiskMiB: 1536}
@@ -197,7 +257,7 @@ func TestMigrationSourceReleasedOnlyAfterCleanup(t *testing.T) {
 }
 
 func TestImageDistributionBudget(t *testing.T) {
-	s, _ := poolFixture()
+	s, _ := nodeFixture()
 	s.Nodes["a"].DiskMiB = 255
 	if err := ReserveImage(&s, "first", "a", "img"); !errors.Is(err, ErrCapacity) {
 		t.Fatal("admitted image over disk capacity")
@@ -222,7 +282,7 @@ func TestImageDistributionBudget(t *testing.T) {
 func TestRetainAndRestoreDeliveredInstances(t *testing.T) {
 	for _, mode := range []string{"oldest", "priority"} {
 		t.Run(mode, func(t *testing.T) {
-			st, p := poolFixture()
+			st, p := nodeFixture()
 			g := Grant{AccountID: "owner", TierID: "team", Policy: p}
 			for _, image := range []string{"tier", "manual", "replacement"} {
 				st.Images[image] = &spec.Image{ID: image, Digest: image, Platform: "linux/amd64"}

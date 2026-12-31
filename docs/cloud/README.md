@@ -4,7 +4,7 @@ Clara Cloud gives Clara a place to keep in touch and work with you. In a [person
 
 One Go process serves the web app, files and background jobs. Start with [Docker Compose](#deploy-with-docker-compose) or [build from source](#local-setup). You can connect a model and enable personal chat after the service is running.
 
-Cloud can also run [Podkit workspaces](containers.md) on a built-in node or a pool of connected nodes. All subscription tiers start with zero containers.
+Cloud can also run [Podkit workspaces](containers.md) on the built-in node or on individually configured remote nodes. All subscription tiers start with zero containers.
 
 ## Deploy with Docker Compose
 

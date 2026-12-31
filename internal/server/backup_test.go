@@ -25,6 +25,8 @@ import (
 	"clara/internal/billing"
 	"clara/internal/blob"
 	"clara/internal/config"
+	"clara/internal/container/control"
+	"clara/internal/container/spec"
 	"clara/internal/device"
 	"clara/internal/relay"
 	"clara/internal/requestlog"
@@ -63,7 +65,7 @@ func setupBackupServer(t *testing.T, db *store.Store, keyByte byte) (*Server, ht
 
 func backupPost(t *testing.T, handler http.Handler, path, token, contentType string, body []byte) *httptest.ResponseRecorder {
 	t.Helper()
-	request := httptest.NewRequest(http.MethodPost, "/api/admin/backup/"+path, bytes.NewReader(body))
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/admin/backup/"+path, bytes.NewReader(body))
 	request.Header.Set("Content-Type", contentType)
 	if token != "" {
 		request.Header.Set("Authorization", "Bearer "+token)
@@ -501,6 +503,63 @@ func TestAdminAccountsOnlyBackupDefaultSubscription(t *testing.T) {
 			t.Fatalf("account overwrite assigned a subscription: %+v, %v", value.Subscription, err)
 		}
 	})
+}
+
+func TestAdminBackupContainerNodes(t *testing.T) {
+	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
+		app, handler := setupBackupServer(t, db, 3)
+		_, token := registerBackupAccount(t, app, "admin@backup-nodes.test")
+		sections := []string{backupCatalog}
+		file := backupFile{
+			Format: backupFormat, Version: backupVersion, ExportedAt: time.Now(), BillingCurrency: "CNY",
+			Catalog: &billing.Settings{Tiers: []billing.Tier{{
+				ID: "dev", Name: "Dev", Unlimited: true, NoExpiration: true,
+				Containers: spec.Policy{Count: 1, CPUs: 1, MemoryMiB: 256, DiskMiB: 512},
+			}}},
+		}
+		preview := func(ids ...string) ([]byte, backupPreview) {
+			t.Helper()
+			file.Catalog.Tiers[0].Containers.NodeIDs = ids
+			data, err := encodeBackupFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return data, readBackupTestPreview(t, backupUploadRequest(t, handler, "preview", token, data, sections, false, ""), http.StatusOK, "")
+		}
+		for _, ids := range [][]string{nil, {"worker"}} {
+			data, result := preview(ids...)
+			if len(result.Issues) != 1 || !result.Issues[0].Blocking || result.Issues[0].Reason != "container_invalid_target" {
+				t.Fatalf("preview with nodes %v: %+v", ids, result)
+			}
+			readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, false, result.Fingerprint), http.StatusConflict, "backup_blocked")
+		}
+		if err := control.New(db).Apply(t.Context(), func(st *spec.State) error {
+			st.Nodes["worker"] = &spec.Node{ID: "worker"}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		data, result := preview("worker")
+		if len(result.Issues) != 0 {
+			t.Fatalf("configured node blocked: %+v", result.Issues)
+		}
+		readBackupTestPreview(t, backupUploadRequest(t, handler, "import", token, data, sections, false, result.Fingerprint), http.StatusOK, "")
+	})
+}
+
+func TestBackupUploadFinalBoundary(t *testing.T) {
+	const part = "--backup\r\nContent-Disposition: form-data; name=\"file\"\r\n\r\n{}\r\n--backup"
+	read := func(suffix string) (backupUpload, error) {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(part+suffix))
+		request.Header.Set("Content-Type", "multipart/form-data; boundary=backup")
+		return readBackupUpload(httptest.NewRecorder(), request, 1024)
+	}
+	if upload, err := read("--"); err != nil || string(upload.data) != "{}" {
+		t.Fatalf("final boundary without trailing newline: %q, %v", upload.data, err)
+	}
+	if _, err := read(""); !errors.Is(err, errBackupFile) {
+		t.Fatalf("truncated boundary: %v", err)
+	}
 }
 
 func TestAdminBackupFileValidation(t *testing.T) {

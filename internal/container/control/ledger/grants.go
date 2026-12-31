@@ -220,9 +220,11 @@ func syncSlots(s *spec.State, g Grant, slots []*spec.Container, now int64, plan 
 			case c.NodeID == "":
 				bind(c, h)
 			case h.NodeID != c.NodeID:
-				c.TargetNodeID = h.NodeID
-				c.Wait = "migration"
-				c.Revision++
+				if c.TargetNodeID == "" && migrationDue(c) {
+					c.TargetNodeID = h.NodeID
+					c.Wait = "migration"
+					c.Revision++
+				}
 			default:
 				c.Allocation = resources(p)
 				c.Allocation.NodeID = c.NodeID

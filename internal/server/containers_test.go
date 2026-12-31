@@ -68,6 +68,7 @@ func TestContainerRPCPermissionsAndTransfers(t *testing.T) {
 		return caller{token, admin}
 	}
 	admin, owner, other := issue("admin", true), issue("owner", false), issue("other", false)
+	check(db.Account.UpdateOneID("owner").SetDisplayName("Workspace owner").Exec(ctx))
 	unauthorized := caller{token: owner.token, admin: true}
 	action := func(actor caller, op, id string, value any, want ...connect.Code) []byte {
 		t.Helper()
@@ -86,6 +87,14 @@ func TestContainerRPCPermissionsAndTransfers(t *testing.T) {
 		}
 		if err != nil {
 			t.Fatalf("%s: %v", op, err)
+		}
+		if actor.admin && op == "list" {
+			ref := res.Msg.Accounts["owner"]
+			if len(res.Msg.Accounts) != 1 || ref.GetId() != "owner" || ref.GetLabel() != "Workspace owner" || ref.GetDeleted() {
+				t.Fatalf("container owner references: %v", res.Msg.Accounts)
+			}
+		} else if len(res.Msg.Accounts) != 0 {
+			t.Fatalf("unexpected owner references for %s: %v", op, res.Msg.Accounts)
 		}
 		return []byte(res.Msg.ResultJson)
 	}

@@ -1,13 +1,14 @@
+import type { AccountReference } from '../../rpc/cloud/v1/observability_pb'
 import { t } from '../../shared/i18n'
 
 export type Capacity = {cpus: number; memoryMiB: number; diskMiB: number}
 export type Policy = Capacity & {
   count: number
-  poolIds?: string[]
   nodeId?: string
+  nodeIds?: string[]
   placement?: string
   admission?: string
-  poolChange?: string
+  nodeChange?: string
   up?: string
   down?: string
   mixed?: string
@@ -28,7 +29,6 @@ export type Policy = Capacity & {
 export type Entity = {id: string; name: string}
 export type Node = Entity & Capacity & {
   platforms?: string[]
-  poolIds: string[]
   disconnect: string
   graceSeconds: number
   reconnect: string
@@ -90,8 +90,8 @@ export type Job = {
   imageId?: string
 }
 export type State = {
+  accounts: Record<string, AccountReference>
   settings: {defaultImageId: string; retentionDays: number; exportHours: number; backupDays: number}
-  pools: Record<string, Entity>
   nodes: Record<string, Node>
   containers: Record<string, Container>
   images: Record<string, Image>
@@ -110,7 +110,7 @@ export function parsePolicy(json?: string): Policy | undefined {
 }
 
 export function newPolicy(): Policy {
-  return {count: 1, cpus: 1, memoryMiB: 1024, diskMiB: 10240, poolIds: ['default']}
+  return {count: 1, cpus: 1, memoryMiB: 1024, diskMiB: 10240}
 }
 
 function size(mib: number) {

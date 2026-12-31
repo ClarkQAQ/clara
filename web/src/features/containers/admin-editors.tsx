@@ -1,12 +1,11 @@
 import { useState } from 'react'
-import { DisplayError } from '../../shared/errors/errors'
 import { t } from '../../shared/i18n'
 import { Switch } from '../../shared/ui/form-controls'
 import { EditDialog } from '../../shared/ui/forms/edit-dialog'
 import { field } from '../../shared/ui/forms/form-data'
 import { action } from './api'
 import type { Entity, Image, Node, State, Volume } from './model'
-import { CapacityFields, Choice, imageNames, IntegerField, names, PoolPicker } from './policy-fields'
+import { CapacityFields, Choice, imageNames, IntegerField, names, NodeField } from './policy-fields'
 
 export type CreatedNode = {id: string; token: string}
 export type EditorProps = {state: State; refresh: () => void; close: () => void}
@@ -15,13 +14,12 @@ function Name({item}: {item?: Entity}) {
   return <label>{t('common.name')}<input name="name" defaultValue={item?.name} required /></label>
 }
 
-export function NodeEditor({state, node, close, refresh, created}: EditorProps & {node?: Node; created: (value: CreatedNode) => void}) {
+export function NodeEditor({node, close, refresh, created}: EditorProps & {node?: Node; created: (value: CreatedNode) => void}) {
   const [value, set] = useState(node ?? {
-    cpus: 1, memoryMiB: 4096, diskMiB: 102400, poolIds: ['default'], graceSeconds: 60, disabled: false,
+    cpus: 1, memoryMiB: 4096, diskMiB: 102400, graceSeconds: 60, disabled: false,
     disconnect: 'continue', reconnect: 'policy',
   })
   return <EditDialog className="container-editor" title={node?.name ?? t('container.newNode')} close={close} save={async form => {
-    if (!value.poolIds.length) throw new DisplayError(() => t('container.poolRequired'))
     const result = await action<CreatedNode>(true, 'node', node?.id, {...value, name: field(form, 'name')})
     if (result?.token) created(result)
     refresh()
@@ -29,7 +27,6 @@ export function NodeEditor({state, node, close, refresh, created}: EditorProps &
     <Name item={node} />
     <Switch label={t('common.enable')} checked={!value.disabled} onChange={event => set({...value, disabled: !event.target.checked})} />
     <CapacityFields value={value} change={fields => set({...value, ...fields})} />
-    <PoolPicker state={state} value={value.poolIds ?? []} change={poolIds => set({...value, poolIds})} />
     {node?.id !== 'builtin' && <>
       <div className="container-fields">
         <Choice label={t('container.disconnect')} value={value.disconnect} change={disconnect => set({...value, disconnect})}
@@ -41,13 +38,6 @@ export function NodeEditor({state, node, close, refresh, created}: EditorProps &
         change={graceSeconds => set({...value, graceSeconds})} />}
     </>}
   </EditDialog>
-}
-
-export function PoolEditor({pool, close, refresh}: EditorProps & {pool?: Entity}) {
-  return <EditDialog title={pool?.name ?? t('container.newPool')} close={close} save={async form => {
-    await action(true, 'pool', pool?.id, {id: pool?.id, name: field(form, 'name')})
-    refresh()
-  }}><Name item={pool} /></EditDialog>
 }
 
 export function VolumeEditor({state, volume, close, refresh}: EditorProps & {volume?: Volume}) {
@@ -86,18 +76,13 @@ export function PullImage({close, refresh}: EditorProps) {
 }
 
 export function Distribute({state, image, close, refresh}: EditorProps & {image: Image}) {
-  const [node, setNode] = useState(false)
   const title = t('container.distribute')
   return <EditDialog title={title} submit={title} close={close} save={async form => {
-    await action(true, 'distribute', image.id, {[node ? 'nodeId' : 'poolId']: field(form, 'target')})
+    await action(true, 'distribute', image.id, {nodeId: field(form, 'nodeId')})
     refresh()
   }}>
     <p>{image.name} · {image.platform}</p>
-    <Choice label={t('container.target')} options={{pool: t('container.pool'), node: t('container.node')}}
-      value={node ? 'node' : 'pool'} change={key => setNode(key === 'node')} />
-    <label>{t(node ? 'container.nodes' : 'container.pools')}<select required name="target" key={String(node)}>
-      {Object.entries(names(node ? state.nodes : state.pools)).map(([id, name]) => <option value={id} key={id}>{name}</option>)}
-    </select></label>
+    <NodeField state={state} />
   </EditDialog>
 }
 

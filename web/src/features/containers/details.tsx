@@ -9,6 +9,7 @@ import { usePreferences } from '../../shared/preferences/preferences-context'
 import { Dialog } from '../../shared/ui/dialog'
 import { SettingsGroup, StatusLabel } from '../../shared/ui/forms/settings-components'
 import { TooltipButton } from '../../shared/ui/tooltip'
+import { AccountInfo, AccountLink } from '../admin/admin-account-ref'
 import { capacity, readOnly, type Container, type State } from './model'
 
 export function statusLabel(status: string) {
@@ -80,6 +81,15 @@ export function Resources({item}: {item: Container}) {
   return <>{current || target}{!!current && current !== target && <small>{t('container.requested')} · {target}</small>}</>
 }
 
+export function ContainerAccount({item, state}: {item: Container; state: State}) {
+  const [open, setOpen] = useState(false)
+  const account = state.accounts[item.accountId]
+  return <>
+    <AccountLink account={account} fallback={item.accountId || undefined} open={() => setOpen(true)} />
+    {open && account && <AccountInfo account={account} close={() => setOpen(false)} />}
+  </>
+}
+
 export function Details({item, admin, state, close}: {item: Container; admin: boolean; state: State; close: () => void}) {
   const {timezone} = usePreferences()
   const report = useErrorReporter()
@@ -95,7 +105,7 @@ export function Details({item, admin, state, close}: {item: Container; admin: bo
           <TooltipButton label={t(copied ? 'common.copied' : 'container.copyAddress')} className="icon" onClick={() =>
             void navigator.clipboard.writeText(url).then(() => setCopied(true)).catch(report)}><Copy /></TooltipButton>
         </dd>
-        {admin && <><dt>{t('admin.account')}</dt><dd>{item.accountId}</dd></>}
+        {admin && <><dt>{t('admin.account')}</dt><dd><ContainerAccount item={item} state={state} /></dd></>}
         <dt>{t('container.source')}</dt><dd>{t(item.source === 'manual' ? 'container.manual' : 'container.subscription')}</dd>
         {item.source === 'subscription' && <><dt>{t('container.keepPriority')}</dt><dd>{item.priority}</dd></>}
         <dt>{t('common.createdAt')}</dt><dd>{formatAccountTime(item.createdAt, timezone)}</dd>

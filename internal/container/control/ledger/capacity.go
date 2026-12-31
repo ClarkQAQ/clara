@@ -146,35 +146,19 @@ func (b *capacity) transfer(c *spec.Container, nodeID string, p spec.Policy) spe
 	return h
 }
 
-func rank(n *spec.Node, p spec.Policy) int {
-	if n == nil {
-		return -1
-	}
+func targets(p spec.Policy) []string {
 	if p.NodeID != "" {
-		if p.NodeID == n.ID {
-			return 0
-		}
-		return -1
+		return []string{p.NodeID}
 	}
-	for i, id := range p.PoolIDs {
-		if slices.Contains(n.PoolIDs, id) {
-			if p.Placement == "priority" {
-				return i
-			}
-			return 0
-		}
-	}
-	return -1
+	return p.NodeIDs
 }
 
 func (b *capacity) place(p spec.Policy, request spec.Hold, source *spec.Container) (spec.Hold, bool) {
 	var best spec.Hold
-	var bestRank int
 	var bestScore float64
 	var cached bool
-	for id, n := range b.state.Nodes {
-		r := rank(n, p)
-		if source != nil && (id == source.NodeID || b.cleanup[source.ID][id]) || r < 0 || best.NodeID != "" && r > bestRank {
+	for _, id := range targets(p) {
+		if source != nil && (id == source.NodeID || b.cleanup[source.ID][id]) {
 			continue
 		}
 		h := request
@@ -182,11 +166,15 @@ func (b *capacity) place(p spec.Policy, request spec.Hold, source *spec.Containe
 		if !b.fits(h) {
 			continue
 		}
+		if p.Placement == "priority" {
+			return h, true
+		}
+		n := b.state.Nodes[id]
 		f, cost := b.free[id], b.cost(h)
 		score := min(float64(f.CPUs-cost.CPUs)/float64(max(n.CPUs, 1)), float64(f.MemoryMiB-cost.MemoryMiB)/float64(max(n.MemoryMiB, 1)), float64(f.DiskMiB-cost.DiskMiB)/float64(max(n.DiskMiB, 1)))
 		hit := slices.Contains(n.ImageIDs, h.ImageID)
-		if best.NodeID == "" || r < bestRank || score > bestScore || score == bestScore && (hit && !cached || hit == cached && id < best.NodeID) {
-			best, bestRank, bestScore, cached = h, r, score, hit
+		if best.NodeID == "" || score > bestScore || score == bestScore && (hit && !cached || hit == cached && id < best.NodeID) {
+			best, bestScore, cached = h, score, hit
 		}
 	}
 	return best, best.NodeID != ""

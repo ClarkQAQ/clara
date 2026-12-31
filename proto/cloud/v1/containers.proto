@@ -4,6 +4,8 @@ package cloud.v1;
 
 option go_package = "clara/internal/rpc/cloud/v1;cloudv1";
 
+import "cloud/v1/observability.proto";
+
 // ContainerActionRequest selects a workspace or management operation.
 message ContainerActionRequest {
   string action = 1;
@@ -16,4 +18,6 @@ message ContainerActionRequest {
 // ContainerActionResponse carries the operation result. Artifacts use the streaming transfer endpoint.
 message ContainerActionResponse {
   string result_json = 1;
+  // Container owners keyed by account ID. Only returned by administrative list requests.
+  map<string, AccountReference> accounts = 2;
 }

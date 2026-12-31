@@ -1,6 +1,7 @@
 package billing_test
 
 import (
+	"encoding/json"
 	"errors"
 	"sync"
 	"testing"
@@ -48,13 +49,13 @@ func containerFixture(t *testing.T, dsn string) (billing.Service, *time.Time) {
 	t.Helper()
 	s, now := storefront(t, dsn)
 	editContainers(t, s, func(state *spec.State) {
-		state.Pools["dev"] = &spec.Pool{ID: "dev"}
-		state.Nodes["host"] = &spec.Node{ID: "host", PoolIDs: []string{"default", "dev"}, CPUs: 1, MemoryMiB: 512, DiskMiB: 2048, Online: true}
+		state.Nodes["host"] = &spec.Node{ID: "host", CPUs: 1, MemoryMiB: 512, DiskMiB: 2048, Online: true}
+		state.Nodes["replacement"] = &spec.Node{ID: "replacement", CPUs: 1, MemoryMiB: 512, DiskMiB: 1024, Online: true}
 		state.Settings.DefaultImageID = "img"
 		state.Images["img"] = &spec.Image{ID: "img", Platform: "linux/arm64"}
 	})
 	configureContainers(t, s, func(settings *billing.Settings) {
-		settings.Tiers[0].Containers = spec.Policy{Count: 1, CPUs: 1, MemoryMiB: 512, DiskMiB: 512, Admission: "strict", PoolIDs: []string{"default", "dev"}}
+		settings.Tiers[0].Containers = spec.Policy{Count: 1, CPUs: 1, MemoryMiB: 512, DiskMiB: 512, Admission: "strict", NodeIDs: []string{"host"}}
 	})
 	return s, now
 }
@@ -149,13 +150,13 @@ func TestContainerAdmissionRechecksPayment(t *testing.T) {
 		t.Fatal(err)
 	}
 	changed := configureContainers(t, s, func(settings *billing.Settings) {
-		settings.Tiers[0].Containers.PoolIDs = []string{"dev"}
+		settings.Tiers[0].Containers.NodeIDs = []string{"replacement"}
 		settings.Tiers[0].Containers.Placement = "priority"
 	})
 	if changed.PaymentRevision() != quote.Revision {
 		t.Fatal("placement-only change invalidated the quote")
 	}
-	editContainers(t, s, func(st *spec.State) { st.Nodes["host"].Online = false })
+	editContainers(t, s, func(st *spec.State) { st.Nodes["replacement"].Online = false })
 	result, err := s.ResolveDebug(ctx, accountID, order.Number, payment.Succeeded)
 	if err != nil || result.State != payment.Failed || result.RefundState != payment.Succeeded || result.Refund != quote.Due {
 		t.Fatalf("failed admission did not refund: %+v %v", result, err)
@@ -249,25 +250,75 @@ func TestContainerDefaultQueueAndStrictGrant(t *testing.T) {
 func TestContainerCatalogReferences(t *testing.T) {
 	s, _ := containerFixture(t, "")
 	ctx := t.Context()
-	settings := configureContainers(t, s, func(settings *billing.Settings) { settings.Tiers[0].Containers.ImageID = "img" })
-	if !settings.UsesContainerImage("img") || !settings.UsesContainerPool("dev") {
+	settings := configureContainers(t, s, func(settings *billing.Settings) {
+		settings.Tiers[0].Containers.ImageID = "img"
+		settings.Tiers[0].Containers.NodeIDs = []string{"host", "replacement"}
+	})
+	if !settings.UsesContainerImage("img") || !settings.UsesContainerNode("host") || !settings.UsesContainerNode("replacement") || settings.UsesContainerNode("missing") {
 		t.Fatal("missing tier references")
 	}
-	for _, field := range []string{"image", "pool", "node"} {
+	for _, field := range []string{"image", "unknown node", "duplicate node", "pinned node", "node change"} {
 		invalid := settings.Clone()
 		p := &invalid.Tiers[0].Containers
 		switch field {
 		case "image":
 			p.ImageID = "missing"
-		case "pool":
-			p.PoolIDs = []string{"missing"}
-		case "node":
+		case "unknown node":
+			p.NodeIDs[1] = "missing"
+		case "duplicate node":
+			p.NodeIDs[1] = "host"
+		case "pinned node":
 			p.NodeID = "host"
-			p.PoolIDs = nil
+			p.NodeIDs = nil
+		case "node change":
+			p.NodeChange = "invalid"
 		}
 		if _, err := s.SaveCatalog(ctx, audit.Actor{}, settings.Revision, invalid); !errors.Is(err, billing.ErrInvalid) {
 			t.Fatalf("accepted invalid %s reference: %v", field, err)
 		}
+	}
+}
+
+func TestContainerCatalogWithoutEligibleNodes(t *testing.T) {
+	s, _ := containerFixture(t, "")
+	ctx := t.Context()
+	settings, err := s.Catalog(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.DefaultTierID = "pro"
+	settings.Tiers[0].Containers.NodeIDs = nil
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.BillingCatalog.Update().SetSettings(raw).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ctl := control.New(s.DB)
+	if err := ctl.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	st := containerState(t, s)
+	if len(st.Containers) != 1 {
+		t.Fatalf("missing queued grant: %+v", st.Containers)
+	}
+	var queued string
+	for id, c := range st.Containers {
+		if c.NodeID != "" || c.Wait != "capacity" {
+			t.Fatalf("placement without eligible nodes: %+v", c)
+		}
+		queued = id
+	}
+	if _, err := s.SaveCatalog(ctx, audit.Actor{}, settings.Revision, settings); !errors.Is(err, billing.ErrInvalid) {
+		t.Fatalf("saved an empty node list: %v", err)
+	}
+	configureContainers(t, s, func(settings *billing.Settings) { settings.Tiers[0].Containers.NodeIDs = []string{"replacement"} })
+	if err := ctl.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if restored := containerState(t, s).Containers[queued]; restored == nil || restored.NodeID != "replacement" {
+		t.Fatalf("queued grant not restored on the configured node: %+v", restored)
 	}
 }
 
@@ -283,9 +334,9 @@ func TestContainerAdmissionRebooksAndDeduplicates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	editContainers(t, s, func(st *spec.State) {
-		st.Nodes["host"].Online = false
-		st.Nodes["replacement"] = &spec.Node{ID: "replacement", Online: true, PoolIDs: []string{"dev"}, CPUs: 1, MemoryMiB: 512, DiskMiB: 1024}
+	editContainers(t, s, func(st *spec.State) { st.Nodes["host"].Online = false })
+	configureContainers(t, s, func(settings *billing.Settings) {
+		settings.Tiers[0].Containers.NodeIDs = []string{"host", "replacement"}
 	})
 	if o, err = s.ResolveDebug(ctx, accountID, o.Number, payment.Succeeded); err != nil || o.State != payment.Succeeded {
 		t.Fatalf("capacity rebook: %+v %v", o, err)

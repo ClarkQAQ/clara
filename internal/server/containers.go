@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -15,6 +17,7 @@ import (
 	"clara/internal/agentfs"
 	"clara/internal/apperror"
 	"clara/internal/audit"
+	"clara/internal/container/spec"
 	v1 "clara/internal/rpc/cloud/v1"
 	corefs "clara/pkg/tool/fs"
 	"clara/pkg/util/errs"
@@ -79,9 +82,38 @@ func (s *Server) ContainerAction(ctx context.Context, req *connect.Request[v1.Co
 		}
 		return nil, s.rpcError(ctx, err)
 	}
+	out := &v1.ContainerActionResponse{}
+	if state, ok := result.(spec.State); ok && input.Admin && input.Action == "list" {
+		out.Accounts, err = s.containerAccounts(ctx, state)
+		if err != nil {
+			return nil, s.rpcError(ctx, err)
+		}
+	}
 	b, err := json.Marshal(result)
-	return response(&v1.ContainerActionResponse{ResultJson: string(b)}, s.rpcError(ctx, err))
+	out.ResultJson = string(b)
+	return response(out, s.rpcError(ctx, err))
 }
+
+func (s *Server) containerAccounts(ctx context.Context, state spec.State) (map[string]*v1.AccountReference, error) {
+	accounts := make(map[string]*v1.AccountReference)
+	for _, item := range state.Containers {
+		if item.AccountID != "" {
+			accounts[item.AccountID] = nil
+		}
+	}
+	// Keep each IN clause within SQLite's parameter budget even for large inventories.
+	for batch := range slices.Chunk(slices.Collect(maps.Keys(accounts)), 500) {
+		labels, err := s.accountLabels(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range batch {
+			accounts[id] = accountReference(labels, id, "")
+		}
+	}
+	return accounts, nil
+}
+
 func (s *Server) containerTransfer(w http.ResponseWriter, r *http.Request, actor string) {
 	ctx := r.Context()
 	query := r.URL.Query()

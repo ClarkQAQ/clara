@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { usePageChange } from '../../shared/api/page-events'
 import { api } from '../../shared/api/api'
 import { apiURL, authorizedDownloadRequest, authorizedUploadRequest } from '../../shared/api/requests'
 import type { UploadProgress } from '../../shared/api/upload-request'
@@ -12,23 +12,12 @@ export async function action<T = void>(admin: boolean, action: string, id = '', 
   return JSON.parse(resultJson || 'null')
 }
 
-export function useContainers(admin: boolean, poll = true) {
-  const panel = usePanel(signal => action<State>(admin, 'list', '', {}, signal), String(admin))
-  const {refresh, busy} = panel
-  useEffect(() => {
-    if (!poll || busy) return
-    let timer: number
-    let disposed = false
-    async function update() {
-      if (!document.hidden) await refresh(true)
-      if (!disposed) timer = window.setTimeout(update, 5000)
-    }
-    timer = window.setTimeout(update, 5000)
-    return () => {
-      disposed = true
-      window.clearTimeout(timer)
-    }
-  }, [busy, poll, refresh])
+export function useContainers(admin: boolean) {
+  const panel = usePanel<State>(async signal => {
+    const {resultJson, accounts} = await api.containerAction({admin, action: 'list'}, {signal})
+    return {...JSON.parse(resultJson), accounts}
+  }, String(admin))
+  usePageChange(admin ? ['containers', 'admin-accounts', 'profile'] : 'containers', () => void panel.refresh(true))
   return panel
 }
 

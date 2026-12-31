@@ -14,7 +14,7 @@ import type { SidebarMenuItem } from '../../shared/ui/sidebar-menu'
 import { TooltipButton } from '../../shared/ui/tooltip'
 import { AdminEntityButton, type AdminHeading } from '../admin/admin-components'
 import { action, download, useContainers } from './api'
-import { Distribute, NodeEditor, PoolEditor, PullImage, SettingsEditor, VolumeEditor, type CreatedNode, type EditorProps } from './admin-editors'
+import { Distribute, NodeEditor, PullImage, SettingsEditor, VolumeEditor, type CreatedNode, type EditorProps } from './admin-editors'
 import { Assignment } from './assignment'
 import { ContainerList } from './container-list'
 import { statusLabel } from './details'
@@ -22,10 +22,10 @@ import { capacity, type Entity, type Job } from './model'
 import { Upload } from './transfer'
 import './containers.css'
 
-const sections = ['title', 'pools', 'nodes', 'images', 'artifacts', 'volumes', 'jobs'] as const
+const sections = ['title', 'nodes', 'images', 'artifacts', 'volumes', 'jobs'] as const
 type Section = typeof sections[number]
 type Editor = (props: EditorProps) => ReactNode
-type EntityType = 'Pool' | 'Node' | 'Image' | 'Artifact' | 'Volume'
+type EntityType = 'Node' | 'Image' | 'Artifact' | 'Volume'
 
 function jobAction(job: Job) {
   switch (job.action) {
@@ -62,7 +62,6 @@ export function AdminContainers({heading}: {heading: AdminHeading}) {
   const tabs = sections.map(id => ({id, label: t(`container.${id}`)}))
   const time = (value: number) => formatAccountTime(value, timezone)
   const name = {id: 'name', label: t('common.name')}
-  const pools = {id: 'pools', label: t('container.pools')}
   const nodes = {id: 'nodes', label: t('container.nodes')}
 
   function actions(item: Entity, kind: EntityType, items: SidebarMenuItem[], removable = true) {
@@ -84,7 +83,6 @@ export function AdminContainers({heading}: {heading: AdminHeading}) {
   }
   const create: Partial<Record<Section, [string, Editor]>> = {
     title: [t('container.assign'), props => <Assignment {...props} />],
-    pools: [t('container.newPool'), props => <PoolEditor {...props} />],
     nodes: [t('container.newNode'), props => <NodeEditor {...props} created={setNode} />],
     images: [t('container.importImage'), props => <Upload {...props} admin kind="loadImage" />],
     artifacts: [t('container.importArchive'), props => <Upload {...props} admin kind="loadArtifact" />],
@@ -96,23 +94,13 @@ export function AdminContainers({heading}: {heading: AdminHeading}) {
     const label = t(`container.${active}`)
     switch (active) {
       case 'title': return <ContainerList admin state={state} refresh={refresh} />
-      case 'pools': return <DataTable variant="workspace" label={label} columns={[name, nodes, 'column.actions']}
-        rows={Object.values(state.pools).map(pool => {
-          const show = (props: EditorProps) => <PoolEditor {...props} pool={pool} />
-          return {id: pool.id, cells: [
-            <AdminEntityButton label={pool.name} detail={pool.id} onClick={edit(show)} />,
-            Object.values(state.nodes).filter(node => node.poolIds?.includes(pool.id)).map(node => node.name).join(' · ') || '—',
-            editable(pool, 'Pool', show, pool.id !== 'default'),
-          ]}
-        })} />
       case 'nodes': return <DataTable variant="workspace" label={label}
-        columns={[name, pools, {id: 'capacity', label: t('container.capacity')}, 'column.status', {id: 'seen', label: t('container.lastSeen')}, 'column.actions']}
+        columns={[name, {id: 'capacity', label: t('container.capacity')}, 'column.status', {id: 'seen', label: t('container.lastSeen')}, 'column.actions']}
         rows={Object.values(state.nodes).map(item => {
           const show = (props: EditorProps) => <NodeEditor {...props} node={item} created={setNode} />
           const builtin = item.id === 'builtin'
           return {id: item.id, cells: [
             <AdminEntityButton label={item.name} detail={[item.id, item.platforms?.join(' · ') || t(builtin ? 'container.embedded' : 'container.external')]} onClick={edit(show)} />,
-            item.poolIds?.map(id => state.pools[id]?.name || id).join(' · '),
             capacity(item),
             <StatusLabel tone={item.disabled ? 'neutral' : item.online ? 'success' : 'warning'}>{t(item.disabled ? 'admin.disabled' : item.online ? 'container.online' : 'container.offline')}</StatusLabel>,
             time(item.lastSeenAt), editable(item, 'Node', show, !builtin),

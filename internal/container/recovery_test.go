@@ -16,6 +16,7 @@ import (
 	"clara/internal/blob"
 	"clara/internal/config"
 	"clara/internal/container/control"
+	"clara/internal/container/control/ledger"
 	"clara/internal/container/node"
 	"clara/internal/container/spec"
 	store "clara/internal/store/cloud"
@@ -130,7 +131,7 @@ func testMigrationRecovery(t *testing.T, expireBeforeSwitch bool) {
 		check(s.ctl.Apply(ctx, func(st *spec.State) error {
 			for id := range s.clients {
 				if st.Nodes[id] == nil {
-					st.Nodes[id] = &spec.Node{ID: id, PoolIDs: []string{"default"}, CPUs: 2, MemoryMiB: 1024, DiskMiB: 4096}
+					st.Nodes[id] = &spec.Node{ID: id, CPUs: 2, MemoryMiB: 1024, DiskMiB: 4096}
 				}
 				st.Nodes[id].Online = false
 			}
@@ -192,7 +193,7 @@ func testMigrationRecovery(t *testing.T, expireBeforeSwitch bool) {
 	var jobID string
 	check(s.change(ctx, func(st *spec.State) error {
 		current := st.Containers[id]
-		if err := control.Migrate(st, current, st.Nodes["target"]); err != nil {
+		if err := ledger.Migrate(st, current, st.Nodes["target"]); err != nil {
 			return err
 		}
 		jobID = newJob(st, "migrate", current, "").ID
@@ -309,7 +310,7 @@ func testMigrationRecovery(t *testing.T, expireBeforeSwitch bool) {
 	if !os.SameFile(installed, retried) || dst.restores != 2 || len(dst.receives) != 2 || src.purges != 1 {
 		t.Fatal("lost restore acknowledgment duplicated data transfer or installation")
 	}
-	if err := control.Migrate(&switched, switched.Containers[id], switched.Nodes["source"]); err == nil {
+	if err := ledger.Migrate(&switched, switched.Containers[id], switched.Nodes["source"]); err == nil {
 		t.Fatal("allowed a return migration before cleanup acknowledgment")
 	}
 	check(s.sync(ctx, id))

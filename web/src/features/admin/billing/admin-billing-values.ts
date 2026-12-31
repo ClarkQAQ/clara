@@ -54,7 +54,7 @@ export function planInput(plan: SubscriptionPlan, form: FormData) {
   const tiers = plan.tiers.map((item, index) => {
     const tier = tierInput(item, form)
     const policy = parsePolicy(tier.containersJson)
-    if (policy?.count && policy.poolIds?.length === 0) throw new DisplayError(() => t('container.poolRequired'))
+    if (policy?.count && !policy.nodeIds?.length) throw new DisplayError(() => t('container.nodeRequired'))
     if (!policy?.count) tier.containersJson = ''
     if (plan.tiers.length > 1 && !tier.label) throw new DisplayError(() => t('admin.tier.missingName', {index: index + 1}))
     if (labels.has(tier.label)) throw new DisplayError(() => t('admin.tier.duplicate', {name: tier.label}))

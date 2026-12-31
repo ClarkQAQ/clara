@@ -9,7 +9,7 @@ import (
 	"entgo.io/ent/schema/field"
 )
 
-// ContainerState serializes capacity changes across nodes that share pools.
+// ContainerState serializes capacity changes across container nodes.
 // File contents, logs and live metrics are stored outside this control record.
 type ContainerState struct{ ent.Schema }
 

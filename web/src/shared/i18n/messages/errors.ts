@@ -60,7 +60,7 @@ export default {
   'error.reason.container_archive_digest_mismatch': ['归档校验失败', 'Archive verification failed.'],
   'error.reason.stale_container_revision': ['容器状态已变更，请刷新后重试', 'The container state changed. Refresh and try again.'],
   'error.reason.container_invalid_resources': ['请检查容器数量、CPU 核数、内存和磁盘容量', 'Check the container count, CPUs, memory and disk.'],
-  'error.reason.container_invalid_target': ['请选择有效的节点或容器池', 'Choose a valid node or pool.'],
+  'error.reason.container_invalid_target': ['请选择有效的节点', 'Choose a valid node.'],
   'error.reason.container_invalid_policy': ['请检查容器运行与调度设置', 'Check the container runtime and scheduling settings.'],
   'error.reason.container_capacity_insufficient': ['容器资源不足', 'Insufficient container capacity.'],
   'error.reason.storage_quota_exceeded': ['账户容量不足', 'Your account has run out of storage.'],

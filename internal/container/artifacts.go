@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"clara/internal/billing"
-	"clara/internal/container/control"
+
 	"clara/internal/container/control/ledger"
 	"clara/internal/container/node"
 	"clara/internal/container/spec"
@@ -327,7 +327,8 @@ func (s *Service) importContainer(ctx context.Context, archive string, in spec.C
 	}
 	p := m.Policy
 	p.NodeID = in.Policy.NodeID
-	p.PoolIDs = in.Policy.PoolIDs
+	p.NodeIDs = nil
+	p.AutoMigrate = false
 	p.ImageID = img.ID
 	p.Count = 1
 	p.Normalize()
@@ -343,11 +344,14 @@ func (s *Service) importContainer(ctx context.Context, archive string, in spec.C
 		c.Desired = "running"
 	}
 	err = s.change(ctx, func(st *spec.State) error {
+		if st.Nodes[p.NodeID] == nil {
+			return invalidNode
+		}
 		if st.Artifacts[archive] == nil {
 			return fs.ErrNotExist
 		}
 		st.Containers[c.ID] = c
-		control.Schedule(st, now)
+		ledger.Schedule(st, now)
 		if c.NodeID == "" {
 			return ledger.ErrCapacity
 		}
@@ -358,7 +362,7 @@ func (s *Service) importContainer(ctx context.Context, archive string, in spec.C
 			v.ID = randomID()
 			v.ContainerID = c.ID
 			v.NodeID = c.NodeID
-			if v.SizeMiB <= 0 || !control.Fits(st, st.Nodes[c.NodeID], 0, 0, v.SizeMiB) {
+			if v.SizeMiB <= 0 || !ledger.Fits(st, st.Nodes[c.NodeID], 0, 0, v.SizeMiB) {
 				return ledger.ErrCapacity
 			}
 			j.VolumeIDs = append(j.VolumeIDs, v.ID)

@@ -29,7 +29,7 @@ func (s *Service) Apply(ctx context.Context, change func(*spec.State) error) err
 	return s.db.Write(ctx, func(tx *ent.Tx) error { return ledger.Edit(ctx, s.db, tx, change) })
 }
 
-// ApplyCatalog serializes deletion of a pool or image with tier edits.
+// ApplyCatalog serializes deletion of a node or image with tier edits.
 // Always take the catalog lock before locking the capacity record.
 func (s *Service) ApplyCatalog(ctx context.Context, change func(*spec.State, billing.Settings) error) error {
 	return s.db.Write(ctx, func(tx *ent.Tx) error {
@@ -40,16 +40,6 @@ func (s *Service) ApplyCatalog(ctx context.Context, change func(*spec.State, bil
 		return ledger.Edit(ctx, s.db, tx, func(state *spec.State) error { return change(state, settings) })
 	})
 }
-
-func Schedule(s *spec.State, now int64) { ledger.Schedule(s, now) }
-
-func Fits(s *spec.State, n *spec.Node, cpus int, memoryMiB, diskMiB int64) bool {
-	return ledger.Fits(s, n, cpus, memoryMiB, diskMiB)
-}
-
-func Migrate(s *spec.State, c *spec.Container, n *spec.Node) error { return ledger.Migrate(s, c, n) }
-
-func Resize(c *spec.Container, policy spec.Policy) error { return ledger.Resize(c, policy) }
 
 func (s *Service) Reconcile(ctx context.Context) error {
 	return s.reconcile(ctx, time.Now().UnixMilli())
@@ -70,7 +60,7 @@ func (s *Service) reconcile(ctx context.Context, now int64) error {
 			if err := cleanup(ctx, tx, state, now); err != nil {
 				return err
 			}
-			Schedule(state, now)
+			ledger.Schedule(state, now)
 			return nil
 		})
 	})

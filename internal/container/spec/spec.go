@@ -3,11 +3,11 @@ package spec
 
 type Policy struct {
 	Count          int      `json:"count"`
-	PoolIDs        []string `json:"poolIds,omitempty"`
+	NodeIDs        []string `json:"nodeIds,omitempty"`
 	NodeID         string   `json:"nodeId,omitempty"`
 	Placement      string   `json:"placement,omitempty"`  // balanced, priority
 	Admission      string   `json:"admission,omitempty"`  // queue, strict
-	PoolChange     string   `json:"poolChange,omitempty"` // keep, next_start, immediate
+	NodeChange     string   `json:"nodeChange,omitempty"` // keep, next_start, immediate
 	Up             string   `json:"up,omitempty"`         // next_start, idle, immediate
 	Down           string   `json:"down,omitempty"`
 	Mixed          string   `json:"mixed,omitempty"`
@@ -43,7 +43,6 @@ type Hold struct {
 type State struct {
 	Holds      map[string][]Hold     `json:"holds,omitempty"`
 	Settings   Settings              `json:"settings"`
-	Pools      map[string]*Pool      `json:"pools"`
 	Nodes      map[string]*Node      `json:"nodes"`
 	Containers map[string]*Container `json:"containers"`
 	Images     map[string]*Image     `json:"images"`
@@ -51,15 +50,10 @@ type State struct {
 	Artifacts  map[string]*Artifact  `json:"artifacts"`
 	Jobs       map[string]*Job       `json:"jobs"`
 }
-type Pool struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
 type Node struct {
 	Platforms    []string `json:"platforms,omitempty"`
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
-	PoolIDs      []string `json:"poolIds"`
 	CPUs         int      `json:"cpus"`
 	MemoryMiB    int64    `json:"memoryMiB"`
 	DiskMiB      int64    `json:"diskMiB"`

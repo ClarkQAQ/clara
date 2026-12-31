@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
+import { useState } from 'react'
 import { t } from '../../shared/i18n'
 import { ChipSelect, RoundedTextarea, Switch } from '../../shared/ui/form-controls'
 import { SettingsDisclosure, SettingsGroup } from '../../shared/ui/forms/settings-components'
@@ -42,7 +43,16 @@ export function CapacityFields({value, change}: {value: Capacity; change: (field
   </div>
 }
 
-export function PoolPicker({state, value, change, ordered}: {
+export function NodeField({state, nodeId}: {state: State; nodeId?: string}) {
+  const [selected, select] = useState(() => nodeId ?? state.nodes.builtin?.id ?? Object.keys(state.nodes)[0])
+  return <label>{t('container.node')}<select name="nodeId" required value={state.nodes[selected] ? selected : ''}
+    onChange={event => select(event.target.value)}>
+    <option value="" disabled>{t('container.targetRequired')}</option>
+    {Object.values(state.nodes).map(node => <option key={node.id} value={node.id}>{node.name}</option>)}
+  </select></label>
+}
+
+function NodePicker({state, value, change, ordered}: {
   state: State; value: string[]; change: (ids: string[]) => void; ordered?: boolean
 }) {
   function move(index: number, step: number) {
@@ -50,13 +60,13 @@ export function PoolPicker({state, value, change, ordered}: {
     reordered.splice(index + step, 0, ...reordered.splice(index, 1))
     change(reordered)
   }
-  const pools = names(state.pools)
+  const nodes = names(state.nodes)
   return <>
-    <ChipSelect label={t('container.availablePools')} options={Object.entries(pools).map(([value, label]) => ({value, label}))}
+    <ChipSelect label={t('container.availableNodes')} options={Object.entries(nodes).map(([value, label]) => ({value, label}))}
       value={value} change={change} />
-    {!value.length && <small role="status">{t('container.poolRequired')}</small>}
+    {!value.length && <small role="status">{t('container.nodeRequired')}</small>}
     {ordered && value.length > 1 && <ol className="container-order">{value.map((id, index) => {
-      const name = pools[id] || id
+      const name = nodes[id] || id
       return <li key={id}><span>{index + 1}. {name}</span>
         <TooltipButton className="icon" label={t('container.priorityUp', {name})} disabled={!index} onClick={() => move(index, -1)}><ArrowUp /></TooltipButton>
         <TooltipButton className="icon" label={t('container.priorityDown', {name})} disabled={index === value.length - 1} onClick={() => move(index, 1)}><ArrowDown /></TooltipButton>
@@ -67,32 +77,16 @@ export function PoolPicker({state, value, change, ordered}: {
 
 type Fields = {state: State; value: Policy; change: (patch: Partial<Policy>) => void}
 
-export function PlacementFields({state, value, change}: Fields) {
-  const node = !!value.nodeId
-  return <div className="container-fields">
-    <Choice label={t('container.target')} options={{pool: t('container.pool'), node: t('container.node')}}
-      value={node ? 'node' : 'pool'} change={key => change(key === 'node'
-        ? {nodeId: Object.keys(state.nodes)[0], poolIds: undefined, autoMigrate: false}
-        : {poolIds: ['default'], nodeId: undefined})} />
-    {node ? <Choice label={t('container.nodes')} required options={names(state.nodes)} value={value.nodeId}
-      change={nodeId => change({nodeId})} /> :
-      <Choice label={t('container.pools')} required options={names(state.pools)} value={value.poolIds?.[0] ?? 'default'}
-        change={pool => change({poolIds: [pool]})} />}
-  </div>
-}
-
-function Schedule({state, value, change}: Fields) {
+function Schedule({value, change}: Fields) {
   const timing = {immediate: t('container.immediate'), idle: t('container.idle'), next_start: t('container.nextStart')}
   return <SettingsDisclosure title={t('container.scheduling')}>
     <div className="container-policy">
-      <PoolPicker state={state} value={value.poolIds ?? ['default']} change={poolIds => change({poolIds})}
-        ordered={value.placement === 'priority'} />
       <div className="container-fields">
         <Choice label={t('container.placement')} value={value.placement} change={placement => change({placement})}
           options={{balanced: t('container.balanced'), priority: t('container.priority')}} />
         <Choice label={t('container.admission')} value={value.admission} change={admission => change({admission})}
           options={{queue: t('container.queue'), strict: t('container.strict')}} />
-        <Choice label={t('container.poolChange')} value={value.poolChange} change={poolChange => change({poolChange})}
+        <Choice label={t('container.nodeChange')} value={value.nodeChange} change={nodeChange => change({nodeChange})}
           options={{keep: t('container.keep'), next_start: t('container.nextMigration'), immediate: t('container.nowMigration')}} />
         <Choice label={t('container.up')} value={value.up || 'next_start'} change={up => change({up})} options={timing} />
         <Choice label={t('container.down')} value={value.down} change={down => change({down})} options={timing} />
@@ -102,7 +96,7 @@ function Schedule({state, value, change}: Fields) {
   </SettingsDisclosure>
 }
 
-function Runtime({value, change}: Fields) {
+function Runtime({value, change, tier}: Fields & {tier?: boolean}) {
   return <SettingsDisclosure title={t('container.runtime')}>
     <div className="container-policy">
       <div className="container-fields">
@@ -131,7 +125,7 @@ function Runtime({value, change}: Fields) {
       {!value.alwaysRunning && <>
         <IntegerField label={t('container.idleMinutes')} value={value.idleMinutes ?? 30} change={idleMinutes => change({idleMinutes})} />
         <Switch label={t('container.reserve')} checked={!!value.reserveCompute} onChange={event => change({reserveCompute: event.target.checked})} />
-        {!value.nodeId && !value.reserveCompute && <Switch label={t('container.autoMigrate')} checked={!!value.autoMigrate}
+        {tier && !value.reserveCompute && <Switch label={t('container.autoMigrate')} checked={!!value.autoMigrate}
           onChange={event => change({autoMigrate: event.target.checked})} />}
       </>}
     </div>
@@ -144,16 +138,18 @@ export function PolicyFields({tier, existing, ...fields}: Fields & {tier?: boole
   const inherited = images[state.settings.defaultImageId]
   return <>
     <CapacityFields value={value} change={change} />
+    {tier && <NodePicker state={state} value={value.nodeIds ?? []} change={nodeIds => change({nodeIds})}
+      ordered={value.placement === 'priority'} />}
     {!existing && <Choice label={t('container.image')} value={value.imageId} change={imageId => change({imageId})}
       options={{'': [t('container.inherit'), inherited].filter(Boolean).join(' · '), ...images}} />}
     <Switch label={t('container.network')} checked={!value.offline} onChange={event => change({offline: !event.target.checked})} />
-    {tier ? <Schedule {...fields} /> : <PlacementFields {...fields} />}
-    <Runtime {...fields} />
+    {tier && <Schedule {...fields} />}
+    <Runtime {...fields} tier={tier} />
   </>
 }
 
 export function TierContainerFields({json, update, state}: {json: string; update: (value: string) => void; state?: State}) {
-  const value = parsePolicy(json) ?? {...newPolicy(), count: 0}
+  const value = parsePolicy(json) ?? {...newPolicy(), count: 0, nodeIds: state?.nodes.builtin ? ['builtin'] : []}
   function change(fields: Partial<Policy>) {
     update(JSON.stringify({...value, ...fields}))
   }

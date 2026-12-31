@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"clara/internal/container/control"
+	"clara/internal/container/control/ledger"
 	"clara/internal/container/node"
 	"clara/internal/container/spec"
 	store "clara/internal/store/cloud"
@@ -62,8 +63,8 @@ func wakeFixture(t *testing.T) (*Service, *wakeNode) {
 	s := &Service{db: db, ctl: control.New(db), ctx: ctx, clients: map[string]node.Client{"n": n}, waits: make(map[string]*wake), kick: make(chan struct{}, 1)}
 	if err := s.change(ctx, func(st *spec.State) error {
 		st.Images["img"] = &spec.Image{ID: "img"}
-		st.Nodes["n"] = &spec.Node{ID: "n", CPUs: 1, MemoryMiB: 256, DiskMiB: 2048, Online: true, PoolIDs: []string{"default"}, ImageIDs: []string{"img"}}
-		p := spec.Policy{CPUs: 1, MemoryMiB: 256, DiskMiB: 512}
+		st.Nodes["n"] = &spec.Node{ID: "n", CPUs: 1, MemoryMiB: 256, DiskMiB: 2048, Online: true, ImageIDs: []string{"img"}}
+		p := spec.Policy{NodeID: "n", CPUs: 1, MemoryMiB: 256, DiskMiB: 512}
 		p.Normalize()
 		st.Containers["c"] = &spec.Container{ID: "c", ImageID: "img", NodeID: "n", AccountID: "owner", Grant: "active", Desired: "stopped", Status: "stopped", StopReason: "idle", Source: "manual", Policy: p, Applied: p, Revision: 1, GrantVersion: 1, BindingVersion: 1}
 		st.Holds["order"] = []spec.Hold{{NodeID: "n", CPUs: 1, MemoryMiB: 256}}
@@ -180,7 +181,7 @@ func TestCancelLastWakeBeforeDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := st.Containers["c"]; c.Desired != "stopped" || c.WakeID != "" || !control.Fits(&st, st.Nodes["n"], 1, 256, 0) {
+	if c := st.Containers["c"]; c.Desired != "stopped" || c.WakeID != "" || !ledger.Fits(&st, st.Nodes["n"], 1, 256, 0) {
 		t.Fatalf("canceled wake retained capacity: %+v", c)
 	}
 	if n.launches+n.commands+n.writes != 0 {
@@ -282,4 +283,17 @@ func TestBatchedUsageRejectsStaleSamples(t *testing.T) {
 	if c.Usage.At != 2 {
 		t.Fatal("accepted a previous run or grant")
 	}
+}
+
+func TestContainerWaitExpiresWithoutAnotherWrite(t *testing.T) {
+	s, _ := wakeFixture(t)
+	_, done := startRequest(t, s, "shell")
+	queued(t, s, 1)
+	if err := s.change(t.Context(), func(st *spec.State) error {
+		st.Containers["c"].ValidUntil = time.Now().Add(100 * time.Millisecond).UnixMilli()
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	finishRequest(t, done, readOnly)
 }

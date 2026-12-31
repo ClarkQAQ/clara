@@ -55,7 +55,10 @@ func lifecycle(t *testing.T, dsn string) {
 	if err := s.db.Account.Create().SetID("user").SetEmail("owner@example.com").SetPasswordHash("").SetCreatedAt(0).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	p := spec.Policy{Count: 2, MemoryMiB: 128, DiskMiB: 256, CPUs: 1}
+	change(t, s, func(st *spec.State) {
+		st.Nodes["n"] = &spec.Node{ID: "n", Online: true, CPUs: 4, MemoryMiB: 1024, DiskMiB: 4096}
+	})
+	p := spec.Policy{NodeIDs: []string{"n"}, Count: 2, MemoryMiB: 128, DiskMiB: 256, CPUs: 1}
 	p.Normalize()
 	fallback := p.Clone()
 	fallback.Count = 1
@@ -69,12 +72,11 @@ func lifecycle(t *testing.T, dsn string) {
 	now := time.UnixMilli(2000000000000)
 	b.Now = func() time.Time { return now }
 	change(t, s, func(st *spec.State) {
-		if st.Settings.RetentionDays != 7 || st.Pools["default"] == nil {
+		if st.Settings.RetentionDays != 7 {
 			t.Fatal("missing initial state")
 		}
 		st.Settings.DefaultImageID = "base"
 		st.Images["base"] = &spec.Image{ID: "base"}
-		st.Nodes["n"] = &spec.Node{ID: "n", Online: true, CPUs: 4, MemoryMiB: 1024, DiskMiB: 4096, PoolIDs: []string{"default"}}
 		for _, id := range []string{"manual", "permanent"} {
 			st.Containers[id] = &spec.Container{ID: id, NodeID: "n", ImageID: "base", AccountID: "user", Source: "manual", Policy: p, Applied: p, Status: "stopped", Grant: "active", Desired: "stopped", ManualStop: true, RetentionDays: 1}
 		}
@@ -159,7 +161,8 @@ func TestDefaultTierAcrossPages(t *testing.T) {
 	if err := s.db.Account.CreateBulk(accounts...).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{DefaultTierID: "free", Tiers: []billing.Tier{{ID: "free", Name: "Free", DefaultDuration: time.Hour, Unlimited: true, Containers: spec.Policy{Count: 1, CPUs: 1, MemoryMiB: 1, DiskMiB: 1}}}}); err != nil {
+	change(t, s, func(st *spec.State) { st.Nodes["n"] = &spec.Node{ID: "n"} })
+	if _, err := b.SaveCatalog(ctx, audit.Actor{}, 0, billing.Settings{DefaultTierID: "free", Tiers: []billing.Tier{{ID: "free", Name: "Free", DefaultDuration: time.Hour, Unlimited: true, Containers: spec.Policy{NodeIDs: []string{"n"}, Count: 1, CPUs: 1, MemoryMiB: 1, DiskMiB: 1}}}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Reconcile(ctx); err != nil {

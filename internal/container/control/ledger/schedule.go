@@ -21,6 +21,11 @@ func imageID(s *spec.State, c *spec.Container, p spec.Policy) string {
 
 func bind(c *spec.Container, h spec.Hold) {
 	c.ImageID, c.NodeID = h.ImageID, h.NodeID
+	if c.Source == "manual" {
+		c.Policy.NodeID = h.NodeID
+		c.Policy.NodeIDs = nil
+		c.Policy.AutoMigrate = false
+	}
 	c.Applied = c.Policy.Clone()
 	c.Allocation = h
 	c.BindingVersion++
@@ -49,14 +54,22 @@ func Plan(s *spec.State, account string, p spec.Policy, now int64) ([]spec.Hold,
 			if !ok {
 				return nil, ErrCapacity
 			}
-		} else if c.Grant == "active" && (c.ValidUntil == 0 || c.ValidUntil > now) && c.Policy.CPUs >= p.CPUs && c.Policy.MemoryMiB >= p.MemoryMiB && c.Policy.DiskMiB >= p.DiskMiB {
-			h = spec.Hold{}
-		} else if rank(s.Nodes[c.NodeID], p) < 0 && p.PoolChange != "keep" {
+		} else if c.TargetNodeID != "" {
+			if p.NodeChange != "keep" && !slices.Contains(targets(p), c.TargetNodeID) {
+				return nil, ErrCapacity
+			}
+			h = difference(b.transfer(c, c.TargetNodeID, p), b.transfer(c, c.TargetNodeID, c.Policy))
+			if !b.fits(h) {
+				return nil, ErrCapacity
+			}
+		} else if p.NodeChange != "keep" && !slices.Contains(targets(p), c.NodeID) {
 			var ok bool
 			h, ok = b.place(p, b.transfer(c, "", p), c)
 			if !ok {
 				return nil, ErrCapacity
 			}
+		} else if c.Grant == "active" && (c.ValidUntil == 0 || c.ValidUntil > now) && c.Policy.CPUs >= p.CPUs && c.Policy.MemoryMiB >= p.MemoryMiB && c.Policy.DiskMiB >= p.DiskMiB {
+			h = spec.Hold{}
 		} else {
 			h.NodeID = c.NodeID
 			h = difference(h, used(c))
@@ -119,6 +132,10 @@ func Schedule(s *spec.State, now int64) {
 	}
 }
 
+func migrationDue(c *spec.Container) bool {
+	return c.Policy.NodeChange == "immediate" || c.Policy.NodeChange == "next_start" && c.Desired == "running" && (!live(c) || c.RestartAt == "immediate")
+}
+
 func (b *capacity) schedule(c *spec.Container) string {
 	p := c.Policy
 	if c.TargetNodeID != "" {
@@ -142,8 +159,7 @@ func (b *capacity) schedule(c *spec.Container) string {
 	if n == nil || !n.Online {
 		return "node"
 	}
-	move := rank(n, p) < 0 && (p.PoolChange == "immediate" || p.PoolChange == "next_start" && c.Desired == "running" && (!live(c) || c.RestartAt == "immediate"))
-	if move {
+	if migrationDue(c) && !slices.Contains(targets(p), c.NodeID) {
 		return b.relocate(c, "migration")
 	}
 	if live(c) && c.RestartAt != "immediate" {

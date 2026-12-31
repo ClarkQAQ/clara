@@ -9,8 +9,6 @@ import (
 	"clara/internal/apperror"
 )
 
-const DefaultPoolID = "default"
-
 func NewState() State {
 	s := State{Settings: Settings{RetentionDays: 7, ExportHours: 24, BackupDays: 7}}
 	s.Normalize()
@@ -24,7 +22,6 @@ func initMap[V any](m *map[string]V) {
 }
 
 func (s *State) Normalize() {
-	initMap(&s.Pools)
 	initMap(&s.Nodes)
 	initMap(&s.Containers)
 	initMap(&s.Images)
@@ -32,18 +29,12 @@ func (s *State) Normalize() {
 	initMap(&s.Artifacts)
 	initMap(&s.Jobs)
 	initMap(&s.Holds)
-	if s.Pools[DefaultPoolID] == nil {
-		s.Pools[DefaultPoolID] = &Pool{ID: DefaultPoolID, Name: "Default"}
-	}
 }
 
 func (p *Policy) Normalize() {
-	if p.NodeID == "" && len(p.PoolIDs) == 0 {
-		p.PoolIDs = []string{DefaultPoolID}
-	}
 	p.Placement = first(p.Placement, "balanced")
 	p.Admission = first(p.Admission, "queue")
-	p.PoolChange = first(p.PoolChange, "keep")
+	p.NodeChange = first(p.NodeChange, "keep")
 	p.Up = first(p.Up, "next_start")
 	p.Down = first(p.Down, "immediate")
 	p.Mixed = first(p.Mixed, "earliest")
@@ -69,20 +60,20 @@ func (p Policy) Valid() error {
 		p.MemoryMiB > math.MaxInt64>>20 || p.DiskMiB > math.MaxInt64>>20 {
 		return apperror.New("container_invalid_resources", "Invalid container count, CPU, memory or writable disk size")
 	}
-	if p.NodeID != "" && len(p.PoolIDs) > 0 {
-		return apperror.New("container_invalid_target", "Choose either a node or a container pool")
+	if p.NodeID != "" && len(p.NodeIDs) > 0 {
+		return apperror.New("container_invalid_target", "Choose a single target or a list of nodes")
 	}
 	seen := make(map[string]bool)
-	for _, pool := range p.PoolIDs {
-		if strings.TrimSpace(pool) == "" || seen[pool] {
-			return apperror.New("container_invalid_target", "Choose distinct container pools")
+	for _, id := range p.NodeIDs {
+		if strings.TrimSpace(id) == "" || seen[id] {
+			return apperror.New("container_invalid_target", "Choose distinct container nodes")
 		}
-		seen[pool] = true
+		seen[id] = true
 	}
 	valid := func(value string, options ...string) bool { return slices.Contains(options, value) }
 	resize := func(value string) bool { return valid(value, "next_start", "idle", "immediate") }
 	if !valid(p.Placement, "balanced", "priority") || !valid(p.Admission, "queue", "strict") ||
-		!valid(p.PoolChange, "keep", "next_start", "immediate") || !resize(p.Up) || !resize(p.Down) ||
+		!valid(p.NodeChange, "keep", "next_start", "immediate") || !resize(p.Up) || !resize(p.Down) ||
 		(p.Mixed != "earliest" && !resize(p.Mixed)) || !valid(p.Start, "on_demand", "immediate") ||
 		!valid(p.Command, "workspace", "image", "custom") || p.Command == "custom" && strings.TrimSpace(p.Script) == "" ||
 		!valid(p.Exit, "keep", "stop", "restart") || !valid(p.Restart, "command", "container") ||
@@ -101,6 +92,6 @@ func (p Policy) Entitlement() Policy {
 }
 
 func (p Policy) Clone() Policy {
-	p.PoolIDs = slices.Clone(p.PoolIDs)
+	p.NodeIDs = slices.Clone(p.NodeIDs)
 	return p
 }

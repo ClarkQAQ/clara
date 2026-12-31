@@ -100,8 +100,10 @@ func (x *ContainerActionRequest) GetRequestId() string {
 
 // ContainerActionResponse carries the operation result. Artifacts use the streaming transfer endpoint.
 type ContainerActionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ResultJson    string                 `protobuf:"bytes,1,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ResultJson string                 `protobuf:"bytes,1,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	// Container owners keyed by account ID. Only returned by administrative list requests.
+	Accounts      map[string]*AccountReference `protobuf:"bytes,2,rep,name=accounts,proto3" json:"accounts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -143,21 +145,32 @@ func (x *ContainerActionResponse) GetResultJson() string {
 	return ""
 }
 
+func (x *ContainerActionResponse) GetAccounts() map[string]*AccountReference {
+	if x != nil {
+		return x.Accounts
+	}
+	return nil
+}
+
 var File_cloud_v1_containers_proto protoreflect.FileDescriptor
 
 const file_cloud_v1_containers_proto_rawDesc = "" +
 	"\n" +
-	"\x19cloud/v1/containers.proto\x12\bcloud.v1\"\x92\x01\n" +
+	"\x19cloud/v1/containers.proto\x12\bcloud.v1\x1a\x1ccloud/v1/observability.proto\"\x92\x01\n" +
 	"\x16ContainerActionRequest\x12\x16\n" +
 	"\x06action\x18\x01 \x01(\tR\x06action\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x1b\n" +
 	"\tbody_json\x18\x03 \x01(\tR\bbodyJson\x12\x14\n" +
 	"\x05admin\x18\x04 \x01(\bR\x05admin\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x05 \x01(\tR\trequestId\":\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\"\xe0\x01\n" +
 	"\x17ContainerActionResponse\x12\x1f\n" +
 	"\vresult_json\x18\x01 \x01(\tR\n" +
-	"resultJsonB%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
+	"resultJson\x12K\n" +
+	"\baccounts\x18\x02 \x03(\v2/.cloud.v1.ContainerActionResponse.AccountsEntryR\baccounts\x1aW\n" +
+	"\rAccountsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x120\n" +
+	"\x05value\x18\x02 \x01(\v2\x1a.cloud.v1.AccountReferenceR\x05value:\x028\x01B%Z#clara/internal/rpc/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_cloud_v1_containers_proto_rawDescOnce sync.Once
@@ -171,17 +184,21 @@ func file_cloud_v1_containers_proto_rawDescGZIP() []byte {
 	return file_cloud_v1_containers_proto_rawDescData
 }
 
-var file_cloud_v1_containers_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_cloud_v1_containers_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_cloud_v1_containers_proto_goTypes = []any{
 	(*ContainerActionRequest)(nil),  // 0: cloud.v1.ContainerActionRequest
 	(*ContainerActionResponse)(nil), // 1: cloud.v1.ContainerActionResponse
+	nil,                             // 2: cloud.v1.ContainerActionResponse.AccountsEntry
+	(*AccountReference)(nil),        // 3: cloud.v1.AccountReference
 }
 var file_cloud_v1_containers_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: cloud.v1.ContainerActionResponse.accounts:type_name -> cloud.v1.ContainerActionResponse.AccountsEntry
+	3, // 1: cloud.v1.ContainerActionResponse.AccountsEntry.value:type_name -> cloud.v1.AccountReference
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_cloud_v1_containers_proto_init() }
@@ -189,13 +206,14 @@ func file_cloud_v1_containers_proto_init() {
 	if File_cloud_v1_containers_proto != nil {
 		return
 	}
+	file_cloud_v1_observability_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cloud_v1_containers_proto_rawDesc), len(file_cloud_v1_containers_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

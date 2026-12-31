@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +108,36 @@ func reverse(t *testing.T, s *container.Service) string {
 	until(t, s, func(st spec.State) bool { return st.Nodes[registration["id"]].Online })
 	return registration["id"]
 }
+func TestDirectNodeActions(t *testing.T) {
+	s, _ := fixture(t)
+	ctx := t.Context()
+	img := image(t, s, "base")
+	for _, op := range []string{"pool", "removePool", "distribute", "create", "import"} {
+		body := `{"name":"test","accountId":"owner","poolId":"default","policy":{"poolIds":["default"],"cpus":1,"memoryMiB":256,"diskMiB":512}}`
+		if _, err := s.Action(ctx, "owner", true, op, img.ID, body); err == nil {
+			t.Fatalf("accepted obsolete %s action", op)
+		}
+	}
+	remote := reverse(t, s)
+	action(t, s, "distribute", img.ID, map[string]string{"nodeId": remote})
+	st := action(t, s, "list", "", nil).(spec.State)
+	if len(st.Nodes["builtin"].ImageIDs) != 0 || !slices.Equal(st.Nodes[remote].ImageIDs, []string{img.ID}) {
+		t.Fatal("image distribution did not target only the selected node")
+	}
+	c := spec.Container{AccountID: "owner", Name: "workspace", Policy: spec.Policy{CPUs: 1, MemoryMiB: 256, DiskMiB: 512, ImageID: img.ID, NodeID: remote}}
+	id := action(t, s, "create", "", c).(map[string]string)["id"]
+	st = until(t, s, func(st spec.State) bool { return st.Containers[id].Status == "stopped" })
+	if st.Containers[id].NodeID != remote {
+		t.Fatal("manual workspace ignored the selected node")
+	}
+	c.Policy.NodeID = "builtin"
+	raw, err := json.Marshal(c)
+	requireOK(t, err)
+	if _, err := s.Action(ctx, "owner", true, "update", id, string(raw)); err == nil {
+		t.Fatal("changed a binding without migrating the workspace")
+	}
+}
+
 func TestWorkspaceLifecycle(t *testing.T) {
 	s, files := fixture(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
@@ -166,7 +197,7 @@ func TestWorkspaceLifecycle(t *testing.T) {
 				t.Fatal(j.Error)
 			}
 		}
-		return st.Containers[id].NodeID == target && st.Containers[id].Wait == ""
+		return st.Containers[id].NodeID == target && st.Containers[id].Policy.NodeID == target && st.Containers[id].Wait == ""
 	})
 	read(root+"test", "edited")
 	read(root+"data/a", "volume")

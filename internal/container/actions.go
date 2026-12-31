@@ -11,8 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"clara/internal/apperror"
 	"clara/internal/billing"
-	"clara/internal/container/control"
+
 	"clara/internal/container/control/ledger"
 	"clara/internal/container/node"
 	"clara/internal/container/spec"
@@ -20,12 +21,14 @@ import (
 	"clara/pkg/tool/terminal"
 )
 
+var invalidNode = apperror.New("container_invalid_target", "Choose a valid container node")
+
 type actionInput struct {
-	NodeID, PoolID, ImageID, Name, Platform, Path, To string
-	Priority                                          int
-	Op, Window, Input, Text, Cwd                      string
-	Cols, Rows                                        int
-	Offset                                            int64
+	NodeID, ImageID, Name, Platform, Path, To string
+	Priority                                  int
+	Op, Window, Input, Text, Cwd              string
+	Cols, Rows                                int
+	Offset                                    int64
 }
 
 func (s *Service) Owner(ctx context.Context, actor string, admin bool, id string) (string, error) {
@@ -58,11 +61,12 @@ func (s *Service) list(ctx context.Context, owner string, admin bool) (spec.Stat
 		return st, nil
 	}
 	result := spec.NewState()
-	delete(result.Pools, spec.DefaultPoolID)
 	for _, c := range st.Containers {
 		if c.AccountID != owner {
 			continue
 		}
+		c.Policy.NodeIDs = nil
+		c.Applied.NodeIDs = nil
 		c.Policy.Script = ""
 		c.Applied.Script = ""
 		c.Allocation = spec.Hold{}
@@ -95,26 +99,37 @@ func (s *Service) Action(ctx context.Context, actor string, admin bool, op, id, 
 		}
 	}
 	switch op {
-	case "removePool":
+	case "removeNode":
 		return nil, s.ctl.ApplyCatalog(ctx, func(st *spec.State, settings billing.Settings) error {
-			if settings.UsesContainerPool(id) {
+			if st.Nodes[id] == nil {
+				return fs.ErrNotExist
+			}
+			if id == builtin || s.client(id) != nil || settings.UsesContainerNode(id) {
 				return busy
 			}
-
-			if id == spec.DefaultPoolID {
-				return fs.ErrPermission
-			}
-			for _, n := range st.Nodes {
-				if slices.Contains(n.PoolIDs, id) {
-					return busy
-				}
-			}
 			for _, c := range st.Containers {
-				if slices.Contains(c.Policy.PoolIDs, id) {
+				if c.NodeID == id || c.TargetNodeID == id || c.Policy.NodeID == id || slices.Contains(c.Policy.NodeIDs, id) {
 					return busy
 				}
 			}
-			delete(st.Pools, id)
+			for _, v := range st.Volumes {
+				if v.NodeID == id {
+					return busy
+				}
+			}
+			for _, holds := range st.Holds {
+				for _, h := range holds {
+					if h.NodeID == id {
+						return busy
+					}
+				}
+			}
+			for _, j := range st.Jobs {
+				if (j.NodeID == id || j.Destination == id) && j.State != "failed" && j.State != "done" {
+					return busy
+				}
+			}
+			delete(st.Nodes, id)
 			return nil
 		})
 	case "removeImage", "removeArtifact":
@@ -130,23 +145,17 @@ func (s *Service) Action(ctx context.Context, actor string, admin bool, op, id, 
 		if img == nil {
 			return nil, fs.ErrNotExist
 		}
-		matched := false
-		for _, n := range st.Nodes {
-			if n.ID == in.NodeID || slices.Contains(n.PoolIDs, in.PoolID) {
-				matched = true
-				if err := s.distribute(ctx, n.ID, img); err != nil {
-					return nil, err
-				}
-			}
+		if in.NodeID == "" {
+			return nil, invalidNode
 		}
-		if !matched {
-			return nil, fs.ErrNotExist
-		}
-		return nil, nil
+		return nil, s.distribute(ctx, in.NodeID, img)
 	case "create", "update", "import":
 		c := spec.Container{RetentionDays: 7}
 		if json.Unmarshal([]byte(raw), &c) != nil || c.AccountID == "" || strings.TrimSpace(c.Name) == "" || c.ValidUntil < 0 || c.RetentionDays < 0 {
 			return nil, fs.ErrInvalid
+		}
+		if c.Policy.NodeID == "" || len(c.Policy.NodeIDs) != 0 {
+			return nil, invalidNode
 		}
 		if _, err := s.db.Account.Get(ctx, c.AccountID); err != nil {
 			return nil, err
@@ -168,18 +177,6 @@ func (s *Service) Action(ctx context.Context, actor string, admin bool, op, id, 
 			}
 			st.Settings = cfg
 			return nil
-		case "pool":
-			if strings.TrimSpace(in.Name) == "" {
-				return fs.ErrInvalid
-			}
-			if id == "" {
-				id = randomID()
-			} else if st.Pools[id] == nil {
-				return fs.ErrNotExist
-			}
-			st.Pools[id] = &spec.Pool{ID: id, Name: in.Name}
-			result = st.Pools[id]
-			return nil
 		case "node":
 			var n spec.Node
 			if json.Unmarshal([]byte(raw), &n) != nil {
@@ -196,14 +193,6 @@ func (s *Service) Action(ctx context.Context, actor string, admin bool, op, id, 
 			}
 			if !slices.Contains([]string{"continue", "immediate", "grace"}, n.Disconnect) || !slices.Contains([]string{"policy", "previous", "manual"}, n.Reconnect) {
 				return fs.ErrInvalid
-			}
-			if len(n.PoolIDs) == 0 {
-				n.PoolIDs = []string{spec.DefaultPoolID}
-			}
-			for _, pool := range n.PoolIDs {
-				if st.Pools[pool] == nil {
-					return fs.ErrInvalid
-				}
 			}
 			if id == "" {
 				id = randomID()
@@ -227,34 +216,6 @@ func (s *Service) Action(ctx context.Context, actor string, admin bool, op, id, 
 			}
 			n.ID = id
 			st.Nodes[id] = &n
-			return nil
-		case "removeNode":
-			if id == builtin || s.client(id) != nil {
-				return busy
-			}
-			for _, c := range st.Containers {
-				if c.NodeID == id || c.TargetNodeID == id || c.Policy.NodeID == id {
-					return busy
-				}
-			}
-			for _, v := range st.Volumes {
-				if v.NodeID == id {
-					return busy
-				}
-			}
-			for _, holds := range st.Holds {
-				for _, h := range holds {
-					if h.NodeID == id {
-						return busy
-					}
-				}
-			}
-			for _, j := range st.Jobs {
-				if (j.NodeID == id || j.Destination == id) && j.State != "failed" && j.State != "done" {
-					return busy
-				}
-			}
-			delete(st.Nodes, id)
 			return nil
 		case "volume":
 			var v spec.Volume
@@ -296,7 +257,7 @@ func (s *Service) Action(ctx context.Context, actor string, admin bool, op, id, 
 				}
 			}
 		case "migrate":
-			return control.Migrate(st, c, st.Nodes[in.NodeID])
+			return ledger.Migrate(st, c, st.Nodes[in.NodeID])
 		case "delete", "export", "reimage":
 			if op == "reimage" && (c.Grant != "active" || st.Images[in.ImageID] == nil) {
 				return fs.ErrInvalid
@@ -335,13 +296,11 @@ func (s *Service) assign(ctx context.Context, id string, in spec.Container, upda
 		id = randomID()
 	}
 	err := s.change(ctx, func(st *spec.State) error {
-		if in.Policy.NodeID != "" && st.Nodes[in.Policy.NodeID] == nil || in.Policy.ImageID != "" && st.Images[in.Policy.ImageID] == nil {
-			return fs.ErrInvalid
+		if st.Nodes[in.Policy.NodeID] == nil {
+			return invalidNode
 		}
-		for _, p := range in.Policy.PoolIDs {
-			if st.Pools[p] == nil {
-				return fs.ErrInvalid
-			}
+		if in.Policy.ImageID != "" && st.Images[in.Policy.ImageID] == nil {
+			return fs.ErrInvalid
 		}
 		var c *spec.Container
 		if update {
@@ -352,8 +311,11 @@ func (s *Service) assign(ctx context.Context, id string, in spec.Container, upda
 			if pending(st, id) != nil || c.Grant == "deleting" || c.Grant == "retained" && c.RetainUntil <= now || in.Revision != 0 && in.Revision != c.Revision {
 				return busy
 			}
+			if c.NodeID != "" && c.NodeID != in.Policy.NodeID {
+				return invalidNode
+			}
 			in.Policy.ImageID = c.Policy.ImageID
-			if err := control.Resize(c, in.Policy); err != nil {
+			if err := ledger.Resize(c, in.Policy); err != nil {
 				return err
 			}
 		} else {
@@ -372,7 +334,7 @@ func (s *Service) assign(ctx context.Context, id string, in spec.Container, upda
 		c.Revision++
 		c.GrantVersion++
 		ledger.SyncManual(st, c, now)
-		control.Schedule(st, now)
+		ledger.Schedule(st, now)
 		if !update && c.Policy.Admission == "strict" && c.Wait != "" {
 			return ledger.ErrCapacity
 		}
@@ -410,7 +372,7 @@ func volume(st *spec.State, id string, v spec.Volume) error {
 	} else {
 		id = randomID()
 	}
-	if delta > 0 && !control.Fits(st, st.Nodes[v.NodeID], 0, 0, delta) {
+	if delta > 0 && !ledger.Fits(st, st.Nodes[v.NodeID], 0, 0, delta) {
 		return ledger.ErrCapacity
 	}
 	if v.ContainerID != "" {

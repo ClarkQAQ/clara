@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { AccountReference } from "./observability_pb";
+import { file_cloud_v1_observability } from "./observability_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file cloud/v1/containers.proto.
  */
 export const file_cloud_v1_containers: GenFile = /*@__PURE__*/
-  fileDesc("ChljbG91ZC92MS9jb250YWluZXJzLnByb3RvEghjbG91ZC52MSJqChZDb250YWluZXJBY3Rpb25SZXF1ZXN0Eg4KBmFjdGlvbhgBIAEoCRIKCgJpZBgCIAEoCRIRCglib2R5X2pzb24YAyABKAkSDQoFYWRtaW4YBCABKAgSEgoKcmVxdWVzdF9pZBgFIAEoCSIuChdDb250YWluZXJBY3Rpb25SZXNwb25zZRITCgtyZXN1bHRfanNvbhgBIAEoCUIlWiNjbGFyYS9pbnRlcm5hbC9ycGMvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z");
+  fileDesc("ChljbG91ZC92MS9jb250YWluZXJzLnByb3RvEghjbG91ZC52MSJqChZDb250YWluZXJBY3Rpb25SZXF1ZXN0Eg4KBmFjdGlvbhgBIAEoCRIKCgJpZBgCIAEoCRIRCglib2R5X2pzb24YAyABKAkSDQoFYWRtaW4YBCABKAgSEgoKcmVxdWVzdF9pZBgFIAEoCSK+AQoXQ29udGFpbmVyQWN0aW9uUmVzcG9uc2USEwoLcmVzdWx0X2pzb24YASABKAkSQQoIYWNjb3VudHMYAiADKAsyLy5jbG91ZC52MS5Db250YWluZXJBY3Rpb25SZXNwb25zZS5BY2NvdW50c0VudHJ5GksKDUFjY291bnRzRW50cnkSCwoDa2V5GAEgASgJEikKBXZhbHVlGAIgASgLMhouY2xvdWQudjEuQWNjb3VudFJlZmVyZW5jZToCOAFCJVojY2xhcmEvaW50ZXJuYWwvcnBjL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_cloud_v1_observability]);
 
 /**
  * ContainerActionRequest selects a workspace or management operation.
@@ -61,6 +63,13 @@ export type ContainerActionResponse = Message<"cloud.v1.ContainerActionResponse"
    * @generated from field: string result_json = 1;
    */
   resultJson: string;
+
+  /**
+   * Container owners keyed by account ID. Only returned by administrative list requests.
+   *
+   * @generated from field: map<string, cloud.v1.AccountReference> accounts = 2;
+   */
+  accounts: { [key: string]: AccountReference };
 };
 
 /**

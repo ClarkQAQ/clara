@@ -37,9 +37,13 @@ func Snapshot(ctx context.Context, db *store.Store) (spec.State, error) {
 }
 
 // SQLite serializes IMMEDIATE writers. PostgreSQL locks the same row for
-// billing, allocation and migration, including across overlapping pools.
+// billing, allocation and migration across all nodes.
+func SnapshotInTx(ctx context.Context, db *store.Store, tx *ent.Tx, lock bool) (spec.State, error) {
+	return read(ctx, tx.Client(), lock && db.Dialect() == dialect.Postgres)
+}
+
 func Edit(ctx context.Context, db *store.Store, tx *ent.Tx, change func(*spec.State) error) error {
-	s, err := read(ctx, tx.Client(), db.Dialect() == dialect.Postgres)
+	s, err := SnapshotInTx(ctx, db, tx, true)
 	if err != nil {
 		return err
 	}

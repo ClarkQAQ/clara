@@ -7,6 +7,8 @@ import (
 
 	"clara/internal/auth"
 	"clara/internal/config"
+	"clara/internal/container/control"
+	"clara/internal/container/spec"
 	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/runtimesettings"
@@ -154,10 +156,16 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err := control.New(db).Apply(ctx, func(st *spec.State) error {
+			st.Nodes["private-node"] = &spec.Node{ID: "private-node"}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
 		patch := &v1.UpdateBillingCatalogRequest{Catalog: &v1.BillingCatalog{
 			DefaultTierId: "standard",
 			Plans: []*v1.SubscriptionPlan{{Id: "standard", Name: "Standard", Term: "monthly", Published: true, Tiers: []*v1.SubscriptionTier{{
-				ContainersJson: `{"count":2,"cpus":1,"memoryMiB":512,"diskMiB":1024,"command":"custom","script":"private-command"}`,
+				ContainersJson: `{"count":2,"nodeIds":["private-node"],"cpus":1,"memoryMiB":512,"diskMiB":1024,"command":"custom","script":"private-command"}`,
 				Id:             "standard", Price: "10", Rights: &v1.BillingRights{StorageBytes: 256, ModelIds: []string{"private-model"}},
 				Windows: []*v1.SubscriptionQuotaWindow{{Id: "weekly", Name: "Weekly", Period: "168h", Amount: "12.345"}},
 			}}}},
@@ -177,7 +185,8 @@ func TestAccountBillingProjectionAndAuthorization(t *testing.T) {
 			t.Fatalf("public catalog: %v %v", public, err)
 		}
 		item := public.Msg.Catalog.Plans[0].Tiers[0]
-		if !strings.Contains(result.Msg.Catalog.Plans[0].Tiers[0].ContainersJson, "private-command") || item.ContainersJson != `{"count":2,"cpus":1,"memoryMiB":512,"diskMiB":1024}` {
+		private := result.Msg.Catalog.Plans[0].Tiers[0].ContainersJson
+		if !strings.Contains(private, "private-command") || !strings.Contains(private, "private-node") || item.ContainersJson != `{"count":2,"cpus":1,"memoryMiB":512,"diskMiB":1024}` {
 			t.Fatalf("container policy projection: %s", item.ContainersJson)
 		}
 		if item.Windows[0].Amount != "" || item.Windows[0].Id != "" || item.Rights.StorageBytes != 256 || item.Rights.PersonalAgent {
