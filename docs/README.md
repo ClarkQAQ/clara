@@ -10,6 +10,7 @@ Clara is a personal AI agent. Talk through your day with her, turn a conversatio
 | Enable conversations after startup | [Connect a model](cloud/README.md#connect-your-first-model) |
 | Get to know Clara | [Personal chat](cloud/usage.md#conversation-and-personal-agents) · [Memory](cloud/usage.md#instructions-and-memory) · [Proactive check-ins](cloud/usage.md#heartbeat) |
 | Keep talking from your phone | [Link Telegram or WeChat](cloud/usage.md#chat-channels) · [Reach files on your computer](device-agent/README.md) |
+| Customize a fork and integrate upstream changes | [Source modules](modules.md) · [Clara Custom skill](../.agents/skills/clara-custom/SKILL.md) |
 | Work on a local project | [Install Code](code/installation.md) · [First session](code/README.md#quick-start) |
 | Use an editor or an external agent | [Agent Client Protocol](code/acp.md) |
 | Use the same Cloud account in both products | [Sign in from Code](code/configuration.md#clara-cloud-models) · [Connect a computer](device-agent/README.md) |

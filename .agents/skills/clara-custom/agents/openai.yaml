@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clara Custom"
+  short_description: "Customize a Clara fork and integrate upstream changes"
+  default_prompt: "Use $clara-custom to implement my changes in custom/ and verify them against the selected Clara modules."
