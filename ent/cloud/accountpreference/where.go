@@ -109,14 +109,14 @@ func CalendarTimezone(v string) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarTimezone, v))
 }
 
-// CalendarShowLunar applies equality check predicate on the "calendar_show_lunar" field. It's identical to CalendarShowLunarEQ.
-func CalendarShowLunar(v bool) predicate.AccountPreference {
-	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarShowLunar, v))
-}
-
 // CalendarVersion applies equality check predicate on the "calendar_version" field. It's identical to CalendarVersionEQ.
 func CalendarVersion(v int64) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarVersion, v))
+}
+
+// CalendarShowLunar applies equality check predicate on the "calendar_show_lunar" field. It's identical to CalendarShowLunarEQ.
+func CalendarShowLunar(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarShowLunar, v))
 }
 
 // AccountIDEQ applies the EQ predicate on the "account_id" field.
@@ -659,16 +659,6 @@ func CalendarTimezoneContainsFold(v string) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldContainsFold(FieldCalendarTimezone, v))
 }
 
-// CalendarShowLunarEQ applies the EQ predicate on the "calendar_show_lunar" field.
-func CalendarShowLunarEQ(v bool) predicate.AccountPreference {
-	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarShowLunar, v))
-}
-
-// CalendarShowLunarNEQ applies the NEQ predicate on the "calendar_show_lunar" field.
-func CalendarShowLunarNEQ(v bool) predicate.AccountPreference {
-	return predicate.AccountPreference(sql.FieldNEQ(FieldCalendarShowLunar, v))
-}
-
 // CalendarVersionEQ applies the EQ predicate on the "calendar_version" field.
 func CalendarVersionEQ(v int64) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarVersion, v))
@@ -707,6 +697,16 @@ func CalendarVersionLT(v int64) predicate.AccountPreference {
 // CalendarVersionLTE applies the LTE predicate on the "calendar_version" field.
 func CalendarVersionLTE(v int64) predicate.AccountPreference {
 	return predicate.AccountPreference(sql.FieldLTE(FieldCalendarVersion, v))
+}
+
+// CalendarShowLunarEQ applies the EQ predicate on the "calendar_show_lunar" field.
+func CalendarShowLunarEQ(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldEQ(FieldCalendarShowLunar, v))
+}
+
+// CalendarShowLunarNEQ applies the NEQ predicate on the "calendar_show_lunar" field.
+func CalendarShowLunarNEQ(v bool) predicate.AccountPreference {
+	return predicate.AccountPreference(sql.FieldNEQ(FieldCalendarShowLunar, v))
 }
 
 // HasAccount applies the HasEdge predicate on the "account" edge.

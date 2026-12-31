@@ -1,4 +1,7 @@
 {
   "id": "runs",
+  "schemaExtensions": {
+    "cloud.Run": ["edges"]
+  },
   "requires": ["chat"]
 }

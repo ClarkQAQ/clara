@@ -35,7 +35,6 @@ func (AccountPreference) Fields() []ent.Field {
 		field.String("locale").Default(""),
 		field.Int64("locale_version").Default(0),
 		field.String("calendar_timezone").Default(""),
-		field.Bool("calendar_show_lunar").Default(false),
 		field.Int64("calendar_version").Default(0),
 	}
 }

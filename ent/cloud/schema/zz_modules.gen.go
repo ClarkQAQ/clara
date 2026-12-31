@@ -3,6 +3,7 @@
 package schema
 
 import (
+	"clara/internal/store/schemaext"
 	schema0 "clara/modules/account/schema/cloud"
 	schema1 "clara/modules/admin/schema/cloud"
 	schema2 "clara/modules/audit/schema/cloud"
@@ -132,40 +133,45 @@ type TurnInput struct{ schema13.TurnInput }
 type UsageMonth struct{ schema4.UsageMonth }
 
 func (v Account) Edges() []ent.Edge {
-	e := v.Account.Edges()
-	e = append(e, schema1.ExtendAccount()...)
-	e = append(e, schema3.ExtendAccount()...)
-	e = append(e, schema4.ExtendAccount()...)
-	e = append(e, schema5.ExtendAccount()...)
-	e = append(e, schema6.ExtendAccount()...)
-	e = append(e, schema7.ExtendAccount()...)
-	e = append(e, schema9.ExtendAccount()...)
-	e = append(e, schema12.ExtendAccount()...)
-	e = append(e, schema16.ExtendAccount()...)
-	e = append(e, schema17.ExtendAccount()...)
-	return e
+	return schemaext.Edges("cloud.Account", "modules/account", v.Account.Edges(),
+		schemaext.Part[ent.Edge]{Source: "modules/admin/schema/cloud/edges.go", Values: schema1.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/automation/schema/cloud/edges.go", Values: schema3.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/billing/schema/cloud/edges.go", Values: schema4.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/calendar/schema/cloud/edges.go", Values: schema5.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/channels/schema/cloud/edges.go", Values: schema6.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/chat/schema/cloud/edges.go", Values: schema7.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/devices/schema/cloud/edges.go", Values: schema9.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/personal-agent/schema/cloud/edges.go", Values: schema12.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/storage/schema/cloud/edges.go", Values: schema16.ExtendAccount()},
+		schemaext.Part[ent.Edge]{Source: "modules/terminal/schema/cloud/edges.go", Values: schema17.ExtendAccount()},
+	)
+}
+func (v AccountPreference) Fields() []ent.Field {
+	return schemaext.Fields("cloud.AccountPreference", "modules/account", v.AccountPreference.Fields(),
+		schemaext.Part[ent.Field]{Source: "modules/calendar/schema/cloud/edges.go", Values: schema5.ExtendAccountPreferenceFields()},
+	)
 }
 func (v Conversation) Edges() []ent.Edge {
-	e := v.Conversation.Edges()
-	e = append(e, schema12.ExtendConversation()...)
-	e = append(e, schema13.ExtendConversation()...)
-	e = append(e, schema17.ExtendConversation()...)
-	return e
+	return schemaext.Edges("cloud.Conversation", "modules/chat", v.Conversation.Edges(),
+		schemaext.Part[ent.Edge]{Source: "modules/personal-agent/schema/cloud/edges.go", Values: schema12.ExtendConversation()},
+		schemaext.Part[ent.Edge]{Source: "modules/runs/schema/cloud/edges.go", Values: schema13.ExtendConversation()},
+		schemaext.Part[ent.Edge]{Source: "modules/terminal/schema/cloud/edges.go", Values: schema17.ExtendConversation()},
+	)
 }
 func (v Message) Edges() []ent.Edge {
-	e := v.Message.Edges()
-	e = append(e, schema6.ExtendMessage()...)
-	e = append(e, schema12.ExtendMessage()...)
-	e = append(e, schema13.ExtendMessage()...)
-	return e
+	return schemaext.Edges("cloud.Message", "modules/chat", v.Message.Edges(),
+		schemaext.Part[ent.Edge]{Source: "modules/channels/schema/cloud/edges.go", Values: schema6.ExtendMessage()},
+		schemaext.Part[ent.Edge]{Source: "modules/personal-agent/schema/cloud/edges.go", Values: schema12.ExtendMessage()},
+		schemaext.Part[ent.Edge]{Source: "modules/runs/schema/cloud/edges.go", Values: schema13.ExtendMessage()},
+	)
 }
 func (v Run) Edges() []ent.Edge {
-	e := v.Run.Edges()
-	e = append(e, schema12.ExtendRun()...)
-	return e
+	return schemaext.Edges("cloud.Run", "modules/runs", v.Run.Edges(),
+		schemaext.Part[ent.Edge]{Source: "modules/personal-agent/schema/cloud/edges.go", Values: schema12.ExtendRun()},
+	)
 }
 func (v Session) Edges() []ent.Edge {
-	e := v.Session.Edges()
-	e = append(e, schema9.ExtendSession()...)
-	return e
+	return schemaext.Edges("cloud.Session", "modules/account", v.Session.Edges(),
+		schemaext.Part[ent.Edge]{Source: "modules/devices/schema/cloud/edges.go", Values: schema9.ExtendSession()},
+	)
 }

@@ -5405,9 +5405,9 @@ type AccountPreferenceMutation struct {
 	locale_version                *int64
 	addlocale_version             *int64
 	calendar_timezone             *string
-	calendar_show_lunar           *bool
 	calendar_version              *int64
 	addcalendar_version           *int64
+	calendar_show_lunar           *bool
 	clearedFields                 map[string]struct{}
 	account                       *string
 	clearedaccount                bool
@@ -6231,42 +6231,6 @@ func (m *AccountPreferenceMutation) ResetCalendarTimezone() {
 	m.calendar_timezone = nil
 }
 
-// SetCalendarShowLunar sets the "calendar_show_lunar" field.
-func (m *AccountPreferenceMutation) SetCalendarShowLunar(b bool) {
-	m.calendar_show_lunar = &b
-}
-
-// CalendarShowLunar returns the value of the "calendar_show_lunar" field in the mutation.
-func (m *AccountPreferenceMutation) CalendarShowLunar() (r bool, exists bool) {
-	v := m.calendar_show_lunar
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCalendarShowLunar returns the old "calendar_show_lunar" field's value of the AccountPreference entity.
-// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *AccountPreferenceMutation) OldCalendarShowLunar(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCalendarShowLunar is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCalendarShowLunar requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCalendarShowLunar: %w", err)
-	}
-	return oldValue.CalendarShowLunar, nil
-}
-
-// ResetCalendarShowLunar resets all changes to the "calendar_show_lunar" field.
-func (m *AccountPreferenceMutation) ResetCalendarShowLunar() {
-	m.calendar_show_lunar = nil
-}
-
 // SetCalendarVersion sets the "calendar_version" field.
 func (m *AccountPreferenceMutation) SetCalendarVersion(i int64) {
 	m.calendar_version = &i
@@ -6321,6 +6285,42 @@ func (m *AccountPreferenceMutation) AddedCalendarVersion() (r int64, exists bool
 func (m *AccountPreferenceMutation) ResetCalendarVersion() {
 	m.calendar_version = nil
 	m.addcalendar_version = nil
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (m *AccountPreferenceMutation) SetCalendarShowLunar(b bool) {
+	m.calendar_show_lunar = &b
+}
+
+// CalendarShowLunar returns the value of the "calendar_show_lunar" field in the mutation.
+func (m *AccountPreferenceMutation) CalendarShowLunar() (r bool, exists bool) {
+	v := m.calendar_show_lunar
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCalendarShowLunar returns the old "calendar_show_lunar" field's value of the AccountPreference entity.
+// If the AccountPreference object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AccountPreferenceMutation) OldCalendarShowLunar(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCalendarShowLunar is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCalendarShowLunar requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCalendarShowLunar: %w", err)
+	}
+	return oldValue.CalendarShowLunar, nil
+}
+
+// ResetCalendarShowLunar resets all changes to the "calendar_show_lunar" field.
+func (m *AccountPreferenceMutation) ResetCalendarShowLunar() {
+	m.calendar_show_lunar = nil
 }
 
 // ClearAccount clears the "account" edge to the Account entity.
@@ -6427,11 +6427,11 @@ func (m *AccountPreferenceMutation) Fields() []string {
 	if m.calendar_timezone != nil {
 		fields = append(fields, accountpreference.FieldCalendarTimezone)
 	}
-	if m.calendar_show_lunar != nil {
-		fields = append(fields, accountpreference.FieldCalendarShowLunar)
-	}
 	if m.calendar_version != nil {
 		fields = append(fields, accountpreference.FieldCalendarVersion)
+	}
+	if m.calendar_show_lunar != nil {
+		fields = append(fields, accountpreference.FieldCalendarShowLunar)
 	}
 	return fields
 }
@@ -6469,10 +6469,10 @@ func (m *AccountPreferenceMutation) Field(name string) (ent.Value, bool) {
 		return m.LocaleVersion()
 	case accountpreference.FieldCalendarTimezone:
 		return m.CalendarTimezone()
-	case accountpreference.FieldCalendarShowLunar:
-		return m.CalendarShowLunar()
 	case accountpreference.FieldCalendarVersion:
 		return m.CalendarVersion()
+	case accountpreference.FieldCalendarShowLunar:
+		return m.CalendarShowLunar()
 	}
 	return nil, false
 }
@@ -6510,10 +6510,10 @@ func (m *AccountPreferenceMutation) OldField(ctx context.Context, name string) (
 		return m.OldLocaleVersion(ctx)
 	case accountpreference.FieldCalendarTimezone:
 		return m.OldCalendarTimezone(ctx)
-	case accountpreference.FieldCalendarShowLunar:
-		return m.OldCalendarShowLunar(ctx)
 	case accountpreference.FieldCalendarVersion:
 		return m.OldCalendarVersion(ctx)
+	case accountpreference.FieldCalendarShowLunar:
+		return m.OldCalendarShowLunar(ctx)
 	}
 	return nil, fmt.Errorf("unknown AccountPreference field %s", name)
 }
@@ -6621,19 +6621,19 @@ func (m *AccountPreferenceMutation) SetField(name string, value ent.Value) error
 		}
 		m.SetCalendarTimezone(v)
 		return nil
-	case accountpreference.FieldCalendarShowLunar:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCalendarShowLunar(v)
-		return nil
 	case accountpreference.FieldCalendarVersion:
 		v, ok := value.(int64)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCalendarVersion(v)
+		return nil
+	case accountpreference.FieldCalendarShowLunar:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCalendarShowLunar(v)
 		return nil
 	}
 	return fmt.Errorf("unknown AccountPreference field %s", name)
@@ -6834,11 +6834,11 @@ func (m *AccountPreferenceMutation) ResetField(name string) error {
 	case accountpreference.FieldCalendarTimezone:
 		m.ResetCalendarTimezone()
 		return nil
-	case accountpreference.FieldCalendarShowLunar:
-		m.ResetCalendarShowLunar()
-		return nil
 	case accountpreference.FieldCalendarVersion:
 		m.ResetCalendarVersion()
+		return nil
+	case accountpreference.FieldCalendarShowLunar:
+		m.ResetCalendarShowLunar()
 		return nil
 	}
 	return fmt.Errorf("unknown AccountPreference field %s", name)

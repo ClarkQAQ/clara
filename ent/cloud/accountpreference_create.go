@@ -187,20 +187,6 @@ func (_c *AccountPreferenceCreate) SetNillableCalendarTimezone(v *string) *Accou
 	return _c
 }
 
-// SetCalendarShowLunar sets the "calendar_show_lunar" field.
-func (_c *AccountPreferenceCreate) SetCalendarShowLunar(v bool) *AccountPreferenceCreate {
-	_c.mutation.SetCalendarShowLunar(v)
-	return _c
-}
-
-// SetNillableCalendarShowLunar sets the "calendar_show_lunar" field if the given value is not nil.
-func (_c *AccountPreferenceCreate) SetNillableCalendarShowLunar(v *bool) *AccountPreferenceCreate {
-	if v != nil {
-		_c.SetCalendarShowLunar(*v)
-	}
-	return _c
-}
-
 // SetCalendarVersion sets the "calendar_version" field.
 func (_c *AccountPreferenceCreate) SetCalendarVersion(v int64) *AccountPreferenceCreate {
 	_c.mutation.SetCalendarVersion(v)
@@ -211,6 +197,20 @@ func (_c *AccountPreferenceCreate) SetCalendarVersion(v int64) *AccountPreferenc
 func (_c *AccountPreferenceCreate) SetNillableCalendarVersion(v *int64) *AccountPreferenceCreate {
 	if v != nil {
 		_c.SetCalendarVersion(*v)
+	}
+	return _c
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (_c *AccountPreferenceCreate) SetCalendarShowLunar(v bool) *AccountPreferenceCreate {
+	_c.mutation.SetCalendarShowLunar(v)
+	return _c
+}
+
+// SetNillableCalendarShowLunar sets the "calendar_show_lunar" field if the given value is not nil.
+func (_c *AccountPreferenceCreate) SetNillableCalendarShowLunar(v *bool) *AccountPreferenceCreate {
+	if v != nil {
+		_c.SetCalendarShowLunar(*v)
 	}
 	return _c
 }
@@ -301,13 +301,13 @@ func (_c *AccountPreferenceCreate) defaults() {
 		v := accountpreference.DefaultCalendarTimezone
 		_c.mutation.SetCalendarTimezone(v)
 	}
-	if _, ok := _c.mutation.CalendarShowLunar(); !ok {
-		v := accountpreference.DefaultCalendarShowLunar
-		_c.mutation.SetCalendarShowLunar(v)
-	}
 	if _, ok := _c.mutation.CalendarVersion(); !ok {
 		v := accountpreference.DefaultCalendarVersion
 		_c.mutation.SetCalendarVersion(v)
+	}
+	if _, ok := _c.mutation.CalendarShowLunar(); !ok {
+		v := accountpreference.DefaultCalendarShowLunar
+		_c.mutation.SetCalendarShowLunar(v)
 	}
 }
 
@@ -346,11 +346,11 @@ func (_c *AccountPreferenceCreate) check() error {
 	if _, ok := _c.mutation.CalendarTimezone(); !ok {
 		return &ValidationError{Name: "calendar_timezone", err: errors.New(`cloud: missing required field "AccountPreference.calendar_timezone"`)}
 	}
-	if _, ok := _c.mutation.CalendarShowLunar(); !ok {
-		return &ValidationError{Name: "calendar_show_lunar", err: errors.New(`cloud: missing required field "AccountPreference.calendar_show_lunar"`)}
-	}
 	if _, ok := _c.mutation.CalendarVersion(); !ok {
 		return &ValidationError{Name: "calendar_version", err: errors.New(`cloud: missing required field "AccountPreference.calendar_version"`)}
+	}
+	if _, ok := _c.mutation.CalendarShowLunar(); !ok {
+		return &ValidationError{Name: "calendar_show_lunar", err: errors.New(`cloud: missing required field "AccountPreference.calendar_show_lunar"`)}
 	}
 	if len(_c.mutation.AccountIDs()) == 0 {
 		return &ValidationError{Name: "account", err: errors.New(`cloud: missing required edge "AccountPreference.account"`)}
@@ -440,13 +440,13 @@ func (_c *AccountPreferenceCreate) createSpec() (*AccountPreference, *sqlgraph.C
 		_spec.SetField(accountpreference.FieldCalendarTimezone, field.TypeString, value)
 		_node.CalendarTimezone = value
 	}
-	if value, ok := _c.mutation.CalendarShowLunar(); ok {
-		_spec.SetField(accountpreference.FieldCalendarShowLunar, field.TypeBool, value)
-		_node.CalendarShowLunar = value
-	}
 	if value, ok := _c.mutation.CalendarVersion(); ok {
 		_spec.SetField(accountpreference.FieldCalendarVersion, field.TypeInt64, value)
 		_node.CalendarVersion = value
+	}
+	if value, ok := _c.mutation.CalendarShowLunar(); ok {
+		_spec.SetField(accountpreference.FieldCalendarShowLunar, field.TypeBool, value)
+		_node.CalendarShowLunar = value
 	}
 	if nodes := _c.mutation.AccountIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -739,18 +739,6 @@ func (u *AccountPreferenceUpsert) UpdateCalendarTimezone() *AccountPreferenceUps
 	return u
 }
 
-// SetCalendarShowLunar sets the "calendar_show_lunar" field.
-func (u *AccountPreferenceUpsert) SetCalendarShowLunar(v bool) *AccountPreferenceUpsert {
-	u.Set(accountpreference.FieldCalendarShowLunar, v)
-	return u
-}
-
-// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
-func (u *AccountPreferenceUpsert) UpdateCalendarShowLunar() *AccountPreferenceUpsert {
-	u.SetExcluded(accountpreference.FieldCalendarShowLunar)
-	return u
-}
-
 // SetCalendarVersion sets the "calendar_version" field.
 func (u *AccountPreferenceUpsert) SetCalendarVersion(v int64) *AccountPreferenceUpsert {
 	u.Set(accountpreference.FieldCalendarVersion, v)
@@ -766,6 +754,18 @@ func (u *AccountPreferenceUpsert) UpdateCalendarVersion() *AccountPreferenceUpse
 // AddCalendarVersion adds v to the "calendar_version" field.
 func (u *AccountPreferenceUpsert) AddCalendarVersion(v int64) *AccountPreferenceUpsert {
 	u.Add(accountpreference.FieldCalendarVersion, v)
+	return u
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (u *AccountPreferenceUpsert) SetCalendarShowLunar(v bool) *AccountPreferenceUpsert {
+	u.Set(accountpreference.FieldCalendarShowLunar, v)
+	return u
+}
+
+// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
+func (u *AccountPreferenceUpsert) UpdateCalendarShowLunar() *AccountPreferenceUpsert {
+	u.SetExcluded(accountpreference.FieldCalendarShowLunar)
 	return u
 }
 
@@ -1076,20 +1076,6 @@ func (u *AccountPreferenceUpsertOne) UpdateCalendarTimezone() *AccountPreference
 	})
 }
 
-// SetCalendarShowLunar sets the "calendar_show_lunar" field.
-func (u *AccountPreferenceUpsertOne) SetCalendarShowLunar(v bool) *AccountPreferenceUpsertOne {
-	return u.Update(func(s *AccountPreferenceUpsert) {
-		s.SetCalendarShowLunar(v)
-	})
-}
-
-// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
-func (u *AccountPreferenceUpsertOne) UpdateCalendarShowLunar() *AccountPreferenceUpsertOne {
-	return u.Update(func(s *AccountPreferenceUpsert) {
-		s.UpdateCalendarShowLunar()
-	})
-}
-
 // SetCalendarVersion sets the "calendar_version" field.
 func (u *AccountPreferenceUpsertOne) SetCalendarVersion(v int64) *AccountPreferenceUpsertOne {
 	return u.Update(func(s *AccountPreferenceUpsert) {
@@ -1108,6 +1094,20 @@ func (u *AccountPreferenceUpsertOne) AddCalendarVersion(v int64) *AccountPrefere
 func (u *AccountPreferenceUpsertOne) UpdateCalendarVersion() *AccountPreferenceUpsertOne {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateCalendarVersion()
+	})
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (u *AccountPreferenceUpsertOne) SetCalendarShowLunar(v bool) *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetCalendarShowLunar(v)
+	})
+}
+
+// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertOne) UpdateCalendarShowLunar() *AccountPreferenceUpsertOne {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateCalendarShowLunar()
 	})
 }
 
@@ -1584,20 +1584,6 @@ func (u *AccountPreferenceUpsertBulk) UpdateCalendarTimezone() *AccountPreferenc
 	})
 }
 
-// SetCalendarShowLunar sets the "calendar_show_lunar" field.
-func (u *AccountPreferenceUpsertBulk) SetCalendarShowLunar(v bool) *AccountPreferenceUpsertBulk {
-	return u.Update(func(s *AccountPreferenceUpsert) {
-		s.SetCalendarShowLunar(v)
-	})
-}
-
-// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
-func (u *AccountPreferenceUpsertBulk) UpdateCalendarShowLunar() *AccountPreferenceUpsertBulk {
-	return u.Update(func(s *AccountPreferenceUpsert) {
-		s.UpdateCalendarShowLunar()
-	})
-}
-
 // SetCalendarVersion sets the "calendar_version" field.
 func (u *AccountPreferenceUpsertBulk) SetCalendarVersion(v int64) *AccountPreferenceUpsertBulk {
 	return u.Update(func(s *AccountPreferenceUpsert) {
@@ -1616,6 +1602,20 @@ func (u *AccountPreferenceUpsertBulk) AddCalendarVersion(v int64) *AccountPrefer
 func (u *AccountPreferenceUpsertBulk) UpdateCalendarVersion() *AccountPreferenceUpsertBulk {
 	return u.Update(func(s *AccountPreferenceUpsert) {
 		s.UpdateCalendarVersion()
+	})
+}
+
+// SetCalendarShowLunar sets the "calendar_show_lunar" field.
+func (u *AccountPreferenceUpsertBulk) SetCalendarShowLunar(v bool) *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.SetCalendarShowLunar(v)
+	})
+}
+
+// UpdateCalendarShowLunar sets the "calendar_show_lunar" field to the value that was provided on create.
+func (u *AccountPreferenceUpsertBulk) UpdateCalendarShowLunar() *AccountPreferenceUpsertBulk {
+	return u.Update(func(s *AccountPreferenceUpsert) {
+		s.UpdateCalendarShowLunar()
 	})
 }
 

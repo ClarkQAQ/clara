@@ -1,5 +1,10 @@
 {
   "id": "account",
+  "schemaExtensions": {
+    "cloud.Account": ["edges", "fields", "indexes"],
+    "cloud.Session": ["edges"],
+    "cloud.AccountPreference": ["fields", "indexes"]
+  },
   "requires": [
     "billing"
   ],

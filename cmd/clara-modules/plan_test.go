@@ -129,7 +129,7 @@ func TestDependencyClosureAndReplacement(t *testing.T) {
 
 func TestSchemaOwnershipAndRemoval(t *testing.T) {
 	t.Chdir(t.TempDir())
-	fixture(t, "modules/account/module.json", `{"id":"account"}`)
+	fixture(t, "modules/account/module.json", `{"id":"account","schemaExtensions":{"cloud.Account":["edges"]}}`)
 	fixture(t, "modules/account/schema/cloud/account.go", "package schema\ntype Account struct{ent.Schema}")
 	fixture(t, "custom/notes/module.json", `{"id":"notes","requires":["account"]}`)
 	fixture(t, "custom/notes/schema/cloud/note.go", "package schema\ntype Note struct{ent.Schema}\nfunc ExtendAccount() []ent.Edge{return nil}")

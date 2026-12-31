@@ -10,6 +10,7 @@ import (
 	entmigrate "clara/ent/code/migrate"
 	entsession "clara/ent/code/session"
 	entturn "clara/ent/code/turn"
+	"clara/internal/store/schemaext"
 	entsql "entgo.io/ent/dialect/sql"
 	entschema "entgo.io/ent/dialect/sql/schema"
 )
@@ -44,7 +45,7 @@ func migrate(ctx context.Context, db *sql.DB, client *ent.Client) error {
 	if err != nil {
 		return err
 	}
-	if err := entmigrate.Create(ctx, client.Schema, tables, entschema.WithDiffHook(sessionIndexOrder)); err != nil {
+	if err := entmigrate.Create(ctx, client.Schema, tables, entschema.WithDiffHook(sessionIndexOrder, schemaext.PreserveDetached)); err != nil {
 		return err
 	}
 	// Keep data upgrades independent of Goose, Ent and SQLite user_version.

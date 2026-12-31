@@ -38,3 +38,25 @@ func TestExtendSharedMessage(t *testing.T) {
 		t.Fatalf("failed removal: %v", err)
 	}
 }
+
+func TestSchemaExtensionsAreOptIn(t *testing.T) {
+	t.Chdir(t.TempDir())
+	fixture(t, "modules/base/module.json", `{"id":"base","schemaExtensions":{"cloud.Note":["fields","indexes"]}}`)
+	fixture(t, "modules/base/schema/cloud/note.go", "package schema\ntype Note struct{ent.Schema}\n")
+	fixture(t, "custom/site/module.json", `{"id":"site","requires":["base"]}`)
+	const extension = "custom/site/schema/cloud/note.go"
+	fixture(t, extension, "package schema\nfunc ExtendNoteFields() []ent.Field{return nil}\nfunc ExtendNoteIndexes() []ent.Index{return nil}")
+	s := loadSelection(t)
+	source, err := s.schemaSource("cloud")
+	if err != nil || !strings.Contains(source, ".ExtendNoteFields()") || !strings.Contains(source, ".ExtendNoteIndexes()") {
+		t.Fatalf("%v %s", err, source)
+	}
+	fixture(t, extension, "package schema\nfunc ExtendNote() []ent.Edge{return nil}")
+	if _, err := s.schemaSource("cloud"); err == nil || !strings.Contains(err.Error(), "modules/base") || !strings.Contains(err.Error(), extension) {
+		t.Fatal(err)
+	}
+	delete(s.Active, "site")
+	if source, err := s.schemaSource("cloud"); err != nil || strings.Contains(source, "ExtendNote") {
+		t.Fatal(err, source)
+	}
+}

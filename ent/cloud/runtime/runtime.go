@@ -185,14 +185,14 @@ func init() {
 	accountpreferenceDescCalendarTimezone := accountpreferenceFields[14].Descriptor()
 	// accountpreference.DefaultCalendarTimezone holds the default value on creation for the calendar_timezone field.
 	accountpreference.DefaultCalendarTimezone = accountpreferenceDescCalendarTimezone.Default.(string)
-	// accountpreferenceDescCalendarShowLunar is the schema descriptor for calendar_show_lunar field.
-	accountpreferenceDescCalendarShowLunar := accountpreferenceFields[15].Descriptor()
-	// accountpreference.DefaultCalendarShowLunar holds the default value on creation for the calendar_show_lunar field.
-	accountpreference.DefaultCalendarShowLunar = accountpreferenceDescCalendarShowLunar.Default.(bool)
 	// accountpreferenceDescCalendarVersion is the schema descriptor for calendar_version field.
-	accountpreferenceDescCalendarVersion := accountpreferenceFields[16].Descriptor()
+	accountpreferenceDescCalendarVersion := accountpreferenceFields[15].Descriptor()
 	// accountpreference.DefaultCalendarVersion holds the default value on creation for the calendar_version field.
 	accountpreference.DefaultCalendarVersion = accountpreferenceDescCalendarVersion.Default.(int64)
+	// accountpreferenceDescCalendarShowLunar is the schema descriptor for calendar_show_lunar field.
+	accountpreferenceDescCalendarShowLunar := accountpreferenceFields[16].Descriptor()
+	// accountpreference.DefaultCalendarShowLunar holds the default value on creation for the calendar_show_lunar field.
+	accountpreference.DefaultCalendarShowLunar = accountpreferenceDescCalendarShowLunar.Default.(bool)
 	agentcontextFields := schema.AgentContext{}.Fields()
 	_ = agentcontextFields
 	// agentcontextDescVersion is the schema descriptor for version field.

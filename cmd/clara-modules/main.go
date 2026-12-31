@@ -81,6 +81,11 @@ func execute(command string) error {
 		if _, _, err := s.protoInputs(); err != nil {
 			return err
 		}
+		for _, client := range []string{"cloud", "code"} {
+			if _, err := s.schemaSource(client); err != nil {
+				return err
+			}
+		}
 		return nil
 	case "sync", "generate", "ent", "rpc", "web":
 	default:

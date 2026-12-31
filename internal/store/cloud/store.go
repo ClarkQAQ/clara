@@ -24,10 +24,12 @@ import (
 	_ "clara/ent/cloud/runtime"
 	"clara/ent/cloud/submission"
 	"clara/internal/selected/account/cloud/profiles"
+	"clara/internal/store/schemaext"
 	"clara/pkg/core"
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	entschema "entgo.io/ent/dialect/sql/schema"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 )
@@ -137,7 +139,7 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 		}
 	}
 	if initialize {
-		if err := store.Schema.Create(ctx); err != nil {
+		if err := store.Schema.Create(ctx, entschema.WithDiffHook(schemaext.PreserveDetached)); err != nil {
 			return nil, fmt.Errorf("initialize Ent schema: %w", err)
 		}
 		if err := store.backfillBranchGroups(ctx); err != nil {

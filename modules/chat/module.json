@@ -1,5 +1,9 @@
 {
   "id": "chat",
+  "schemaExtensions": {
+    "cloud.Conversation": ["edges"],
+    "cloud.Message": ["edges"]
+  },
   "requires": [
     "account",
     "cloud",

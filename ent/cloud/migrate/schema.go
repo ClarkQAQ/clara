@@ -103,8 +103,8 @@ var (
 		{Name: "locale", Type: field.TypeString, Default: ""},
 		{Name: "locale_version", Type: field.TypeInt64, Default: 0},
 		{Name: "calendar_timezone", Type: field.TypeString, Default: ""},
-		{Name: "calendar_show_lunar", Type: field.TypeBool, Default: false},
 		{Name: "calendar_version", Type: field.TypeInt64, Default: 0},
+		{Name: "calendar_show_lunar", Type: field.TypeBool, Default: false},
 		{Name: "account_id", Type: field.TypeString, Unique: true},
 	}
 	// AccountPreferencesTable holds the schema information for the "account_preferences" table.

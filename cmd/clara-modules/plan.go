@@ -14,18 +14,19 @@ import (
 )
 
 type module struct {
-	ProtoFields    map[string][]protoField `json:"protoFields,omitempty"`
-	Tools          []string
-	GoDependencies map[string]string
-	Tracks         []string
-	ID             string                       `json:"id"`
-	Dir            string                       `json:"-"`
-	Replaces       string                       `json:"replaces,omitempty"`
-	Requires       []string                     `json:"requires,omitempty"`
-	Points         map[string]point             `json:"points,omitempty"`
-	Provides       []binding                    `json:"provides,omitempty"`
-	Routes         map[string]map[string]string `json:"routes,omitempty"`
-	Dependencies   map[string]string            `json:"dependencies,omitempty"`
+	ProtoFields      map[string][]protoField `json:"protoFields,omitempty"`
+	SchemaExtensions map[string][]string     `json:"schemaExtensions,omitempty"`
+	Tools            []string
+	GoDependencies   map[string]string
+	Tracks           []string
+	ID               string                       `json:"id"`
+	Dir              string                       `json:"-"`
+	Replaces         string                       `json:"replaces,omitempty"`
+	Requires         []string                     `json:"requires,omitempty"`
+	Points           map[string]point             `json:"points,omitempty"`
+	Provides         []binding                    `json:"provides,omitempty"`
+	Routes           map[string]map[string]string `json:"routes,omitempty"`
+	Dependencies     map[string]string            `json:"dependencies,omitempty"`
 }
 type point struct {
 	Go    string
@@ -285,6 +286,9 @@ func (s *selection) report(w io.Writer) {
 			for _, field := range m.ProtoFields[msg] {
 				fmt.Fprintf(w, "  Protobuf %s.%s = %d (%s)\n", msg, field.Name, field.Number, field.Type)
 			}
+		}
+		for _, entity := range keys(m.SchemaExtensions) {
+			fmt.Fprintf(w, "  Ent %s opens %v\n", entity, m.SchemaExtensions[entity])
 		}
 		for _, name := range keys(m.GoDependencies) {
 			fmt.Fprintf(w, "  Go %s@%s\n", name, m.GoDependencies[name])
