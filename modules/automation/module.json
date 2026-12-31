@@ -1,0 +1,52 @@
+{
+  "id": "automation",
+  "requires": [
+    "account"
+  ],
+  "points": {
+    "automation.page": {
+      "web": "web",
+      "name": "AutomationsPage"
+    },
+    "automation.retry": {
+      "go": "cloud",
+      "name": "retryDelay",
+      "type": "RetryDelay"
+    }
+  },
+  "provides": [
+    {
+      "point": "automation.page",
+      "from": "web/automations",
+      "symbol": "AutomationsPage"
+    },
+    {
+      "point": "automation.retry",
+      "from": "cloud",
+      "symbol": "defaultRetryDelay"
+    },
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "AutomationAPI",
+      "key": "automation",
+      "when": [
+        "cloud"
+      ]
+    }
+  ],
+  "tools": [
+    "clara__automation__list",
+    "clara__automation__make",
+    "clara__automation__config",
+    "clara__automation__configure",
+    "clara__automation__run",
+    "clara__automation__runs",
+    "clara__automation__remove"
+  ],
+  "goDependencies": {
+    "github.com/emersion/go-imap/v2": "v2.0.0-beta.9",
+    "github.com/emersion/go-message": "v0.18.2",
+    "github.com/robfig/cron/v3": "v3.0.1"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "admin",
+  "requires": [
+    "account",
+    "chat",
+    "cloud",
+    "observability"
+  ],
+  "routes": {
+    "pages": {
+      "admin": "/admin"
+    },
+    "admin": {
+      "accounts": "/admin/accounts",
+      "channels": "/admin/channels",
+      "toolChannels": "/admin/tool-channels",
+      "models": "/admin/models",
+      "subscriptions": "/admin/subscriptions",
+      "balances": "/admin/balances",
+      "redemptionCodes": "/admin/redemption-codes",
+      "orders": "/admin/orders",
+      "paymentProviders": "/admin/payment-providers",
+      "requests": "/admin/requests",
+      "feedback": "/admin/feedback",
+      "audit": "/admin/audit",
+      "settings": "/admin/settings",
+      "limits": "/admin/limits",
+      "blobs": "/admin/blobs",
+      "containers": "/admin/containers",
+      "backup": "/admin/backup",
+      "diagnostics": "/admin/diagnostics"
+    }
+  },
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "AdminAPI",
+      "key": "admin",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

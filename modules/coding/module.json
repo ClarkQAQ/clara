@@ -1,0 +1,17 @@
+{
+  "id": "coding",
+  "provides": [
+    {
+      "point": "code.acp",
+      "from": "code",
+      "symbol": "Host.ServeACP",
+      "when": [
+        "cli"
+      ]
+    }
+  ],
+  "goDependencies": {
+    "ariga.io/atlas": "v0.36.2-0.20250730182955-2c6300d0a3e1",
+    "go.yaml.in/yaml/v3": "v3.0.5"
+  }
+}

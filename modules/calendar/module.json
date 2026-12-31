@@ -1,0 +1,110 @@
+{
+  "id": "calendar",
+  "requires": [
+    "account"
+  ],
+  "routes": {
+    "pages": {
+      "calendar": "/reminders/calendar",
+      "reminders": "/reminders"
+    }
+  },
+  "provides": [
+    {
+      "point": "workspace.pages",
+      "from": "web/destination",
+      "symbol": "reminders",
+      "key": "reminders",
+      "when": [
+        "cloud"
+      ]
+    },
+    {
+      "point": "calendar.page",
+      "from": "web/calendar",
+      "symbol": "CalendarPage"
+    },
+    {
+      "point": "calendar.editor",
+      "from": "web/editor/calendar-editor",
+      "symbol": "CalendarEditor"
+    },
+    {
+      "point": "calendar.service",
+      "from": "cloud/service",
+      "symbol": "open"
+    },
+    {
+      "point": "cloud.rpc",
+      "from": "cloud/rpc",
+      "symbol": "Register",
+      "key": "calendar",
+      "when": [
+        "cloud"
+      ]
+    },
+    {
+      "point": "cloud.changes",
+      "from": "schema/changes",
+      "symbol": "Source",
+      "key": "CalendarEntry",
+      "when": [
+        "cloud"
+      ]
+    },
+    {
+      "point": "agent.tools",
+      "from": "agent",
+      "symbol": "New",
+      "key": "reminders",
+      "when": [
+        "agent"
+      ]
+    },
+    {
+      "point": "agent.category",
+      "from": "agent",
+      "symbol": "Contains",
+      "key": "calendar",
+      "when": [
+        "agent"
+      ]
+    },
+    {
+      "point": "agent.demo",
+      "from": "agent",
+      "symbol": "Demo",
+      "key": "calendar",
+      "when": [
+        "agent"
+      ]
+    }
+  ],
+  "points": {
+    "calendar.page": {
+      "web": "web",
+      "name": "loadCalendarPage",
+      "lazy": true
+    },
+    "calendar.editor": {
+      "web": "web/editor",
+      "name": "CalendarEditor"
+    },
+    "calendar.service": {
+      "go": "cloud/service",
+      "name": "Open",
+      "type": "Factory"
+    }
+  },
+  "tools": [
+    "clara__reminder__list",
+    "clara__reminder__read",
+    "clara__reminder__make",
+    "clara__reminder__configure",
+    "clara__reminder__set_completed",
+    "clara__reminder__remove"
+  ],
+  "dependencies": {
+    "lunar-typescript": "1.8.7"
+  }
+}

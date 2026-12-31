@@ -1,0 +1,20 @@
+{
+  "id": "containers",
+  "requires": [
+    "observability"
+  ],
+  "goDependencies": {
+    "github.com/ClarkQAQ/podkit": "v0.0.0-20261229205601-4c58852b031d"
+  },
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "ContainersAPI",
+      "key": "containers",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

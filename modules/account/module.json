@@ -1,0 +1,25 @@
+{
+  "id": "account",
+  "requires": [
+    "billing"
+  ],
+  "dependencies": {
+    "nostr-tools": "2.26.1",
+    "qrcode.react": "^4.2.0"
+  },
+  "goDependencies": {
+    "github.com/coreos/go-oidc/v3": "v3.20.0",
+    "github.com/go-webauthn/webauthn": "v0.18.2"
+  },
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "AccountAPI",
+      "key": "account",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "chat",
+  "requires": [
+    "account",
+    "cloud",
+    "knowledge",
+    "settings"
+  ],
+  "routes": {
+    "pages": {
+      "home": "/"
+    }
+  },
+  "points": {
+    "agent.category": {
+      "go": "cloud/activity",
+      "name": "categories",
+      "type": "func(string) bool",
+      "many": true
+    }
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.1",
+    "prosemirror-keymap": "^1.2.3",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-view": "^1.42.9",
+    "remark-gfm": "^4.0.1"
+  },
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "ChatAPI",
+      "key": "chat",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

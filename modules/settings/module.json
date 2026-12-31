@@ -1,0 +1,47 @@
+{
+  "id": "settings",
+  "routes": {
+    "pages": {
+      "settings": "/settings",
+      "legacySecurityApiKey": "/settings/security/api-key"
+    },
+    "settings": {
+      "account": "/settings/account",
+      "security": "/settings/security",
+      "securityPassword": "/settings/security/password",
+      "securityPasskeys": "/settings/security/passkeys",
+      "securitySessions": "/settings/security/sessions",
+      "securityHistory": "/settings/security/history",
+      "subscription": "/settings/subscription",
+      "balance": "/settings/balance",
+      "orders": "/settings/orders",
+      "redemptions": "/settings/redemptions",
+      "usage": "/settings/usage",
+      "general": "/settings/general",
+      "appearance": "/settings/appearance",
+      "personalization": "/settings/personalization",
+      "devices": "/settings/devices",
+      "containers": "/settings/containers",
+      "archive": "/settings/archive",
+      "storage": "/settings/storage"
+    }
+  },
+  "tools": [
+    "clara__settings__config",
+    "clara__settings__configure"
+  ],
+  "dependencies": {
+    "qrcode.react": "^4.2.0"
+  },
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "SettingsAPI",
+      "key": "settings",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

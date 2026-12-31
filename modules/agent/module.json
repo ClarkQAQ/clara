@@ -1,0 +1,74 @@
+{
+  "id": "agent",
+  "requires": [
+    "chat",
+    "runs"
+  ],
+  "points": {
+    "agent.tools": {
+      "go": "cloud",
+      "name": "toolProviders",
+      "type": "toolFactory",
+      "many": true
+    },
+    "agent.demo": {
+      "go": "cloud/demo",
+      "name": "examples",
+      "type": "demoExample",
+      "many": true
+    },
+    "agent.tool": {
+      "go": "cloud/toolpolicy",
+      "name": "overrides",
+      "type": "Override",
+      "many": true
+    }
+  },
+  "tools": [
+    "clara__context__list",
+    "clara__context__read",
+    "clara__context__compress",
+    "clara__context__fold",
+    "clara__question__ask",
+    "clara__question__ask_async",
+    "clara__plan__get",
+    "clara__plan__update",
+    "clara__session__list",
+    "clara__session__make",
+    "clara__session__config",
+    "clara__session__configure",
+    "clara__session__send",
+    "clara__session__answer",
+    "clara__session__queue",
+    "clara__session__stop",
+    "clara__session__archive",
+    "clara__session__remove",
+    "clara__subagent__list",
+    "clara__subagent__spawn",
+    "clara__subagent__config",
+    "clara__subagent__configure",
+    "clara__subagent__send",
+    "clara__subagent__answer",
+    "clara__subagent__wait",
+    "clara__subagent__stop",
+    "clara__subagent__close",
+    "clara__project__list",
+    "clara__project__make",
+    "clara__project__configure",
+    "clara__project__move",
+    "clara__project__reorder",
+    "clara__project__remove",
+    "clara__source__list",
+    "clara__runtime__sleep"
+  ],
+  "provides": [
+    {
+      "point": "cloud.agent",
+      "from": "cloud",
+      "symbol": "Enable",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

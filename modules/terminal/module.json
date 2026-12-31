@@ -1,0 +1,25 @@
+{
+  "id": "terminal",
+  "requires": [
+    "account",
+    "chat"
+  ],
+  "tools": [
+    "clara__terminal__list",
+    "clara__terminal__open",
+    "clara__terminal__send",
+    "clara__terminal__read",
+    "clara__terminal__capture",
+    "clara__terminal__close"
+  ],
+  "provides": [
+    {
+      "point": "code.terminal",
+      "from": "code",
+      "symbol": "Run",
+      "when": [
+        "cli"
+      ]
+    }
+  ]
+}

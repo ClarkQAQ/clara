@@ -1,0 +1,35 @@
+{
+  "id": "sharing",
+  "requires": [
+    "account"
+  ],
+  "routes": {
+    "pages": {
+      "shareInvite": "/share"
+    }
+  },
+  "points": {
+    "sharing.targets": {
+      "go": "cloud",
+      "name": "targets",
+      "type": "target",
+      "many": true
+    },
+    "sharing.destinations": {
+      "web": "web",
+      "name": "destinations",
+      "many": true
+    }
+  },
+  "provides": [
+    {
+      "point": "cloud.rpc",
+      "from": "cloud/rpc",
+      "symbol": "Register",
+      "key": "sharing",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

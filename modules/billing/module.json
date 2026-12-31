@@ -1,0 +1,22 @@
+{
+  "id": "billing",
+  "requires": [
+    "account",
+    "observability"
+  ],
+  "tools": [
+    "clara__billing__read",
+    "clara__billing__list_requests"
+  ],
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "BillingAPI",
+      "key": "billing",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

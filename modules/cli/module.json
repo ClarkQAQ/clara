@@ -1,0 +1,38 @@
+{
+  "id": "cli",
+  "points": {
+    "code.run": {
+      "go": "../../cmd/clara-code",
+      "name": "runCode",
+      "type": "codeRunner"
+    },
+    "code.commands": {
+      "go": "../../cmd/clara-code",
+      "name": "commands",
+      "type": "codeRunner",
+      "many": true
+    },
+    "code.acp": {
+      "go": "code",
+      "name": "serveACP",
+      "type": "acpRunner"
+    },
+    "code.terminal": {
+      "go": "code",
+      "name": "runTerminal",
+      "type": "terminalRunner"
+    },
+    "code.device": {
+      "go": "code",
+      "name": "runDevice",
+      "type": "deviceRunner"
+    }
+  },
+  "provides": [
+    {
+      "point": "code.run",
+      "from": "code",
+      "symbol": "Run"
+    }
+  ]
+}

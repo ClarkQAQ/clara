@@ -1,0 +1,20 @@
+{
+  "id": "models",
+  "tools": [
+    "clara__model__list"
+  ],
+  "goDependencies": {
+    "github.com/google/uuid": "v1.6.0"
+  },
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "ModelsAPI",
+      "key": "models",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

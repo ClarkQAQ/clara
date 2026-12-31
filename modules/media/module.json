@@ -1,0 +1,20 @@
+{
+  "id": "media",
+  "tools": [
+    "clara__document__ocr",
+    "clara__image__generate",
+    "clara__speech__recognize",
+    "clara__speech__generate"
+  ],
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "MediaAPI",
+      "key": "media",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

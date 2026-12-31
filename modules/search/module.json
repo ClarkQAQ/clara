@@ -1,0 +1,7 @@
+{
+  "id": "search",
+  "tools": [
+    "clara__web__search",
+    "clara__web__fetch"
+  ]
+}

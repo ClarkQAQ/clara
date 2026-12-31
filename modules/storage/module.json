@@ -1,0 +1,86 @@
+{
+  "id": "storage",
+  "requires": [
+    "account"
+  ],
+  "routes": {
+    "pages": {
+      "spaces": "/spaces",
+      "sharedStorage": "/spaces/shared",
+      "sharedStorageEntry": "/spaces/shared/:entryId",
+      "spaceSearch": "/spaces/search",
+      "spaceTrash": "/spaces/trash"
+    }
+  },
+  "tools": [
+    "clara__library__list",
+    "clara__library__search",
+    "clara__library__stat",
+    "clara__library__mkdir",
+    "clara__library__copy",
+    "clara__library__move",
+    "clara__library__remove",
+    "clara__library__list_trash",
+    "clara__library__restore_trash",
+    "clara__transfer__copy",
+    "clara__transfer__move"
+  ],
+  "provides": [
+    {
+      "point": "sharing.targets",
+      "from": "cloud/share",
+      "symbol": "Files",
+      "key": "storage",
+      "when": [
+        "sharing"
+      ]
+    },
+    {
+      "point": "sharing.destinations",
+      "from": "web/share-destination",
+      "symbol": "openStorage",
+      "key": "storage",
+      "when": [
+        "sharing"
+      ]
+    },
+    {
+      "point": "cloud.rpc",
+      "from": "cloud/rpc",
+      "symbol": "Register",
+      "key": "account_storage",
+      "when": [
+        "cloud"
+      ]
+    },
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "StorageAPI",
+      "key": "storage",
+      "when": [
+        "cloud"
+      ]
+    },
+    {
+      "point": "web.routeChecks",
+      "from": "web/route-check.ts",
+      "symbol": "checkStorageRoute",
+      "key": "storage",
+      "when": [
+        "cloud"
+      ]
+    }
+  ],
+  "points": {
+    "storage.scopes": {
+      "go": "cloud",
+      "name": "scopePolicies",
+      "type": "scopePolicy",
+      "many": true
+    }
+  },
+  "dependencies": {
+    "heic-to": "1.6.7"
+  }
+}

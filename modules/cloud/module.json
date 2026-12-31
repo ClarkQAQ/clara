@@ -1,0 +1,52 @@
+{
+  "id": "cloud",
+  "requires": [
+    "account",
+    "admin",
+    "billing",
+    "channels",
+    "chat",
+    "containers",
+    "knowledge",
+    "models",
+    "observability",
+    "personal-agent",
+    "settings"
+  ],
+  "points": {
+    "workspace.pages": {
+      "web": "../../web/src/app/shell",
+      "name": "workspacePages",
+      "many": true
+    },
+    "cloud.rpc": {
+      "go": "../../internal/server",
+      "name": "rpcServices",
+      "type": "rpcService",
+      "many": true
+    },
+    "cloud.changes": {
+      "go": "../../internal/store/cloud",
+      "name": "extraChanges",
+      "type": "pageSource",
+      "many": true
+    },
+    "cloud.agent": {
+      "go": "../../cmd/clara-cloud",
+      "name": "enableAgent",
+      "type": "agentInstaller"
+    },
+    "cloud.methods": {
+      "go": "../../internal/server",
+      "name": "cloudMethods",
+      "type": "Context",
+      "many": true,
+      "embed": true
+    },
+    "web.routeChecks": {
+      "web": "../../web/src/app/routing",
+      "name": "routeChecks",
+      "many": true
+    }
+  }
+}

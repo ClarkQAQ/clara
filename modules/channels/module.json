@@ -1,0 +1,37 @@
+{
+  "id": "channels",
+  "requires": [
+    "account",
+    "chat",
+    "cloud"
+  ],
+  "tools": [
+    "clara__inbox__list",
+    "clara__inbox__read",
+    "clara__outbox__list",
+    "clara__outbox__read",
+    "clara__channel__list",
+    "clara__message__send",
+    "clara__message__react",
+    "clara__message__skip_reply",
+    "clara__verification__report"
+  ],
+  "goDependencies": {
+    "github.com/Eyevinn/mp4ff": "v0.64.0",
+    "github.com/HugoSmits86/nativewebp": "v1.3.0",
+    "github.com/cenkalti/backoff/v4": "v4.3.0",
+    "github.com/gotd/td": "v0.161.0",
+    "github.com/tcolgate/mp3": "v0.0.0-20170426193717-e79c5a46d300"
+  },
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "ChannelsAPI",
+      "key": "channels",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "personal-agent",
+  "requires": [
+    "account",
+    "runs",
+    "chat",
+    "knowledge"
+  ],
+  "tools": [
+    "clara__face__set_expression",
+    "clara__tick__manage_subscriptions",
+    "clara__tick__report"
+  ],
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "PersonalAPI",
+      "key": "personal-agent",
+      "when": [
+        "cloud"
+      ]
+    }
+  ]
+}

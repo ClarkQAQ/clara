@@ -1,0 +1,40 @@
+{
+  "id": "knowledge",
+  "routes": {
+    "pages": {
+      "spacePage": "/pages/:pageId"
+    }
+  },
+  "provides": [
+    {
+      "point": "sharing.targets",
+      "from": "cloud/share",
+      "symbol": "Pages",
+      "key": "media.page",
+      "when": [
+        "sharing"
+      ]
+    },
+    {
+      "point": "sharing.destinations",
+      "from": "web/share-destination",
+      "symbol": "openPage",
+      "key": "page",
+      "when": [
+        "sharing"
+      ]
+    },
+    {
+      "point": "cloud.rpc",
+      "from": "cloud/rpc",
+      "symbol": "Register",
+      "key": "knowledge",
+      "when": [
+        "cloud"
+      ]
+    }
+  ],
+  "goDependencies": {
+    "github.com/dop251/goja": "v0.0.0-20261118204651-8dfece3d1e1d"
+  }
+}

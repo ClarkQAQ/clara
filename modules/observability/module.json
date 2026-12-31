@@ -1,0 +1,15 @@
+{
+  "id": "observability",
+  "provides": [
+    {
+      "point": "cloud.methods",
+      "from": "cloud/api",
+      "symbol": "ObservabilityAPI",
+      "key": "observability",
+      "when": [
+        "cloud"
+      ],
+      "state": "ExportTickets"
+    }
+  ]
+}
