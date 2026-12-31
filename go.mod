@@ -380,6 +380,7 @@ require (
 )
 
 tool (
+	clara/cmd/clara-modules
 	connectrpc.com/connect/cmd/protoc-gen-connect-go
 	entgo.io/ent/cmd/ent
 	github.com/g4s8/envdoc

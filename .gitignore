@@ -16,3 +16,5 @@
 /output/
 
 /deploy-*.sh
+/modules/node_modules
+/custom/node_modules
