@@ -15,7 +15,7 @@ Inspect only the tools needed for the task. `return await api("clara__context__l
 
 The group identifies a capability in the catalog and execution history. The namespace is the discovery and task selector. For example, the `terminal` group exposes `clara__terminal__list`. Call it as `tools.clara__terminal__list({})` or `tools.clara.terminal.list({})`. Use `clara__terminal` to grant that namespace to a child. The `model` group uses the `clara__model` namespace.
 
-A tool marked `direct` is also available outside scripts. Provider-only declarations such as `handoff` are visible through [the Go SDK](core.md#code-mode-and-handoff). For a particular task, use its filtered tools and handoff grant with `core.ScriptDefinitions(items, handoff)`. See [the built-in catalog](../../pkg/tool/catalog/catalog.go) and [Cloud session tools](../../internal/agent/tools/session/tools.go) and [project tools](../../internal/agent/tools/project/tools.go).
+A tool marked `direct` is also available outside scripts. Provider-only declarations such as `handoff` are visible through [the Go SDK](core.md#code-mode-and-handoff). For a particular task, use its filtered tools and handoff grant with `core.ScriptDefinitions(items, handoff)`. See [the built-in catalog](../../pkg/tool/catalog/catalog.go) and [Cloud session tools](../../modules/agent/agent/session/tools.go) and [project tools](../../modules/agent/agent/project/tools.go).
 
 ## Sessions on the same computer
 

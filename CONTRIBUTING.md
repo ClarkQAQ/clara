@@ -11,7 +11,7 @@ Use the Go version in [go.mod](go.mod) or newer. From the repository root, run `
 | Cloud service | [Local setup](docs/cloud/README.md#local-setup) | [Package tests and vet](docs/cloud/development.md#verification) with temporary data |
 | Web app | [Development servers](docs/cloud/development.md#run-the-development-servers) · [Design](DESIGN.md) | Build the app and inspect the affected interactions and viewport sizes in a browser |
 | Code, ACP or shared Go packages | [Code development](docs/code/development.md) | `sh scripts/check-code.sh` and the applicable terminal checks |
-| API or storage | [Contracts](proto/cloud/v1) · [Cloud schema](ent/cloud/schema) · [Code schema](ent/code/schema) | Regenerate affected outputs and test clients and storage paths |
+| API or storage | [Source modules](docs/modules.md) · [Contracts and data](docs/modules.md#contracts-and-data) | Regenerate affected outputs and test clients and storage paths |
 | Documentation | [Documentation index](docs/README.md) | Check links, anchors and examples. Keep [English](README.md) and [Simplified Chinese](README.zh-CN.md) homepages aligned. |
 
 Cloud and Code share the [agent runtime](docs/code/core.md). Check both clients when a change affects shared behavior. The [repository guidelines](AGENTS.md) describe package ownership and additional checks.

@@ -29,7 +29,7 @@ Each account has one public model key. Copy it with the base URL in **Settings â
 
 ### Generate clients
 
-Edit [the Protobuf contracts](../../proto/cloud/v1), then install Buf with `(cd web && bun install --frozen-lockfile)`. Both generators lint [the module](../../buf.yaml) before running local plugins.
+Edit [the Protobuf contracts](../modules.md#contracts-and-data), then install Buf with `(cd web && bun install --frozen-lockfile)`. Both generators lint [the module](../../buf.yaml) before running local plugins.
 
 - `go generate ./cmd/clara-cloud` uses [buf.gen.yaml](../../buf.gen.yaml) and the plugins pinned in `go.mod` to generate Go Protobuf and Connect code, Swagger JSON and `docs/api.http`.
 - `(cd web && bun run generate:rpc)` uses [web/buf.gen.yaml](../../web/buf.gen.yaml) to generate TypeScript. The frontend `dev` and `build` commands run this step first.
@@ -67,7 +67,7 @@ Both preference updates return `preferences` and advance only their respective v
 
 ## Page events
 
-Open one [`CloudService.WatchPageEvents`](../../proto/cloud/v1/page_events.proto) stream per signed-in browser tab with an empty request. Cloud registers the account listener before sending the connection ID and a versioned preferences snapshot. Notifications originate in the Cloud process that owns the database. Writes publish after commit. A `changes` frame can combine several topics and repeated changes to one topic.
+Open one [`CloudService.WatchPageEvents`](../../modules/cloud/proto/cloud/v1/page_events.proto) stream per signed-in browser tab with an empty request. Cloud registers the account listener before sending the connection ID and a versioned preferences snapshot. Notifications originate in the Cloud process that owns the database. Writes publish after commit. A `changes` frame can combine several topics and repeated changes to one topic.
 
 Call `SetPageSubscriptions` with the connection ID and the complete set of active views. For example, a tab displaying a conversation can send the following request.
 

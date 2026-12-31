@@ -379,7 +379,7 @@ Use `AgentResult.CompletionError()` when consuming results directly. An exhauste
 
 ### Repeatable delegation comparison
 
-Run `go test ./internal/coding -run '^TestDelegationReplay$' -count=1 -v`. Each `delegation_replay` JSON line compares one workspace scenario and strategy. Fixtures exercise a lookup, a cross-module reference, a checked artifact and separate writes in a shared directory. They run through the normal Code tools with direct execution, the same model alias or a second model alias. Delegated shared-directory workers must overlap.
+Run `go test ./modules/coding/code -run '^TestDelegationReplay$' -count=1 -v`. Each `delegation_replay` JSON line compares one workspace scenario and strategy. Fixtures exercise a lookup, a cross-module reference, a checked artifact and separate writes in a shared directory. They run through the normal Code tools with direct execution, the same model alias or a second model alias. Delegated shared-directory workers must overlap.
 
 The report counts model calls and repair requests. Side effects count actual appended artifact lines, so duplicate writes are visible. Latency is in microseconds from turn start to the first verified workspace result and to completion. These local fixtures provide no token counts or provider cache data. Those fields stay null. The measurements exercise orchestration and omit provider quality, cost and network latency. They do not select production defaults.
 

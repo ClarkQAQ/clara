@@ -91,6 +91,6 @@ For rollback, restore the prior release, configuration, database and object stor
 
 ## Client compatibility
 
-- Regenerate clients from [the current contracts](../../proto/cloud/v1). Procedures use `/api/rpc/cloud.v1.<Service>/<Method>` and structured errors use `cloud.v1.ErrorDetail`. Check [proxy routes](api.md#reverse-proxies-and-the-webui).
+- Regenerate clients from [the current contracts](../modules.md#contracts-and-data). Procedures use `/api/rpc/cloud.v1.<Service>/<Method>` and structured errors use `cloud.v1.ErrorDetail`. Check [proxy routes](api.md#reverse-proxies-and-the-webui).
 - Use `SharingService` for invitations, `AccountStorageService` for membership and [PagesService](collaboration.md) for editing. Replace space and pack IDs with file or directory IDs and update [agent paths](usage.md#files-memory-and-connected-devices).
 - If you used the standalone Device Agent, quit it and start the [Clara Code connector](../device-agent/README.md). Clara Code uses its own installation ID and leaves the old program's state untouched. Recreate names, pause settings and `device://` links. Revoke the old login when finished. If you already use `clara-code device`, switching to the Windows tray keeps your device ID and links.

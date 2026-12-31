@@ -1,6 +1,6 @@
 # Build a collaborative editor
 
-For sharing links and editing in the browser, see [Sharing and document collaboration](usage.md#sharing-and-document-collaboration). To implement a client, use [PagesService](../../proto/cloud/v1/pages.proto) over [authenticated Connect](api.md) for Markdown or [conditional file writes](#other-formats) for other formats.
+For sharing links and editing in the browser, see [Sharing and document collaboration](usage.md#sharing-and-document-collaboration). To implement a client, use [PagesService](../../modules/knowledge/proto/cloud/v1/pages.proto) over [authenticated Connect](api.md) for Markdown or [conditional file writes](#other-formats) for other formats.
 
 ## Identify the document
 
@@ -78,12 +78,12 @@ The process caches parsed content, presence and recent operations while watchers
 
 ## Agent edits
 
-The Agent writes through the ordinary filesystem. For an open document, [`agentfs.Collaboration.BeginAgentEdit`](../../internal/agentfs/namespace.go) accepts the actor, file ID, Agent name and whole-file UTF-16 range. Call the returned cleanup function, when present, on both success and failure. The service maps a manifest ID to its skill directory and subtracts the header from known body ranges. Presence marks the participant with `agent: true`. An unknown range or an edit touching the header uses `0, 0` for file-level activity.
+The Agent writes through the ordinary filesystem. For an open document, [`agentfs.Collaboration.BeginAgentEdit`](../../modules/storage/cloud/agentfs/namespace.go) accepts the actor, file ID, Agent name and whole-file UTF-16 range. Call the returned cleanup function, when present, on both success and failure. The service maps a manifest ID to its skill directory and subtracts the header from known body ranges. Presence marks the participant with `agent: true`. An unknown range or an edit touching the header uses `0, 0` for file-level activity.
 
 An external save sends a fresh snapshot. Conditional writes detect intervening saves. Have the agent reread after a conflict. A rapid edit can leave the prior selection immediately before the snapshot. Highlight it only if it matches the actual change.
 
 ## Other formats
 
-1. Register an `entry` subscription or call [`AccountStorageService.WatchStorageEntry`](../../proto/cloud/v1/account_storage.proto) with the owned or directly shared `entryId`. For inherited access, watch the parent share and filter by file ID. Start at `after: 0`, process in order, reload on `reset` and reconnect with the last `sequence`.
+1. Register an `entry` subscription or call [`AccountStorageService.WatchStorageEntry`](../../modules/account/proto/cloud/v1/account_storage.proto) with the owned or directly shared `entryId`. For inherited access, watch the parent share and filter by file ID. Start at `after: 0`, process in order, reload on `reset` and reconnect with the last `sequence`.
 2. Fetch `GET /api/library/content?id=<fileId>` and keep the quoted `ETag`.
 3. If `canEditContent` permits, `PUT` replacement bytes at that URL with `If-Match` set to the tag. A 204 returns the new tag. On 412 `version_conflict` fetch again. The format-specific editor handles merging and selections.

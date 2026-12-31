@@ -171,7 +171,7 @@ clara-code device
 
 - [Cloud 指南](docs/cloud/README.md) · [Code 指南](docs/code/README.md) · [升级 Cloud](docs/cloud/upgrades.md)
 - [HTTP 与 Connect API](docs/cloud/api.md) · [共享 Go 包](docs/code/core.md) · [工具包](docs/code/core.md#tool-packages)
-- [参与贡献](CONTRIBUTING.md) · [反馈问题](https://github.com/ClarkQAQ/clara/issues) · [报告漏洞](SECURITY.md) · [更新记录](CHANGELOG.md)
+- [参与贡献](CONTRIBUTING.md) · [定制下游版本](docs/modules.md) · [反馈问题](https://github.com/ClarkQAQ/clara/issues) · [报告漏洞](SECURITY.md) · [更新记录](CHANGELOG.md)
 
 ## 开源协议
 

@@ -61,7 +61,7 @@ return path
 
 Pass a reference image in `path` to edit it. Code saves generated PNG and WAV files in the agent home's `outputs/` directory. When a Cloud operation needs an input file, Code reads the selected file and sends its bytes and basename with the tool input. The provider credentials stay on the host that calls the provider.
 
-Local OCR returns five pages per batch. Continue with `start_page` set to the preceding response's `next_page` in the same run. Local recognition splits WAV or Ogg Opus audio into requests of at most 32 MiB or 600 seconds, subject to tighter provider requirements. These batch sizes come from the [shared processing defaults](../../internal/mediaconfig/audio.go). Cloud uses the channel's [processing settings](../cloud/limits.md). Neither batch size limits the total input processed.
+Local OCR returns five pages per batch. Continue with `start_page` set to the preceding response's `next_page` in the same run. Local recognition splits WAV or Ogg Opus audio into requests of at most 32 MiB or 600 seconds, subject to tighter provider requirements. These batch sizes come from the [shared processing defaults](../../modules/media/cloud/audio.go). Cloud uses the channel's [processing settings](../cloud/limits.md). Neither batch size limits the total input processed.
 
 ## Cloud discovery
 

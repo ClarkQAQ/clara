@@ -7,7 +7,7 @@ Use local servers with a known final payload. Count requests, published messages
 From the repository root, these switches increase the delay or payload in the regular tests. They use test accounts and local upstreams.
 
 ```sh
-CLARA_TEST_SLOW_MODEL=1 go test ./internal/relay ./internal/setting -run '^Test(CloudModelWait(AfterHeaders)?|CodeModelWait)$' -count=1 -v
+CLARA_TEST_SLOW_MODEL=1 go test ./modules/models/cloud ./modules/settings/code -run '^Test(CloudModelWait(AfterHeaders)?|CodeModelWait)$' -count=1 -v
 CLARA_TEST_SLOW_HTTP=1 go test ./internal/server -run '^TestAudioDiscoveryEachRequestHasOwnBudget$' -count=1 -v
 CLARA_TEST_LARGE_MODEL=1 go test ./internal/server -run '^TestModelRequestBudgetAcrossTransports$' -count=1 -v
 ```

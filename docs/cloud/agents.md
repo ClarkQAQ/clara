@@ -116,7 +116,7 @@ Every model step reads the current personal agent name. A `profile.name_changed`
 
 ## Inspecting context and history
 
-Cloud uses the [shared prompt framework](../code/prompts.md) with [embedded Cloud templates](../../internal/agent/prompts). The server supplies tools, modes and workspace parameters. In Responses requests the first `developer` message in `input` groups the base, role and capability policy. Separate windows hold workspace rules, important memories and task state.
+Cloud uses the [shared prompt framework](../code/prompts.md) with [embedded Cloud templates](../../modules/chat/cloud/prompts). The server supplies tools, modes and workspace parameters. In Responses requests the first `developer` message in `input` groups the base, role and capability policy. Separate windows hold workspace rules, important memories and task state.
 
 Ordinary chats use the shared base with the Clara identity. The personal Agent uses its own base and delivery rules. The live workspace context lists connected computers and enabled SSH aliases. A connection change leaves the leading developer instructions, direct tool definitions and Code Mode catalog unchanged.
 

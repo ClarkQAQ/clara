@@ -4,12 +4,12 @@ Start at [the CLI entry point](../../cmd/clara-code) and follow the layer you ne
 
 | Responsibility | Source |
 | --- | --- |
-| Parse commands and start a host | [CLI](../../internal/cli) · [Coding host](../../internal/coding) |
-| Render conversations and load settings | [Terminal host](../../internal/terminal) · [Settings](../../internal/setting) |
+| Parse commands and start a host | [CLI](../../modules/cli/code) · [Coding host](../../modules/coding/code) |
+| Render conversations and load settings | [Terminal host](../../modules/terminal/code) · [Settings](../../modules/settings/code) |
 | Decode keys, wrap text, render Markdown and paginate scrollback | [TUI](../../pkg/tui) |
 | Start an ACP child, scope forms and translate MCP connections | [ACP transport](../../pkg/core/acptransport) |
-| Store and resume conversations | [Code store](../../internal/store/code) · [Ent schema](../../ent/code/schema) |
-| Connect a device and exchange messages | [Device agent](../../internal/deviceagent) · [Wire types](../../pkg/appwire) · [Desktop protocol](../../pkg/appwire/desktop) |
+| Store and resume conversations | [Code store](../../modules/coding/code/store) · [Ent schema](../../modules/coding/schema/code) |
+| Connect a device and exchange messages | [Device agent](../../modules/devices/code) · [Wire types](../../pkg/appwire) · [Desktop protocol](../../pkg/appwire/desktop) |
 | Reuse the agent loop, providers and tools | [Go packages](core.md) · [Package boundaries](package-boundaries.md) · [Prompt lifecycle](prompts.md) · [Examples](../../examples) |
 
 The terminal host freezes the transcript for **Ctrl+O** and handles key bindings, saved output and draft restoration. `tui.NewPager` indexes the wrapped rows of each block. Use `GoTo` for one-based navigation and `Reflow` after changing the rendering width. `tui.Screen` paints the live frame on the primary screen. The host decides when a long page needs native scrollback.
@@ -30,7 +30,7 @@ For CLI and shared Go changes run `sh scripts/check-code.sh`. It covers unit and
 
 - **Terminal changes.** Run the platform PTY or tmux tests for resize, cursor placement, paste, attachments, rewind and native scrollback. Check IME composition and real clipboard behavior in VS Code and a native terminal. The automated clipboard checks use mock adapters and a private named macOS pasteboard.
 - **Session changes.** Use a temporary `CLARA_CODE_HOME`. The database is `sessions.sqlite3`. Edit the schema, then use `go generate ./ent` to regenerate the independent Code and Cloud clients.
-- **Cloud changes.** Test sign-in across CLI, terminal, ACP and the device connector with `go test ./internal/setting ./internal/coding ./internal/cli ./internal/deviceagent ./internal/server -run 'Cloud|Desktop|Device|Login|Logout'`.
+- **Cloud changes.** Test sign-in across CLI, terminal, ACP and the device connector with `go test ./modules/settings/code ./modules/coding/code ./modules/cli/code ./modules/devices/code ./internal/server -run 'Cloud|Desktop|Device|Login|Logout'`.
 
 ## Session history upgrades
 
@@ -38,7 +38,7 @@ The first open of an older `sessions.sqlite3` upgrades the Ent schema and import
 
 A failed upgrade resumes from committed turns on the next open. The store records version 1 in `code_data_migrations` only after it verifies that all completed turns have archive rows. SQLite `user_version` and the former Goose schema version are preserved. Active turns use normal checkpoint recovery. Search and original-message reads no longer import history. Upgrade all writers before continuing to use a shared Code home.
 
-Run `go test ./internal/store/code -run '^$' -bench '^BenchmarkHistoryUpgrade$' -benchtime=1x -count=3 -benchmem` to compare the first open, first search, reopen and subsequent searches on 512 older turns.
+Run `go test ./modules/coding/code/store -run '^$' -bench '^BenchmarkHistoryUpgrade$' -benchtime=1x -count=3 -benchmem` to compare the first open, first search, reopen and subsequent searches on 512 older turns.
 
 ## Cloud integration
 

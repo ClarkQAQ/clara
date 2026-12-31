@@ -30,10 +30,11 @@ When upgrading these libraries, check the static imports in `web/dist/.vite/mani
 
 | Responsibility | Start here |
 | --- | --- |
-| Process, routes and RPCs | [Cloud entry point](../../cmd/clara-cloud) · [Server](../../internal/server) · [Contracts](../../proto/cloud/v1) |
-| Agent behavior | [Cloud Agent module guide](agent-modules.md) · [Assembly](../../internal/agent/agent.go) · [Shared runtime](../code/core.md) · [Remote shell](../../internal/agent/tools/shell) · [Terminals](../../internal/agent/tools/terminal) · [Workspace files](../../internal/agentfs) |
-| Persistence | [Ent schemas](../../ent/cloud/schema) · [Store and transactions](../../internal/store/cloud) · [Account preferences](../../internal/agent/preferences) · [File storage](storage.md) |
-| React application | [App and routing](../../web/src/app) · [Features](../../web/src/features) · [Design guide](../../DESIGN.md) |
+| Module selection | [Built-ins and forks](../modules.md) · [Generator](../../cmd/clara-modules) |
+| Process, routes and RPCs | [Cloud entry point](../../cmd/clara-cloud) · [Server](../../internal/server) · [Contracts](../modules.md#contracts-and-data) |
+| Agent behavior | [Cloud Agent module guide](agent-modules.md) · [Assembly](../../modules/agent/cloud/agent.go) · [Shared runtime](../code/core.md) · [Remote shell](../../modules/chat/agent/shell) · [Terminals](../../modules/terminal/agent) · [Workspace files](../../modules/storage/cloud/agentfs) |
+| Persistence | [Ent schemas](../modules.md#contracts-and-data) · [Store and transactions](../../internal/store/cloud) · [Account preferences](../../modules/settings/cloud/preferences) · [File storage](storage.md) |
+| React application | [App and routing](../../web/src/app) · [Features](../../modules) · [Design guide](../../DESIGN.md) |
 
 ## Shared network transport
 
@@ -48,7 +49,7 @@ Run these checks after updating transport dependencies. Local pipe tests advance
 ```sh
 sh scripts/verify-go-modules.sh
 go test ./pkg/util/httputil
-go test ./internal/container -run 'TestNodeStreamsSurviveDelayedPong|TestContainerCommitOutlivesTransferIdle'
+go test ./modules/containers/cloud -run 'TestNodeStreamsSurviveDelayedPong|TestContainerCommitOutlivesTransferIdle'
 go test ./pkg/core -run 'TestACPLargeExtensionRoundTrip|TestACPFrameChunksPreserveToolAndHistory'
 ```
 
@@ -79,16 +80,16 @@ go test -race ./...
 Run the same fixtures and toolchain on each revision. Use a separate test database for PostgreSQL. Without `TEST_POSTGRES_DSN`, the workspace benchmarks use SQLite and local object storage.
 
 ```sh
-go test ./internal/agentfs ./internal/agent/workspace -run '^$' -bench '^BenchmarkWorkspace' -benchtime=1x -count=5 -benchmem
-go test ./internal/agent/workspace -run '^$' -bench '^BenchmarkRemoteShell' -benchtime=1x -count=5 -benchmem
+go test ./modules/storage/cloud/agentfs ./modules/chat/cloud/workspace -run '^$' -bench '^BenchmarkWorkspace' -benchtime=1x -count=5 -benchmem
+go test ./modules/chat/cloud/workspace -run '^$' -bench '^BenchmarkRemoteShell' -benchtime=1x -count=5 -benchmem
 go test ./pkg/tool/shell -run '^$' -bench '^BenchmarkWorkspaceShellOutput$' -benchmem -count=3
 ```
 
-The [file benchmarks](../../internal/agentfs/benchmark_test.go) read the last 4 KiB of a 64 MiB + 1 byte file, stream the complete object and copy it within the account. Copy throughput measures logical data, since a same-store copy can reuse the original object. The [remote fixtures](../../internal/agent/workspace/workspace_benchmark_test.go) count SSH connections for a directory copy and measure time to the first output callback on a loopback connector and an SSH test server. The [output benchmark](../../pkg/tool/shell/shell_benchmark_test.go) isolates text processing and in-memory storage. Compare medians and ranges. `B/op` measures cumulative allocations, excluding setup. Measure peak resident memory separately using prebuilt test binaries.
+The [file benchmarks](../../modules/storage/cloud/agentfs/benchmark_test.go) read the last 4 KiB of a 64 MiB + 1 byte file, stream the complete object and copy it within the account. Copy throughput measures logical data, since a same-store copy can reuse the original object. The [remote fixtures](../../modules/chat/cloud/workspace/workspace_benchmark_test.go) count SSH connections for a directory copy and measure time to the first output callback on a loopback connector and an SSH test server. The [output benchmark](../../pkg/tool/shell/shell_benchmark_test.go) isolates text processing and in-memory storage. Compare medians and ranges. `B/op` measures cumulative allocations, excluding setup. Measure peak resident memory separately using prebuilt test binaries.
 
 ### Check the model gateway
 
-Run `go test ./internal/relay ./internal/server -run '^TestCodex'` for local OAuth, credential transfer, routing, billing and streaming fixtures.
+Run `go test ./modules/models/cloud ./internal/server -run '^TestCodex'` for local OAuth, credential transfer, routing, billing and streaming fixtures.
 
 To check a running [model gateway](api.md#model-gateway), set `BASE_URL` to the Cloud URL ending in `/api/v1` or a standalone relay URL ending in `/v1`. Set `OPENRESPONSES_API_KEY` to a test client key. From the [Open Responses checkout](https://github.com/openresponses/openresponses/blob/dce9ddb91921427c2ba06901c7dfaf0cc7056799/bin/compliance-test.ts), run the following command with your model alias in place of `coding`.
 
@@ -104,10 +105,10 @@ Run these checks from the repository root. The workspace replay verifies that re
 
 ```sh
 go test -v ./internal/server -run 'TestWorkspace(DecisionReplay|TracksOpenDecisionsAfterRead|RequiresReviewForUncertainDeviceTick)'
-go test ./internal/channel -run TestMessageDeliveryOrderingRetryAndRouteInvalidation
-go test -count=1 -v ./internal/coding -run '^TestDelegationReplay$' | go run ./scripts/compare-replays
+go test ./modules/channels/cloud -run TestMessageDeliveryOrderingRetryAndRouteInvalidation
+go test -count=1 -v ./modules/coding/code -run '^TestDelegationReplay$' | go run ./scripts/compare-replays
 go test ./pkg/core/prompt -run TestSummaryCandidate -bench BenchmarkSummaryCandidate
-go test ./internal/store/code -run '^$' -bench '^BenchmarkHistoryArchive$' -benchtime=1x -count=3
+go test ./modules/coding/code/store -run '^$' -bench '^BenchmarkHistoryArchive$' -benchtime=1x -count=3
 ```
 
 The [comparison command](../../scripts/compare-replays/main.go) accepts verbose replay output or one JSON observation per line. Match each scenario and optional trial ID across every strategy and model pair. Each observation needs `scenario`, `strategy` and a boolean `passed`. Include `model` and `worker_model` to distinguish pairings. Missing matches, duplicate trials and mixed currencies fail the comparison. An observed miss, wrong branch, duplicate effect or wrong delivery overrides a passing verdict.
@@ -121,7 +122,7 @@ Time fields are sums in microseconds. First useful result and first streamed byt
 | Four Cloud chats on SQLite and PostgreSQL | Only the blocking question changed the run state to waiting. The asynchronous question left its run active, and reading the proposal preserved its pending status. |
 | [Four workspace tasks](../code/core.md#repeatable-delegation-comparison) per strategy | Each strategy passed all four tasks with three file appends and no rework. Direct execution made 13 model calls. Delegation made 28 with either worker alias. |
 | [Background summary](../code/core.md#evaluate-background-summaries) | Synchronous compaction made one foreground call. Reuse moved that call to the background. Invalidating the candidate required both calls. |
-| [Code history](../../internal/store/code/history_bench_test.go) | Ten turns with about 300,000 UTF-8 bytes per request and per reply grew the median closed SQLite file from 6,512,640 to 12,529,664 bytes across three runs with and without original messages. |
+| [Code history](../../modules/coding/code/store/history_bench_test.go) | Ten turns with about 300,000 UTF-8 bytes per request and per reply grew the median closed SQLite file from 6,512,640 to 12,529,664 bytes across three runs with and without original messages. |
 
 The storage comparison used the same workload on the display-only version and the version with originals. The command above measures the checked-out version. The size difference depends on message length and the fraction retained in display excerpts.
 
@@ -159,7 +160,7 @@ Run `go test -v ./internal/store/cloud` for temporary SQLite tests. Set `TEST_PO
 
 For an installation snapshot, stop Cloud, finish SQLite checkpointing and point `CLARA_INSTALLATION_SNAPSHOT` at the directory. Run `go test ./internal/store/cloud -run TestInstallationSnapshot`. It works on a copy without starting background jobs.
 
-When testing stop recovery, run `go test -race ./internal/agent/recovery -run TestStoppedToolRecoveryKeepsLargeExchangeAndPromptWindow`. The live stop worker uses `persist_timeout` (five seconds by default) per attempt to acquire the transaction, account and conversation locks so contention cannot stall dispatch indefinitely. This wait in `settleStoppingTurn` ends once the locks are held. On timeout the turn stays in `stopping` for a scheduler retry. Rebuilding a large checkpoint can take longer. Startup recovery uses the caller's context.
+When testing stop recovery, run `go test -race ./modules/agent/cloud/recovery -run TestStoppedToolRecoveryKeepsLargeExchangeAndPromptWindow`. The live stop worker uses `persist_timeout` (five seconds by default) per attempt to acquire the transaction, account and conversation locks so contention cannot stall dispatch indefinitely. This wait in `settleStoppingTurn` ends once the locks are held. On timeout the turn stays in `stopping` for a scheduler retry. Rebuilding a large checkpoint can take longer. Startup recovery uses the caller's context.
 
 ### Verify the unified file layout
 
@@ -168,7 +169,7 @@ Exercise fresh initialization and restart on both databases. `TestPreviousFileLa
 The scale fixtures include a 10,003-file walk using one stored object to isolate traversal, pagination and cancellation from upload cost.
 
 ```sh
-CLARA_WIKI_SCALE_TEST=1 go test -v ./internal/blob ./internal/knowledge ./internal/agentfs -run 'TestAccountStorageSearchScale|TestWikiCatalogScale|TestScanManyMarkdownFiles|TestDirectoryListingsPastTenThousandEntries'
+CLARA_WIKI_SCALE_TEST=1 go test -v ./modules/storage/cloud ./modules/knowledge/cloud ./modules/storage/cloud/agentfs -run 'TestAccountStorageSearchScale|TestWikiCatalogScale|TestScanManyMarkdownFiles|TestDirectoryListingsPastTenThousandEntries'
 ```
 
 ### Verify the library grid
@@ -176,7 +177,7 @@ CLARA_WIKI_SCALE_TEST=1 go test -v ./internal/blob ./internal/knowledge ./intern
 Run the grid checks on SQLite, then repeat with `TEST_POSTGRES_DSN`. Inspect the parent lookup and partitioned cover query plans.
 
 ```sh
-go test ./pkg/tool/fs/image ./internal/blob ./internal/server -run 'TestGrid|TestLibraryGrid|TestImageMetadataIngestion|TestReadEXIFOrientation|TestBlurHash|TestTransferPreviewBlurHash|TestS3DirectUploadImageBlurHash'
+go test ./pkg/tool/fs/image ./modules/storage/cloud ./internal/server -run 'TestGrid|TestLibraryGrid|TestImageMetadataIngestion|TestReadEXIFOrientation|TestBlurHash|TestTransferPreviewBlurHash|TestS3DirectUploadImageBlurHash'
 ```
 
 Use the production build and isolated data for a browser check.

@@ -82,7 +82,7 @@ Window v3 reconstructs active state from ordered changes. Journal length and ser
 
 ### Recovery, rewind and migration
 
-- Use `Window.Cut` at a verified branch point. A different transcript starts a new window. After folding or compaction, `Window.Remap` transfers effective state and pending input boundaries.
+- Use `Window.Cut` at a verified branch point. A different transcript starts a new window. After folding or compaction, `Window.Remap` replays retained changes in transcript order. A plan update can precede the first retained user message. Updates inside a tool round move together to the first boundary after all results arrive.
 - Older sessions without checkpoints rebuild a prefix. Restoring a legacy window removes obsolete `project_root`, `model`, `image_input`, `effective_context_window`, `local_datetime` and `timestamp` fields from a copy. Empty entries drop out. Other changes keep their anchors. The next atomic checkpoint saves the result without rewriting the transcript.
 - On the first Code Mode request after a tool namespace upgrade, Clara refreshes generated tool guidance using the active grants, including for queued input. It keeps mode decisions, project rules, user messages and historical tool exchanges. The same refresh applies to legacy instructions for line-anchored edits, command sessions and delegation.
 - Recheck live terminal, goal and task state after recovery. A recorded process ID alone cannot restore a running process.

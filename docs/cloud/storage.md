@@ -18,7 +18,7 @@ A file or directory has a stable public `libfile_` ID. Its location, permissions
 | `chat_file_uploads`, `conversation_file_references` | Idempotent attachment uploads and conversation access to live entries. |
 | `blob_transfers`, `archive_jobs`, `archive_objects` | File transfers, archive jobs and pending object reservations that protect an import until publication or cleanup. |
 
-The [Cloud Ent schema](../../ent/cloud/schema) replaces the earlier `wiki_*`, `asset_changes`, `index_documents` and `special_files` layout. Use the [migration procedure](upgrades.md#start-the-new-release) for older installations. Other tables include `conversation_plans` for active plans and `agent_tick_runs` for heartbeat results. The Cloud `sessions` table holds logins. [Code's independent schema](../../ent/code/schema) uses the same name for conversation checkpoints.
+The [Cloud Ent schema](../modules.md#contracts-and-data) replaces the earlier `wiki_*`, `asset_changes`, `index_documents` and `special_files` layout. Use the [migration procedure](upgrades.md#start-the-new-release) for older installations. Other tables include `conversation_plans` for active plans and `agent_tick_runs` for heartbeat results. The Cloud `sessions` table holds logins. [Code's independent schema](../../modules/coding/schema/code) uses the same name for conversation checkpoints.
 
 ### Paths and identity
 
@@ -72,7 +72,7 @@ Within the source byte and pixel limits, the [encoder](../../pkg/tool/fs/image/b
 | Page, memory or skill | Read title and description from `files.okf_header` without loading the body. |
 | Folder cover | Apply catalog access checks to direct children. Sort eligible files by descending modification time, then descending row ID. Return the three visible layers or a folder icon. SQL groups parent IDs in batches of 100 (`fileBatchSize`) and processes every group. |
 | Trash | Use the root and immediate children from the account's unexpired `trash_files` snapshot. The item ID distinguishes repeat deletions. Restore, purge or expiry ends access. |
-| Thumbnail | Authorize the live entry or snapshot before cache lookup. Enforce source byte and pixel limits. The [normalizer](../../internal/blob/thumbnail.go) preserves proportions and transparency, applies EXIF orientation and bounds the still rendition to a 512-pixel edge, roughly twice the desktop tile size. |
+| Thumbnail | Authorize the live entry or snapshot before cache lookup. Enforce source byte and pixel limits. The [normalizer](../../modules/storage/cloud/thumbnail.go) preserves proportions and transparency, applies EXIF orientation and bounds the still rendition to a 512-pixel edge, roughly twice the desktop tile size. |
 
 The per-store cache keys by digest and effective pixel setting. Concurrent requests share one render. The [Blob policy](../../internal/cache/policy.go) budgets 32 MiB, accounting for at least 4 KiB per entry. Entries expire five minutes after insertion. Evicted images can be regenerated. Renditions consume no persistent quota. See the [preview endpoints](api.md#library-grid-previews).
 
@@ -90,4 +90,4 @@ The [archive API](api.md#archive-jobs) walks a disk-backed index. ZIP comments c
 
 Email change codes and notices, pairing confirmations and checkout links use the current [outbound catalog](../../internal/i18n) at delivery time, falling back to Simplified Chinese. `email_change_notices` stores the account, previous address, expiry and next attempt. A retry can use the latest language. Pairing and order IDs and state stay unchanged.
 
-The `home_greetings` namespace holds `/GREETINGS.txt`. Cloud trims lines, skips blanks and compares the entire sequence to the [built-in greetings](../../internal/blob/defaults/greetings.txt). Any text, count or order change makes the list custom. Reading a missing or blank file restores the defaults. Language changes leave files and instructions untouched.
+The `home_greetings` namespace holds `/GREETINGS.txt`. Cloud trims lines, skips blanks and compares the entire sequence to the [built-in greetings](../../modules/storage/cloud/defaults/greetings.txt). Any text, count or order change makes the list custom. Reading a missing or blank file restores the defaults. Language changes leave files and instructions untouched.

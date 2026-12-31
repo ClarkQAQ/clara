@@ -171,7 +171,7 @@ Try it from your phone while the device is connected. Mention the computer in Cl
 
 - [Cloud guides](docs/cloud/README.md) · [Code guides](docs/code/README.md) · [Upgrade Cloud](docs/cloud/upgrades.md)
 - [HTTP and Connect APIs](docs/cloud/api.md) · [Shared Go packages](docs/code/core.md) · [Tool packages](docs/code/core.md#tool-packages)
-- [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/ClarkQAQ/clara/issues) · [Report a vulnerability](SECURITY.md) · [Changelog](CHANGELOG.md)
+- [Contribute](CONTRIBUTING.md) · [Customize a fork](docs/modules.md) · [Report an issue](https://github.com/ClarkQAQ/clara/issues) · [Report a vulnerability](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 ## License
 

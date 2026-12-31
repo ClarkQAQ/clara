@@ -28,7 +28,7 @@ The command also accepts `--url`, `--id` and `--token`. The reverse proxy must f
 
 Each independent upload or download uses the HTTP timeout as its idle interval. New bytes advance only the current transfer. An upload stops counting idle time at the end of its input, before receiver-side checks and commit. A stalled HTTP/2 stream can end while other streams continue. Tool transfers share the remaining execution deadline, even when the operation lasts longer than the HTTP timeout. Losing the whole connection interrupts all outstanding streams. Reconnect restores the link without replaying the caller's file change or command.
 
-The [node protocol](../../internal/container/node/protocol.go) sends a newline-terminated JSON header and an optional binary body on each [reverse HTTP/2 stream](../../pkg/util/httputil/reverse.go). [The stream decoder](../../pkg/util/jsonstream) preserves any body bytes read with the header. Node authentication, reconnects and operation status stay in the container service and worker.
+The [node protocol](../../modules/containers/cloud/node/protocol.go) sends a newline-terminated JSON header and an optional binary body on each [reverse HTTP/2 stream](../../pkg/util/httputil/reverse.go). [The stream decoder](../../pkg/util/jsonstream) preserves any body bytes read with the header. Node authentication, reconnects and operation status stay in the container service and worker.
 
 For development, run `go run ./cmd/clara-container --data /path/to/node` from the Clara root with the connection variables set. Go downloads [Podkit](https://github.com/ClarkQAQ/podkit) at the version in [go.mod](../../go.mod). [Release builds](../../scripts/release/README.md) use the same version and checksums.
 

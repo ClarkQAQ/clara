@@ -22,7 +22,7 @@ this run. See the [operations guide](containers.md) for configuration.
 
 Evidence includes Podkit's `managed_test.go`, `internal/linux/usage_test.go`,
 `internal/vfs/root_quota_test.go`, `internal/vfs/demand_test.go` and
-`oci/files_test.go`, plus the [Cloud lifecycle tests](../../internal/container/integration_test.go).
+`oci/files_test.go`, plus the [Cloud lifecycle tests](../../modules/containers/cloud/integration_test.go).
 The large A1 and A2 measurements used a temporary Go test overlay in
 Podkit's Linux kernel package. Separate tasks wrote every byte in their
 address spaces under the kernel's locking rules. These measurements
@@ -65,10 +65,10 @@ that verified all other bytes.
 ## B. Provisioning and admission
 
 See the [upgrade](../../internal/store/cloud/container_state_test.go),
-[reconciliation](../../internal/container/control/service_test.go),
-[scheduling](../../internal/container/control/ledger/schedule_test.go),
-[billing](../../internal/billing/containers_test.go) and
-[wake cancellation](../../internal/container/workspace_test.go) tests.
+[reconciliation](../../modules/containers/cloud/control/service_test.go),
+[scheduling](../../modules/containers/cloud/control/ledger/schedule_test.go),
+[billing](../../modules/billing/cloud/containers_test.go) and
+[wake cancellation](../../modules/containers/cloud/workspace_test.go) tests.
 
 | Case | Input and expectation | Observed | Unverified |
 | --- | --- | --- | --- |
@@ -82,14 +82,14 @@ See the [upgrade](../../internal/store/cloud/container_state_test.go),
 
 ## C. Runtime and grant lifecycle
 
-The [worker tests](../../internal/container/node/worker_test.go) and
-[terminal tests](../../internal/container/node/process_test.go) use real
+The [worker tests](../../modules/containers/cloud/node/worker_test.go) and
+[terminal tests](../../modules/containers/cloud/node/process_test.go) use real
 Podkit instances, simulated terminal writers and controlled clocks. The
 fixtures in section B cover policy transitions separately.
 
 | Case | Input and expectation | Observed | Unverified |
 | --- | --- | --- | --- |
-| C1 | Start once under concurrent demand and apply the selected command and exit policies. | The default root tar started without an entry command. Podkit `TestManagedTasks` terminated the remaining child after exit 7 and kept a second shell usable on both guest architectures. B6 counted one wake. [Guest restart tests](../../internal/container/node/guest_test.go) ran a custom command on Alpine 3.24.4 arm64 and amd64. Command restart preserved the PTY and run ID. Guest restart replaced both. Neither left a sleeping child. | Image default command, startup failure and independent background output with keep-running. |
+| C1 | Start once under concurrent demand and apply the selected command and exit policies. | The default root tar started without an entry command. Podkit `TestManagedTasks` terminated the remaining child after exit 7 and kept a second shell usable on both guest architectures. B6 counted one wake. [Guest restart tests](../../modules/containers/cloud/node/guest_test.go) ran a custom command on Alpine 3.24.4 arm64 and amd64. Command restart preserved the PTY and run ID. Guest restart replaced both. Neither left a sleeping child. | Image default command, startup failure and independent background output with keep-running. |
 | C2 | Back off to 60 seconds, honor retry limits and resume output by cursor. | `TestRetryDelayAndLimit` checked 1, 2, 4, 8, 16, 32, 60, 60, 60 seconds and exhaustion after two retries. After disconnection and a manual stop both guests returned two complete 70,000-byte lines, tail markers and exit 7 records by cursor. Cold migration preserved startup log bytes. | Unlimited retries over long intervals, cursor gaps and forced shutdown during output. |
 | C3 | Stop 30 minutes after the last managed activity. | A busy transfer or connected terminal prevented shutdown. Background polling left the terminal lease unchanged. The guest ran at 29 minutes 59 seconds and stopped at 30 minutes with reason `idle`. | The full timed sequence with silent Shell, background services and continuous operation. |
 | C4 | Enforce expiry during disconnection and preserve manual stops on reconnect. | A five-minute grant expired during a 15-minute grace period. Blocked terminal input also allowed expiry. Immediate disconnect followed by recovery respected manual stop and rejected an older revision. All nine disconnect and recovery combinations passed for on-demand, continuous and manually stopped guests. | Restarting the service during grace. |
@@ -100,8 +100,8 @@ fixtures in section B cover policy transitions separately.
 ## D. Access and transfers
 
 See [RPC and HTTP permissions](../../internal/server/containers_test.go),
-[Agent catalogs](../../internal/agent/workspace/workspace_prompt_test.go),
-[workspace integration](../../internal/container/integration_test.go) and
+[Agent catalogs](../../modules/chat/cloud/workspace/workspace_prompt_test.go),
+[workspace integration](../../modules/containers/cloud/integration_test.go) and
 [transfer fault tests](../../pkg/tool/fs/transfer_test.go).
 
 | Case | Input and expectation | Observed | Unverified |
@@ -114,9 +114,9 @@ See [RPC and HTTP permissions](../../internal/server/containers_test.go),
 
 ## E. Images and recovery
 
-See [reimage and restore](../../internal/container/integration_test.go),
-[migration fault injection](../../internal/container/recovery_test.go)
-and [image accounting](../../internal/container/control/ledger/schedule_test.go).
+See [reimage and restore](../../modules/containers/cloud/integration_test.go),
+[migration fault injection](../../modules/containers/cloud/recovery_test.go)
+and [image accounting](../../modules/containers/cloud/control/ledger/schedule_test.go).
 
 | Case | Input and expectation | Observed | Unverified |
 | --- | --- | --- | --- |
@@ -143,5 +143,5 @@ ran on the macOS host.
 
 To repeat the guest restart tests in Clara, point `PODKIT_TEST_ROOTFS` at
 the arm64 Alpine minirootfs tar.gz and `PODKIT_TEST_ROOTFS_AMD64` at the
-amd64 archive. Run `go test -race -run '^TestGuestRestart$' ./internal/container/node`.
+amd64 archive. Run `go test -race -run '^TestGuestRestart$' ./modules/containers/cloud/node`.
 Each unset fixture skips its corresponding architecture.
