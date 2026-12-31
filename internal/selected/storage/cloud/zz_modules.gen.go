@@ -99,6 +99,8 @@ var ResolveFileID = impl.ResolveFileID
 
 type Scope = impl.Scope
 type ScopedStore = impl.ScopedStore
+type ScopedWrite = impl.ScopedWrite
+type ScopedWriter = impl.ScopedWriter
 type SearchHit = impl.SearchHit
 type SearchPage = impl.SearchPage
 type SearchRoot = impl.SearchRoot

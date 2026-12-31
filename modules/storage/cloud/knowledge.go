@@ -5,14 +5,15 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
 	ent "clara/ent/cloud"
 )
 
-// KnowledgeWriter creates immutable references in the owner's file tree. It is available only while WriteKnowledge holds the owner lock.
-type KnowledgeWriter struct {
+// ScopedWriter is bound to one account and namespace for the duration of WriteScoped.
+type ScopedWriter struct {
 	store   *ScopedStore
 	ctx     context.Context
 	tx      *ent.Tx
@@ -20,18 +21,93 @@ type KnowledgeWriter struct {
 	uploads *[]string
 }
 
-// WriteKnowledge commits file metadata, logical quota and object references
-// together, with the regular object upload rollback and GC coordination.
+type KnowledgeWriter = ScopedWriter
+
+type ScopedWrite struct {
+	root     *Store
+	actor    string
+	accounts []string
+	ctx      context.Context
+	tx       *ent.Tx
+	uploads  *[]string
+}
+
+// WriteScoped locks all owners in a stable order. Authorize operations and
+// persist business records inside run, using the supplied transaction.
+func (s *Store) WriteScoped(ctx context.Context, actor string, owners []string, run func(*ent.Tx, *ScopedWrite) error) error {
+	accounts := slices.Clone(owners)
+	slices.Sort(accounts)
+	accounts = slices.Compact(accounts)
+	if len(accounts) == 0 || accounts[0] == "" || actor == "" {
+		return fs.ErrInvalid
+	}
+	var uploads []string
+	err := s.writeAccounts(ctx, accounts, true, func(tx *ent.Tx) error {
+		return s.publishUpload(ctx, tx, actor, func() error {
+			return run(tx, &ScopedWrite{root: s, actor: actor, accounts: accounts, ctx: ctx, tx: tx, uploads: &uploads})
+		})
+	})
+	return s.cleanupFailedUploads(ctx, err, uploads)
+}
+
+func (batch *ScopedWrite) For(owner string, scope Scope) (*ScopedWriter, error) {
+	if _, ok := slices.BinarySearch(batch.accounts, owner); !ok {
+		return nil, fs.ErrPermission
+	}
+	return &ScopedWriter{store: batch.root.ScopeFor(scope, batch.actor), ctx: batch.ctx, tx: batch.tx, account: owner, uploads: batch.uploads}, nil
+}
+
 func (s *Store) WriteKnowledge(ctx context.Context, actor, owner string, run func(*ent.Tx, *KnowledgeWriter) error) error {
-	store := s.Scope(Space)
-	store.creatorID = actor
-	return s.writeUploads(ctx, owner, func(tx *ent.Tx, uploads *[]string) error {
-		writer := &KnowledgeWriter{store: store, ctx: ctx, tx: tx, account: owner, uploads: uploads}
-		return run(tx, writer)
+	return s.WriteScoped(ctx, actor, []string{owner}, func(tx *ent.Tx, batch *ScopedWrite) error {
+		w, err := batch.For(owner, Space)
+		if err != nil {
+			return err
+		}
+		return run(tx, w)
 	})
 }
 
-func (w *KnowledgeWriter) Write(name string, content []byte) error {
+func (w *ScopedWriter) WriteStaged(name string, content *StagedContent) error {
+	return w.writeSource(name, content.source())
+}
+
+func (w *ScopedWriter) validate(name string) error {
+	clean, err := w.store.clean(name)
+	if err != nil {
+		return err
+	}
+	if clean != name {
+		return fs.ErrInvalid
+	}
+	return nil
+}
+
+// CloneFrom publishes an independent reference without re-uploading the object.
+func (w *ScopedWriter) CloneFrom(src *ScopedWriter, from, to string) error {
+	if src.tx != w.tx {
+		return fs.ErrInvalid
+	}
+	if err := src.validate(from); err != nil {
+		return err
+	}
+	entry, err := src.store.findFile(w.ctx, w.tx.Client(), src.account, from)
+	if err != nil {
+		return err
+	}
+	if entry.digest == nil {
+		return fs.ErrInvalid
+	}
+	if err := w.store.checkCopyLimits(w.ctx, []fileEntry{entry}); err != nil {
+		return err
+	}
+	now := time.Now()
+	if err := w.prepare(to, entry.Size, now); err != nil {
+		return err
+	}
+	return w.publish(to, *entry.digest, entry.Size, now, entry.header)
+}
+
+func (w *ScopedWriter) Write(name string, content []byte) error {
 	source, err := sourceFromBytes(w.ctx, content)
 	if err != nil {
 		return err
@@ -39,7 +115,10 @@ func (w *KnowledgeWriter) Write(name string, content []byte) error {
 	return w.writeSource(name, source)
 }
 
-func (w *KnowledgeWriter) Replace(name string, content []byte) error {
+func (w *ScopedWriter) Replace(name string, content []byte) error {
+	if err := w.validate(name); err != nil {
+		return err
+	}
 	entry, err := w.store.findFile(w.ctx, w.tx.Client(), w.account, name)
 	if err != nil {
 		return err
@@ -96,13 +175,17 @@ func (s *ScopedStore) replaceFileSource(ctx context.Context, tx *ent.Tx, owner s
 	return key, s.releaseBlobs(ctx, tx, []string{old}, now)
 }
 
-func (w *KnowledgeWriter) writeSource(name string, source contentSource) error {
-	source, staged, err := w.store.normalizeSource(w.ctx, name, source)
-	if err != nil {
-		return err
-	}
-	if staged != nil {
-		defer staged.Close()
+func (w *ScopedWriter) writeSource(name string, source contentSource) error {
+	if w.store.kind == Space || w.store.kind.isChatOutput() {
+		var staged *StagedContent
+		var err error
+		source, staged, err = w.store.normalizeSource(w.ctx, name, source)
+		if err != nil {
+			return err
+		}
+		if staged != nil {
+			defer staged.Close()
+		}
 	}
 	if err := w.store.checkSize(source.kind, source.Size); err != nil {
 		return err
@@ -125,7 +208,7 @@ func (w *KnowledgeWriter) writeSource(name string, source contentSource) error {
 	return w.publish(name, digest, source.Size, now, text)
 }
 
-func (w *KnowledgeWriter) prepare(name string, size int64, now time.Time) error {
+func (w *ScopedWriter) prepare(name string, size int64, now time.Time) error {
 	clean, err := w.store.clean(name)
 	if err != nil || clean != name || clean == "/" {
 		return fs.ErrInvalid
@@ -139,16 +222,19 @@ func (w *KnowledgeWriter) prepare(name string, size int64, now time.Time) error 
 	return w.store.makeDirs(w.ctx, w.tx, w.account, path.Dir(name), 0755)
 }
 
-func (w *KnowledgeWriter) publish(name, digest string, size int64, now time.Time, text string) error {
+func (w *ScopedWriter) publish(name, digest string, size int64, now time.Time, text string) error {
 	entry := fileEntry{Entry: Entry{Path: name, Mode: 0600, Size: size, Modified: now}, digest: &digest, header: text}
 	return w.store.createFiles(w.ctx, w.tx, w.account, []fileEntry{entry})
 }
 
-func (w *KnowledgeWriter) Stat(name string) (Entry, error) {
+func (w *ScopedWriter) Stat(name string) (Entry, error) {
+	if err := w.validate(name); err != nil {
+		return Entry{}, err
+	}
 	return w.store.stat(w.ctx, w.tx.Client(), w.account, name)
 }
 
-func (w *KnowledgeWriter) Mkdir(name string) error {
+func (w *ScopedWriter) Mkdir(name string) error {
 	name, err := w.store.mutableTree(name)
 	if err != nil {
 		return err
@@ -156,7 +242,13 @@ func (w *KnowledgeWriter) Mkdir(name string) error {
 	return w.store.makeDirs(w.ctx, w.tx, w.account, name, 0755)
 }
 
-func (w *KnowledgeWriter) Move(from, to string) error {
+func (w *ScopedWriter) Move(from, to string) error {
+	for _, name := range []string{from, to} {
+		clean, err := w.store.mutableTree(name)
+		if err != nil || clean != name {
+			return fs.ErrInvalid
+		}
+	}
 	if err := w.store.checkMissing(w.ctx, w.tx.Client(), w.account, to); err != nil {
 		return err
 	}
@@ -166,11 +258,14 @@ func (w *KnowledgeWriter) Move(from, to string) error {
 	return w.store.renameTree(w.ctx, w.tx, w.account, from, to, w.uploads)
 }
 
-func (w *KnowledgeWriter) PatchMeta(name string, patch map[string]any, expected int64) (Entry, error) {
+func (w *ScopedWriter) PatchMeta(name string, patch map[string]any, expected int64) (Entry, error) {
+	if err := w.validate(name); err != nil {
+		return Entry{}, err
+	}
 	return w.store.patchMeta(w.ctx, w.tx, w.account, name, patch, expected)
 }
 
-func (w *KnowledgeWriter) Remove(name string) error {
+func (w *ScopedWriter) Remove(name string) error {
 	clean, err := w.store.mutableTree(name)
 	if err != nil || clean != name {
 		return fs.ErrInvalid
@@ -200,7 +295,10 @@ func (s *Store) KnowledgeContent(ctx context.Context, client *ent.Client, owner,
 	return entry.downloadContent(), nil
 }
 
-func (w *KnowledgeWriter) Read(name string) ([]byte, error) {
+func (w *ScopedWriter) Read(name string) ([]byte, error) {
+	if err := w.validate(name); err != nil {
+		return nil, err
+	}
 	entry, err := w.store.findFile(w.ctx, w.tx.Client(), w.account, name)
 	if err != nil {
 		return nil, err

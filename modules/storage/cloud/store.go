@@ -426,27 +426,30 @@ func (s *storage) discardUploads(ctx context.Context, uploads []string) error {
 
 // Account locks serialize directory mutations and quota checks on PostgreSQL.
 func (s *storage) writeAccount(ctx context.Context, account string, objects bool, run func(*ent.Tx) error) error {
+	return s.writeAccounts(ctx, []string{account}, objects, run)
+}
+
+func (s *storage) writeAccounts(ctx context.Context, accounts []string, objects bool, run func(*ent.Tx) error) error {
 	return s.db.Write(ctx, func(tx *ent.Tx) error {
 		if objects {
 			if err := s.db.LockInstallation(ctx, tx); err != nil {
 				return err
 			}
 		}
-		if _, err := s.db.LockAccount(ctx, tx, account); err != nil {
-			return fileError(err)
-		}
-		if check, ok := ctx.Value(shareWriteKey{}).(shareWriteCheck); ok {
-			if err := check.verify(ctx, tx.Client(), account); err != nil {
+		for _, account := range accounts {
+			if _, err := s.db.LockAccount(ctx, tx, account); err != nil {
+				return fileError(err)
+			}
+			if check, ok := ctx.Value(shareWriteKey{}).(shareWriteCheck); ok {
+				if err := check.verify(ctx, tx.Client(), account); err != nil {
+					return err
+				}
+			}
+			if err := checkProjectInstructions(ctx, tx.Client(), account); err != nil {
 				return err
 			}
 		}
-		if err := checkProjectInstructions(ctx, tx.Client(), account); err != nil {
-			return err
-		}
-		if err := run(tx); err != nil {
-			return err
-		}
-		return nil
+		return run(tx)
 	})
 }
 
