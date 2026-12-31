@@ -6,11 +6,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"clara/internal/agent"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/account/cloud"
+	"clara/internal/selected/agent/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 )
@@ -35,7 +35,7 @@ func TestMessageFeedbackRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-	app := &Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+	app := &Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 	httpServer := httptest.NewServer(app.Handler(cfg))
 	defer httpServer.Close()
 	client := cloudv1connect.NewCloudServiceClient(httpServer.Client(), httpServer.URL+"/api/rpc")

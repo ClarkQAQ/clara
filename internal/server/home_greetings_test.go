@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/storage/cloud"
 	"connectrpc.com/connect"
 )
 

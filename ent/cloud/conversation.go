@@ -97,10 +97,12 @@ type Conversation struct {
 type ConversationEdges struct {
 	// Account holds the value of the account edge.
 	Account *Account `json:"account,omitempty"`
-	// HostedTerminals holds the value of the hosted_terminals edge.
-	HostedTerminals []*HostedTerminal `json:"hosted_terminals,omitempty"`
-	// TerminalSession holds the value of the terminal_session edge.
-	TerminalSession *TerminalSession `json:"terminal_session,omitempty"`
+	// Messages holds the value of the messages edge.
+	Messages []*Message `json:"messages,omitempty"`
+	// Plans holds the value of the plans edge.
+	Plans []*ConversationPlan `json:"plans,omitempty"`
+	// ResidentAgents holds the value of the resident_agents edge.
+	ResidentAgents *ResidentAgent `json:"resident_agents,omitempty"`
 	// ToolOutputs holds the value of the tool_outputs edge.
 	ToolOutputs []*ToolOutput `json:"tool_outputs,omitempty"`
 	// RunUsage holds the value of the run_usage edge.
@@ -115,20 +117,18 @@ type ConversationEdges struct {
 	Delegations []*Delegation `json:"delegations,omitempty"`
 	// Events holds the value of the events edge.
 	Events []*Event `json:"events,omitempty"`
-	// Messages holds the value of the messages edge.
-	Messages []*Message `json:"messages,omitempty"`
-	// Plans holds the value of the plans edge.
-	Plans []*ConversationPlan `json:"plans,omitempty"`
 	// QuestionWaits holds the value of the question_waits edge.
 	QuestionWaits []*QuestionWait `json:"question_waits,omitempty"`
 	// QueueOperations holds the value of the queue_operations edge.
 	QueueOperations []*QueueOperation `json:"queue_operations,omitempty"`
-	// ResidentAgents holds the value of the resident_agents edge.
-	ResidentAgents *ResidentAgent `json:"resident_agents,omitempty"`
 	// Submissions holds the value of the submissions edge.
 	Submissions []*Submission `json:"submissions,omitempty"`
 	// Runs holds the value of the runs edge.
 	Runs []*Run `json:"runs,omitempty"`
+	// HostedTerminals holds the value of the hosted_terminals edge.
+	HostedTerminals []*HostedTerminal `json:"hosted_terminals,omitempty"`
+	// TerminalSession holds the value of the terminal_session edge.
+	TerminalSession *TerminalSession `json:"terminal_session,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [17]bool
@@ -145,30 +145,39 @@ func (e ConversationEdges) AccountOrErr() (*Account, error) {
 	return nil, &NotLoadedError{edge: "account"}
 }
 
-// HostedTerminalsOrErr returns the HostedTerminals value or an error if the edge
+// MessagesOrErr returns the Messages value or an error if the edge
 // was not loaded in eager-loading.
-func (e ConversationEdges) HostedTerminalsOrErr() ([]*HostedTerminal, error) {
+func (e ConversationEdges) MessagesOrErr() ([]*Message, error) {
 	if e.loadedTypes[1] {
-		return e.HostedTerminals, nil
+		return e.Messages, nil
 	}
-	return nil, &NotLoadedError{edge: "hosted_terminals"}
+	return nil, &NotLoadedError{edge: "messages"}
 }
 
-// TerminalSessionOrErr returns the TerminalSession value or an error if the edge
-// was not loaded in eager-loading, or loaded but was not found.
-func (e ConversationEdges) TerminalSessionOrErr() (*TerminalSession, error) {
-	if e.TerminalSession != nil {
-		return e.TerminalSession, nil
-	} else if e.loadedTypes[2] {
-		return nil, &NotFoundError{label: terminalsession.Label}
+// PlansOrErr returns the Plans value or an error if the edge
+// was not loaded in eager-loading.
+func (e ConversationEdges) PlansOrErr() ([]*ConversationPlan, error) {
+	if e.loadedTypes[2] {
+		return e.Plans, nil
 	}
-	return nil, &NotLoadedError{edge: "terminal_session"}
+	return nil, &NotLoadedError{edge: "plans"}
+}
+
+// ResidentAgentsOrErr returns the ResidentAgents value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ConversationEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
+	if e.ResidentAgents != nil {
+		return e.ResidentAgents, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: residentagent.Label}
+	}
+	return nil, &NotLoadedError{edge: "resident_agents"}
 }
 
 // ToolOutputsOrErr returns the ToolOutputs value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) ToolOutputsOrErr() ([]*ToolOutput, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[4] {
 		return e.ToolOutputs, nil
 	}
 	return nil, &NotLoadedError{edge: "tool_outputs"}
@@ -177,7 +186,7 @@ func (e ConversationEdges) ToolOutputsOrErr() ([]*ToolOutput, error) {
 // RunUsageOrErr returns the RunUsage value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) RunUsageOrErr() ([]*AgentContextRunUsage, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[5] {
 		return e.RunUsage, nil
 	}
 	return nil, &NotLoadedError{edge: "run_usage"}
@@ -188,7 +197,7 @@ func (e ConversationEdges) RunUsageOrErr() ([]*AgentContextRunUsage, error) {
 func (e ConversationEdges) AgentContextsOrErr() (*AgentContext, error) {
 	if e.AgentContexts != nil {
 		return e.AgentContexts, nil
-	} else if e.loadedTypes[5] {
+	} else if e.loadedTypes[6] {
 		return nil, &NotFoundError{label: agentcontext.Label}
 	}
 	return nil, &NotLoadedError{edge: "agent_contexts"}
@@ -197,7 +206,7 @@ func (e ConversationEdges) AgentContextsOrErr() (*AgentContext, error) {
 // ContextOperationsOrErr returns the ContextOperations value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) ContextOperationsOrErr() ([]*ContextOperation, error) {
-	if e.loadedTypes[6] {
+	if e.loadedTypes[7] {
 		return e.ContextOperations, nil
 	}
 	return nil, &NotLoadedError{edge: "context_operations"}
@@ -208,7 +217,7 @@ func (e ConversationEdges) ContextOperationsOrErr() ([]*ContextOperation, error)
 func (e ConversationEdges) ConversationTitleJobsOrErr() (*ConversationTitleJob, error) {
 	if e.ConversationTitleJobs != nil {
 		return e.ConversationTitleJobs, nil
-	} else if e.loadedTypes[7] {
+	} else if e.loadedTypes[8] {
 		return nil, &NotFoundError{label: conversationtitlejob.Label}
 	}
 	return nil, &NotLoadedError{edge: "conversation_title_jobs"}
@@ -217,7 +226,7 @@ func (e ConversationEdges) ConversationTitleJobsOrErr() (*ConversationTitleJob, 
 // DelegationsOrErr returns the Delegations value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) DelegationsOrErr() ([]*Delegation, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[9] {
 		return e.Delegations, nil
 	}
 	return nil, &NotLoadedError{edge: "delegations"}
@@ -226,34 +235,16 @@ func (e ConversationEdges) DelegationsOrErr() ([]*Delegation, error) {
 // EventsOrErr returns the Events value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) EventsOrErr() ([]*Event, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[10] {
 		return e.Events, nil
 	}
 	return nil, &NotLoadedError{edge: "events"}
 }
 
-// MessagesOrErr returns the Messages value or an error if the edge
-// was not loaded in eager-loading.
-func (e ConversationEdges) MessagesOrErr() ([]*Message, error) {
-	if e.loadedTypes[10] {
-		return e.Messages, nil
-	}
-	return nil, &NotLoadedError{edge: "messages"}
-}
-
-// PlansOrErr returns the Plans value or an error if the edge
-// was not loaded in eager-loading.
-func (e ConversationEdges) PlansOrErr() ([]*ConversationPlan, error) {
-	if e.loadedTypes[11] {
-		return e.Plans, nil
-	}
-	return nil, &NotLoadedError{edge: "plans"}
-}
-
 // QuestionWaitsOrErr returns the QuestionWaits value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) QuestionWaitsOrErr() ([]*QuestionWait, error) {
-	if e.loadedTypes[12] {
+	if e.loadedTypes[11] {
 		return e.QuestionWaits, nil
 	}
 	return nil, &NotLoadedError{edge: "question_waits"}
@@ -262,27 +253,16 @@ func (e ConversationEdges) QuestionWaitsOrErr() ([]*QuestionWait, error) {
 // QueueOperationsOrErr returns the QueueOperations value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) QueueOperationsOrErr() ([]*QueueOperation, error) {
-	if e.loadedTypes[13] {
+	if e.loadedTypes[12] {
 		return e.QueueOperations, nil
 	}
 	return nil, &NotLoadedError{edge: "queue_operations"}
 }
 
-// ResidentAgentsOrErr returns the ResidentAgents value or an error if the edge
-// was not loaded in eager-loading, or loaded but was not found.
-func (e ConversationEdges) ResidentAgentsOrErr() (*ResidentAgent, error) {
-	if e.ResidentAgents != nil {
-		return e.ResidentAgents, nil
-	} else if e.loadedTypes[14] {
-		return nil, &NotFoundError{label: residentagent.Label}
-	}
-	return nil, &NotLoadedError{edge: "resident_agents"}
-}
-
 // SubmissionsOrErr returns the Submissions value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) SubmissionsOrErr() ([]*Submission, error) {
-	if e.loadedTypes[15] {
+	if e.loadedTypes[13] {
 		return e.Submissions, nil
 	}
 	return nil, &NotLoadedError{edge: "submissions"}
@@ -291,10 +271,30 @@ func (e ConversationEdges) SubmissionsOrErr() ([]*Submission, error) {
 // RunsOrErr returns the Runs value or an error if the edge
 // was not loaded in eager-loading.
 func (e ConversationEdges) RunsOrErr() ([]*Run, error) {
-	if e.loadedTypes[16] {
+	if e.loadedTypes[14] {
 		return e.Runs, nil
 	}
 	return nil, &NotLoadedError{edge: "runs"}
+}
+
+// HostedTerminalsOrErr returns the HostedTerminals value or an error if the edge
+// was not loaded in eager-loading.
+func (e ConversationEdges) HostedTerminalsOrErr() ([]*HostedTerminal, error) {
+	if e.loadedTypes[15] {
+		return e.HostedTerminals, nil
+	}
+	return nil, &NotLoadedError{edge: "hosted_terminals"}
+}
+
+// TerminalSessionOrErr returns the TerminalSession value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ConversationEdges) TerminalSessionOrErr() (*TerminalSession, error) {
+	if e.TerminalSession != nil {
+		return e.TerminalSession, nil
+	} else if e.loadedTypes[16] {
+		return nil, &NotFoundError{label: terminalsession.Label}
+	}
+	return nil, &NotLoadedError{edge: "terminal_session"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -544,14 +544,19 @@ func (_m *Conversation) QueryAccount() *AccountQuery {
 	return NewConversationClient(_m.config).QueryAccount(_m)
 }
 
-// QueryHostedTerminals queries the "hosted_terminals" edge of the Conversation entity.
-func (_m *Conversation) QueryHostedTerminals() *HostedTerminalQuery {
-	return NewConversationClient(_m.config).QueryHostedTerminals(_m)
+// QueryMessages queries the "messages" edge of the Conversation entity.
+func (_m *Conversation) QueryMessages() *MessageQuery {
+	return NewConversationClient(_m.config).QueryMessages(_m)
 }
 
-// QueryTerminalSession queries the "terminal_session" edge of the Conversation entity.
-func (_m *Conversation) QueryTerminalSession() *TerminalSessionQuery {
-	return NewConversationClient(_m.config).QueryTerminalSession(_m)
+// QueryPlans queries the "plans" edge of the Conversation entity.
+func (_m *Conversation) QueryPlans() *ConversationPlanQuery {
+	return NewConversationClient(_m.config).QueryPlans(_m)
+}
+
+// QueryResidentAgents queries the "resident_agents" edge of the Conversation entity.
+func (_m *Conversation) QueryResidentAgents() *ResidentAgentQuery {
+	return NewConversationClient(_m.config).QueryResidentAgents(_m)
 }
 
 // QueryToolOutputs queries the "tool_outputs" edge of the Conversation entity.
@@ -589,16 +594,6 @@ func (_m *Conversation) QueryEvents() *EventQuery {
 	return NewConversationClient(_m.config).QueryEvents(_m)
 }
 
-// QueryMessages queries the "messages" edge of the Conversation entity.
-func (_m *Conversation) QueryMessages() *MessageQuery {
-	return NewConversationClient(_m.config).QueryMessages(_m)
-}
-
-// QueryPlans queries the "plans" edge of the Conversation entity.
-func (_m *Conversation) QueryPlans() *ConversationPlanQuery {
-	return NewConversationClient(_m.config).QueryPlans(_m)
-}
-
 // QueryQuestionWaits queries the "question_waits" edge of the Conversation entity.
 func (_m *Conversation) QueryQuestionWaits() *QuestionWaitQuery {
 	return NewConversationClient(_m.config).QueryQuestionWaits(_m)
@@ -609,11 +604,6 @@ func (_m *Conversation) QueryQueueOperations() *QueueOperationQuery {
 	return NewConversationClient(_m.config).QueryQueueOperations(_m)
 }
 
-// QueryResidentAgents queries the "resident_agents" edge of the Conversation entity.
-func (_m *Conversation) QueryResidentAgents() *ResidentAgentQuery {
-	return NewConversationClient(_m.config).QueryResidentAgents(_m)
-}
-
 // QuerySubmissions queries the "submissions" edge of the Conversation entity.
 func (_m *Conversation) QuerySubmissions() *SubmissionQuery {
 	return NewConversationClient(_m.config).QuerySubmissions(_m)
@@ -622,6 +612,16 @@ func (_m *Conversation) QuerySubmissions() *SubmissionQuery {
 // QueryRuns queries the "runs" edge of the Conversation entity.
 func (_m *Conversation) QueryRuns() *RunQuery {
 	return NewConversationClient(_m.config).QueryRuns(_m)
+}
+
+// QueryHostedTerminals queries the "hosted_terminals" edge of the Conversation entity.
+func (_m *Conversation) QueryHostedTerminals() *HostedTerminalQuery {
+	return NewConversationClient(_m.config).QueryHostedTerminals(_m)
+}
+
+// QueryTerminalSession queries the "terminal_session" edge of the Conversation entity.
+func (_m *Conversation) QueryTerminalSession() *TerminalSessionQuery {
+	return NewConversationClient(_m.config).QueryTerminalSession(_m)
 }
 
 // Update returns a builder for updating this Conversation.

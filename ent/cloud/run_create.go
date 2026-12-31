@@ -242,21 +242,6 @@ func (_c *RunCreate) SetConversation(v *Conversation) *RunCreate {
 	return _c.SetConversationID(v.ID)
 }
 
-// AddClaraMessageReactionCallIDs adds the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by IDs.
-func (_c *RunCreate) AddClaraMessageReactionCallIDs(ids ...int64) *RunCreate {
-	_c.mutation.AddClaraMessageReactionCallIDs(ids...)
-	return _c
-}
-
-// AddClaraMessageReactionCalls adds the "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
-func (_c *RunCreate) AddClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddClaraMessageReactionCallIDs(ids...)
-}
-
 // AddConversationTitleJobIDs adds the "conversation_title_jobs" edge to the ConversationTitleJob entity by IDs.
 func (_c *RunCreate) AddConversationTitleJobIDs(ids ...int64) *RunCreate {
 	_c.mutation.AddConversationTitleJobIDs(ids...)
@@ -300,6 +285,21 @@ func (_c *RunCreate) AddContextUsage(v ...*AgentContextRunUsage) *RunCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddContextUsageIDs(ids...)
+}
+
+// AddClaraMessageReactionCallIDs adds the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by IDs.
+func (_c *RunCreate) AddClaraMessageReactionCallIDs(ids ...int64) *RunCreate {
+	_c.mutation.AddClaraMessageReactionCallIDs(ids...)
+	return _c
+}
+
+// AddClaraMessageReactionCalls adds the "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
+func (_c *RunCreate) AddClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddClaraMessageReactionCallIDs(ids...)
 }
 
 // Mutation returns the RunMutation object of the builder.
@@ -577,22 +577,6 @@ func (_c *RunCreate) createSpec() (*Run, *sqlgraph.CreateSpec) {
 		_node.ConversationID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.ClaraMessageReactionCallsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   run.ClaraMessageReactionCallsTable,
-			Columns: []string{run.ClaraMessageReactionCallsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
 	if nodes := _c.mutation.ConversationTitleJobsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -634,6 +618,22 @@ func (_c *RunCreate) createSpec() (*Run, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(agentcontextrunusage.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ClaraMessageReactionCallsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   run.ClaraMessageReactionCallsTable,
+			Columns: []string{run.ClaraMessageReactionCallsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

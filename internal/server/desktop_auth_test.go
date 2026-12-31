@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"clara/internal/apperror"
-	"clara/internal/auth"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
 	"clara/internal/testutil/desktopfixture"
 	"connectrpc.com/connect"
 )
@@ -77,10 +77,10 @@ func TestDesktopBrowserSignInHTTP(t *testing.T) {
 	if _, err := fixture.app.Auth.DesktopSession(t.Context(), "Bearer "+old); !errors.Is(err, auth.ErrCredentials) {
 		t.Fatalf("replaced desktop token authentication: %v", err)
 	}
-	if _, err := fixture.app.GetAccount(t.Context(), preferenceRequest(&v1.GetAccountRequest{}, current)); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := fixture.app.endpoints().GetAccount(t.Context(), preferenceRequest(&v1.GetAccountRequest{}, current)); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("device token accepted for account access: %v", err)
 	}
-	if _, err := fixture.app.ListModels(t.Context(), preferenceRequest(&v1.ListModelsRequest{}, current)); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := fixture.app.endpoints().ListModels(t.Context(), preferenceRequest(&v1.ListModelsRequest{}, current)); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("device token accepted for model access: %v", err)
 	}
 	post(logoutPath, fixture.token["one"], "", http.StatusUnauthorized)

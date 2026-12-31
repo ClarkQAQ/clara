@@ -11,12 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/agent"
-	"clara/internal/audit"
-	"clara/internal/auth"
-	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	audit "clara/internal/selected/audit/cloud"
+	blob "clara/internal/selected/storage/cloud"
+	"clara/internal/selected/storage/cloud/api"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
@@ -56,7 +57,7 @@ func newLibraryFixture(t *testing.T, cfg config.Env, database *store.Store, quot
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &Server{Auth: auth.Service{DB: database, Config: cfg}, Blobs: store, Log: slog.Default()}
+	app := &Server{Context: Context{Auth: auth.Service{DB: database, Config: cfg}, Blobs: store, Log: slog.Default()}}
 	fixture := libraryFixture{app: app, token: make(map[string]string)}
 	for _, account := range []string{"one", "two"} {
 		if err := testutil.Account(ctx, database, account, account+"@library.test"); err != nil {
@@ -89,24 +90,24 @@ func TestUsageDistinguishesDisabledAndUnlimitedStorage(t *testing.T) {
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log).Services
 	if err := app.Blobs.Write(ctx, "one", "/data", []byte("abc"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	check := func(disabled bool) {
 		t.Helper()
-		usage, err := app.GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, fixture.token["one"]))
+		usage, err := app.endpoints().GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, fixture.token["one"]))
 		if err != nil || usage.Msg.StorageBytes != 3 || usage.Msg.StorageQuota != 0 || usage.Msg.StorageDisabled != disabled {
 			t.Fatalf("storage disabled = %v, usage = %v, %v", disabled, usage, err)
 		}
 	}
 	check(false)
-	catalog, err := app.billingService().Catalog(ctx)
+	catalog, err := app.endpoints().BillingService().Catalog(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	catalog.DefaultTierID = ""
-	if _, err := app.billingService().SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog); err != nil {
+	if _, err := app.endpoints().BillingService().SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog); err != nil {
 		t.Fatal(err)
 	}
 	check(true)
@@ -177,7 +178,7 @@ func TestLibraryRejectsRetiredStandaloneResources(t *testing.T) {
 	} {
 		fixture.request(t, "one", request.method, request.route, nil, http.StatusNotFound)
 	}
-	for _, target := range []transferTarget{
+	for _, target := range []storageapi.TransferTarget{
 		{Kind: "skills_zip", IDs: []string{"writing"}, Name: "writing.zip"},
 		{Kind: "sticker", Path: "/hello.gif"},
 	} {
@@ -191,7 +192,7 @@ func TestLibraryRejectsRetiredStandaloneResources(t *testing.T) {
 			t.Fatal(err)
 		}
 		fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", request, http.StatusBadRequest)
-		ticket, err := fixture.app.signDownloadTicket(downloadTicket{
+		ticket, err := fixture.app.endpoints().SignDownloadTicket(storageapi.DownloadTicket{
 			Account: "one", Target: target, Purpose: "download", Expiry: time.Now().Add(time.Minute).Unix(),
 		})
 		if err != nil {
@@ -230,15 +231,15 @@ func TestLibrarySpecialVisibilityAndImagePreview(t *testing.T) {
 	}
 	fixture.request(t, "two", http.MethodGet, "/api/library/entry?id="+file.ID, nil, 404)
 	fixture.request(t, "one", http.MethodDelete, "/api/files?path=/AGENTS.md", nil, 204)
-	trash, err := fixture.app.ListTrash(t.Context(), preferenceRequest(&v1.ListTrashRequest{}, fixture.token["one"]))
+	trash, err := fixture.app.endpoints().ListTrash(t.Context(), preferenceRequest(&v1.ListTrashRequest{}, fixture.token["one"]))
 	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != "/AGENTS.md" || trash.Msg.RetentionMillis != (168*time.Hour).Milliseconds() {
 		t.Fatalf("trash: %v %v", trash, err)
 	}
 	id := trash.Msg.Items[0].Id
-	if _, err := fixture.app.RestoreTrash(t.Context(), preferenceRequest(&v1.RestoreTrashRequest{Id: id}, fixture.token["two"])); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := fixture.app.endpoints().RestoreTrash(t.Context(), preferenceRequest(&v1.RestoreTrashRequest{Id: id}, fixture.token["two"])); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("foreign restore: %v", err)
 	}
-	if _, err := fixture.app.RestoreTrash(t.Context(), preferenceRequest(&v1.RestoreTrashRequest{Id: id}, fixture.token["one"])); err != nil {
+	if _, err := fixture.app.endpoints().RestoreTrash(t.Context(), preferenceRequest(&v1.RestoreTrashRequest{Id: id}, fixture.token["one"])); err != nil {
 		t.Fatal(err)
 	}
 	if got := fixture.request(t, "one", http.MethodGet, "/api/files?path=/AGENTS.md", nil, 200).Body.String(); got != "ordinary file" {

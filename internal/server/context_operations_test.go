@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"clara/ent/cloud/contextoperation"
-	"clara/internal/agent"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/chat/cloud/api"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 )
@@ -29,7 +30,7 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 		t.Fatal(err)
 	}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+	app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 	chat, err := agents.Conversations.Create(ctx, owner.ID, "\u5206\u9875", false)
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +39,7 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const messageCount = timelinePageSize + 2
+	const messageCount = chatapi.TimelinePageSize + 2
 	seedUserMessages(t, ctx, database.Message, chat.ID, "message-", "\u5386\u53f2\u6d88\u606f", messageCount, 0)
 	for _, operation := range []struct {
 		key, id              string
@@ -61,7 +62,7 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 	}
 	read := func(before int64) *v1.GetTimelineResponse {
 		t.Helper()
-		value, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
+		value, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,14 +76,14 @@ func TestContextOperationsFollowTimelinePages(t *testing.T) {
 		return result
 	}
 	latest := read(0)
-	if len(latest.Messages) != timelinePageSize || !latest.HasOlder || !slices.Equal(ids(latest.ContextOperations), []string{"boundary", "recent"}) {
+	if len(latest.Messages) != chatapi.TimelinePageSize || !latest.HasOlder || !slices.Equal(ids(latest.ContextOperations), []string{"boundary", "recent"}) {
 		t.Fatalf("latest timeline: %d messages, operations %v", len(latest.Messages), ids(latest.ContextOperations))
 	}
 	early := read(latest.Messages[0].Sequence)
 	if len(early.Messages) != 2 || early.HasOlder || !slices.Equal(ids(early.ContextOperations), []string{"initial", "early-1", "early-2"}) {
 		t.Fatalf("older timeline: %d messages, operations %v", len(early.Messages), ids(early.ContextOperations))
 	}
-	resident, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: clara.ID}, token))
+	resident, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: clara.ID}, token))
 	if err != nil {
 		t.Fatal(err)
 	}

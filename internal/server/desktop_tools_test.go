@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/agent"
+	"clara/internal/selected/agent/cloud"
+	"clara/internal/selected/channels/cloud/tools"
 	"clara/internal/testutil/toolfixture"
-	"clara/internal/toolchannel"
 	"clara/pkg/appwire"
 )
 
@@ -18,7 +18,7 @@ func TestDesktopToolsWithoutDevice(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	db := app.Auth.DB
-	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log).Services
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/v1/tools/search" || r.Header.Get("Authorization") != "Bearer private-credential" {
 			t.Error("bad search channel")

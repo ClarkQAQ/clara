@@ -5,7 +5,7 @@ package cloud
 import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/submission"
-	"clara/internal/composer"
+	"clara/modules/chat/cloud/composer"
 	"clara/pkg/tool/question"
 	"encoding/json"
 	"encoding/json/jsontext"

@@ -12,14 +12,15 @@ import (
 	"time"
 
 	"clara/ent/cloud/billingcharge"
-	"clara/internal/agent"
 	"clara/internal/apipath"
-	"clara/internal/audit"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
-	"clara/internal/runtimesettings"
+	agent "clara/internal/selected/agent/cloud"
+	audit "clara/internal/selected/audit/cloud"
+	toolchannel "clara/internal/selected/channels/cloud/tools"
+	"clara/internal/selected/chat/cloud/api"
+	runtimesettings "clara/internal/selected/settings/cloud"
 	"clara/internal/testutil/toolfixture"
-	"clara/internal/toolchannel"
 	"clara/pkg/tool/audio"
 	"connectrpc.com/connect"
 )
@@ -99,7 +100,7 @@ func speechQuestionID(t *testing.T, fixture libraryFixture, conversationID strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	prompt := asEvent(row).QuestionMessage
+	prompt := chatapi.AsEvent(row).QuestionMessage
 	if prompt == nil || prompt.Id == "" || !prompt.SpeechEligible {
 		t.Fatalf("missing speech target for question: %v", prompt)
 	}
@@ -325,7 +326,7 @@ func speechStreamFixture(t *testing.T, upstreamURL string) (libraryFixture, *v1.
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	cfg := app.Auth.Config
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log).Services
 	app.Agents.ToolChannels = toolfixture.Enable(t, app.Auth.DB, toolchannel.Channel{
 		Kind: toolchannel.Speech, Provider: "breeze", Endpoint: upstreamURL, WSURL: upstreamURL + "/unsupported-websocket",
 		Voice: runtimesettings.Speech{

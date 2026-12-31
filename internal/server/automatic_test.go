@@ -15,7 +15,7 @@ func TestAutomaticPreferencesRPC(t *testing.T) {
 		set := func(section string, prefs *v1.BillingPreferences) *v1.BillingPreferences {
 			t.Helper()
 			req := &v1.UpdateBillingPreferencesRequest{Section: section, Preferences: prefs}
-			res, err := f.UpdateBillingPreferences(ctx, preferenceRequest(req, f.buyer))
+			res, err := f.endpoints().UpdateBillingPreferences(ctx, preferenceRequest(req, f.buyer))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -23,7 +23,7 @@ func TestAutomaticPreferencesRPC(t *testing.T) {
 		}
 		set("debug", &v1.BillingPreferences{DebugResult: "failed"})
 		set("topup", &v1.BillingPreferences{AutoTopup: true, Threshold: "10", Target: "15", DebugResult: "succeeded"})
-		if err := f.billingService().Reconcile(ctx); err != nil {
+		if err := f.endpoints().BillingService().Reconcile(ctx); err != nil {
 			t.Fatal(err)
 		}
 		prefs := set("debug", &v1.BillingPreferences{DebugResult: "succeeded"})
@@ -34,7 +34,7 @@ func TestAutomaticPreferencesRPC(t *testing.T) {
 			t.Fatal(prefs)
 		}
 		req := &v1.UpdateBillingPreferencesRequest{Section: "unknown", Preferences: prefs}
-		if _, err := f.UpdateBillingPreferences(ctx, preferenceRequest(req, f.buyer)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if _, err := f.endpoints().UpdateBillingPreferences(ctx, preferenceRequest(req, f.buyer)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatal(err)
 		}
 	})

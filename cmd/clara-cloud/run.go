@@ -21,31 +21,31 @@ import (
 	"time"
 
 	ent "clara/ent/cloud"
-	"clara/internal/agent"
-	demomodel "clara/internal/agent/demo"
-	"clara/internal/agent/host"
-	"clara/internal/audit"
-	"clara/internal/auth"
-	"clara/internal/authzen"
-	"clara/internal/billing"
-	"clara/internal/blob"
-	"clara/internal/calendar"
-	"clara/internal/channel"
 	"clara/internal/config"
-	"clara/internal/container"
-	"clara/internal/device"
-	"clara/internal/knowledge"
 	"clara/internal/logging"
-	"clara/internal/relay"
-	"clara/internal/requestlog"
-	"clara/internal/runtimesettings"
 	"clara/internal/secret"
+	"clara/internal/selected/account/cloud"
+	"clara/internal/selected/account/cloud/authzen"
+	"clara/internal/selected/audit/cloud"
+	"clara/internal/selected/billing/cloud"
+	"clara/internal/selected/channels/cloud"
+	"clara/internal/selected/channels/cloud/tools"
+	"clara/internal/selected/chat/cloud/host"
+	"clara/internal/selected/chat/cloud/services"
+	"clara/internal/selected/containers/cloud"
+	"clara/internal/selected/devices/cloud"
+	"clara/internal/selected/knowledge/cloud"
+	"clara/internal/selected/models/cloud"
+	"clara/internal/selected/observability/cloud"
+	"clara/internal/selected/settings/cloud"
+	"clara/internal/selected/storage/cloud"
 	"clara/internal/server"
 	store "clara/internal/store/cloud"
-	"clara/internal/toolchannel"
 	"github.com/gofrs/flock"
 	"github.com/samber/do/v2"
 )
+
+type agentInstaller func(do.Injector, bool) error
 
 func run(args []string) error {
 	const usage = "clara-cloud [server [--demo] | keygen | admin EMAIL]"
@@ -173,18 +173,14 @@ func registerCloudServices(ctx context.Context, i do.Injector, cfg config.Env, c
 	do.Provide(i, do.InvokeStruct[*host.Channels])
 	do.Provide(i, do.InvokeStruct[*host.AutomationKeys])
 	do.Provide(i, do.InvokeStruct[*host.ImageKeys])
-	do.Provide(i, do.InvokeStruct[*host.Calendars])
 	do.Provide(i, func(i do.Injector) (*toolchannel.Service, error) {
 		return &toolchannel.Service{Wallet: *do.MustInvoke[*billing.Service](i), Secrets: credentials, Settings: do.MustInvoke[*runtimesettings.Store](i)}, nil
-	})
-	do.Provide(i, func(i do.Injector) (*calendar.Service, error) {
-		return calendar.New(do.MustInvoke[*store.Store](i)), nil
 	})
 	do.Provide(i, func(i do.Injector) (*knowledge.Service, error) {
 		return knowledge.New(do.MustInvoke[*store.Store](i), do.MustInvoke[*blob.Store](i)), nil
 	})
 	do.Provide(i, func(i do.Injector) (*channel.Service, error) {
-		return channel.New(do.MustInvoke[*store.Store](i), do.MustInvoke[*blob.Store](i), do.MustInvoke[*agent.Service](i).Conversations, cfg, logger)
+		return channel.New(do.MustInvoke[*store.Store](i), do.MustInvoke[*blob.Store](i), do.MustInvoke[*services.Services](i).Conversations, cfg, logger)
 	})
 	do.Provide(i, do.InvokeStruct[auth.Service])
 	do.Provide(i, func(i do.Injector) (*auth.OIDC, error) { return auth.NewOIDC(do.MustInvoke[auth.Service](i), cfg) })
@@ -200,6 +196,7 @@ func registerCloudServices(ctx context.Context, i do.Injector, cfg config.Env, c
 	do.Provide(i, func(i do.Injector) (requestlog.Store, error) {
 		return requestlog.New(do.MustInvoke[*store.Store](i)), nil
 	})
+	do.Provide(i, do.InvokeStruct[server.Context])
 	do.Provide(i, do.InvokeStruct[*server.Server])
 }
 
@@ -243,7 +240,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}()
 	logger.Info("logger initialized", "debug", cfg.Debug, "console_level", cfg.ConsoleLogLevel().String(),
 		"remote", strings.TrimSpace(cfg.GluglogEndpoint) != "", "remote_level", cfg.GluglogLevel.String(), "log_file", cfg.LogFile != "")
-	i := do.New(agent.Register)
+	i := do.New(services.Register)
 	registerCloudServices(ctx, i, cfg, credentials, logger)
 	database, err := do.Invoke[*store.Store](i)
 	if err != nil {
@@ -285,7 +282,12 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	defer devices.SetSSHEnabled(false)
 	logger.Debug("storage initialized", "blob_backend", cfg.BlobBackend)
 
-	agents, err := do.Invoke[*agent.Service](i)
+	if enableAgent != nil {
+		if err := enableAgent(i, demo); err != nil {
+			return err
+		}
+	}
+	agents, err := do.Invoke[*services.Services](i)
 	if err != nil {
 		return err
 	}
@@ -320,9 +322,7 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	agents.ListModels = relays.Models
 	agents.SelectModel = relays.SelectModel
-	if demo {
-		agents.Model = demomodel.Fixture{}
-	} else {
+	if !demo {
 		agents.ResolveModel = relays.AgentModel
 	}
 	if err := logs.Recover(ctx); err != nil {
@@ -331,8 +331,12 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	if err := agents.Context.Recover(ctx); err != nil {
 		return err
 	}
-	if err := agents.Scheduler.RecoverStoppingTurns(ctx); err != nil {
-		return err
+	if agents.Workers != nil {
+		if err := agents.Scheduler.RecoverStoppingTurns(ctx); err != nil {
+			return err
+		}
+	} else {
+		agents.Conversations.ExecutionUnavailable = true
 	}
 	if err := agents.Conversations.PruneTemporaryConversations(ctx); err != nil {
 		return err
@@ -357,10 +361,12 @@ func serve(ctx context.Context, cfg config.Env, demo bool) error {
 	}
 	startWorker("billing", func(ctx context.Context) { accountBilling.Run(ctx, logger) })
 	startWorker("device_status", func(ctx context.Context) { devices.RunStatusMonitor(ctx, logger) })
-	startWorker("agent", agents.Workers.Run)
-	startWorker("automation", agents.Automation.Run)
-	startWorker("automation_imap", agents.Automation.RunIMAP)
-	startWorker("agent_tick", agents.Ticks.Run)
+	if agents.Workers != nil {
+		startWorker("agent", agents.Workers.Run)
+		startWorker("automation", agents.Automation.Run)
+		startWorker("automation_imap", agents.Automation.RunIMAP)
+		startWorker("agent_tick", agents.Ticks.Run)
+	}
 	startWorker("channel", channels.Run)
 	startWorker("archives", func(ctx context.Context) { objects.RunArchives(ctx, logger) })
 	startWorker("transfers", func(runCtx context.Context) {

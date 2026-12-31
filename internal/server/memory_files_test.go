@@ -8,9 +8,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"clara/internal/agent"
-	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
+	agent "clara/internal/selected/agent/cloud"
+	blob "clara/internal/selected/storage/cloud"
 )
 
 func TestLibraryMemoryEditor(t *testing.T) {
@@ -59,9 +59,9 @@ func TestLibraryMemoryEditor(t *testing.T) {
 
 func TestMemoryAndProjectRulesEditors(t *testing.T) {
 	fixture := testLibrary(t, 1<<20)
-	fixture.app.Agents = agent.New(fixture.app.Auth.DB, fixture.app.Blobs, nil, nil, 1, nil)
+	fixture.app.Agents = agent.New(fixture.app.Auth.DB, fixture.app.Blobs, nil, nil, 1, nil).Services
 	ctx := t.Context()
-	created, err := fixture.app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
+	created, err := fixture.app.endpoints().PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
 		Group: &v1.SidebarGroup{Title: "\u9879\u76ee", FolderEntryId: projectFolderFixture(t, fixture.app.Auth.DB, "one", "/\u9879\u76ee")},
 	}, fixture.token["one"]))
 	if err != nil {
@@ -124,7 +124,7 @@ func TestMemoryAndProjectRulesEditors(t *testing.T) {
 	if _, err := upload.Write([]byte("\u8fdf\u5230\u7684\u4fdd\u5b58")); err != nil {
 		t.Fatalf("start concurrent upload: %v", err)
 	}
-	_, err = fixture.app.DeleteSidebarGroup(ctx, preferenceRequest(&v1.DeleteSidebarGroupRequest{
+	_, err = fixture.app.endpoints().DeleteSidebarGroup(ctx, preferenceRequest(&v1.DeleteSidebarGroupRequest{
 		Id: project, Version: created.Msg.Sidebar.Version,
 	}, fixture.token["one"]))
 	if err != nil {

@@ -5,14 +5,15 @@ import (
 	"slices"
 	"testing"
 
-	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+	knowledge "clara/internal/selected/knowledge/cloud"
+	modulerpc "clara/internal/selected/knowledge/cloud/rpc"
+	sharing "clara/internal/selected/sharing/cloud"
+	blob "clara/internal/selected/storage/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/sharefixture"
 	"clara/pkg/util/id"
-
 	"connectrpc.com/connect"
 )
 
@@ -57,19 +58,19 @@ func checkComposerReferencesWithoutObjectReads(t *testing.T, db *store.Store) {
 	check(err)
 	pageEntry, err := store.LibraryEntry(ctx, "one", page.ID)
 	check(err)
-	packInvite := sharefixture.Create(t, ctx, store, "one", blob.ShareTarget{EntryID: pack.ID}, blob.ShareViewer)
-	spaceInvite := sharefixture.Create(t, ctx, store, "one", blob.ShareTarget{EntryID: space.ID}, blob.ShareViewer)
+	packInvite := sharefixture.Create(t, ctx, store, "one", sharing.ShareTarget{EntryID: pack.ID}, blob.ShareViewer)
+	spaceInvite := sharefixture.Create(t, ctx, store, "one", sharing.ShareTarget{EntryID: space.ID}, blob.ShareViewer)
 
 	cold, err := blob.New(ctx, db, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20})
 	check(err)
 	app := fixture.app
 	app.Blobs, app.Knowledge = cold, knowledge.New(db, cold)
-	if _, err := app.ResolveComposerReferences(ctx, connect.NewRequest(&v1.ResolveComposerReferencesRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := app.endpoints().ResolveComposerReferences(ctx, connect.NewRequest(&v1.ResolveComposerReferencesRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("unauthenticated resolution: %v", err)
 	}
 	resolve := func(actor string, ids []string, paths ...string) *v1.ResolveComposerReferencesResponse {
 		t.Helper()
-		result, err := app.ResolveComposerReferences(ctx, wikiRequest(fixture, actor, &v1.ResolveComposerReferencesRequest{
+		result, err := app.endpoints().ResolveComposerReferences(ctx, wikiRequest(fixture, actor, &v1.ResolveComposerReferencesRequest{
 			EntryIds: ids, SkillPaths: paths,
 		}))
 		check(err)
@@ -114,7 +115,7 @@ func checkComposerReferencesWithoutObjectReads(t *testing.T, db *store.Store) {
 		t.Fatalf("legacy shared skill: %v", item)
 	}
 	var found []*v1.Skill
-	check(app.streamSkillPage(ctx, "two", &v1.ListSkillsRequest{Query: "quality", Limit: 3}, func(frame *v1.ListSkillsResponse) error {
+	check(app.endpoints().StreamSkillPage(ctx, "two", &v1.ListSkillsRequest{Query: "quality", Limit: 3}, func(frame *v1.ListSkillsResponse) error {
 		found = append(found, frame.Skills...)
 		return nil
 	}))
@@ -122,7 +123,7 @@ func checkComposerReferencesWithoutObjectReads(t *testing.T, db *store.Store) {
 		t.Fatalf("indexed skill search: %v", found)
 	}
 	found = nil
-	check(app.streamSkills(ctx, "two", func(skills []*v1.Skill) error {
+	check(app.endpoints().StreamSkills(ctx, "two", func(skills []*v1.Skill) error {
 		found = append(found, skills...)
 		return nil
 	}))
@@ -135,12 +136,12 @@ func checkComposerReferencesWithoutObjectReads(t *testing.T, db *store.Store) {
 	if len(candidates) != 1 || candidates[0].Title != "draft" || candidates[0].EntryID != draft.ID || candidates[0].Size != int64(len(body)) || !slices.Equal(candidates[0].Tags, []string{"quality"}) {
 		t.Fatalf("shared skill metadata: %+v", candidates)
 	}
-	hits, err := app.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "Release steps", Limit: 3}))
+	hits, err := modulerpc.New(app.endpoints().rpcHost()).SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "Release steps", Limit: 3}))
 	check(err)
 	if len(hits.Msg.Hits) != 1 || hits.Msg.Hits[0].Page.Id != page.ID {
 		t.Fatalf("indexed page search: %v", hits.Msg)
 	}
-	hits, err = app.SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "Private page body", Limit: 3}))
+	hits, err = modulerpc.New(app.endpoints().rpcHost()).SearchPages(ctx, wikiRequest(fixture, "two", &v1.SearchKnowledgePagesRequest{Query: "Private page body", Limit: 3}))
 	check(err)
 	if len(hits.Msg.Hits) != 0 {
 		t.Fatalf("page body matched: %v", hits.Msg)

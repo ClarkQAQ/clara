@@ -4,7 +4,7 @@ package cloud
 
 import (
 	"clara/ent/cloud/channeldelivery"
-	"clara/internal/channel/wire"
+	"clara/modules/channels/cloud/wire"
 	"encoding/json"
 	"encoding/json/jsontext"
 	"fmt"

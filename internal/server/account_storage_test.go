@@ -12,6 +12,7 @@ import (
 
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/storage/cloud/api"
 	"connectrpc.com/connect"
 )
 
@@ -72,12 +73,12 @@ func TestAccountStorageSharingAndDownloadRevocation(t *testing.T) {
 	if got := fixture.request(t, "one", http.MethodGet, "/api/files?path=/renamed/new.txt", nil, http.StatusOK); got.Body.String() != "editor edit" {
 		t.Fatalf("shared edit did not reach owner: %q", got.Body.String())
 	}
-	request, err := json.Marshal(map[string]any{"purpose": "download", "target": transferTarget{Kind: "shared", EntryID: entryID, Path: "/notes.txt"}})
+	request, err := json.Marshal(map[string]any{"purpose": "download", "target": storageapi.TransferTarget{Kind: "shared", EntryID: entryID, Path: "/notes.txt"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	prepared := fixture.request(t, "two", http.MethodPost, "/api/transfers/downloads", request, http.StatusOK)
-	var ticket transferDownloadResponse
+	var ticket storageapi.TransferDownloadResponse
 	if err := json.Unmarshal(prepared.Body.Bytes(), &ticket); err != nil || ticket.URL == "" {
 		t.Fatalf("download ticket: %s, %v", prepared.Body.String(), err)
 	}

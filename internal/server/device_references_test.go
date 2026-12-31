@@ -4,10 +4,11 @@ import (
 	"testing"
 
 	"clara/ent/cloud/message"
-	"clara/internal/agent"
-	"clara/internal/agent/demo"
-	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
+	"clara/internal/selected/chat/cloud/api"
+	device "clara/internal/selected/devices/cloud"
 	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -18,11 +19,11 @@ func TestDeviceReferenceLifecycle(t *testing.T) {
 		ctx := t.Context()
 		f := adminDeviceFixture(t, db)
 		app := f.app
-		app.Agents = agent.New(db, app.Blobs, app.Devices, demo.Fixture{}, 1, app.Log)
+		app.Agents = agent.New(db, app.Blobs, app.Devices, demo.Fixture{}, 1, app.Log).Services
 		app.Devices.SetSSHEnabled(true)
 		search := func(query, cursor string, limit int32) *v1.SearchDevicesResponse {
 			t.Helper()
-			page, err := app.SearchDevices(ctx, wikiRequest(f, "two", &v1.SearchDevicesRequest{Query: query, Cursor: cursor, Limit: limit}))
+			page, err := app.endpoints().SearchDevices(ctx, wikiRequest(f, "two", &v1.SearchDevicesRequest{Query: query, Cursor: cursor, Limit: limit}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -51,7 +52,7 @@ func TestDeviceReferenceLifecycle(t *testing.T) {
 			t.Fatalf("first page: %v", first)
 		}
 		for _, invalid := range []*v1.SearchDevicesRequest{{Query: "other", Cursor: first.NextCursor}, {Cursor: "bad"}, {Limit: -1}} {
-			if _, err := app.SearchDevices(ctx, wikiRequest(f, "two", invalid)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			if _, err := app.endpoints().SearchDevices(ctx, wikiRequest(f, "two", invalid)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("invalid search %v: %v", invalid, err)
 			}
 		}
@@ -74,7 +75,7 @@ func TestDeviceReferenceLifecycle(t *testing.T) {
 			{Kind: "desktop", Id: "host-z", Name: "host-z"},
 			{Kind: "invalid", Id: "host-z", Name: "host-z"},
 		} {
-			_, err := app.SendMessage(ctx, wikiRequest(f, "two", &v1.SendMessageRequest{
+			_, err := app.endpoints().SendMessage(ctx, wikiRequest(f, "two", &v1.SendMessageRequest{
 				Id: chat.ID, ComposerContent: &v1.ComposerContent{Parts: []*v1.ComposerPart{mention(host), mention(bad)}},
 			}))
 			if detail := requireErrorDetail(t, err, "device_reference_unavailable"); detail.Params["name"] != bad.Name {
@@ -83,13 +84,13 @@ func TestDeviceReferenceLifecycle(t *testing.T) {
 		}
 		content := &v1.ComposerContent{Parts: []*v1.ComposerPart{mention(host), {Value: &v1.ComposerPart_Text{Text: " + "}}, mention(host)}}
 		input := &v1.SendMessageRequest{Id: chat.ID, RequestId: "devices", ComposerContent: content}
-		sent, err := app.SendMessage(ctx, wikiRequest(f, "two", input))
+		sent, err := app.endpoints().SendMessage(ctx, wikiRequest(f, "two", input))
 		if err != nil {
 			t.Fatal(err)
 		}
 		key := sent.Msg.MessageId
 		row, err := db.Message.Query().Where(message.KeyEQ(key)).Only(ctx)
-		if err != nil || row.Body != "host-z + host-z" || !proto.Equal(asComposerContent(row.ComposerContent), content) {
+		if err != nil || row.Body != "host-z + host-z" || !proto.Equal(chatapi.AsComposerContent(row.ComposerContent), content) {
 			t.Fatalf("stored message: %v, %v", row, err)
 		}
 		if err := app.Devices.SetEnabled(ctx, "two", "edge", false); err != nil {
@@ -98,10 +99,10 @@ func TestDeviceReferenceLifecycle(t *testing.T) {
 		if page := search("", "", 0); len(page.Devices) != 1 || page.Devices[0].Id != "host-a" {
 			t.Fatalf("disabled jump host: %v", page)
 		}
-		if retry, err := app.SendMessage(ctx, wikiRequest(f, "two", input)); err != nil || retry.Msg.MessageId != key {
+		if retry, err := app.endpoints().SendMessage(ctx, wikiRequest(f, "two", input)); err != nil || retry.Msg.MessageId != key {
 			t.Fatalf("retry of accepted input: %v, %v", retry, err)
 		}
-		snapshot, err := app.GetTimeline(ctx, wikiRequest(f, "two", &v1.GetTimelineRequest{Id: chat.ID}))
+		snapshot, err := app.endpoints().GetTimeline(ctx, wikiRequest(f, "two", &v1.GetTimelineRequest{Id: chat.ID}))
 		if err != nil || len(snapshot.Msg.Messages) != 1 || snapshot.Msg.Messages[0].Text != row.Body ||
 			!proto.Equal(snapshot.Msg.Messages[0].ComposerContent, content) || !proto.Equal(snapshot.Msg.GetEditableInput().GetComposerContent(), content) {
 			t.Fatalf("timeline after disabling device: %v, %v", snapshot, err)
@@ -110,17 +111,17 @@ func TestDeviceReferenceLifecycle(t *testing.T) {
 			Id: chat.ID, Target: &v1.RegenerateReplyRequest_TurnId{TurnId: sent.Msg.TurnId},
 			Edit: &v1.TurnInputEdit{MessageId: key, RequestId: "edit-device", ComposerContent: content},
 		}
-		_, err = app.RegenerateReply(ctx, wikiRequest(f, "two", edit))
+		_, err = app.endpoints().RegenerateReply(ctx, wikiRequest(f, "two", edit))
 		requireErrorDetail(t, err, "device_reference_unavailable")
 		edit.Edit.ComposerContent = &v1.ComposerContent{Parts: []*v1.ComposerPart{mention(first.Devices[0])}}
-		if _, err := app.RegenerateReply(ctx, wikiRequest(f, "two", edit)); err != nil {
+		if _, err := app.endpoints().RegenerateReply(ctx, wikiRequest(f, "two", edit)); err != nil {
 			t.Fatal(err)
 		}
 		app.Devices.SetSSHEnabled(false)
 		if page := search("", "", 3); len(page.Devices) != 0 {
 			t.Fatalf("SSH is disabled: %v", page)
 		}
-		if _, err := app.RegenerateReply(ctx, wikiRequest(f, "two", edit)); err != nil {
+		if _, err := app.endpoints().RegenerateReply(ctx, wikiRequest(f, "two", edit)); err != nil {
 			t.Fatalf("retry of accepted edit: %v", err)
 		}
 	})

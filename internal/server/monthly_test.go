@@ -22,11 +22,11 @@ func TestSubscriptionPlanTermsRPC(t *testing.T) {
 			{Id: "lifetime", Name: "Lifetime", Term: "unlimited", Published: true,
 				Tiers: []*v1.SubscriptionTier{{Id: "permanent", Unlimited: true}}},
 		}}
-		if _, err = f.UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: input}, f.adminToken)); err != nil {
+		if _, err = f.endpoints().UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: input}, f.adminToken)); err != nil {
 			t.Fatal(err)
 		}
 		adjust := func(operation, tier, duration string) (*v1.AdminBillingOverview, error) {
-			response, err := f.UpdateAccountBilling(ctx, preferenceRequest(&v1.UpdateAccountBillingRequest{
+			response, err := f.endpoints().UpdateAccountBilling(ctx, preferenceRequest(&v1.UpdateAccountBillingRequest{
 				AccountId: buyer.ID, IdempotencyKey: operation + duration, Operation: operation, TierId: tier, Duration: duration,
 			}, f.adminToken))
 			if err != nil {
@@ -46,7 +46,7 @@ func TestSubscriptionPlanTermsRPC(t *testing.T) {
 			t.Fatalf("monthly renewal = %v, %v", renewed, err)
 		}
 		for _, test := range []struct{ tier, term string }{{"basic", "monthly"}, {"permanent", "unlimited"}} {
-			created, err := f.CreateRedemptionCode(ctx, preferenceRequest(&v1.CreateRedemptionCodeRequest{
+			created, err := f.endpoints().CreateRedemptionCode(ctx, preferenceRequest(&v1.CreateRedemptionCodeRequest{
 				Code: &v1.RedemptionCode{TierId: test.tier},
 			}, f.adminToken))
 			if err != nil || created.Msg.Code.Duration != test.term {

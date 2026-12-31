@@ -10,10 +10,11 @@ import (
 	"testing"
 
 	ent "clara/ent/cloud"
-	"clara/internal/agent"
-	chats "clara/internal/agent/conversation"
-	"clara/internal/auth"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	chats "clara/internal/selected/chat/cloud"
+	"clara/internal/selected/chat/cloud/api"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/billingfixture"
 	"google.golang.org/protobuf/proto"
@@ -31,7 +32,7 @@ func TestTimelineCallbackQueries(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents := agent.New(db, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 		clara, err := agents.Conversations.Ensure(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -54,7 +55,7 @@ func TestTimelineCallbackQueries(t *testing.T) {
 		read := func(before int64) (*v1.GetClaraTimelineResponse, int32) {
 			t.Helper()
 			count.Store(0)
-			response, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: clara.ID, Before: before}, token))
+			response, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: clara.ID, Before: before}, token))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -63,7 +64,7 @@ func TestTimelineCallbackQueries(t *testing.T) {
 		_, base := read(0)
 		ordinary := &v1.GetTimelineRequest{Id: target.ID}
 		count.Store(0)
-		if _, err := app.getTimeline(ctx, owner.ID, ordinary, nil); err != nil {
+		if _, err := app.endpoints().ReadTimeline(ctx, owner.ID, ordinary, nil); err != nil {
 			t.Fatal(err)
 		}
 		ordinaryBase := count.Load()
@@ -72,12 +73,12 @@ func TestTimelineCallbackQueries(t *testing.T) {
 				SetTurnID("").SetRole("callback").SetBody("").SetCallback(body).SetCreatedAt(1).ExecX(ctx)
 		}
 		count.Store(0)
-		empty, err := app.getTimeline(ctx, owner.ID, ordinary, nil)
+		empty, err := app.endpoints().ReadTimeline(ctx, owner.ID, ordinary, nil)
 		if err != nil || count.Load() != ordinaryBase || len(empty.Messages) != 3 || !empty.Messages[2].GetCallback().GetTargetDeleted() {
 			t.Fatalf("invalid targets: got %d extra queries, %v, %v", count.Load()-ordinaryBase, empty, err)
 		}
 		targets := []string{target.ID, foreign.ID, "deleted"}
-		for i := 0; i <= timelinePageSize; i++ {
+		for i := 0; i <= chatapi.TimelinePageSize; i++ {
 			data, err := json.Marshal(chats.DelegationEvent{ConversationID: targets[i%len(targets)]})
 			if err != nil {
 				t.Fatal(err)
@@ -90,7 +91,7 @@ func TestTimelineCallbackQueries(t *testing.T) {
 			}
 		}
 		page, n := read(0)
-		if n != base+1 || len(page.Messages) != timelinePageSize || !page.HasOlder {
+		if n != base+1 || len(page.Messages) != chatapi.TimelinePageSize || !page.HasOlder {
 			t.Fatalf("full page: %d callback queries, %d messages, has older %t", n-base, len(page.Messages), page.HasOlder)
 		}
 		for i, m := range page.Messages {
@@ -101,7 +102,7 @@ func TestTimelineCallbackQueries(t *testing.T) {
 		}
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
-		if _, err := app.getTimeline(canceled, owner.ID, &v1.GetTimelineRequest{Id: clara.ID}, &claraTimeline{}); !errors.Is(err, context.Canceled) {
+		if _, err := app.endpoints().ReadTimeline(canceled, owner.ID, &v1.GetTimelineRequest{Id: clara.ID}, &chatapi.ClaraTimeline{}); !errors.Is(err, context.Canceled) {
 			t.Fatalf("canceled timeline: %v", err)
 		}
 		reconnected, n := read(0)

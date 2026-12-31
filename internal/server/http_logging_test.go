@@ -15,12 +15,12 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/audit"
-	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/account/cloud"
+	"clara/internal/selected/audit/cloud"
+	"clara/internal/selected/models/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
@@ -57,7 +57,7 @@ func readHTTPLog(t *testing.T, output *bytes.Buffer) []httpLogRecord {
 }
 
 func TestEchoAPINamespace(t *testing.T) {
-	app := &Server{OIDC: &auth.OIDC{}, Relay: &relay.Service{}}
+	app := &Server{Context: Context{OIDC: &auth.OIDC{}, Relay: &relay.Service{}}}
 	handler := app.Handler(config.Env{})
 	tests := []struct {
 		method, path string
@@ -96,7 +96,7 @@ func TestEchoAPINamespace(t *testing.T) {
 
 func TestEchoRoutesAndAccessLogs(t *testing.T) {
 	var output bytes.Buffer
-	app := &Server{Log: slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+	app := &Server{Context: Context{Log: slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))}}
 	root := t.TempDir()
 	if err := os.Mkdir(filepath.Join(root, "assets"), 0700); err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ func TestEchoAbortsResponseWhenCommittedHandlerPanics(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var output bytes.Buffer
-	app := &Server{Log: slog.New(slog.NewJSONHandler(&output, nil))}
+	app := &Server{Context: Context{Log: slog.New(slog.NewJSONHandler(&output, nil))}}
 	handler := app.Handler(config.Env{}).(*echo.Echo)
 	handler.GET("/partial", func(c *echo.Context) error {
 		_, _ = c.Response().Write([]byte("prefix"))
@@ -223,7 +223,7 @@ func TestEchoLogsConnectStreamFailureWithHTTPStatusOK(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var output bytes.Buffer
-	app := &Server{Log: slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+	app := &Server{Context: Context{Log: slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug}))}}
 	server := httptest.NewServer(app.Handler(config.Env{}))
 	defer server.Close()
 	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL+"/api/rpc")
@@ -275,7 +275,7 @@ func TestEchoRelayWebSocketUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &Server{Relay: relays, Log: logger}
+	app := &Server{Context: Context{Relay: relays, Log: logger}}
 	handler := app.Handler(config.Env{})
 	done := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

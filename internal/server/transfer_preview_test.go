@@ -13,7 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/blob"
+	blob "clara/internal/selected/storage/cloud"
+	"clara/internal/selected/storage/cloud/api"
 	"github.com/google/uuid"
 )
 
@@ -29,9 +30,9 @@ func TestTransferPreviewType(t *testing.T) {
 		{"photo.avif", "\x00\x00\x00\x18ftypavif\x00\x00\x00\x00", "image/avif"},
 		{"document.pdf", "%PDF-1.7", "application/pdf"},
 		{"renamed.txt", "%PDF-1.7", "application/pdf"},
-		{"document.docx", "PK\x03\x04", previewDOCX},
-		{"sheet.xlsx", "PK\x03\x04", previewXLSX},
-		{"slides.pptx", "PK\x03\x04", previewPPTX},
+		{"document.docx", "PK\x03\x04", storageapi.PreviewDOCX},
+		{"sheet.xlsx", "PK\x03\x04", storageapi.PreviewXLSX},
+		{"slides.pptx", "PK\x03\x04", storageapi.PreviewPPTX},
 		{"sheet.CSV", "\ufeff\u6807\u9898,\u680f\u76ee\r\n1,2\r\n", "text/csv"},
 		{"sheet.tsv", "\u680f\u76ee\t1\n", "text/tab-separated-values"},
 		{"note.md", "# \u6807\u9898\n", "text/markdown"},
@@ -42,26 +43,26 @@ func TestTransferPreviewType(t *testing.T) {
 		{"empty.md", "", "text/markdown"},
 		{"empty.csv", "", "text/csv"},
 		{"empty.tsv", "", "text/tab-separated-values"},
-		{"empty.png", "", previewUnknown},
-		{"empty.bin", "", previewUnknown},
+		{"empty.png", "", storageapi.PreviewUnknown},
+		{"empty.bin", "", storageapi.PreviewUnknown},
 		{"page.html", "<!doctype html><p>Source</p>", "text/plain"},
 		{"image.css", "\x89PNG\r\n\x1a\n", "image/png"},
 		{"image.json", "\x89PNG\r\n\x1a\n", "image/png"},
-		{"utf16le.txt", "\xff\xfea\x00", previewUnknown},
-		{"utf16be.css", "\xfe\xff\x00A", previewUnknown},
+		{"utf16le.txt", "\xff\xfea\x00", storageapi.PreviewUnknown},
+		{"utf16be.css", "\xfe\xff\x00A", storageapi.PreviewUnknown},
 		{"phony.png", "<!doctype html><p>\u5185\u5bb9</p>", "text/plain"},
 		{"shape.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`, "text/plain"},
-		{"archive.zip", "PK\x03\x04", previewUnknown},
-		{"bracket.bin", "\xfd\xff\x00\x01", previewUnknown},
+		{"archive.zip", "PK\x03\x04", storageapi.PreviewUnknown},
+		{"bracket.bin", "\xfd\xff\x00\x01", storageapi.PreviewUnknown},
 	} {
 		t.Run(item.name, func(t *testing.T) {
-			if got := previewFileType(item.name, []byte(item.body), true); got != item.mediaType {
+			if got := storageapi.PreviewFileType(item.name, []byte(item.body), true); got != item.mediaType {
 				t.Fatalf("MIME = %q, want %q", got, item.mediaType)
 			}
 		})
 	}
 	prefix := []byte(strings.Repeat("a", 511) + "\u6625")[:512]
-	if got := previewFileType("note.txt", prefix, false); got != "text/plain" {
+	if got := storageapi.PreviewFileType("note.txt", prefix, false); got != "text/plain" {
 		t.Fatalf("text with a split character = %q", got)
 	}
 }
@@ -70,10 +71,10 @@ func TestTransferPreviewRenamedOffice(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	fixture.app.Auth.Config.WebSessionKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
 	for _, tc := range []struct{ file, part, want string }{
-		{"renamed.txt", "word/document.xml", previewDOCX},
-		{"renamed.docx", "xl/workbook.xml", previewXLSX},
-		{"slides.zip", "ppt/presentation.xml", previewPPTX},
-		{"generic.xlsx", "notes.txt", previewUnknown},
+		{"renamed.txt", "word/document.xml", storageapi.PreviewDOCX},
+		{"renamed.docx", "xl/workbook.xml", storageapi.PreviewXLSX},
+		{"slides.zip", "ppt/presentation.xml", storageapi.PreviewPPTX},
+		{"generic.xlsx", "notes.txt", storageapi.PreviewUnknown},
 	} {
 		var source bytes.Buffer
 		z := zip.NewWriter(&source)
@@ -132,7 +133,7 @@ func TestTransferPreviewStagedText(t *testing.T) {
 			name := "/files/" + uuid.NewString() + "/" + item.name
 			intent := fmt.Sprintf(`{"target":{"kind":"conversation_upload","path":%q},"size":%d}`, name, len(item.body))
 			prepared := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(intent), http.StatusOK)
-			var plan transferUploadPlan
+			var plan storageapi.TransferUploadPlan
 			if err := json.Unmarshal(prepared.Body.Bytes(), &plan); err != nil {
 				t.Fatal(err)
 			}
@@ -221,7 +222,7 @@ func TestTransferUploadConditionalWorkspaceRelay(t *testing.T) {
 	const body = "second"
 	input := []byte(fmt.Sprintf(`{"target":{"kind":"file","path":%q},"size":%d,"overwrite":true,"revision":%q}`, name, len(body), current))
 	res := fixture.request(t, "one", http.MethodPost, route, input, http.StatusOK)
-	var plan transferUploadPlan
+	var plan storageapi.TransferUploadPlan
 	if err := json.Unmarshal(res.Body.Bytes(), &plan); err != nil || plan.Headers["If-Match"] != current {
 		t.Fatalf("workspace save plan = %q, %v", res.Body.Bytes(), err)
 	}

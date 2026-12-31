@@ -15,13 +15,14 @@ import (
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/residentagent"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
-	chats "clara/internal/agent/conversation"
-	"clara/internal/agent/demo"
-	"clara/internal/agent/suggestions"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
+	chats "clara/internal/selected/chat/cloud"
+	"clara/internal/selected/chat/cloud/api"
+	"clara/internal/selected/chat/cloud/suggestions"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/billingfixture"
 	"clara/pkg/model"
@@ -33,7 +34,7 @@ func TestPromptSuggestionSnapshots(t *testing.T) {
 		ctx := t.Context()
 		f := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, database)
 		app := f.app
-		app.Agents = agent.New(database, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
+		app.Agents = agent.New(database, app.Blobs, nil, demo.Fixture{}, 1, slog.Default()).Services
 		chat, err := app.Agents.Conversations.Create(ctx, "one", "Chat", false)
 		if err != nil {
 			t.Fatal(err)
@@ -51,7 +52,7 @@ func TestPromptSuggestionSnapshots(t *testing.T) {
 		}
 		check := func(before int64, visible bool) {
 			t.Helper()
-			first, err := app.GetTimeline(ctx, wikiRequest(f, "one", &v1.GetTimelineRequest{Id: chat.ID, Before: before}))
+			first, err := app.endpoints().GetTimeline(ctx, wikiRequest(f, "one", &v1.GetTimelineRequest{Id: chat.ID, Before: before}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +61,7 @@ func TestPromptSuggestionSnapshots(t *testing.T) {
 				t.Fatalf("ordinary snapshot before %d: %v", before, got)
 			}
 			// The generic timeline also accepts a personal chat ID.
-			second, err := app.GetTimeline(ctx, wikiRequest(f, "one", &v1.GetTimelineRequest{Id: personal.ID, Before: before}))
+			second, err := app.endpoints().GetTimeline(ctx, wikiRequest(f, "one", &v1.GetTimelineRequest{Id: personal.ID, Before: before}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -72,7 +73,7 @@ func TestPromptSuggestionSnapshots(t *testing.T) {
 		check(1, false)
 		check(0, true)
 		update := func(enabled bool, version int64) error {
-			_, err := app.UpdateComposerSettings(ctx, wikiRequest(f, "one", &v1.UpdateComposerSettingsRequest{
+			_, err := app.endpoints().UpdateComposerSettings(ctx, wikiRequest(f, "one", &v1.UpdateComposerSettingsRequest{
 				Composer: &v1.ComposerSettings{FollowupMode: "steer", PromptSuggestions: &enabled}, Version: version,
 			}))
 			return err
@@ -133,7 +134,7 @@ func TestPromptSuggestionPendingSnapshots(t *testing.T) {
 	app := f.app
 	db := app.Auth.DB
 	language := pendingSuggestionDemo{started: make(chan struct{}), resume: make(chan struct{}, 1)}
-	app.Agents = agent.New(db, app.Blobs, nil, language, 1, app.Log)
+	app.Agents = agent.New(db, app.Blobs, nil, language, 1, app.Log).Services
 	chat, err := app.Agents.Conversations.Create(ctx, "one", "Chat", false)
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +165,7 @@ func TestPromptSuggestionPendingSnapshots(t *testing.T) {
 		}
 		read := func(server *Server, before int64) *v1.PromptSuggestion {
 			t.Helper()
-			result, err := server.getTimeline(ctx, "one", &v1.GetTimelineRequest{Id: c.ID, Before: before}, nil)
+			result, err := server.endpoints().ReadTimeline(ctx, "one", &v1.GetTimelineRequest{Id: c.ID, Before: before}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -175,7 +176,7 @@ func TestPromptSuggestionPendingSnapshots(t *testing.T) {
 				t.Fatalf("pending snapshot: %v", got)
 			}
 		}
-		restarted := &Server{Auth: app.Auth, Agents: agent.New(db, app.Blobs, nil, language, 1, app.Log)}
+		restarted := &Server{Context: Context{Auth: app.Auth, Agents: agent.New(db, app.Blobs, nil, language, 1, app.Log).Services}}
 		if read(app, 1) != nil || read(restarted, 0) != nil {
 			t.Fatal("a historical page or inactive service exposed a pending suggestion")
 		}
@@ -211,7 +212,7 @@ func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Ensure(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -242,14 +243,14 @@ func TestTimelineContinuesPersonalTurnWithoutVisibleInput(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		latest, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: chat.ID}, token))
+		latest, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: chat.ID}, token))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(latest.Msg.Messages) != 0 || len(latest.Msg.Turns) != 1 || latest.Msg.Turns[0].ContinueSequence != failed.ID {
 			t.Fatalf("failed without an eligible continuation: %v", latest.Msg)
 		}
-		resumed, err := app.ContinueTurn(ctx, preferenceRequest(&v1.ContinueTurnRequest{Id: chat.ID, TurnId: turn, FailureSequence: failed.ID}, token))
+		resumed, err := app.endpoints().ContinueTurn(ctx, preferenceRequest(&v1.ContinueTurnRequest{Id: chat.ID, TurnId: turn, FailureSequence: failed.ID}, token))
 		if err != nil || resumed.Msg.TurnId != turn {
 			t.Fatalf("continue = %v, %v", resumed, err)
 		}
@@ -265,7 +266,7 @@ func TestTimelineRestoresActiveContextRetry(t *testing.T) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, database, "context-retry@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: auth.Service{DB: database}, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Create(ctx, owner.ID, "Compaction", false)
 		if err != nil {
 			t.Fatal(err)
@@ -280,7 +281,7 @@ func TestTimelineRestoresActiveContextRetry(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		latest, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, nil)
+		latest, err := app.endpoints().ReadTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, nil)
 		if err != nil || len(latest.Process) != 1 || latest.Process[0].Sequence != retry.ID {
 			t.Fatalf("compaction retry missing after reload: %v, %v", latest, err)
 		}
@@ -333,7 +334,7 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Create(ctx, owner.ID, "\u9644\u4ef6\u65f6\u95f4\u7ebf", false)
 		if err != nil {
 			t.Fatal(err)
@@ -357,10 +358,10 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 			}
 			attachments = append(attachments, row)
 		}
-		seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "\u540e\u6765\u7684\u6d88\u606f", timelinePageSize-len(attachments), 2)
+		seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "\u540e\u6765\u7684\u6d88\u606f", chatapi.TimelinePageSize-len(attachments), 2)
 		page := func(before int64) *v1.GetTimelineResponse {
 			t.Helper()
-			res, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
+			res, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -377,7 +378,7 @@ func TestTimelineUsesSendRootTurnAcrossPageBoundary(t *testing.T) {
 			}
 		}
 		latest := page(0)
-		if !latest.HasOlder || len(latest.Messages) != timelinePageSize {
+		if !latest.HasOlder || len(latest.Messages) != chatapi.TimelinePageSize {
 			t.Fatalf("unexpected recent page: %d messages, has older = %v", len(latest.Messages), latest.HasOlder)
 		}
 		checkAttachments(latest.Messages)
@@ -402,7 +403,7 @@ func TestPersonalTimelineKeepsDeliveriesInMessageOrder(t *testing.T) {
 		billingfixture.Enable(t, database, 0)
 		owner := seedServerAccount(t, ctx, database, "delivery@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: auth.Service{DB: database}, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Ensure(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -422,7 +423,7 @@ func TestPersonalTimelineKeepsDeliveriesInMessageOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		page, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, &claraTimeline{})
+		page, err := app.endpoints().ReadTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, &chatapi.ClaraTimeline{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -442,7 +443,7 @@ func TestTimelineSteeringOrderAcrossPages(t *testing.T) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, database, "steering@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: auth.Service{DB: database}, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Create(ctx, owner.ID, "Steering", false)
 		if err != nil {
 			t.Fatal(err)
@@ -477,7 +478,7 @@ func TestTimelineSteeringOrderAcrossPages(t *testing.T) {
 		}
 		read := func(after int64) []*v1.Event {
 			t.Helper()
-			page, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID, After: after}, nil)
+			page, err := app.endpoints().ReadTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID, After: after}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -519,7 +520,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *store.Store
 		t.Fatal(err)
 	}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+	app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 	chat, err := agents.Conversations.Create(ctx, owner.ID, "\u65f6\u95f4\u7ebf", false)
 	if err != nil {
 		t.Fatal(err)
@@ -534,7 +535,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *store.Store
 		SetRole("assistant").SetBody("\u65e7\u56de\u590d").SetCreatedAt(40).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	seedUserMessages(t, ctx, database.Message, chat.ID, "copy-", "\u5206\u652f\u5386\u53f2", timelinePageSize, 40)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "copy-", "\u5206\u652f\u5386\u53f2", chatapi.TimelinePageSize, 40)
 	if err := database.Message.Create().SetKey("current-input").SetConversationID(chat.ID).SetTurnID("current").
 		SetRole("user").SetBody("\u5f53\u524d\u8bf7\u6c42").SetCreatedAt(541).Exec(ctx); err != nil {
 		t.Fatal(err)
@@ -569,14 +570,14 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *store.Store
 		t.Helper()
 		req := connect.NewRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before})
 		req.Header().Set("Authorization", "Bearer "+ownerToken)
-		res, err := app.GetTimeline(ctx, req)
+		res, err := app.endpoints().GetTimeline(ctx, req)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return res.Msg
 	}
 	latest := getPage(0)
-	if !latest.HasOlder || len(latest.Messages) != timelinePageSize || len(latest.Turns) != 1 || len(latest.Process) != 5 {
+	if !latest.HasOlder || len(latest.Messages) != chatapi.TimelinePageSize || len(latest.Turns) != 1 || len(latest.Process) != 5 {
 		t.Fatalf("unexpected recent page: messages=%d turns=%d events=%d", len(latest.Messages), len(latest.Turns), len(latest.Process))
 	}
 	if latest.Messages[0].Id != "copy-2" || latest.Messages[len(latest.Messages)-1].Id != "current-input" {
@@ -606,7 +607,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *store.Store
 	details := func(token string) (*connect.Response[v1.GetToolCallDetailsResponse], error) {
 		req := connect.NewRequest(&v1.GetToolCallDetailsRequest{Id: chat.ID, CallSequence: sequence})
 		req.Header().Set("Authorization", "Bearer "+token)
-		return app.GetToolCallDetails(ctx, req)
+		return app.endpoints().GetToolCallDetails(ctx, req)
 	}
 	detail, err := details(ownerToken)
 	if err != nil || detail.Msg.Output != "\u5b8c\u6574\u5de5\u5177\u7ed3\u679c" || detail.Msg.Input != "\u5b8c\u6574\u5de5\u5177\u53c2\u6570" || detail.Msg.Status != "completed" {
@@ -620,7 +621,7 @@ func checkTimelineScopesProcessToMessagePage(t *testing.T, database *store.Store
 func TestTimelineQuestionMessage(t *testing.T) {
 	const body = `[{"id":"x","text":"Which?","options":["A","B"]},{"id":"y","text":"Why?"}]`
 	row := &ent.Event{ID: 42, TurnID: "ask", Kind: "question", Body: body, CreatedAt: 1234}
-	event := asEvent(row)
+	event := chatapi.AsEvent(row)
 	prompt := event.QuestionMessage
 	if event.Text != body || prompt == nil || prompt.Id != "question:42" || prompt.Role != "assistant" ||
 		prompt.TurnId != row.TurnID || prompt.CreatedAt != row.CreatedAt || prompt.Sequence != 0 ||
@@ -629,7 +630,7 @@ func TestTimelineQuestionMessage(t *testing.T) {
 	}
 	for _, kind := range []string{"question.async", "question.answered", "question.canceled"} {
 		row.Kind = kind
-		if asEvent(row).QuestionMessage != nil {
+		if chatapi.AsEvent(row).QuestionMessage != nil {
 			t.Fatalf("unexpected message for %s", kind)
 		}
 	}
@@ -654,7 +655,7 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *stor
 	owner, token := register("owner@question.test")
 	_, foreign := register("foreign@question.test")
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+	app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 	chat, err := agents.Conversations.Create(ctx, owner, "\u65e7\u95ee\u9898", false)
 	if err != nil {
 		t.Fatal(err)
@@ -675,17 +676,17 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *stor
 		SetCallID("tool-call").SetDeadlineMs(2).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "\u540e\u6765\u7684\u6d88\u606f", timelinePageSize, 2)
+	seedUserMessages(t, ctx, database.Message, chat.ID, "later-", "\u540e\u6765\u7684\u6d88\u606f", chatapi.TimelinePageSize, 2)
 	page := func(before int64) *v1.GetTimelineResponse {
 		t.Helper()
-		value, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
+		value, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return value.Msg
 	}
 	latest := page(0)
-	if len(latest.Messages) != timelinePageSize || len(latest.Process) != 0 || len(latest.PendingQuestions) != 1 {
+	if len(latest.Messages) != chatapi.TimelinePageSize || len(latest.Process) != 0 || len(latest.PendingQuestions) != 1 {
 		t.Fatalf("latest page did not include the pending question independently: %v", latest.PendingQuestions)
 	}
 	question := latest.PendingQuestions[0]
@@ -697,11 +698,11 @@ func checkPendingQuestionSurvivesTimelinePagination(t *testing.T, database *stor
 		t.Fatalf("older page scoped the question incorrectly: process=%v pending=%v", older.Process, older.PendingQuestions)
 	}
 	answer := &v1.AnswerQuestionRequest{Id: chat.ID, TurnId: question.TurnId, QuestionSequence: question.Sequence, Answers: map[string]string{"color": "  \u84dd\u8272\n\u548c\u7eff\u8272  "}}
-	if _, err := app.AnswerQuestion(ctx, preferenceRequest(answer, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := app.endpoints().AnswerQuestion(ctx, preferenceRequest(answer, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("foreign answer returned %v", err)
 	}
 	for range 2 {
-		if _, err := app.AnswerQuestion(ctx, preferenceRequest(answer, token)); err != nil {
+		if _, err := app.endpoints().AnswerQuestion(ctx, preferenceRequest(answer, token)); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -10,6 +10,10 @@ import (
 	"time"
 
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/selected/cloud/cloud/endpoint"
+	pages "clara/internal/selected/knowledge/cloud/rpc"
+	"clara/internal/selected/personal-agent/cloud/api"
+	storage "clara/internal/selected/storage/cloud/rpc"
 	"clara/pkg/util/id"
 	"connectrpc.com/connect"
 )
@@ -26,9 +30,9 @@ type pageConnection struct {
 	set     chan []*v1.PageSubscription
 }
 
-func (s *Server) SetPageSubscriptions(ctx context.Context, req *connect.Request[v1.SetPageSubscriptionsRequest]) (*connect.Response[v1.SetPageSubscriptionsResponse], error) {
-	return accountAction[v1.SetPageSubscriptionsResponse](ctx, s, req.Header(), func(account string) error {
-		raw, ok := s.pageEvents.pages.Load(req.Msg.ConnectionId)
+func (s *endpoints) SetPageSubscriptions(ctx context.Context, req *connect.Request[v1.SetPageSubscriptionsRequest]) (*connect.Response[v1.SetPageSubscriptionsResponse], error) {
+	return endpoint.AccountAction[v1.SetPageSubscriptionsResponse](ctx, s.Context, req.Header(), func(account string) error {
+		raw, ok := s.state.pageEvents.pages.Load(req.Msg.ConnectionId)
 		if !ok || raw.(*pageConnection).account != account {
 			return fs.ErrNotExist
 		}
@@ -53,8 +57,8 @@ func (s *Server) SetPageSubscriptions(ctx context.Context, req *connect.Request[
 
 type pageFrame = v1.WatchPageEventsResponse
 
-func (s *Server) WatchPageEvents(ctx context.Context, req *connect.Request[v1.WatchPageEventsRequest], stream *connect.ServerStream[pageFrame]) error {
-	account, err := s.account(ctx, req.Header())
+func (s *endpoints) WatchPageEvents(ctx context.Context, req *connect.Request[v1.WatchPageEventsRequest], stream *connect.ServerStream[pageFrame]) error {
+	account, err := s.Account(ctx, req.Header())
 	if err != nil {
 		return err
 	}
@@ -63,8 +67,8 @@ func (s *Server) WatchPageEvents(ctx context.Context, req *connect.Request[v1.Wa
 	defer func() { cancel(); wg.Wait() }()
 	connection := id.New("page")
 	page := &pageConnection{account: account.ID, done: ctx.Done(), set: make(chan []*v1.PageSubscription)}
-	s.pageEvents.pages.Store(connection, page)
-	defer s.pageEvents.pages.Delete(connection)
+	s.state.pageEvents.pages.Store(connection, page)
+	defer s.state.pageEvents.pages.Delete(connection)
 	changes := s.Auth.DB.WatchPageChanges(account.ID)
 	changes.SetAdmin(account.Admin)
 	defer changes.Close()
@@ -75,9 +79,9 @@ func (s *Server) WatchPageEvents(ctx context.Context, req *connect.Request[v1.Wa
 	sendChanges := func(topics []string) error {
 		msg := &v1.PageChanges{Topics: topics}
 		if slices.Contains(topics, "preferences") {
-			prefs, err := s.accountPreferences().Read(ctx, account.ID)
+			prefs, err := s.AccountPreferences().Read(ctx, account.ID)
 			if err != nil {
-				return s.preferenceError(ctx, err)
+				return s.PreferenceError(ctx, err)
 			}
 			msg.Preferences = prefs
 		}
@@ -159,7 +163,7 @@ func (s *Server) WatchPageEvents(ctx context.Context, req *connect.Request[v1.Wa
 		case <-changes.Ready():
 			topics := changes.Take()
 			if slices.Contains(topics, "profile") {
-				current, err := s.account(ctx, req.Header())
+				current, err := s.Account(ctx, req.Header())
 				if err != nil {
 					return err
 				}
@@ -171,7 +175,7 @@ func (s *Server) WatchPageEvents(ctx context.Context, req *connect.Request[v1.Wa
 				}
 			}
 		case <-heartbeat.C:
-			current, err := s.account(ctx, req.Header())
+			current, err := s.Account(ctx, req.Header())
 			if err != nil {
 				return err
 			}
@@ -183,14 +187,10 @@ func (s *Server) WatchPageEvents(ctx context.Context, req *connect.Request[v1.Wa
 	}
 }
 
-func answerPreview(event *v1.Event) bool {
-	return event.Kind == "text.delta" || event.Kind == "reasoning.preview"
-}
-
-func (s *Server) runPageSubscription(ctx context.Context, account string, headers http.Header, sub *v1.PageSubscription, send func(*pageFrame) error) error {
+func (s *endpoints) runPageSubscription(ctx context.Context, account string, headers http.Header, sub *v1.PageSubscription, send func(*pageFrame) error) error {
 	switch source := sub.Source.(type) {
 	case *v1.PageSubscription_Workspace:
-		return s.watchConversationWorkspace(ctx, forwarded(headers, &v1.WatchConversationWorkspaceRequest{}), func(msg *v1.WatchConversationWorkspaceResponse) error {
+		return s.StreamConversationWorkspace(ctx, personalapi.Forwarded(headers, &v1.WatchConversationWorkspaceRequest{}), func(msg *v1.WatchConversationWorkspaceResponse) error {
 			if msg.Update == nil {
 				return nil
 			}
@@ -198,11 +198,11 @@ func (s *Server) runPageSubscription(ctx context.Context, account string, header
 		})
 	case *v1.PageSubscription_Timeline:
 		watching := false
-		return s.watchTimeline(ctx, headers, source.Timeline.Id, source.Timeline.After, func(event *v1.Event) error {
+		return s.WatchTimeline(ctx, headers, source.Timeline.Id, source.Timeline.After, func(event *v1.Event) error {
 			if event == nil {
 				return nil
 			}
-			if answerPreview(event) {
+			if endpoint.AnswerPreview(event) {
 				if watching {
 					return nil
 				}
@@ -215,25 +215,25 @@ func (s *Server) runPageSubscription(ctx context.Context, account string, header
 			return send(&pageFrame{Update: &v1.WatchPageEventsResponse_Timeline{Timeline: event}})
 		})
 	case *v1.PageSubscription_Document:
-		return s.watchPage(ctx, forwarded(headers, source.Document), func(msg *v1.WatchKnowledgePageResponse) error {
+		return pages.New(s.rpcHost()).StreamPage(ctx, personalapi.Forwarded(headers, source.Document), func(msg *v1.WatchKnowledgePageResponse) error {
 			return send(&pageFrame{Update: &v1.WatchPageEventsResponse_Document{Document: msg}})
 		})
 	case *v1.PageSubscription_Shares:
-		return s.watchStorageShares(ctx, forwarded(headers, source.Shares), func(msg *v1.StorageShareActivity) error {
+		return storage.New(s.rpcHost()).StreamStorageShares(ctx, personalapi.Forwarded(headers, source.Shares), func(msg *v1.StorageShareActivity) error {
 			return send(&pageFrame{Update: &v1.WatchPageEventsResponse_Shares{Shares: msg}})
 		})
 	case *v1.PageSubscription_Entry:
-		return s.watchStorageEntry(ctx, forwarded(headers, source.Entry), func(msg *v1.StorageEntryChanges) error {
+		return storage.New(s.rpcHost()).StreamStorageEntry(ctx, personalapi.Forwarded(headers, source.Entry), func(msg *v1.StorageEntryChanges) error {
 			return send(&pageFrame{Update: &v1.WatchPageEventsResponse_Entry{Entry: msg}})
 		})
 	case *v1.PageSubscription_Logs:
-		return s.watchRequestLogs(ctx, forwarded(headers, source.Logs), func(msg *v1.WatchRequestLogsResponse) error {
+		return s.StreamRequestLogs(ctx, personalapi.Forwarded(headers, source.Logs), func(msg *v1.WatchRequestLogsResponse) error {
 			return send(&pageFrame{Update: &v1.WatchPageEventsResponse_Logs{Logs: msg}})
 		})
 	case *v1.PageSubscription_WechatId:
 		return s.watchAuthorization(ctx, account, "wechat", source.WechatId, send)
 	case *v1.PageSubscription_LoginId:
-		if _, err := s.admin(ctx, headers); err != nil {
+		if _, err := s.Admin(ctx, headers); err != nil {
 			return err
 		}
 		return s.watchAuthorization(ctx, account, "login", source.LoginId, send)

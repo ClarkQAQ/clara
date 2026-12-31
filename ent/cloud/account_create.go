@@ -226,6 +226,160 @@ func (_c *AccountCreate) SetAPIKeys(v *APIKey) *AccountCreate {
 	return _c.SetAPIKeysID(v.ID)
 }
 
+// AddLoginGrantIDs adds the "login_grants" edge to the LoginGrant entity by IDs.
+func (_c *AccountCreate) AddLoginGrantIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddLoginGrantIDs(ids...)
+	return _c
+}
+
+// AddLoginGrants adds the "login_grants" edges to the LoginGrant entity.
+func (_c *AccountCreate) AddLoginGrants(v ...*LoginGrant) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddLoginGrantIDs(ids...)
+}
+
+// AddOidcIdentityIDs adds the "oidc_identities" edge to the OIDCIdentity entity by IDs.
+func (_c *AccountCreate) AddOidcIdentityIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddOidcIdentityIDs(ids...)
+	return _c
+}
+
+// AddOidcIdentities adds the "oidc_identities" edges to the OIDCIdentity entity.
+func (_c *AccountCreate) AddOidcIdentities(v ...*OIDCIdentity) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddOidcIdentityIDs(ids...)
+}
+
+// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by IDs.
+func (_c *AccountCreate) AddPasskeyIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddPasskeyIDs(ids...)
+	return _c
+}
+
+// AddPasskeys adds the "passkeys" edges to the Passkey entity.
+func (_c *AccountCreate) AddPasskeys(v ...*Passkey) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPasskeyIDs(ids...)
+}
+
+// AddEmailChangeIDs adds the "email_changes" edge to the EmailChange entity by IDs.
+func (_c *AccountCreate) AddEmailChangeIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddEmailChangeIDs(ids...)
+	return _c
+}
+
+// AddEmailChanges adds the "email_changes" edges to the EmailChange entity.
+func (_c *AccountCreate) AddEmailChanges(v ...*EmailChange) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEmailChangeIDs(ids...)
+}
+
+// AddEmailChangeNoticeIDs adds the "email_change_notices" edge to the EmailChangeNotice entity by IDs.
+func (_c *AccountCreate) AddEmailChangeNoticeIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddEmailChangeNoticeIDs(ids...)
+	return _c
+}
+
+// AddEmailChangeNotices adds the "email_change_notices" edges to the EmailChangeNotice entity.
+func (_c *AccountCreate) AddEmailChangeNotices(v ...*EmailChangeNotice) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEmailChangeNoticeIDs(ids...)
+}
+
+// SetMfaID sets the "mfa" edge to the AccountMFA entity by ID.
+func (_c *AccountCreate) SetMfaID(id string) *AccountCreate {
+	_c.mutation.SetMfaID(id)
+	return _c
+}
+
+// SetNillableMfaID sets the "mfa" edge to the AccountMFA entity by ID if the given value is not nil.
+func (_c *AccountCreate) SetNillableMfaID(id *string) *AccountCreate {
+	if id != nil {
+		_c = _c.SetMfaID(*id)
+	}
+	return _c
+}
+
+// SetMfa sets the "mfa" edge to the AccountMFA entity.
+func (_c *AccountCreate) SetMfa(v *AccountMFA) *AccountCreate {
+	return _c.SetMfaID(v.ID)
+}
+
+// AddMfaChallengeIDs adds the "mfa_challenges" edge to the MFAChallenge entity by IDs.
+func (_c *AccountCreate) AddMfaChallengeIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddMfaChallengeIDs(ids...)
+	return _c
+}
+
+// AddMfaChallenges adds the "mfa_challenges" edges to the MFAChallenge entity.
+func (_c *AccountCreate) AddMfaChallenges(v ...*MFAChallenge) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddMfaChallengeIDs(ids...)
+}
+
+// AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
+func (_c *AccountCreate) AddSessionIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddSessionIDs(ids...)
+	return _c
+}
+
+// AddSessions adds the "sessions" edges to the Session entity.
+func (_c *AccountCreate) AddSessions(v ...*Session) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSessionIDs(ids...)
+}
+
+// AddTrustedDeviceIDs adds the "trusted_devices" edge to the TrustedDevice entity by IDs.
+func (_c *AccountCreate) AddTrustedDeviceIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddTrustedDeviceIDs(ids...)
+	return _c
+}
+
+// AddTrustedDevices adds the "trusted_devices" edges to the TrustedDevice entity.
+func (_c *AccountCreate) AddTrustedDevices(v ...*TrustedDevice) *AccountCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTrustedDeviceIDs(ids...)
+}
+
+// AddFeedbackEntryIDs adds the "feedback_entries" edge to the MessageFeedback entity by IDs.
+func (_c *AccountCreate) AddFeedbackEntryIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddFeedbackEntryIDs(ids...)
+	return _c
+}
+
+// AddFeedbackEntries adds the "feedback_entries" edges to the MessageFeedback entity.
+func (_c *AccountCreate) AddFeedbackEntries(v ...*MessageFeedback) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddFeedbackEntryIDs(ids...)
+}
+
 // AddAutomationRunIDs adds the "automation_runs" edge to the AutomationRun entity by IDs.
 func (_c *AccountCreate) AddAutomationRunIDs(ids ...string) *AccountCreate {
 	_c.mutation.AddAutomationRunIDs(ids...)
@@ -346,6 +500,21 @@ func (_c *AccountCreate) AddBillingSubscriptions(v ...*BillingSubscription) *Acc
 	return _c.AddBillingSubscriptionIDs(ids...)
 }
 
+// AddUsageMonthIDs adds the "usage_months" edge to the UsageMonth entity by IDs.
+func (_c *AccountCreate) AddUsageMonthIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddUsageMonthIDs(ids...)
+	return _c
+}
+
+// AddUsageMonths adds the "usage_months" edges to the UsageMonth entity.
+func (_c *AccountCreate) AddUsageMonths(v ...*UsageMonth) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddUsageMonthIDs(ids...)
+}
+
 // AddCalendarEntryIDs adds the "calendar_entries" edge to the CalendarEntry entity by IDs.
 func (_c *AccountCreate) AddCalendarEntryIDs(ids ...string) *AccountCreate {
 	_c.mutation.AddCalendarEntryIDs(ids...)
@@ -436,239 +605,6 @@ func (_c *AccountCreate) AddConversations(v ...*Conversation) *AccountCreate {
 	return _c.AddConversationIDs(ids...)
 }
 
-// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
-func (_c *AccountCreate) AddHostedTerminalIDs(ids ...string) *AccountCreate {
-	_c.mutation.AddHostedTerminalIDs(ids...)
-	return _c
-}
-
-// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
-func (_c *AccountCreate) AddHostedTerminals(v ...*HostedTerminal) *AccountCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddHostedTerminalIDs(ids...)
-}
-
-// AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by IDs.
-func (_c *AccountCreate) AddDesktopDeviceIDs(ids ...int64) *AccountCreate {
-	_c.mutation.AddDesktopDeviceIDs(ids...)
-	return _c
-}
-
-// AddDesktopDevices adds the "desktop_devices" edges to the DesktopDevice entity.
-func (_c *AccountCreate) AddDesktopDevices(v ...*DesktopDevice) *AccountCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddDesktopDeviceIDs(ids...)
-}
-
-// AddDeviceIDs adds the "devices" edge to the Device entity by IDs.
-func (_c *AccountCreate) AddDeviceIDs(ids ...int64) *AccountCreate {
-	_c.mutation.AddDeviceIDs(ids...)
-	return _c
-}
-
-// AddDevices adds the "devices" edges to the Device entity.
-func (_c *AccountCreate) AddDevices(v ...*Device) *AccountCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddDeviceIDs(ids...)
-}
-
-// AddFileIDs adds the "files" edge to the File entity by IDs.
-func (_c *AccountCreate) AddFileIDs(ids ...int64) *AccountCreate {
-	_c.mutation.AddFileIDs(ids...)
-	return _c
-}
-
-// AddFiles adds the "files" edges to the File entity.
-func (_c *AccountCreate) AddFiles(v ...*File) *AccountCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddFileIDs(ids...)
-}
-
-// AddLoginGrantIDs adds the "login_grants" edge to the LoginGrant entity by IDs.
-func (_c *AccountCreate) AddLoginGrantIDs(ids ...string) *AccountCreate {
-	_c.mutation.AddLoginGrantIDs(ids...)
-	return _c
-}
-
-// AddLoginGrants adds the "login_grants" edges to the LoginGrant entity.
-func (_c *AccountCreate) AddLoginGrants(v ...*LoginGrant) *AccountCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddLoginGrantIDs(ids...)
-}
-
-// AddFeedbackEntryIDs adds the "feedback_entries" edge to the MessageFeedback entity by IDs.
-func (_c *AccountCreate) AddFeedbackEntryIDs(ids ...int64) *AccountCreate {
-	_c.mutation.AddFeedbackEntryIDs(ids...)
-	return _c
-}
-
-// AddFeedbackEntries adds the "feedback_entries" edges to the MessageFeedback entity.
-func (_c *AccountCreate) AddFeedbackEntries(v ...*MessageFeedback) *AccountCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddFeedbackEntryIDs(ids...)
-}
-
-// AddOidcIdentityIDs adds the "oidc_identities" edge to the OIDCIdentity entity by IDs.
-func (_c *AccountCreate) AddOidcIdentityIDs(ids ...int64) *AccountCreate {
-	_c.mutation.AddOidcIdentityIDs(ids...)
-	return _c
-}
-
-// AddOidcIdentities adds the "oidc_identities" edges to the OIDCIdentity entity.
-func (_c *AccountCreate) AddOidcIdentities(v ...*OIDCIdentity) *AccountCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddOidcIdentityIDs(ids...)
-}
-
-// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by IDs.
-func (_c *AccountCreate) AddPasskeyIDs(ids ...string) *AccountCreate {
-	_c.mutation.AddPasskeyIDs(ids...)
-	return _c
-}
-
-// AddPasskeys adds the "passkeys" edges to the Passkey entity.
-func (_c *AccountCreate) AddPasskeys(v ...*Passkey) *AccountCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddPasskeyIDs(ids...)
-}
-
-// AddEmailChangeIDs adds the "email_changes" edge to the EmailChange entity by IDs.
-func (_c *AccountCreate) AddEmailChangeIDs(ids ...string) *AccountCreate {
-	_c.mutation.AddEmailChangeIDs(ids...)
-	return _c
-}
-
-// AddEmailChanges adds the "email_changes" edges to the EmailChange entity.
-func (_c *AccountCreate) AddEmailChanges(v ...*EmailChange) *AccountCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddEmailChangeIDs(ids...)
-}
-
-// AddEmailChangeNoticeIDs adds the "email_change_notices" edge to the EmailChangeNotice entity by IDs.
-func (_c *AccountCreate) AddEmailChangeNoticeIDs(ids ...string) *AccountCreate {
-	_c.mutation.AddEmailChangeNoticeIDs(ids...)
-	return _c
-}
-
-// AddEmailChangeNotices adds the "email_change_notices" edges to the EmailChangeNotice entity.
-func (_c *AccountCreate) AddEmailChangeNotices(v ...*EmailChangeNotice) *AccountCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddEmailChangeNoticeIDs(ids...)
-}
-
-// SetMfaID sets the "mfa" edge to the AccountMFA entity by ID.
-func (_c *AccountCreate) SetMfaID(id string) *AccountCreate {
-	_c.mutation.SetMfaID(id)
-	return _c
-}
-
-// SetNillableMfaID sets the "mfa" edge to the AccountMFA entity by ID if the given value is not nil.
-func (_c *AccountCreate) SetNillableMfaID(id *string) *AccountCreate {
-	if id != nil {
-		_c = _c.SetMfaID(*id)
-	}
-	return _c
-}
-
-// SetMfa sets the "mfa" edge to the AccountMFA entity.
-func (_c *AccountCreate) SetMfa(v *AccountMFA) *AccountCreate {
-	return _c.SetMfaID(v.ID)
-}
-
-// AddMfaChallengeIDs adds the "mfa_challenges" edge to the MFAChallenge entity by IDs.
-func (_c *AccountCreate) AddMfaChallengeIDs(ids ...string) *AccountCreate {
-	_c.mutation.AddMfaChallengeIDs(ids...)
-	return _c
-}
-
-// AddMfaChallenges adds the "mfa_challenges" edges to the MFAChallenge entity.
-func (_c *AccountCreate) AddMfaChallenges(v ...*MFAChallenge) *AccountCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddMfaChallengeIDs(ids...)
-}
-
-// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
-func (_c *AccountCreate) SetResidentAgentsID(id int64) *AccountCreate {
-	_c.mutation.SetResidentAgentsID(id)
-	return _c
-}
-
-// SetNillableResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID if the given value is not nil.
-func (_c *AccountCreate) SetNillableResidentAgentsID(id *int64) *AccountCreate {
-	if id != nil {
-		_c = _c.SetResidentAgentsID(*id)
-	}
-	return _c
-}
-
-// SetResidentAgents sets the "resident_agents" edge to the ResidentAgent entity.
-func (_c *AccountCreate) SetResidentAgents(v *ResidentAgent) *AccountCreate {
-	return _c.SetResidentAgentsID(v.ID)
-}
-
-// AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
-func (_c *AccountCreate) AddSessionIDs(ids ...string) *AccountCreate {
-	_c.mutation.AddSessionIDs(ids...)
-	return _c
-}
-
-// AddSessions adds the "sessions" edges to the Session entity.
-func (_c *AccountCreate) AddSessions(v ...*Session) *AccountCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddSessionIDs(ids...)
-}
-
-// AddTrustedDeviceIDs adds the "trusted_devices" edge to the TrustedDevice entity by IDs.
-func (_c *AccountCreate) AddTrustedDeviceIDs(ids ...string) *AccountCreate {
-	_c.mutation.AddTrustedDeviceIDs(ids...)
-	return _c
-}
-
-// AddTrustedDevices adds the "trusted_devices" edges to the TrustedDevice entity.
-func (_c *AccountCreate) AddTrustedDevices(v ...*TrustedDevice) *AccountCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddTrustedDeviceIDs(ids...)
-}
-
 // AddSidebarGroupIDs adds the "sidebar_groups" edge to the SidebarGroup entity by IDs.
 func (_c *AccountCreate) AddSidebarGroupIDs(ids ...string) *AccountCreate {
 	_c.mutation.AddSidebarGroupIDs(ids...)
@@ -703,6 +639,36 @@ func (_c *AccountCreate) SetSidebarVersions(v *SidebarVersion) *AccountCreate {
 	return _c.SetSidebarVersionsID(v.ID)
 }
 
+// AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by IDs.
+func (_c *AccountCreate) AddDesktopDeviceIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddDesktopDeviceIDs(ids...)
+	return _c
+}
+
+// AddDesktopDevices adds the "desktop_devices" edges to the DesktopDevice entity.
+func (_c *AccountCreate) AddDesktopDevices(v ...*DesktopDevice) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDesktopDeviceIDs(ids...)
+}
+
+// AddDeviceIDs adds the "devices" edge to the Device entity by IDs.
+func (_c *AccountCreate) AddDeviceIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddDeviceIDs(ids...)
+	return _c
+}
+
+// AddDevices adds the "devices" edges to the Device entity.
+func (_c *AccountCreate) AddDevices(v ...*Device) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDeviceIDs(ids...)
+}
+
 // AddSSHKeyIDs adds the "ssh_keys" edge to the SSHKey entity by IDs.
 func (_c *AccountCreate) AddSSHKeyIDs(ids ...string) *AccountCreate {
 	_c.mutation.AddSSHKeyIDs(ids...)
@@ -716,6 +682,40 @@ func (_c *AccountCreate) AddSSHKeys(v ...*SSHKey) *AccountCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddSSHKeyIDs(ids...)
+}
+
+// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
+func (_c *AccountCreate) SetResidentAgentsID(id int64) *AccountCreate {
+	_c.mutation.SetResidentAgentsID(id)
+	return _c
+}
+
+// SetNillableResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID if the given value is not nil.
+func (_c *AccountCreate) SetNillableResidentAgentsID(id *int64) *AccountCreate {
+	if id != nil {
+		_c = _c.SetResidentAgentsID(*id)
+	}
+	return _c
+}
+
+// SetResidentAgents sets the "resident_agents" edge to the ResidentAgent entity.
+func (_c *AccountCreate) SetResidentAgents(v *ResidentAgent) *AccountCreate {
+	return _c.SetResidentAgentsID(v.ID)
+}
+
+// AddFileIDs adds the "files" edge to the File entity by IDs.
+func (_c *AccountCreate) AddFileIDs(ids ...int64) *AccountCreate {
+	_c.mutation.AddFileIDs(ids...)
+	return _c
+}
+
+// AddFiles adds the "files" edges to the File entity.
+func (_c *AccountCreate) AddFiles(v ...*File) *AccountCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddFileIDs(ids...)
 }
 
 // AddTrashItemIDs adds the "trash_items" edge to the TrashItem entity by IDs.
@@ -733,19 +733,19 @@ func (_c *AccountCreate) AddTrashItems(v ...*TrashItem) *AccountCreate {
 	return _c.AddTrashItemIDs(ids...)
 }
 
-// AddUsageMonthIDs adds the "usage_months" edge to the UsageMonth entity by IDs.
-func (_c *AccountCreate) AddUsageMonthIDs(ids ...int64) *AccountCreate {
-	_c.mutation.AddUsageMonthIDs(ids...)
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_c *AccountCreate) AddHostedTerminalIDs(ids ...string) *AccountCreate {
+	_c.mutation.AddHostedTerminalIDs(ids...)
 	return _c
 }
 
-// AddUsageMonths adds the "usage_months" edges to the UsageMonth entity.
-func (_c *AccountCreate) AddUsageMonths(v ...*UsageMonth) *AccountCreate {
-	ids := make([]int64, len(v))
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_c *AccountCreate) AddHostedTerminals(v ...*HostedTerminal) *AccountCreate {
+	ids := make([]string, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _c.AddUsageMonthIDs(ids...)
+	return _c.AddHostedTerminalIDs(ids...)
 }
 
 // Mutation returns the AccountMutation object of the builder.
@@ -948,6 +948,166 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.LoginGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.LoginGrantsTable,
+			Columns: []string{account.LoginGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(logingrant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.OidcIdentitiesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.OidcIdentitiesTable,
+			Columns: []string{account.OidcIdentitiesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(oidcidentity.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PasskeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.PasskeysTable,
+			Columns: []string{account.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EmailChangesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangesTable,
+			Columns: []string{account.EmailChangesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EmailChangeNoticesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.EmailChangeNoticesTable,
+			Columns: []string{account.EmailChangeNoticesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.MfaIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   account.MfaTable,
+			Columns: []string{account.MfaColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(accountmfa.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.MfaChallengesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.MfaChallengesTable,
+			Columns: []string{account.MfaChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SessionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.SessionsTable,
+			Columns: []string{account.SessionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TrustedDevicesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.TrustedDevicesTable,
+			Columns: []string{account.TrustedDevicesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.FeedbackEntriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.FeedbackEntriesTable,
+			Columns: []string{account.FeedbackEntriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(messagefeedback.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	if nodes := _c.mutation.AutomationRunsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1076,6 +1236,22 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.UsageMonthsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   account.UsageMonthsTable,
+			Columns: []string{account.UsageMonthsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(usagemonth.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	if nodes := _c.mutation.CalendarEntriesIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1172,15 +1348,31 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.SidebarGroupsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   account.HostedTerminalsTable,
-			Columns: []string{account.HostedTerminalsColumn},
+			Table:   account.SidebarGroupsTable,
+			Columns: []string{account.SidebarGroupsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(sidebargroup.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SidebarVersionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   account.SidebarVersionsTable,
+			Columns: []string{account.SidebarVersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(sidebarversion.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1220,143 +1412,15 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.FilesIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.SSHKeysIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   account.FilesTable,
-			Columns: []string{account.FilesColumn},
+			Table:   account.SSHKeysTable,
+			Columns: []string{account.SSHKeysColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(file.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.LoginGrantsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.LoginGrantsTable,
-			Columns: []string{account.LoginGrantsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(logingrant.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.FeedbackEntriesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.FeedbackEntriesTable,
-			Columns: []string{account.FeedbackEntriesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(messagefeedback.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.OidcIdentitiesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.OidcIdentitiesTable,
-			Columns: []string{account.OidcIdentitiesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(oidcidentity.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.PasskeysIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.PasskeysTable,
-			Columns: []string{account.PasskeysColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.EmailChangesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.EmailChangesTable,
-			Columns: []string{account.EmailChangesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(emailchange.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.EmailChangeNoticesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.EmailChangeNoticesTable,
-			Columns: []string{account.EmailChangeNoticesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(emailchangenotice.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.MfaIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   account.MfaTable,
-			Columns: []string{account.MfaColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(accountmfa.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.MfaChallengesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.MfaChallengesTable,
-			Columns: []string{account.MfaChallengesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(mfachallenge.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -1380,79 +1444,15 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.SessionsIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.FilesIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   account.SessionsTable,
-			Columns: []string{account.SessionsColumn},
+			Table:   account.FilesTable,
+			Columns: []string{account.FilesColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.TrustedDevicesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.TrustedDevicesTable,
-			Columns: []string{account.TrustedDevicesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(trusteddevice.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.SidebarGroupsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SidebarGroupsTable,
-			Columns: []string{account.SidebarGroupsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(sidebargroup.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.SidebarVersionsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   account.SidebarVersionsTable,
-			Columns: []string{account.SidebarVersionsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(sidebarversion.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.SSHKeysIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   account.SSHKeysTable,
-			Columns: []string{account.SSHKeysColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(sshkey.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(file.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1476,15 +1476,15 @@ func (_c *AccountCreate) createSpec() (*Account, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.UsageMonthsIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   account.UsageMonthsTable,
-			Columns: []string{account.UsageMonthsColumn},
+			Table:   account.HostedTerminalsTable,
+			Columns: []string{account.HostedTerminalsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(usagemonth.FieldID, field.TypeInt64),
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

@@ -6,9 +6,10 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/run"
-	chats "clara/internal/agent/conversation"
-	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
+	chats "clara/internal/selected/chat/cloud"
+	"clara/internal/selected/chat/cloud/api"
+	relay "clara/internal/selected/models/cloud"
 	store "clara/internal/store/cloud"
 	"google.golang.org/protobuf/proto"
 )
@@ -103,9 +104,9 @@ func TestTimelineModelChanges(t *testing.T) {
 		update("second", "low", "")
 		update("second", "high", "")
 		send("second")
-		seedUserMessages(t, ctx, db.Message, chat.ID, "recent-", "After", timelinePageSize-1, 1)
+		seedUserMessages(t, ctx, db.Message, chat.ID, "recent-", "After", chatapi.TimelinePageSize-1, 1)
 		latest := page(0)
-		if len(latest.Messages) != timelinePageSize || !latest.HasOlder || len(latest.Process) != 1 {
+		if len(latest.Messages) != chatapi.TimelinePageSize || !latest.HasOlder || len(latest.Process) != 1 {
 			t.Fatalf("unexpected newest page: %v", latest.Process)
 		}
 		older := page(latest.Messages[0].Sequence)
@@ -125,7 +126,7 @@ func TestTimelineModelChanges(t *testing.T) {
 		}
 		cursor := before.Cursor
 		var streamed []*v1.Event
-		if err := app.drainTimelineEvents(ctx, "one", chat.ID, &cursor, func(e *v1.Event) error {
+		if err := app.endpoints().DrainTimelineEvents(ctx, "one", chat.ID, &cursor, func(e *v1.Event) error {
 			if e.Kind == chats.ModelSelectionChanged {
 				streamed = append(streamed, e)
 			}

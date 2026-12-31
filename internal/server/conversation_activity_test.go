@@ -10,10 +10,10 @@ import (
 	"clara/ent/cloud/conversationtitlejob"
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
@@ -29,7 +29,7 @@ func checkConversationActivityAndLock(t *testing.T, database *store.Store) {
 	billingfixture.Enable(t, database, 0)
 	accounts := auth.Service{DB: database, Config: config.Env{Registration: true}}
 	agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+	app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 	account := func(email string) (string, string) {
 		t.Helper()
 		value := seedServerAccount(t, ctx, database, email, false)
@@ -80,7 +80,7 @@ func checkConversationActivityAndLock(t *testing.T, database *store.Store) {
 
 	activity := func(token string) map[string]*v1.ConversationActivity {
 		t.Helper()
-		value, err := app.ListConversationActivity(ctx, preferenceRequest(&v1.ListConversationActivityRequest{}, token))
+		value, err := app.endpoints().ListConversationActivity(ctx, preferenceRequest(&v1.ListConversationActivityRequest{}, token))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +100,7 @@ func checkConversationActivityAndLock(t *testing.T, database *store.Store) {
 	}
 
 	read := func(token, conversation string, sequence int64) (int64, error) {
-		result, err := app.MarkConversationRead(ctx, preferenceRequest(&v1.MarkConversationReadRequest{
+		result, err := app.endpoints().MarkConversationRead(ctx, preferenceRequest(&v1.MarkConversationReadRequest{
 			Id: conversation, ThroughMessageSequence: sequence,
 		}, token))
 		if err != nil {
@@ -121,7 +121,7 @@ func checkConversationActivityAndLock(t *testing.T, database *store.Store) {
 	}
 
 	lock := func(token, conversation string, value bool) (*v1.Conversation, error) {
-		result, err := app.SetConversationLocked(ctx, preferenceRequest(&v1.SetConversationLockedRequest{
+		result, err := app.endpoints().SetConversationLocked(ctx, preferenceRequest(&v1.SetConversationLockedRequest{
 			Id: conversation, Locked: value,
 		}, token))
 		if err != nil {
@@ -168,26 +168,26 @@ func checkConversationActivityAndLock(t *testing.T, database *store.Store) {
 	if got := activity(token)[id]; !got.Locked || got.TitlePending || got.LatestReplySequence != second || got.Preview != "" {
 		t.Fatalf("invalid locked activity: %v", got)
 	}
-	list, err := app.ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))
+	list, err := app.endpoints().ListConversations(ctx, preferenceRequest(&v1.ListConversationsRequest{}, token))
 	if err != nil || !slices.ContainsFunc(list.Msg.Conversations, func(item *v1.Conversation) bool { return item.Id == id && item.Locked }) {
 		t.Fatalf("conversation list lost lock: %v %v", list, err)
 	}
-	if timeline, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: id}, token)); err != nil || timeline.Msg.TitlePending {
+	if timeline, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: id}, token)); err != nil || timeline.Msg.TitlePending {
 		t.Fatalf("locked conversation timeline: %v %v", timeline, err)
 	}
-	if _, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: id, Text: "\u5199\u5165"}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := app.endpoints().SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: id, Text: "\u5199\u5165"}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("wrote to locked conversation: %v", err)
 	}
-	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Title: proto.String("\u6539\u540d")}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := app.endpoints().UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Title: proto.String("\u6539\u540d")}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("renamed locked conversation: %v", err)
 	}
-	if result, err := app.SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{Id: id, Pinned: proto.Bool(true)}, token)); err != nil || !result.Msg.Conversation.Pinned {
+	if result, err := app.endpoints().SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{Id: id, Pinned: proto.Bool(true)}, token)); err != nil || !result.Msg.Conversation.Pinned {
 		t.Fatalf("could not pin locked conversation: %v %v", result, err)
 	}
-	if _, err := app.SetMessageFeedback(ctx, preferenceRequest(&v1.SetMessageFeedbackRequest{Id: id, MessageId: "second", Feedback: v1.MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE.Enum()}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := app.endpoints().SetMessageFeedback(ctx, preferenceRequest(&v1.SetMessageFeedbackRequest{Id: id, MessageId: "second", Feedback: v1.MessageFeedback_MESSAGE_FEEDBACK_NEGATIVE.Enum()}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("modified message feedback in locked conversation: %v", err)
 	}
-	if _, err := app.DeleteConversation(ctx, preferenceRequest(&v1.DeleteConversationRequest{Id: id}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := app.endpoints().DeleteConversation(ctx, preferenceRequest(&v1.DeleteConversationRequest{Id: id}, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("deleted locked conversation: %v", err)
 	}
 	for _, through := range []int64{second, first} {
@@ -204,7 +204,7 @@ func checkConversationActivityAndLock(t *testing.T, database *store.Store) {
 	if events, err := database.Event.Query().Where(event.ConversationIDEQ(id), event.KindEQ("lock")).Count(ctx); err != nil || events != 2 {
 		t.Fatalf("lock should emit once per change: %d %v", events, err)
 	}
-	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Archived: proto.Bool(true)}, token)); err != nil {
+	if _, err := app.endpoints().UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Archived: proto.Bool(true)}, token)); err != nil {
 		t.Fatal(err)
 	}
 	if got := activity(token)[id]; got.LatestReplySequence != 0 || got.Preview != "" {

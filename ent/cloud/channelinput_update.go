@@ -7,7 +7,7 @@ import (
 	"clara/ent/cloud/channelinput"
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/predicate"
-	"clara/internal/channel/wire"
+	"clara/modules/channels/cloud/wire"
 	"context"
 	"errors"
 	"fmt"

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/audit"
-	"clara/internal/runtimesettings"
+	"clara/internal/selected/audit/cloud"
+	"clara/internal/selected/settings/cloud"
 	"clara/internal/testutil"
 )
 

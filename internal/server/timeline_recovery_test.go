@@ -7,10 +7,10 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/submission"
-	"clara/internal/agent"
-	chats "clara/internal/agent/conversation"
-	"clara/internal/auth"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	chats "clara/internal/selected/chat/cloud"
 	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 )
@@ -20,7 +20,7 @@ func TestTimelineUserStopAfterContinue(t *testing.T) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, database, "stop@example.test", false)
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: auth.Service{DB: database}, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: auth.Service{DB: database}, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Create(ctx, owner.ID, "Stop and continue", false)
 		if err != nil {
 			t.Fatal(err)
@@ -50,7 +50,7 @@ func TestTimelineUserStopAfterContinue(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		page, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, nil)
+		page, err := app.endpoints().ReadTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: chat.ID}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +73,7 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Create(ctx, owner.ID, "Edit retry", false)
 		if err != nil {
 			t.Fatal(err)
@@ -82,17 +82,17 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 		draft := "Original input"
 		input := &v1.SendMessageRequest{Id: chat.ID, Text: instruction + "\n\n" + draft, Draft: &draft, RequestId: "original-input",
 			Skills: []*v1.ComposerSkill{{Name: "Review", Path: "/mnt/Writing/review/SKILL.md"}}}
-		first, err := app.SendMessage(ctx, preferenceRequest(input, token))
+		first, err := app.endpoints().SendMessage(ctx, preferenceRequest(input, token))
 		if err != nil || first.Msg.TurnId == "" {
 			t.Fatalf("send initial input: %v, %v", first, err)
 		}
 		turnID, messageID := first.Msg.TurnId, first.Msg.MessageId
-		if _, err := app.StopTurn(ctx, preferenceRequest(&v1.StopTurnRequest{Id: chat.ID, TurnId: turnID}, token)); err != nil {
+		if _, err := app.endpoints().StopTurn(ctx, preferenceRequest(&v1.StopTurnRequest{Id: chat.ID, TurnId: turnID}, token)); err != nil {
 			t.Fatal(err)
 		}
 		snapshot := func(before int64) *v1.GetTimelineResponse {
 			t.Helper()
-			value, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
+			value, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID, Before: before}, token))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -117,7 +117,7 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 		if len(older.Messages) != 1 || older.RetryTurnId != "" || older.EditableInput != nil || len(older.Turns) != 1 || older.Turns[0].ContinueSequence != 0 {
 			t.Fatalf("historical page offered a recovery action: %v", older)
 		}
-		second, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: chat.ID, Text: "Later input", Mode: "queue"}, token))
+		second, err := app.endpoints().SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: chat.ID, Text: "Later input", Mode: "queue"}, token))
 		if err != nil || second.Msg.GetStatus() != "queued" {
 			t.Fatalf("queue independent input: %v, %v", second, err)
 		}
@@ -127,17 +127,17 @@ func TestTimelineEditRetryRejectsLaterQueuedMessage(t *testing.T) {
 		}
 		edit := &v1.RegenerateReplyRequest{Id: chat.ID, Target: &v1.RegenerateReplyRequest_TurnId{TurnId: turnID},
 			Edit: &v1.TurnInputEdit{MessageId: messageID, Text: "Edited input"}}
-		if _, err := app.RegenerateReply(ctx, preferenceRequest(edit, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		if _, err := app.endpoints().RegenerateReply(ctx, preferenceRequest(edit, token)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("editing with an outdated snapshot: %v", err)
 		}
-		if _, err := app.UpdateMessageQueue(ctx, preferenceRequest(&v1.UpdateMessageQueueRequest{Id: chat.ID, Action: "remove",
+		if _, err := app.endpoints().UpdateMessageQueue(ctx, preferenceRequest(&v1.UpdateMessageQueueRequest{Id: chat.ID, Action: "remove",
 			MessageId: second.Msg.MessageId, Version: latest.Queue.Version}, token)); err != nil {
 			t.Fatal(err)
 		}
 		if updated := snapshot(0); updated.GetEditableInput().GetMessageId() != messageID {
 			t.Fatalf("removing the later queue item did not restore recovery: %v", updated)
 		}
-		replacement, err := app.RegenerateReply(ctx, preferenceRequest(edit, token))
+		replacement, err := app.endpoints().RegenerateReply(ctx, preferenceRequest(edit, token))
 		if err != nil || replacement.Msg.TurnId == "" || replacement.Msg.TurnId == turnID {
 			t.Fatalf("edit and retry: %v, %v", replacement, err)
 		}

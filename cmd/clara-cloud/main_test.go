@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"clara/ent/cloud/account"
-	"clara/internal/auth"
 	"clara/internal/config"
 	"clara/internal/logging"
+	"clara/internal/selected/account/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 )

@@ -14,12 +14,14 @@ import (
 	"time"
 
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
-	"clara/internal/agent/demo"
-	"clara/internal/blob"
-	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
+	knowledge "clara/internal/selected/knowledge/cloud"
+	sharing "clara/internal/selected/sharing/cloud"
+	blob "clara/internal/selected/storage/cloud"
+	"clara/internal/selected/storage/cloud/api"
 	"clara/internal/testutil/sharefixture"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -232,10 +234,10 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	app.Knowledge = knowledge.New(app.Auth.DB, app.Blobs)
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default()).Services
 	app.Agents.Knowledge = app.Knowledge
 	ctx := t.Context()
-	normal, err := app.CreateConversation(ctx, wikiRequest(fixture, "one", &v1.CreateConversationRequest{Title: "\u666e\u901a\u804a\u5929"}))
+	normal, err := app.endpoints().CreateConversation(ctx, wikiRequest(fixture, "one", &v1.CreateConversationRequest{Title: "\u666e\u901a\u804a\u5929"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +250,7 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	meta, _ := structpb.NewStruct(map[string]any{"context": map[string]any{"kind": "knowledge", "pageId": page.ID}})
-	chat, err := app.CreateConversation(ctx, wikiRequest(fixture, "one", &v1.CreateConversationRequest{Meta: meta}))
+	chat, err := app.endpoints().CreateConversation(ctx, wikiRequest(fixture, "one", &v1.CreateConversationRequest{Meta: meta}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +258,7 @@ func TestKnowledgePageChatEntersConversationWorkspace(t *testing.T) {
 		SetKind(run.KindOrdinary).SetState(run.StateRunning).SetPlanMode(false).SetStartedAt(1).SetSequence(1).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	list, err := app.ListConversationActivity(ctx, wikiRequest(fixture, "one", &v1.ListConversationActivityRequest{}))
+	list, err := app.endpoints().ListConversationActivity(ctx, wikiRequest(fixture, "one", &v1.ListConversationActivityRequest{}))
 	if err != nil || len(list.Msg.Activities) != 2 || !slices.ContainsFunc(list.Msg.Activities, func(item *v1.ConversationActivity) bool {
 		return item.Id == normal.Msg.Conversation.Id
 	}) || !slices.ContainsFunc(list.Msg.Activities, func(item *v1.ConversationActivity) bool {
@@ -404,7 +406,7 @@ func TestKnowledgeRenameThroughLibrary(t *testing.T) {
 	f.app.Knowledge = s
 	change := func(actor, id, name string, status int) blob.LibraryEntry {
 		t.Helper()
-		data, err := json.Marshal(libraryNodeInput{Name: &name})
+		data, err := json.Marshal(storageapi.LibraryNodeInput{Name: &name})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -427,7 +429,7 @@ func TestKnowledgeRenameThroughLibrary(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: page.ID}, blob.ShareEditor)
+			sharefixture.Join(t, ctx, s.Blobs, "one", "two", sharing.ShareTarget{EntryID: page.ID}, blob.ShareEditor)
 			change("two", page.ID, "Blocked "+kind, http.StatusForbidden)
 			shared, err := s.GetPage(ctx, "two", page.ID)
 			if err != nil || shared.CanRename || shared.Role != blob.ShareEditor {
@@ -473,7 +475,7 @@ func TestKnowledgeRenameThroughLibrary(t *testing.T) {
 			if err := s.Blobs.MoveLibraryNodes(ctx, "one", []string{page.ID}, folder.ID); err != nil {
 				t.Fatal(err)
 			}
-			sharefixture.Join(t, ctx, s.Blobs, "one", "two", blob.ShareTarget{EntryID: folder.ID}, blob.ShareEditor)
+			sharefixture.Join(t, ctx, s.Blobs, "one", "two", sharing.ShareTarget{EntryID: folder.ID}, blob.ShareEditor)
 			renamed := change("two", page.ID, "Inherited "+kind, http.StatusOK)
 			p, err := s.GetPage(ctx, "two", renamed.ID)
 			if err != nil || !p.CanRename || p.Title != "Inherited "+kind || p.ParentID != folder.ID || p.Markdown != page.Markdown {

@@ -102,8 +102,8 @@ import (
 	"clara/ent/cloud/trusteddevice"
 	"clara/ent/cloud/turninput"
 	"clara/ent/cloud/usagemonth"
-	"clara/internal/channel/wire"
-	"clara/internal/composer"
+	"clara/modules/channels/cloud/wire"
+	"clara/modules/chat/cloud/composer"
 	"clara/pkg/tool/question"
 	"context"
 	"encoding/json/jsontext"
@@ -852,6 +852,35 @@ type AccountMutation struct {
 	clearedaccount_preferences          bool
 	api_keys                            *string
 	clearedapi_keys                     bool
+	login_grants                        map[string]struct{}
+	removedlogin_grants                 map[string]struct{}
+	clearedlogin_grants                 bool
+	oidc_identities                     map[int64]struct{}
+	removedoidc_identities              map[int64]struct{}
+	clearedoidc_identities              bool
+	passkeys                            map[string]struct{}
+	removedpasskeys                     map[string]struct{}
+	clearedpasskeys                     bool
+	email_changes                       map[string]struct{}
+	removedemail_changes                map[string]struct{}
+	clearedemail_changes                bool
+	email_change_notices                map[string]struct{}
+	removedemail_change_notices         map[string]struct{}
+	clearedemail_change_notices         bool
+	mfa                                 *string
+	clearedmfa                          bool
+	mfa_challenges                      map[string]struct{}
+	removedmfa_challenges               map[string]struct{}
+	clearedmfa_challenges               bool
+	sessions                            map[string]struct{}
+	removedsessions                     map[string]struct{}
+	clearedsessions                     bool
+	trusted_devices                     map[string]struct{}
+	removedtrusted_devices              map[string]struct{}
+	clearedtrusted_devices              bool
+	feedback_entries                    map[int64]struct{}
+	removedfeedback_entries             map[int64]struct{}
+	clearedfeedback_entries             bool
 	automation_runs                     map[string]struct{}
 	removedautomation_runs              map[string]struct{}
 	clearedautomation_runs              bool
@@ -876,6 +905,9 @@ type AccountMutation struct {
 	billing_subscriptions               map[int64]struct{}
 	removedbilling_subscriptions        map[int64]struct{}
 	clearedbilling_subscriptions        bool
+	usage_months                        map[int64]struct{}
+	removedusage_months                 map[int64]struct{}
+	clearedusage_months                 bool
 	calendar_entries                    map[string]struct{}
 	removedcalendar_entries             map[string]struct{}
 	clearedcalendar_entries             bool
@@ -894,63 +926,31 @@ type AccountMutation struct {
 	conversations                       map[string]struct{}
 	removedconversations                map[string]struct{}
 	clearedconversations                bool
-	hosted_terminals                    map[string]struct{}
-	removedhosted_terminals             map[string]struct{}
-	clearedhosted_terminals             bool
+	sidebar_groups                      map[string]struct{}
+	removedsidebar_groups               map[string]struct{}
+	clearedsidebar_groups               bool
+	sidebar_versions                    *int64
+	clearedsidebar_versions             bool
 	desktop_devices                     map[int64]struct{}
 	removeddesktop_devices              map[int64]struct{}
 	cleareddesktop_devices              bool
 	devices                             map[int64]struct{}
 	removeddevices                      map[int64]struct{}
 	cleareddevices                      bool
-	files                               map[int64]struct{}
-	removedfiles                        map[int64]struct{}
-	clearedfiles                        bool
-	login_grants                        map[string]struct{}
-	removedlogin_grants                 map[string]struct{}
-	clearedlogin_grants                 bool
-	feedback_entries                    map[int64]struct{}
-	removedfeedback_entries             map[int64]struct{}
-	clearedfeedback_entries             bool
-	oidc_identities                     map[int64]struct{}
-	removedoidc_identities              map[int64]struct{}
-	clearedoidc_identities              bool
-	passkeys                            map[string]struct{}
-	removedpasskeys                     map[string]struct{}
-	clearedpasskeys                     bool
-	email_changes                       map[string]struct{}
-	removedemail_changes                map[string]struct{}
-	clearedemail_changes                bool
-	email_change_notices                map[string]struct{}
-	removedemail_change_notices         map[string]struct{}
-	clearedemail_change_notices         bool
-	mfa                                 *string
-	clearedmfa                          bool
-	mfa_challenges                      map[string]struct{}
-	removedmfa_challenges               map[string]struct{}
-	clearedmfa_challenges               bool
-	resident_agents                     *int64
-	clearedresident_agents              bool
-	sessions                            map[string]struct{}
-	removedsessions                     map[string]struct{}
-	clearedsessions                     bool
-	trusted_devices                     map[string]struct{}
-	removedtrusted_devices              map[string]struct{}
-	clearedtrusted_devices              bool
-	sidebar_groups                      map[string]struct{}
-	removedsidebar_groups               map[string]struct{}
-	clearedsidebar_groups               bool
-	sidebar_versions                    *int64
-	clearedsidebar_versions             bool
 	ssh_keys                            map[string]struct{}
 	removedssh_keys                     map[string]struct{}
 	clearedssh_keys                     bool
+	resident_agents                     *int64
+	clearedresident_agents              bool
+	files                               map[int64]struct{}
+	removedfiles                        map[int64]struct{}
+	clearedfiles                        bool
 	trash_items                         map[string]struct{}
 	removedtrash_items                  map[string]struct{}
 	clearedtrash_items                  bool
-	usage_months                        map[int64]struct{}
-	removedusage_months                 map[int64]struct{}
-	clearedusage_months                 bool
+	hosted_terminals                    map[string]struct{}
+	removedhosted_terminals             map[string]struct{}
+	clearedhosted_terminals             bool
 	done                                bool
 	oldValue                            func(context.Context) (*Account, error)
 	predicates                          []predicate.Account
@@ -1544,6 +1544,531 @@ func (m *AccountMutation) ResetAPIKeys() {
 	m.clearedapi_keys = false
 }
 
+// AddLoginGrantIDs adds the "login_grants" edge to the LoginGrant entity by ids.
+func (m *AccountMutation) AddLoginGrantIDs(ids ...string) {
+	if m.login_grants == nil {
+		m.login_grants = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.login_grants[ids[i]] = struct{}{}
+	}
+}
+
+// ClearLoginGrants clears the "login_grants" edge to the LoginGrant entity.
+func (m *AccountMutation) ClearLoginGrants() {
+	m.clearedlogin_grants = true
+}
+
+// LoginGrantsCleared reports if the "login_grants" edge to the LoginGrant entity was cleared.
+func (m *AccountMutation) LoginGrantsCleared() bool {
+	return m.clearedlogin_grants
+}
+
+// RemoveLoginGrantIDs removes the "login_grants" edge to the LoginGrant entity by IDs.
+func (m *AccountMutation) RemoveLoginGrantIDs(ids ...string) {
+	if m.removedlogin_grants == nil {
+		m.removedlogin_grants = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.login_grants, ids[i])
+		m.removedlogin_grants[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedLoginGrants returns the removed IDs of the "login_grants" edge to the LoginGrant entity.
+func (m *AccountMutation) RemovedLoginGrantsIDs() (ids []string) {
+	for id := range m.removedlogin_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// LoginGrantsIDs returns the "login_grants" edge IDs in the mutation.
+func (m *AccountMutation) LoginGrantsIDs() (ids []string) {
+	for id := range m.login_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetLoginGrants resets all changes to the "login_grants" edge.
+func (m *AccountMutation) ResetLoginGrants() {
+	m.login_grants = nil
+	m.clearedlogin_grants = false
+	m.removedlogin_grants = nil
+}
+
+// AddOidcIdentityIDs adds the "oidc_identities" edge to the OIDCIdentity entity by ids.
+func (m *AccountMutation) AddOidcIdentityIDs(ids ...int64) {
+	if m.oidc_identities == nil {
+		m.oidc_identities = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.oidc_identities[ids[i]] = struct{}{}
+	}
+}
+
+// ClearOidcIdentities clears the "oidc_identities" edge to the OIDCIdentity entity.
+func (m *AccountMutation) ClearOidcIdentities() {
+	m.clearedoidc_identities = true
+}
+
+// OidcIdentitiesCleared reports if the "oidc_identities" edge to the OIDCIdentity entity was cleared.
+func (m *AccountMutation) OidcIdentitiesCleared() bool {
+	return m.clearedoidc_identities
+}
+
+// RemoveOidcIdentityIDs removes the "oidc_identities" edge to the OIDCIdentity entity by IDs.
+func (m *AccountMutation) RemoveOidcIdentityIDs(ids ...int64) {
+	if m.removedoidc_identities == nil {
+		m.removedoidc_identities = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.oidc_identities, ids[i])
+		m.removedoidc_identities[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedOidcIdentities returns the removed IDs of the "oidc_identities" edge to the OIDCIdentity entity.
+func (m *AccountMutation) RemovedOidcIdentitiesIDs() (ids []int64) {
+	for id := range m.removedoidc_identities {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// OidcIdentitiesIDs returns the "oidc_identities" edge IDs in the mutation.
+func (m *AccountMutation) OidcIdentitiesIDs() (ids []int64) {
+	for id := range m.oidc_identities {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetOidcIdentities resets all changes to the "oidc_identities" edge.
+func (m *AccountMutation) ResetOidcIdentities() {
+	m.oidc_identities = nil
+	m.clearedoidc_identities = false
+	m.removedoidc_identities = nil
+}
+
+// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by ids.
+func (m *AccountMutation) AddPasskeyIDs(ids ...string) {
+	if m.passkeys == nil {
+		m.passkeys = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.passkeys[ids[i]] = struct{}{}
+	}
+}
+
+// ClearPasskeys clears the "passkeys" edge to the Passkey entity.
+func (m *AccountMutation) ClearPasskeys() {
+	m.clearedpasskeys = true
+}
+
+// PasskeysCleared reports if the "passkeys" edge to the Passkey entity was cleared.
+func (m *AccountMutation) PasskeysCleared() bool {
+	return m.clearedpasskeys
+}
+
+// RemovePasskeyIDs removes the "passkeys" edge to the Passkey entity by IDs.
+func (m *AccountMutation) RemovePasskeyIDs(ids ...string) {
+	if m.removedpasskeys == nil {
+		m.removedpasskeys = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.passkeys, ids[i])
+		m.removedpasskeys[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPasskeys returns the removed IDs of the "passkeys" edge to the Passkey entity.
+func (m *AccountMutation) RemovedPasskeysIDs() (ids []string) {
+	for id := range m.removedpasskeys {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// PasskeysIDs returns the "passkeys" edge IDs in the mutation.
+func (m *AccountMutation) PasskeysIDs() (ids []string) {
+	for id := range m.passkeys {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPasskeys resets all changes to the "passkeys" edge.
+func (m *AccountMutation) ResetPasskeys() {
+	m.passkeys = nil
+	m.clearedpasskeys = false
+	m.removedpasskeys = nil
+}
+
+// AddEmailChangeIDs adds the "email_changes" edge to the EmailChange entity by ids.
+func (m *AccountMutation) AddEmailChangeIDs(ids ...string) {
+	if m.email_changes == nil {
+		m.email_changes = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.email_changes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearEmailChanges clears the "email_changes" edge to the EmailChange entity.
+func (m *AccountMutation) ClearEmailChanges() {
+	m.clearedemail_changes = true
+}
+
+// EmailChangesCleared reports if the "email_changes" edge to the EmailChange entity was cleared.
+func (m *AccountMutation) EmailChangesCleared() bool {
+	return m.clearedemail_changes
+}
+
+// RemoveEmailChangeIDs removes the "email_changes" edge to the EmailChange entity by IDs.
+func (m *AccountMutation) RemoveEmailChangeIDs(ids ...string) {
+	if m.removedemail_changes == nil {
+		m.removedemail_changes = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.email_changes, ids[i])
+		m.removedemail_changes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedEmailChanges returns the removed IDs of the "email_changes" edge to the EmailChange entity.
+func (m *AccountMutation) RemovedEmailChangesIDs() (ids []string) {
+	for id := range m.removedemail_changes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// EmailChangesIDs returns the "email_changes" edge IDs in the mutation.
+func (m *AccountMutation) EmailChangesIDs() (ids []string) {
+	for id := range m.email_changes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetEmailChanges resets all changes to the "email_changes" edge.
+func (m *AccountMutation) ResetEmailChanges() {
+	m.email_changes = nil
+	m.clearedemail_changes = false
+	m.removedemail_changes = nil
+}
+
+// AddEmailChangeNoticeIDs adds the "email_change_notices" edge to the EmailChangeNotice entity by ids.
+func (m *AccountMutation) AddEmailChangeNoticeIDs(ids ...string) {
+	if m.email_change_notices == nil {
+		m.email_change_notices = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.email_change_notices[ids[i]] = struct{}{}
+	}
+}
+
+// ClearEmailChangeNotices clears the "email_change_notices" edge to the EmailChangeNotice entity.
+func (m *AccountMutation) ClearEmailChangeNotices() {
+	m.clearedemail_change_notices = true
+}
+
+// EmailChangeNoticesCleared reports if the "email_change_notices" edge to the EmailChangeNotice entity was cleared.
+func (m *AccountMutation) EmailChangeNoticesCleared() bool {
+	return m.clearedemail_change_notices
+}
+
+// RemoveEmailChangeNoticeIDs removes the "email_change_notices" edge to the EmailChangeNotice entity by IDs.
+func (m *AccountMutation) RemoveEmailChangeNoticeIDs(ids ...string) {
+	if m.removedemail_change_notices == nil {
+		m.removedemail_change_notices = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.email_change_notices, ids[i])
+		m.removedemail_change_notices[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedEmailChangeNotices returns the removed IDs of the "email_change_notices" edge to the EmailChangeNotice entity.
+func (m *AccountMutation) RemovedEmailChangeNoticesIDs() (ids []string) {
+	for id := range m.removedemail_change_notices {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// EmailChangeNoticesIDs returns the "email_change_notices" edge IDs in the mutation.
+func (m *AccountMutation) EmailChangeNoticesIDs() (ids []string) {
+	for id := range m.email_change_notices {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetEmailChangeNotices resets all changes to the "email_change_notices" edge.
+func (m *AccountMutation) ResetEmailChangeNotices() {
+	m.email_change_notices = nil
+	m.clearedemail_change_notices = false
+	m.removedemail_change_notices = nil
+}
+
+// SetMfaID sets the "mfa" edge to the AccountMFA entity by id.
+func (m *AccountMutation) SetMfaID(id string) {
+	m.mfa = &id
+}
+
+// ClearMfa clears the "mfa" edge to the AccountMFA entity.
+func (m *AccountMutation) ClearMfa() {
+	m.clearedmfa = true
+}
+
+// MfaCleared reports if the "mfa" edge to the AccountMFA entity was cleared.
+func (m *AccountMutation) MfaCleared() bool {
+	return m.clearedmfa
+}
+
+// MfaID returns the "mfa" edge ID in the mutation.
+func (m *AccountMutation) MfaID() (id string, exists bool) {
+	if m.mfa != nil {
+		return *m.mfa, true
+	}
+	return
+}
+
+// MfaIDs returns the "mfa" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// MfaID instead. It exists only for internal usage by the builders.
+func (m *AccountMutation) MfaIDs() (ids []string) {
+	if id := m.mfa; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetMfa resets all changes to the "mfa" edge.
+func (m *AccountMutation) ResetMfa() {
+	m.mfa = nil
+	m.clearedmfa = false
+}
+
+// AddMfaChallengeIDs adds the "mfa_challenges" edge to the MFAChallenge entity by ids.
+func (m *AccountMutation) AddMfaChallengeIDs(ids ...string) {
+	if m.mfa_challenges == nil {
+		m.mfa_challenges = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.mfa_challenges[ids[i]] = struct{}{}
+	}
+}
+
+// ClearMfaChallenges clears the "mfa_challenges" edge to the MFAChallenge entity.
+func (m *AccountMutation) ClearMfaChallenges() {
+	m.clearedmfa_challenges = true
+}
+
+// MfaChallengesCleared reports if the "mfa_challenges" edge to the MFAChallenge entity was cleared.
+func (m *AccountMutation) MfaChallengesCleared() bool {
+	return m.clearedmfa_challenges
+}
+
+// RemoveMfaChallengeIDs removes the "mfa_challenges" edge to the MFAChallenge entity by IDs.
+func (m *AccountMutation) RemoveMfaChallengeIDs(ids ...string) {
+	if m.removedmfa_challenges == nil {
+		m.removedmfa_challenges = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.mfa_challenges, ids[i])
+		m.removedmfa_challenges[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedMfaChallenges returns the removed IDs of the "mfa_challenges" edge to the MFAChallenge entity.
+func (m *AccountMutation) RemovedMfaChallengesIDs() (ids []string) {
+	for id := range m.removedmfa_challenges {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// MfaChallengesIDs returns the "mfa_challenges" edge IDs in the mutation.
+func (m *AccountMutation) MfaChallengesIDs() (ids []string) {
+	for id := range m.mfa_challenges {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetMfaChallenges resets all changes to the "mfa_challenges" edge.
+func (m *AccountMutation) ResetMfaChallenges() {
+	m.mfa_challenges = nil
+	m.clearedmfa_challenges = false
+	m.removedmfa_challenges = nil
+}
+
+// AddSessionIDs adds the "sessions" edge to the Session entity by ids.
+func (m *AccountMutation) AddSessionIDs(ids ...string) {
+	if m.sessions == nil {
+		m.sessions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.sessions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSessions clears the "sessions" edge to the Session entity.
+func (m *AccountMutation) ClearSessions() {
+	m.clearedsessions = true
+}
+
+// SessionsCleared reports if the "sessions" edge to the Session entity was cleared.
+func (m *AccountMutation) SessionsCleared() bool {
+	return m.clearedsessions
+}
+
+// RemoveSessionIDs removes the "sessions" edge to the Session entity by IDs.
+func (m *AccountMutation) RemoveSessionIDs(ids ...string) {
+	if m.removedsessions == nil {
+		m.removedsessions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.sessions, ids[i])
+		m.removedsessions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSessions returns the removed IDs of the "sessions" edge to the Session entity.
+func (m *AccountMutation) RemovedSessionsIDs() (ids []string) {
+	for id := range m.removedsessions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SessionsIDs returns the "sessions" edge IDs in the mutation.
+func (m *AccountMutation) SessionsIDs() (ids []string) {
+	for id := range m.sessions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSessions resets all changes to the "sessions" edge.
+func (m *AccountMutation) ResetSessions() {
+	m.sessions = nil
+	m.clearedsessions = false
+	m.removedsessions = nil
+}
+
+// AddTrustedDeviceIDs adds the "trusted_devices" edge to the TrustedDevice entity by ids.
+func (m *AccountMutation) AddTrustedDeviceIDs(ids ...string) {
+	if m.trusted_devices == nil {
+		m.trusted_devices = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.trusted_devices[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTrustedDevices clears the "trusted_devices" edge to the TrustedDevice entity.
+func (m *AccountMutation) ClearTrustedDevices() {
+	m.clearedtrusted_devices = true
+}
+
+// TrustedDevicesCleared reports if the "trusted_devices" edge to the TrustedDevice entity was cleared.
+func (m *AccountMutation) TrustedDevicesCleared() bool {
+	return m.clearedtrusted_devices
+}
+
+// RemoveTrustedDeviceIDs removes the "trusted_devices" edge to the TrustedDevice entity by IDs.
+func (m *AccountMutation) RemoveTrustedDeviceIDs(ids ...string) {
+	if m.removedtrusted_devices == nil {
+		m.removedtrusted_devices = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.trusted_devices, ids[i])
+		m.removedtrusted_devices[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTrustedDevices returns the removed IDs of the "trusted_devices" edge to the TrustedDevice entity.
+func (m *AccountMutation) RemovedTrustedDevicesIDs() (ids []string) {
+	for id := range m.removedtrusted_devices {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TrustedDevicesIDs returns the "trusted_devices" edge IDs in the mutation.
+func (m *AccountMutation) TrustedDevicesIDs() (ids []string) {
+	for id := range m.trusted_devices {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTrustedDevices resets all changes to the "trusted_devices" edge.
+func (m *AccountMutation) ResetTrustedDevices() {
+	m.trusted_devices = nil
+	m.clearedtrusted_devices = false
+	m.removedtrusted_devices = nil
+}
+
+// AddFeedbackEntryIDs adds the "feedback_entries" edge to the MessageFeedback entity by ids.
+func (m *AccountMutation) AddFeedbackEntryIDs(ids ...int64) {
+	if m.feedback_entries == nil {
+		m.feedback_entries = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.feedback_entries[ids[i]] = struct{}{}
+	}
+}
+
+// ClearFeedbackEntries clears the "feedback_entries" edge to the MessageFeedback entity.
+func (m *AccountMutation) ClearFeedbackEntries() {
+	m.clearedfeedback_entries = true
+}
+
+// FeedbackEntriesCleared reports if the "feedback_entries" edge to the MessageFeedback entity was cleared.
+func (m *AccountMutation) FeedbackEntriesCleared() bool {
+	return m.clearedfeedback_entries
+}
+
+// RemoveFeedbackEntryIDs removes the "feedback_entries" edge to the MessageFeedback entity by IDs.
+func (m *AccountMutation) RemoveFeedbackEntryIDs(ids ...int64) {
+	if m.removedfeedback_entries == nil {
+		m.removedfeedback_entries = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.feedback_entries, ids[i])
+		m.removedfeedback_entries[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedFeedbackEntries returns the removed IDs of the "feedback_entries" edge to the MessageFeedback entity.
+func (m *AccountMutation) RemovedFeedbackEntriesIDs() (ids []int64) {
+	for id := range m.removedfeedback_entries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// FeedbackEntriesIDs returns the "feedback_entries" edge IDs in the mutation.
+func (m *AccountMutation) FeedbackEntriesIDs() (ids []int64) {
+	for id := range m.feedback_entries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetFeedbackEntries resets all changes to the "feedback_entries" edge.
+func (m *AccountMutation) ResetFeedbackEntries() {
+	m.feedback_entries = nil
+	m.clearedfeedback_entries = false
+	m.removedfeedback_entries = nil
+}
+
 // AddAutomationRunIDs adds the "automation_runs" edge to the AutomationRun entity by ids.
 func (m *AccountMutation) AddAutomationRunIDs(ids ...string) {
 	if m.automation_runs == nil {
@@ -1976,6 +2501,60 @@ func (m *AccountMutation) ResetBillingSubscriptions() {
 	m.removedbilling_subscriptions = nil
 }
 
+// AddUsageMonthIDs adds the "usage_months" edge to the UsageMonth entity by ids.
+func (m *AccountMutation) AddUsageMonthIDs(ids ...int64) {
+	if m.usage_months == nil {
+		m.usage_months = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.usage_months[ids[i]] = struct{}{}
+	}
+}
+
+// ClearUsageMonths clears the "usage_months" edge to the UsageMonth entity.
+func (m *AccountMutation) ClearUsageMonths() {
+	m.clearedusage_months = true
+}
+
+// UsageMonthsCleared reports if the "usage_months" edge to the UsageMonth entity was cleared.
+func (m *AccountMutation) UsageMonthsCleared() bool {
+	return m.clearedusage_months
+}
+
+// RemoveUsageMonthIDs removes the "usage_months" edge to the UsageMonth entity by IDs.
+func (m *AccountMutation) RemoveUsageMonthIDs(ids ...int64) {
+	if m.removedusage_months == nil {
+		m.removedusage_months = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.usage_months, ids[i])
+		m.removedusage_months[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedUsageMonths returns the removed IDs of the "usage_months" edge to the UsageMonth entity.
+func (m *AccountMutation) RemovedUsageMonthsIDs() (ids []int64) {
+	for id := range m.removedusage_months {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// UsageMonthsIDs returns the "usage_months" edge IDs in the mutation.
+func (m *AccountMutation) UsageMonthsIDs() (ids []int64) {
+	for id := range m.usage_months {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetUsageMonths resets all changes to the "usage_months" edge.
+func (m *AccountMutation) ResetUsageMonths() {
+	m.usage_months = nil
+	m.clearedusage_months = false
+	m.removedusage_months = nil
+}
+
 // AddCalendarEntryIDs adds the "calendar_entries" edge to the CalendarEntry entity by ids.
 func (m *AccountMutation) AddCalendarEntryIDs(ids ...string) {
 	if m.calendar_entries == nil {
@@ -2300,58 +2879,97 @@ func (m *AccountMutation) ResetConversations() {
 	m.removedconversations = nil
 }
 
-// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by ids.
-func (m *AccountMutation) AddHostedTerminalIDs(ids ...string) {
-	if m.hosted_terminals == nil {
-		m.hosted_terminals = make(map[string]struct{})
+// AddSidebarGroupIDs adds the "sidebar_groups" edge to the SidebarGroup entity by ids.
+func (m *AccountMutation) AddSidebarGroupIDs(ids ...string) {
+	if m.sidebar_groups == nil {
+		m.sidebar_groups = make(map[string]struct{})
 	}
 	for i := range ids {
-		m.hosted_terminals[ids[i]] = struct{}{}
+		m.sidebar_groups[ids[i]] = struct{}{}
 	}
 }
 
-// ClearHostedTerminals clears the "hosted_terminals" edge to the HostedTerminal entity.
-func (m *AccountMutation) ClearHostedTerminals() {
-	m.clearedhosted_terminals = true
+// ClearSidebarGroups clears the "sidebar_groups" edge to the SidebarGroup entity.
+func (m *AccountMutation) ClearSidebarGroups() {
+	m.clearedsidebar_groups = true
 }
 
-// HostedTerminalsCleared reports if the "hosted_terminals" edge to the HostedTerminal entity was cleared.
-func (m *AccountMutation) HostedTerminalsCleared() bool {
-	return m.clearedhosted_terminals
+// SidebarGroupsCleared reports if the "sidebar_groups" edge to the SidebarGroup entity was cleared.
+func (m *AccountMutation) SidebarGroupsCleared() bool {
+	return m.clearedsidebar_groups
 }
 
-// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to the HostedTerminal entity by IDs.
-func (m *AccountMutation) RemoveHostedTerminalIDs(ids ...string) {
-	if m.removedhosted_terminals == nil {
-		m.removedhosted_terminals = make(map[string]struct{})
+// RemoveSidebarGroupIDs removes the "sidebar_groups" edge to the SidebarGroup entity by IDs.
+func (m *AccountMutation) RemoveSidebarGroupIDs(ids ...string) {
+	if m.removedsidebar_groups == nil {
+		m.removedsidebar_groups = make(map[string]struct{})
 	}
 	for i := range ids {
-		delete(m.hosted_terminals, ids[i])
-		m.removedhosted_terminals[ids[i]] = struct{}{}
+		delete(m.sidebar_groups, ids[i])
+		m.removedsidebar_groups[ids[i]] = struct{}{}
 	}
 }
 
-// RemovedHostedTerminals returns the removed IDs of the "hosted_terminals" edge to the HostedTerminal entity.
-func (m *AccountMutation) RemovedHostedTerminalsIDs() (ids []string) {
-	for id := range m.removedhosted_terminals {
+// RemovedSidebarGroups returns the removed IDs of the "sidebar_groups" edge to the SidebarGroup entity.
+func (m *AccountMutation) RemovedSidebarGroupsIDs() (ids []string) {
+	for id := range m.removedsidebar_groups {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// HostedTerminalsIDs returns the "hosted_terminals" edge IDs in the mutation.
-func (m *AccountMutation) HostedTerminalsIDs() (ids []string) {
-	for id := range m.hosted_terminals {
+// SidebarGroupsIDs returns the "sidebar_groups" edge IDs in the mutation.
+func (m *AccountMutation) SidebarGroupsIDs() (ids []string) {
+	for id := range m.sidebar_groups {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// ResetHostedTerminals resets all changes to the "hosted_terminals" edge.
-func (m *AccountMutation) ResetHostedTerminals() {
-	m.hosted_terminals = nil
-	m.clearedhosted_terminals = false
-	m.removedhosted_terminals = nil
+// ResetSidebarGroups resets all changes to the "sidebar_groups" edge.
+func (m *AccountMutation) ResetSidebarGroups() {
+	m.sidebar_groups = nil
+	m.clearedsidebar_groups = false
+	m.removedsidebar_groups = nil
+}
+
+// SetSidebarVersionsID sets the "sidebar_versions" edge to the SidebarVersion entity by id.
+func (m *AccountMutation) SetSidebarVersionsID(id int64) {
+	m.sidebar_versions = &id
+}
+
+// ClearSidebarVersions clears the "sidebar_versions" edge to the SidebarVersion entity.
+func (m *AccountMutation) ClearSidebarVersions() {
+	m.clearedsidebar_versions = true
+}
+
+// SidebarVersionsCleared reports if the "sidebar_versions" edge to the SidebarVersion entity was cleared.
+func (m *AccountMutation) SidebarVersionsCleared() bool {
+	return m.clearedsidebar_versions
+}
+
+// SidebarVersionsID returns the "sidebar_versions" edge ID in the mutation.
+func (m *AccountMutation) SidebarVersionsID() (id int64, exists bool) {
+	if m.sidebar_versions != nil {
+		return *m.sidebar_versions, true
+	}
+	return
+}
+
+// SidebarVersionsIDs returns the "sidebar_versions" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SidebarVersionsID instead. It exists only for internal usage by the builders.
+func (m *AccountMutation) SidebarVersionsIDs() (ids []int64) {
+	if id := m.sidebar_versions; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSidebarVersions resets all changes to the "sidebar_versions" edge.
+func (m *AccountMutation) ResetSidebarVersions() {
+	m.sidebar_versions = nil
+	m.clearedsidebar_versions = false
 }
 
 // AddDesktopDeviceIDs adds the "desktop_devices" edge to the DesktopDevice entity by ids.
@@ -2462,717 +3080,6 @@ func (m *AccountMutation) ResetDevices() {
 	m.removeddevices = nil
 }
 
-// AddFileIDs adds the "files" edge to the File entity by ids.
-func (m *AccountMutation) AddFileIDs(ids ...int64) {
-	if m.files == nil {
-		m.files = make(map[int64]struct{})
-	}
-	for i := range ids {
-		m.files[ids[i]] = struct{}{}
-	}
-}
-
-// ClearFiles clears the "files" edge to the File entity.
-func (m *AccountMutation) ClearFiles() {
-	m.clearedfiles = true
-}
-
-// FilesCleared reports if the "files" edge to the File entity was cleared.
-func (m *AccountMutation) FilesCleared() bool {
-	return m.clearedfiles
-}
-
-// RemoveFileIDs removes the "files" edge to the File entity by IDs.
-func (m *AccountMutation) RemoveFileIDs(ids ...int64) {
-	if m.removedfiles == nil {
-		m.removedfiles = make(map[int64]struct{})
-	}
-	for i := range ids {
-		delete(m.files, ids[i])
-		m.removedfiles[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedFiles returns the removed IDs of the "files" edge to the File entity.
-func (m *AccountMutation) RemovedFilesIDs() (ids []int64) {
-	for id := range m.removedfiles {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// FilesIDs returns the "files" edge IDs in the mutation.
-func (m *AccountMutation) FilesIDs() (ids []int64) {
-	for id := range m.files {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetFiles resets all changes to the "files" edge.
-func (m *AccountMutation) ResetFiles() {
-	m.files = nil
-	m.clearedfiles = false
-	m.removedfiles = nil
-}
-
-// AddLoginGrantIDs adds the "login_grants" edge to the LoginGrant entity by ids.
-func (m *AccountMutation) AddLoginGrantIDs(ids ...string) {
-	if m.login_grants == nil {
-		m.login_grants = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.login_grants[ids[i]] = struct{}{}
-	}
-}
-
-// ClearLoginGrants clears the "login_grants" edge to the LoginGrant entity.
-func (m *AccountMutation) ClearLoginGrants() {
-	m.clearedlogin_grants = true
-}
-
-// LoginGrantsCleared reports if the "login_grants" edge to the LoginGrant entity was cleared.
-func (m *AccountMutation) LoginGrantsCleared() bool {
-	return m.clearedlogin_grants
-}
-
-// RemoveLoginGrantIDs removes the "login_grants" edge to the LoginGrant entity by IDs.
-func (m *AccountMutation) RemoveLoginGrantIDs(ids ...string) {
-	if m.removedlogin_grants == nil {
-		m.removedlogin_grants = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.login_grants, ids[i])
-		m.removedlogin_grants[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedLoginGrants returns the removed IDs of the "login_grants" edge to the LoginGrant entity.
-func (m *AccountMutation) RemovedLoginGrantsIDs() (ids []string) {
-	for id := range m.removedlogin_grants {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// LoginGrantsIDs returns the "login_grants" edge IDs in the mutation.
-func (m *AccountMutation) LoginGrantsIDs() (ids []string) {
-	for id := range m.login_grants {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetLoginGrants resets all changes to the "login_grants" edge.
-func (m *AccountMutation) ResetLoginGrants() {
-	m.login_grants = nil
-	m.clearedlogin_grants = false
-	m.removedlogin_grants = nil
-}
-
-// AddFeedbackEntryIDs adds the "feedback_entries" edge to the MessageFeedback entity by ids.
-func (m *AccountMutation) AddFeedbackEntryIDs(ids ...int64) {
-	if m.feedback_entries == nil {
-		m.feedback_entries = make(map[int64]struct{})
-	}
-	for i := range ids {
-		m.feedback_entries[ids[i]] = struct{}{}
-	}
-}
-
-// ClearFeedbackEntries clears the "feedback_entries" edge to the MessageFeedback entity.
-func (m *AccountMutation) ClearFeedbackEntries() {
-	m.clearedfeedback_entries = true
-}
-
-// FeedbackEntriesCleared reports if the "feedback_entries" edge to the MessageFeedback entity was cleared.
-func (m *AccountMutation) FeedbackEntriesCleared() bool {
-	return m.clearedfeedback_entries
-}
-
-// RemoveFeedbackEntryIDs removes the "feedback_entries" edge to the MessageFeedback entity by IDs.
-func (m *AccountMutation) RemoveFeedbackEntryIDs(ids ...int64) {
-	if m.removedfeedback_entries == nil {
-		m.removedfeedback_entries = make(map[int64]struct{})
-	}
-	for i := range ids {
-		delete(m.feedback_entries, ids[i])
-		m.removedfeedback_entries[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedFeedbackEntries returns the removed IDs of the "feedback_entries" edge to the MessageFeedback entity.
-func (m *AccountMutation) RemovedFeedbackEntriesIDs() (ids []int64) {
-	for id := range m.removedfeedback_entries {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// FeedbackEntriesIDs returns the "feedback_entries" edge IDs in the mutation.
-func (m *AccountMutation) FeedbackEntriesIDs() (ids []int64) {
-	for id := range m.feedback_entries {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetFeedbackEntries resets all changes to the "feedback_entries" edge.
-func (m *AccountMutation) ResetFeedbackEntries() {
-	m.feedback_entries = nil
-	m.clearedfeedback_entries = false
-	m.removedfeedback_entries = nil
-}
-
-// AddOidcIdentityIDs adds the "oidc_identities" edge to the OIDCIdentity entity by ids.
-func (m *AccountMutation) AddOidcIdentityIDs(ids ...int64) {
-	if m.oidc_identities == nil {
-		m.oidc_identities = make(map[int64]struct{})
-	}
-	for i := range ids {
-		m.oidc_identities[ids[i]] = struct{}{}
-	}
-}
-
-// ClearOidcIdentities clears the "oidc_identities" edge to the OIDCIdentity entity.
-func (m *AccountMutation) ClearOidcIdentities() {
-	m.clearedoidc_identities = true
-}
-
-// OidcIdentitiesCleared reports if the "oidc_identities" edge to the OIDCIdentity entity was cleared.
-func (m *AccountMutation) OidcIdentitiesCleared() bool {
-	return m.clearedoidc_identities
-}
-
-// RemoveOidcIdentityIDs removes the "oidc_identities" edge to the OIDCIdentity entity by IDs.
-func (m *AccountMutation) RemoveOidcIdentityIDs(ids ...int64) {
-	if m.removedoidc_identities == nil {
-		m.removedoidc_identities = make(map[int64]struct{})
-	}
-	for i := range ids {
-		delete(m.oidc_identities, ids[i])
-		m.removedoidc_identities[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedOidcIdentities returns the removed IDs of the "oidc_identities" edge to the OIDCIdentity entity.
-func (m *AccountMutation) RemovedOidcIdentitiesIDs() (ids []int64) {
-	for id := range m.removedoidc_identities {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// OidcIdentitiesIDs returns the "oidc_identities" edge IDs in the mutation.
-func (m *AccountMutation) OidcIdentitiesIDs() (ids []int64) {
-	for id := range m.oidc_identities {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetOidcIdentities resets all changes to the "oidc_identities" edge.
-func (m *AccountMutation) ResetOidcIdentities() {
-	m.oidc_identities = nil
-	m.clearedoidc_identities = false
-	m.removedoidc_identities = nil
-}
-
-// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by ids.
-func (m *AccountMutation) AddPasskeyIDs(ids ...string) {
-	if m.passkeys == nil {
-		m.passkeys = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.passkeys[ids[i]] = struct{}{}
-	}
-}
-
-// ClearPasskeys clears the "passkeys" edge to the Passkey entity.
-func (m *AccountMutation) ClearPasskeys() {
-	m.clearedpasskeys = true
-}
-
-// PasskeysCleared reports if the "passkeys" edge to the Passkey entity was cleared.
-func (m *AccountMutation) PasskeysCleared() bool {
-	return m.clearedpasskeys
-}
-
-// RemovePasskeyIDs removes the "passkeys" edge to the Passkey entity by IDs.
-func (m *AccountMutation) RemovePasskeyIDs(ids ...string) {
-	if m.removedpasskeys == nil {
-		m.removedpasskeys = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.passkeys, ids[i])
-		m.removedpasskeys[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedPasskeys returns the removed IDs of the "passkeys" edge to the Passkey entity.
-func (m *AccountMutation) RemovedPasskeysIDs() (ids []string) {
-	for id := range m.removedpasskeys {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// PasskeysIDs returns the "passkeys" edge IDs in the mutation.
-func (m *AccountMutation) PasskeysIDs() (ids []string) {
-	for id := range m.passkeys {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetPasskeys resets all changes to the "passkeys" edge.
-func (m *AccountMutation) ResetPasskeys() {
-	m.passkeys = nil
-	m.clearedpasskeys = false
-	m.removedpasskeys = nil
-}
-
-// AddEmailChangeIDs adds the "email_changes" edge to the EmailChange entity by ids.
-func (m *AccountMutation) AddEmailChangeIDs(ids ...string) {
-	if m.email_changes == nil {
-		m.email_changes = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.email_changes[ids[i]] = struct{}{}
-	}
-}
-
-// ClearEmailChanges clears the "email_changes" edge to the EmailChange entity.
-func (m *AccountMutation) ClearEmailChanges() {
-	m.clearedemail_changes = true
-}
-
-// EmailChangesCleared reports if the "email_changes" edge to the EmailChange entity was cleared.
-func (m *AccountMutation) EmailChangesCleared() bool {
-	return m.clearedemail_changes
-}
-
-// RemoveEmailChangeIDs removes the "email_changes" edge to the EmailChange entity by IDs.
-func (m *AccountMutation) RemoveEmailChangeIDs(ids ...string) {
-	if m.removedemail_changes == nil {
-		m.removedemail_changes = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.email_changes, ids[i])
-		m.removedemail_changes[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedEmailChanges returns the removed IDs of the "email_changes" edge to the EmailChange entity.
-func (m *AccountMutation) RemovedEmailChangesIDs() (ids []string) {
-	for id := range m.removedemail_changes {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// EmailChangesIDs returns the "email_changes" edge IDs in the mutation.
-func (m *AccountMutation) EmailChangesIDs() (ids []string) {
-	for id := range m.email_changes {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetEmailChanges resets all changes to the "email_changes" edge.
-func (m *AccountMutation) ResetEmailChanges() {
-	m.email_changes = nil
-	m.clearedemail_changes = false
-	m.removedemail_changes = nil
-}
-
-// AddEmailChangeNoticeIDs adds the "email_change_notices" edge to the EmailChangeNotice entity by ids.
-func (m *AccountMutation) AddEmailChangeNoticeIDs(ids ...string) {
-	if m.email_change_notices == nil {
-		m.email_change_notices = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.email_change_notices[ids[i]] = struct{}{}
-	}
-}
-
-// ClearEmailChangeNotices clears the "email_change_notices" edge to the EmailChangeNotice entity.
-func (m *AccountMutation) ClearEmailChangeNotices() {
-	m.clearedemail_change_notices = true
-}
-
-// EmailChangeNoticesCleared reports if the "email_change_notices" edge to the EmailChangeNotice entity was cleared.
-func (m *AccountMutation) EmailChangeNoticesCleared() bool {
-	return m.clearedemail_change_notices
-}
-
-// RemoveEmailChangeNoticeIDs removes the "email_change_notices" edge to the EmailChangeNotice entity by IDs.
-func (m *AccountMutation) RemoveEmailChangeNoticeIDs(ids ...string) {
-	if m.removedemail_change_notices == nil {
-		m.removedemail_change_notices = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.email_change_notices, ids[i])
-		m.removedemail_change_notices[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedEmailChangeNotices returns the removed IDs of the "email_change_notices" edge to the EmailChangeNotice entity.
-func (m *AccountMutation) RemovedEmailChangeNoticesIDs() (ids []string) {
-	for id := range m.removedemail_change_notices {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// EmailChangeNoticesIDs returns the "email_change_notices" edge IDs in the mutation.
-func (m *AccountMutation) EmailChangeNoticesIDs() (ids []string) {
-	for id := range m.email_change_notices {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetEmailChangeNotices resets all changes to the "email_change_notices" edge.
-func (m *AccountMutation) ResetEmailChangeNotices() {
-	m.email_change_notices = nil
-	m.clearedemail_change_notices = false
-	m.removedemail_change_notices = nil
-}
-
-// SetMfaID sets the "mfa" edge to the AccountMFA entity by id.
-func (m *AccountMutation) SetMfaID(id string) {
-	m.mfa = &id
-}
-
-// ClearMfa clears the "mfa" edge to the AccountMFA entity.
-func (m *AccountMutation) ClearMfa() {
-	m.clearedmfa = true
-}
-
-// MfaCleared reports if the "mfa" edge to the AccountMFA entity was cleared.
-func (m *AccountMutation) MfaCleared() bool {
-	return m.clearedmfa
-}
-
-// MfaID returns the "mfa" edge ID in the mutation.
-func (m *AccountMutation) MfaID() (id string, exists bool) {
-	if m.mfa != nil {
-		return *m.mfa, true
-	}
-	return
-}
-
-// MfaIDs returns the "mfa" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// MfaID instead. It exists only for internal usage by the builders.
-func (m *AccountMutation) MfaIDs() (ids []string) {
-	if id := m.mfa; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetMfa resets all changes to the "mfa" edge.
-func (m *AccountMutation) ResetMfa() {
-	m.mfa = nil
-	m.clearedmfa = false
-}
-
-// AddMfaChallengeIDs adds the "mfa_challenges" edge to the MFAChallenge entity by ids.
-func (m *AccountMutation) AddMfaChallengeIDs(ids ...string) {
-	if m.mfa_challenges == nil {
-		m.mfa_challenges = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.mfa_challenges[ids[i]] = struct{}{}
-	}
-}
-
-// ClearMfaChallenges clears the "mfa_challenges" edge to the MFAChallenge entity.
-func (m *AccountMutation) ClearMfaChallenges() {
-	m.clearedmfa_challenges = true
-}
-
-// MfaChallengesCleared reports if the "mfa_challenges" edge to the MFAChallenge entity was cleared.
-func (m *AccountMutation) MfaChallengesCleared() bool {
-	return m.clearedmfa_challenges
-}
-
-// RemoveMfaChallengeIDs removes the "mfa_challenges" edge to the MFAChallenge entity by IDs.
-func (m *AccountMutation) RemoveMfaChallengeIDs(ids ...string) {
-	if m.removedmfa_challenges == nil {
-		m.removedmfa_challenges = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.mfa_challenges, ids[i])
-		m.removedmfa_challenges[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedMfaChallenges returns the removed IDs of the "mfa_challenges" edge to the MFAChallenge entity.
-func (m *AccountMutation) RemovedMfaChallengesIDs() (ids []string) {
-	for id := range m.removedmfa_challenges {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// MfaChallengesIDs returns the "mfa_challenges" edge IDs in the mutation.
-func (m *AccountMutation) MfaChallengesIDs() (ids []string) {
-	for id := range m.mfa_challenges {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetMfaChallenges resets all changes to the "mfa_challenges" edge.
-func (m *AccountMutation) ResetMfaChallenges() {
-	m.mfa_challenges = nil
-	m.clearedmfa_challenges = false
-	m.removedmfa_challenges = nil
-}
-
-// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by id.
-func (m *AccountMutation) SetResidentAgentsID(id int64) {
-	m.resident_agents = &id
-}
-
-// ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
-func (m *AccountMutation) ClearResidentAgents() {
-	m.clearedresident_agents = true
-}
-
-// ResidentAgentsCleared reports if the "resident_agents" edge to the ResidentAgent entity was cleared.
-func (m *AccountMutation) ResidentAgentsCleared() bool {
-	return m.clearedresident_agents
-}
-
-// ResidentAgentsID returns the "resident_agents" edge ID in the mutation.
-func (m *AccountMutation) ResidentAgentsID() (id int64, exists bool) {
-	if m.resident_agents != nil {
-		return *m.resident_agents, true
-	}
-	return
-}
-
-// ResidentAgentsIDs returns the "resident_agents" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// ResidentAgentsID instead. It exists only for internal usage by the builders.
-func (m *AccountMutation) ResidentAgentsIDs() (ids []int64) {
-	if id := m.resident_agents; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetResidentAgents resets all changes to the "resident_agents" edge.
-func (m *AccountMutation) ResetResidentAgents() {
-	m.resident_agents = nil
-	m.clearedresident_agents = false
-}
-
-// AddSessionIDs adds the "sessions" edge to the Session entity by ids.
-func (m *AccountMutation) AddSessionIDs(ids ...string) {
-	if m.sessions == nil {
-		m.sessions = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.sessions[ids[i]] = struct{}{}
-	}
-}
-
-// ClearSessions clears the "sessions" edge to the Session entity.
-func (m *AccountMutation) ClearSessions() {
-	m.clearedsessions = true
-}
-
-// SessionsCleared reports if the "sessions" edge to the Session entity was cleared.
-func (m *AccountMutation) SessionsCleared() bool {
-	return m.clearedsessions
-}
-
-// RemoveSessionIDs removes the "sessions" edge to the Session entity by IDs.
-func (m *AccountMutation) RemoveSessionIDs(ids ...string) {
-	if m.removedsessions == nil {
-		m.removedsessions = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.sessions, ids[i])
-		m.removedsessions[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedSessions returns the removed IDs of the "sessions" edge to the Session entity.
-func (m *AccountMutation) RemovedSessionsIDs() (ids []string) {
-	for id := range m.removedsessions {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// SessionsIDs returns the "sessions" edge IDs in the mutation.
-func (m *AccountMutation) SessionsIDs() (ids []string) {
-	for id := range m.sessions {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetSessions resets all changes to the "sessions" edge.
-func (m *AccountMutation) ResetSessions() {
-	m.sessions = nil
-	m.clearedsessions = false
-	m.removedsessions = nil
-}
-
-// AddTrustedDeviceIDs adds the "trusted_devices" edge to the TrustedDevice entity by ids.
-func (m *AccountMutation) AddTrustedDeviceIDs(ids ...string) {
-	if m.trusted_devices == nil {
-		m.trusted_devices = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.trusted_devices[ids[i]] = struct{}{}
-	}
-}
-
-// ClearTrustedDevices clears the "trusted_devices" edge to the TrustedDevice entity.
-func (m *AccountMutation) ClearTrustedDevices() {
-	m.clearedtrusted_devices = true
-}
-
-// TrustedDevicesCleared reports if the "trusted_devices" edge to the TrustedDevice entity was cleared.
-func (m *AccountMutation) TrustedDevicesCleared() bool {
-	return m.clearedtrusted_devices
-}
-
-// RemoveTrustedDeviceIDs removes the "trusted_devices" edge to the TrustedDevice entity by IDs.
-func (m *AccountMutation) RemoveTrustedDeviceIDs(ids ...string) {
-	if m.removedtrusted_devices == nil {
-		m.removedtrusted_devices = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.trusted_devices, ids[i])
-		m.removedtrusted_devices[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedTrustedDevices returns the removed IDs of the "trusted_devices" edge to the TrustedDevice entity.
-func (m *AccountMutation) RemovedTrustedDevicesIDs() (ids []string) {
-	for id := range m.removedtrusted_devices {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// TrustedDevicesIDs returns the "trusted_devices" edge IDs in the mutation.
-func (m *AccountMutation) TrustedDevicesIDs() (ids []string) {
-	for id := range m.trusted_devices {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetTrustedDevices resets all changes to the "trusted_devices" edge.
-func (m *AccountMutation) ResetTrustedDevices() {
-	m.trusted_devices = nil
-	m.clearedtrusted_devices = false
-	m.removedtrusted_devices = nil
-}
-
-// AddSidebarGroupIDs adds the "sidebar_groups" edge to the SidebarGroup entity by ids.
-func (m *AccountMutation) AddSidebarGroupIDs(ids ...string) {
-	if m.sidebar_groups == nil {
-		m.sidebar_groups = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.sidebar_groups[ids[i]] = struct{}{}
-	}
-}
-
-// ClearSidebarGroups clears the "sidebar_groups" edge to the SidebarGroup entity.
-func (m *AccountMutation) ClearSidebarGroups() {
-	m.clearedsidebar_groups = true
-}
-
-// SidebarGroupsCleared reports if the "sidebar_groups" edge to the SidebarGroup entity was cleared.
-func (m *AccountMutation) SidebarGroupsCleared() bool {
-	return m.clearedsidebar_groups
-}
-
-// RemoveSidebarGroupIDs removes the "sidebar_groups" edge to the SidebarGroup entity by IDs.
-func (m *AccountMutation) RemoveSidebarGroupIDs(ids ...string) {
-	if m.removedsidebar_groups == nil {
-		m.removedsidebar_groups = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.sidebar_groups, ids[i])
-		m.removedsidebar_groups[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedSidebarGroups returns the removed IDs of the "sidebar_groups" edge to the SidebarGroup entity.
-func (m *AccountMutation) RemovedSidebarGroupsIDs() (ids []string) {
-	for id := range m.removedsidebar_groups {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// SidebarGroupsIDs returns the "sidebar_groups" edge IDs in the mutation.
-func (m *AccountMutation) SidebarGroupsIDs() (ids []string) {
-	for id := range m.sidebar_groups {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetSidebarGroups resets all changes to the "sidebar_groups" edge.
-func (m *AccountMutation) ResetSidebarGroups() {
-	m.sidebar_groups = nil
-	m.clearedsidebar_groups = false
-	m.removedsidebar_groups = nil
-}
-
-// SetSidebarVersionsID sets the "sidebar_versions" edge to the SidebarVersion entity by id.
-func (m *AccountMutation) SetSidebarVersionsID(id int64) {
-	m.sidebar_versions = &id
-}
-
-// ClearSidebarVersions clears the "sidebar_versions" edge to the SidebarVersion entity.
-func (m *AccountMutation) ClearSidebarVersions() {
-	m.clearedsidebar_versions = true
-}
-
-// SidebarVersionsCleared reports if the "sidebar_versions" edge to the SidebarVersion entity was cleared.
-func (m *AccountMutation) SidebarVersionsCleared() bool {
-	return m.clearedsidebar_versions
-}
-
-// SidebarVersionsID returns the "sidebar_versions" edge ID in the mutation.
-func (m *AccountMutation) SidebarVersionsID() (id int64, exists bool) {
-	if m.sidebar_versions != nil {
-		return *m.sidebar_versions, true
-	}
-	return
-}
-
-// SidebarVersionsIDs returns the "sidebar_versions" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// SidebarVersionsID instead. It exists only for internal usage by the builders.
-func (m *AccountMutation) SidebarVersionsIDs() (ids []int64) {
-	if id := m.sidebar_versions; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetSidebarVersions resets all changes to the "sidebar_versions" edge.
-func (m *AccountMutation) ResetSidebarVersions() {
-	m.sidebar_versions = nil
-	m.clearedsidebar_versions = false
-}
-
 // AddSSHKeyIDs adds the "ssh_keys" edge to the SSHKey entity by ids.
 func (m *AccountMutation) AddSSHKeyIDs(ids ...string) {
 	if m.ssh_keys == nil {
@@ -3225,6 +3132,99 @@ func (m *AccountMutation) ResetSSHKeys() {
 	m.ssh_keys = nil
 	m.clearedssh_keys = false
 	m.removedssh_keys = nil
+}
+
+// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by id.
+func (m *AccountMutation) SetResidentAgentsID(id int64) {
+	m.resident_agents = &id
+}
+
+// ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
+func (m *AccountMutation) ClearResidentAgents() {
+	m.clearedresident_agents = true
+}
+
+// ResidentAgentsCleared reports if the "resident_agents" edge to the ResidentAgent entity was cleared.
+func (m *AccountMutation) ResidentAgentsCleared() bool {
+	return m.clearedresident_agents
+}
+
+// ResidentAgentsID returns the "resident_agents" edge ID in the mutation.
+func (m *AccountMutation) ResidentAgentsID() (id int64, exists bool) {
+	if m.resident_agents != nil {
+		return *m.resident_agents, true
+	}
+	return
+}
+
+// ResidentAgentsIDs returns the "resident_agents" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ResidentAgentsID instead. It exists only for internal usage by the builders.
+func (m *AccountMutation) ResidentAgentsIDs() (ids []int64) {
+	if id := m.resident_agents; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetResidentAgents resets all changes to the "resident_agents" edge.
+func (m *AccountMutation) ResetResidentAgents() {
+	m.resident_agents = nil
+	m.clearedresident_agents = false
+}
+
+// AddFileIDs adds the "files" edge to the File entity by ids.
+func (m *AccountMutation) AddFileIDs(ids ...int64) {
+	if m.files == nil {
+		m.files = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.files[ids[i]] = struct{}{}
+	}
+}
+
+// ClearFiles clears the "files" edge to the File entity.
+func (m *AccountMutation) ClearFiles() {
+	m.clearedfiles = true
+}
+
+// FilesCleared reports if the "files" edge to the File entity was cleared.
+func (m *AccountMutation) FilesCleared() bool {
+	return m.clearedfiles
+}
+
+// RemoveFileIDs removes the "files" edge to the File entity by IDs.
+func (m *AccountMutation) RemoveFileIDs(ids ...int64) {
+	if m.removedfiles == nil {
+		m.removedfiles = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.files, ids[i])
+		m.removedfiles[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedFiles returns the removed IDs of the "files" edge to the File entity.
+func (m *AccountMutation) RemovedFilesIDs() (ids []int64) {
+	for id := range m.removedfiles {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// FilesIDs returns the "files" edge IDs in the mutation.
+func (m *AccountMutation) FilesIDs() (ids []int64) {
+	for id := range m.files {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetFiles resets all changes to the "files" edge.
+func (m *AccountMutation) ResetFiles() {
+	m.files = nil
+	m.clearedfiles = false
+	m.removedfiles = nil
 }
 
 // AddTrashItemIDs adds the "trash_items" edge to the TrashItem entity by ids.
@@ -3281,58 +3281,58 @@ func (m *AccountMutation) ResetTrashItems() {
 	m.removedtrash_items = nil
 }
 
-// AddUsageMonthIDs adds the "usage_months" edge to the UsageMonth entity by ids.
-func (m *AccountMutation) AddUsageMonthIDs(ids ...int64) {
-	if m.usage_months == nil {
-		m.usage_months = make(map[int64]struct{})
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by ids.
+func (m *AccountMutation) AddHostedTerminalIDs(ids ...string) {
+	if m.hosted_terminals == nil {
+		m.hosted_terminals = make(map[string]struct{})
 	}
 	for i := range ids {
-		m.usage_months[ids[i]] = struct{}{}
+		m.hosted_terminals[ids[i]] = struct{}{}
 	}
 }
 
-// ClearUsageMonths clears the "usage_months" edge to the UsageMonth entity.
-func (m *AccountMutation) ClearUsageMonths() {
-	m.clearedusage_months = true
+// ClearHostedTerminals clears the "hosted_terminals" edge to the HostedTerminal entity.
+func (m *AccountMutation) ClearHostedTerminals() {
+	m.clearedhosted_terminals = true
 }
 
-// UsageMonthsCleared reports if the "usage_months" edge to the UsageMonth entity was cleared.
-func (m *AccountMutation) UsageMonthsCleared() bool {
-	return m.clearedusage_months
+// HostedTerminalsCleared reports if the "hosted_terminals" edge to the HostedTerminal entity was cleared.
+func (m *AccountMutation) HostedTerminalsCleared() bool {
+	return m.clearedhosted_terminals
 }
 
-// RemoveUsageMonthIDs removes the "usage_months" edge to the UsageMonth entity by IDs.
-func (m *AccountMutation) RemoveUsageMonthIDs(ids ...int64) {
-	if m.removedusage_months == nil {
-		m.removedusage_months = make(map[int64]struct{})
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (m *AccountMutation) RemoveHostedTerminalIDs(ids ...string) {
+	if m.removedhosted_terminals == nil {
+		m.removedhosted_terminals = make(map[string]struct{})
 	}
 	for i := range ids {
-		delete(m.usage_months, ids[i])
-		m.removedusage_months[ids[i]] = struct{}{}
+		delete(m.hosted_terminals, ids[i])
+		m.removedhosted_terminals[ids[i]] = struct{}{}
 	}
 }
 
-// RemovedUsageMonths returns the removed IDs of the "usage_months" edge to the UsageMonth entity.
-func (m *AccountMutation) RemovedUsageMonthsIDs() (ids []int64) {
-	for id := range m.removedusage_months {
+// RemovedHostedTerminals returns the removed IDs of the "hosted_terminals" edge to the HostedTerminal entity.
+func (m *AccountMutation) RemovedHostedTerminalsIDs() (ids []string) {
+	for id := range m.removedhosted_terminals {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// UsageMonthsIDs returns the "usage_months" edge IDs in the mutation.
-func (m *AccountMutation) UsageMonthsIDs() (ids []int64) {
-	for id := range m.usage_months {
+// HostedTerminalsIDs returns the "hosted_terminals" edge IDs in the mutation.
+func (m *AccountMutation) HostedTerminalsIDs() (ids []string) {
+	for id := range m.hosted_terminals {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// ResetUsageMonths resets all changes to the "usage_months" edge.
-func (m *AccountMutation) ResetUsageMonths() {
-	m.usage_months = nil
-	m.clearedusage_months = false
-	m.removedusage_months = nil
+// ResetHostedTerminals resets all changes to the "hosted_terminals" edge.
+func (m *AccountMutation) ResetHostedTerminals() {
+	m.hosted_terminals = nil
+	m.clearedhosted_terminals = false
+	m.removedhosted_terminals = nil
 }
 
 // Where appends a list predicates to the AccountMutation builder.
@@ -3658,6 +3658,36 @@ func (m *AccountMutation) AddedEdges() []string {
 	if m.api_keys != nil {
 		edges = append(edges, account.EdgeAPIKeys)
 	}
+	if m.login_grants != nil {
+		edges = append(edges, account.EdgeLoginGrants)
+	}
+	if m.oidc_identities != nil {
+		edges = append(edges, account.EdgeOidcIdentities)
+	}
+	if m.passkeys != nil {
+		edges = append(edges, account.EdgePasskeys)
+	}
+	if m.email_changes != nil {
+		edges = append(edges, account.EdgeEmailChanges)
+	}
+	if m.email_change_notices != nil {
+		edges = append(edges, account.EdgeEmailChangeNotices)
+	}
+	if m.mfa != nil {
+		edges = append(edges, account.EdgeMfa)
+	}
+	if m.mfa_challenges != nil {
+		edges = append(edges, account.EdgeMfaChallenges)
+	}
+	if m.sessions != nil {
+		edges = append(edges, account.EdgeSessions)
+	}
+	if m.trusted_devices != nil {
+		edges = append(edges, account.EdgeTrustedDevices)
+	}
+	if m.feedback_entries != nil {
+		edges = append(edges, account.EdgeFeedbackEntries)
+	}
 	if m.automation_runs != nil {
 		edges = append(edges, account.EdgeAutomationRuns)
 	}
@@ -3682,6 +3712,9 @@ func (m *AccountMutation) AddedEdges() []string {
 	if m.billing_subscriptions != nil {
 		edges = append(edges, account.EdgeBillingSubscriptions)
 	}
+	if m.usage_months != nil {
+		edges = append(edges, account.EdgeUsageMonths)
+	}
 	if m.calendar_entries != nil {
 		edges = append(edges, account.EdgeCalendarEntries)
 	}
@@ -3700,8 +3733,11 @@ func (m *AccountMutation) AddedEdges() []string {
 	if m.conversations != nil {
 		edges = append(edges, account.EdgeConversations)
 	}
-	if m.hosted_terminals != nil {
-		edges = append(edges, account.EdgeHostedTerminals)
+	if m.sidebar_groups != nil {
+		edges = append(edges, account.EdgeSidebarGroups)
+	}
+	if m.sidebar_versions != nil {
+		edges = append(edges, account.EdgeSidebarVersions)
 	}
 	if m.desktop_devices != nil {
 		edges = append(edges, account.EdgeDesktopDevices)
@@ -3709,56 +3745,20 @@ func (m *AccountMutation) AddedEdges() []string {
 	if m.devices != nil {
 		edges = append(edges, account.EdgeDevices)
 	}
-	if m.files != nil {
-		edges = append(edges, account.EdgeFiles)
-	}
-	if m.login_grants != nil {
-		edges = append(edges, account.EdgeLoginGrants)
-	}
-	if m.feedback_entries != nil {
-		edges = append(edges, account.EdgeFeedbackEntries)
-	}
-	if m.oidc_identities != nil {
-		edges = append(edges, account.EdgeOidcIdentities)
-	}
-	if m.passkeys != nil {
-		edges = append(edges, account.EdgePasskeys)
-	}
-	if m.email_changes != nil {
-		edges = append(edges, account.EdgeEmailChanges)
-	}
-	if m.email_change_notices != nil {
-		edges = append(edges, account.EdgeEmailChangeNotices)
-	}
-	if m.mfa != nil {
-		edges = append(edges, account.EdgeMfa)
-	}
-	if m.mfa_challenges != nil {
-		edges = append(edges, account.EdgeMfaChallenges)
+	if m.ssh_keys != nil {
+		edges = append(edges, account.EdgeSSHKeys)
 	}
 	if m.resident_agents != nil {
 		edges = append(edges, account.EdgeResidentAgents)
 	}
-	if m.sessions != nil {
-		edges = append(edges, account.EdgeSessions)
-	}
-	if m.trusted_devices != nil {
-		edges = append(edges, account.EdgeTrustedDevices)
-	}
-	if m.sidebar_groups != nil {
-		edges = append(edges, account.EdgeSidebarGroups)
-	}
-	if m.sidebar_versions != nil {
-		edges = append(edges, account.EdgeSidebarVersions)
-	}
-	if m.ssh_keys != nil {
-		edges = append(edges, account.EdgeSSHKeys)
+	if m.files != nil {
+		edges = append(edges, account.EdgeFiles)
 	}
 	if m.trash_items != nil {
 		edges = append(edges, account.EdgeTrashItems)
 	}
-	if m.usage_months != nil {
-		edges = append(edges, account.EdgeUsageMonths)
+	if m.hosted_terminals != nil {
+		edges = append(edges, account.EdgeHostedTerminals)
 	}
 	return edges
 }
@@ -3775,6 +3775,64 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 		if id := m.api_keys; id != nil {
 			return []ent.Value{*id}
 		}
+	case account.EdgeLoginGrants:
+		ids := make([]ent.Value, 0, len(m.login_grants))
+		for id := range m.login_grants {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeOidcIdentities:
+		ids := make([]ent.Value, 0, len(m.oidc_identities))
+		for id := range m.oidc_identities {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgePasskeys:
+		ids := make([]ent.Value, 0, len(m.passkeys))
+		for id := range m.passkeys {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeEmailChanges:
+		ids := make([]ent.Value, 0, len(m.email_changes))
+		for id := range m.email_changes {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeEmailChangeNotices:
+		ids := make([]ent.Value, 0, len(m.email_change_notices))
+		for id := range m.email_change_notices {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeMfa:
+		if id := m.mfa; id != nil {
+			return []ent.Value{*id}
+		}
+	case account.EdgeMfaChallenges:
+		ids := make([]ent.Value, 0, len(m.mfa_challenges))
+		for id := range m.mfa_challenges {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeSessions:
+		ids := make([]ent.Value, 0, len(m.sessions))
+		for id := range m.sessions {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeTrustedDevices:
+		ids := make([]ent.Value, 0, len(m.trusted_devices))
+		for id := range m.trusted_devices {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeFeedbackEntries:
+		ids := make([]ent.Value, 0, len(m.feedback_entries))
+		for id := range m.feedback_entries {
+			ids = append(ids, id)
+		}
+		return ids
 	case account.EdgeAutomationRuns:
 		ids := make([]ent.Value, 0, len(m.automation_runs))
 		for id := range m.automation_runs {
@@ -3823,6 +3881,12 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case account.EdgeUsageMonths:
+		ids := make([]ent.Value, 0, len(m.usage_months))
+		for id := range m.usage_months {
+			ids = append(ids, id)
+		}
+		return ids
 	case account.EdgeCalendarEntries:
 		ids := make([]ent.Value, 0, len(m.calendar_entries))
 		for id := range m.calendar_entries {
@@ -3859,12 +3923,16 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case account.EdgeHostedTerminals:
-		ids := make([]ent.Value, 0, len(m.hosted_terminals))
-		for id := range m.hosted_terminals {
+	case account.EdgeSidebarGroups:
+		ids := make([]ent.Value, 0, len(m.sidebar_groups))
+		for id := range m.sidebar_groups {
 			ids = append(ids, id)
 		}
 		return ids
+	case account.EdgeSidebarVersions:
+		if id := m.sidebar_versions; id != nil {
+			return []ent.Value{*id}
+		}
 	case account.EdgeDesktopDevices:
 		ids := make([]ent.Value, 0, len(m.desktop_devices))
 		for id := range m.desktop_devices {
@@ -3877,55 +3945,9 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case account.EdgeFiles:
-		ids := make([]ent.Value, 0, len(m.files))
-		for id := range m.files {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeLoginGrants:
-		ids := make([]ent.Value, 0, len(m.login_grants))
-		for id := range m.login_grants {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeFeedbackEntries:
-		ids := make([]ent.Value, 0, len(m.feedback_entries))
-		for id := range m.feedback_entries {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeOidcIdentities:
-		ids := make([]ent.Value, 0, len(m.oidc_identities))
-		for id := range m.oidc_identities {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgePasskeys:
-		ids := make([]ent.Value, 0, len(m.passkeys))
-		for id := range m.passkeys {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeEmailChanges:
-		ids := make([]ent.Value, 0, len(m.email_changes))
-		for id := range m.email_changes {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeEmailChangeNotices:
-		ids := make([]ent.Value, 0, len(m.email_change_notices))
-		for id := range m.email_change_notices {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeMfa:
-		if id := m.mfa; id != nil {
-			return []ent.Value{*id}
-		}
-	case account.EdgeMfaChallenges:
-		ids := make([]ent.Value, 0, len(m.mfa_challenges))
-		for id := range m.mfa_challenges {
+	case account.EdgeSSHKeys:
+		ids := make([]ent.Value, 0, len(m.ssh_keys))
+		for id := range m.ssh_keys {
 			ids = append(ids, id)
 		}
 		return ids
@@ -3933,31 +3955,9 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 		if id := m.resident_agents; id != nil {
 			return []ent.Value{*id}
 		}
-	case account.EdgeSessions:
-		ids := make([]ent.Value, 0, len(m.sessions))
-		for id := range m.sessions {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeTrustedDevices:
-		ids := make([]ent.Value, 0, len(m.trusted_devices))
-		for id := range m.trusted_devices {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeSidebarGroups:
-		ids := make([]ent.Value, 0, len(m.sidebar_groups))
-		for id := range m.sidebar_groups {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeSidebarVersions:
-		if id := m.sidebar_versions; id != nil {
-			return []ent.Value{*id}
-		}
-	case account.EdgeSSHKeys:
-		ids := make([]ent.Value, 0, len(m.ssh_keys))
-		for id := range m.ssh_keys {
+	case account.EdgeFiles:
+		ids := make([]ent.Value, 0, len(m.files))
+		for id := range m.files {
 			ids = append(ids, id)
 		}
 		return ids
@@ -3967,9 +3967,9 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case account.EdgeUsageMonths:
-		ids := make([]ent.Value, 0, len(m.usage_months))
-		for id := range m.usage_months {
+	case account.EdgeHostedTerminals:
+		ids := make([]ent.Value, 0, len(m.hosted_terminals))
+		for id := range m.hosted_terminals {
 			ids = append(ids, id)
 		}
 		return ids
@@ -3980,6 +3980,33 @@ func (m *AccountMutation) AddedIDs(name string) []ent.Value {
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AccountMutation) RemovedEdges() []string {
 	edges := make([]string, 0, 36)
+	if m.removedlogin_grants != nil {
+		edges = append(edges, account.EdgeLoginGrants)
+	}
+	if m.removedoidc_identities != nil {
+		edges = append(edges, account.EdgeOidcIdentities)
+	}
+	if m.removedpasskeys != nil {
+		edges = append(edges, account.EdgePasskeys)
+	}
+	if m.removedemail_changes != nil {
+		edges = append(edges, account.EdgeEmailChanges)
+	}
+	if m.removedemail_change_notices != nil {
+		edges = append(edges, account.EdgeEmailChangeNotices)
+	}
+	if m.removedmfa_challenges != nil {
+		edges = append(edges, account.EdgeMfaChallenges)
+	}
+	if m.removedsessions != nil {
+		edges = append(edges, account.EdgeSessions)
+	}
+	if m.removedtrusted_devices != nil {
+		edges = append(edges, account.EdgeTrustedDevices)
+	}
+	if m.removedfeedback_entries != nil {
+		edges = append(edges, account.EdgeFeedbackEntries)
+	}
 	if m.removedautomation_runs != nil {
 		edges = append(edges, account.EdgeAutomationRuns)
 	}
@@ -4004,6 +4031,9 @@ func (m *AccountMutation) RemovedEdges() []string {
 	if m.removedbilling_subscriptions != nil {
 		edges = append(edges, account.EdgeBillingSubscriptions)
 	}
+	if m.removedusage_months != nil {
+		edges = append(edges, account.EdgeUsageMonths)
+	}
 	if m.removedcalendar_entries != nil {
 		edges = append(edges, account.EdgeCalendarEntries)
 	}
@@ -4022,8 +4052,8 @@ func (m *AccountMutation) RemovedEdges() []string {
 	if m.removedconversations != nil {
 		edges = append(edges, account.EdgeConversations)
 	}
-	if m.removedhosted_terminals != nil {
-		edges = append(edges, account.EdgeHostedTerminals)
+	if m.removedsidebar_groups != nil {
+		edges = append(edges, account.EdgeSidebarGroups)
 	}
 	if m.removeddesktop_devices != nil {
 		edges = append(edges, account.EdgeDesktopDevices)
@@ -4031,47 +4061,17 @@ func (m *AccountMutation) RemovedEdges() []string {
 	if m.removeddevices != nil {
 		edges = append(edges, account.EdgeDevices)
 	}
-	if m.removedfiles != nil {
-		edges = append(edges, account.EdgeFiles)
-	}
-	if m.removedlogin_grants != nil {
-		edges = append(edges, account.EdgeLoginGrants)
-	}
-	if m.removedfeedback_entries != nil {
-		edges = append(edges, account.EdgeFeedbackEntries)
-	}
-	if m.removedoidc_identities != nil {
-		edges = append(edges, account.EdgeOidcIdentities)
-	}
-	if m.removedpasskeys != nil {
-		edges = append(edges, account.EdgePasskeys)
-	}
-	if m.removedemail_changes != nil {
-		edges = append(edges, account.EdgeEmailChanges)
-	}
-	if m.removedemail_change_notices != nil {
-		edges = append(edges, account.EdgeEmailChangeNotices)
-	}
-	if m.removedmfa_challenges != nil {
-		edges = append(edges, account.EdgeMfaChallenges)
-	}
-	if m.removedsessions != nil {
-		edges = append(edges, account.EdgeSessions)
-	}
-	if m.removedtrusted_devices != nil {
-		edges = append(edges, account.EdgeTrustedDevices)
-	}
-	if m.removedsidebar_groups != nil {
-		edges = append(edges, account.EdgeSidebarGroups)
-	}
 	if m.removedssh_keys != nil {
 		edges = append(edges, account.EdgeSSHKeys)
+	}
+	if m.removedfiles != nil {
+		edges = append(edges, account.EdgeFiles)
 	}
 	if m.removedtrash_items != nil {
 		edges = append(edges, account.EdgeTrashItems)
 	}
-	if m.removedusage_months != nil {
-		edges = append(edges, account.EdgeUsageMonths)
+	if m.removedhosted_terminals != nil {
+		edges = append(edges, account.EdgeHostedTerminals)
 	}
 	return edges
 }
@@ -4080,6 +4080,60 @@ func (m *AccountMutation) RemovedEdges() []string {
 // the given name in this mutation.
 func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 	switch name {
+	case account.EdgeLoginGrants:
+		ids := make([]ent.Value, 0, len(m.removedlogin_grants))
+		for id := range m.removedlogin_grants {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeOidcIdentities:
+		ids := make([]ent.Value, 0, len(m.removedoidc_identities))
+		for id := range m.removedoidc_identities {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgePasskeys:
+		ids := make([]ent.Value, 0, len(m.removedpasskeys))
+		for id := range m.removedpasskeys {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeEmailChanges:
+		ids := make([]ent.Value, 0, len(m.removedemail_changes))
+		for id := range m.removedemail_changes {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeEmailChangeNotices:
+		ids := make([]ent.Value, 0, len(m.removedemail_change_notices))
+		for id := range m.removedemail_change_notices {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeMfaChallenges:
+		ids := make([]ent.Value, 0, len(m.removedmfa_challenges))
+		for id := range m.removedmfa_challenges {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeSessions:
+		ids := make([]ent.Value, 0, len(m.removedsessions))
+		for id := range m.removedsessions {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeTrustedDevices:
+		ids := make([]ent.Value, 0, len(m.removedtrusted_devices))
+		for id := range m.removedtrusted_devices {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeFeedbackEntries:
+		ids := make([]ent.Value, 0, len(m.removedfeedback_entries))
+		for id := range m.removedfeedback_entries {
+			ids = append(ids, id)
+		}
+		return ids
 	case account.EdgeAutomationRuns:
 		ids := make([]ent.Value, 0, len(m.removedautomation_runs))
 		for id := range m.removedautomation_runs {
@@ -4128,6 +4182,12 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case account.EdgeUsageMonths:
+		ids := make([]ent.Value, 0, len(m.removedusage_months))
+		for id := range m.removedusage_months {
+			ids = append(ids, id)
+		}
+		return ids
 	case account.EdgeCalendarEntries:
 		ids := make([]ent.Value, 0, len(m.removedcalendar_entries))
 		for id := range m.removedcalendar_entries {
@@ -4164,9 +4224,9 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case account.EdgeHostedTerminals:
-		ids := make([]ent.Value, 0, len(m.removedhosted_terminals))
-		for id := range m.removedhosted_terminals {
+	case account.EdgeSidebarGroups:
+		ids := make([]ent.Value, 0, len(m.removedsidebar_groups))
+		for id := range m.removedsidebar_groups {
 			ids = append(ids, id)
 		}
 		return ids
@@ -4182,75 +4242,15 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case account.EdgeFiles:
-		ids := make([]ent.Value, 0, len(m.removedfiles))
-		for id := range m.removedfiles {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeLoginGrants:
-		ids := make([]ent.Value, 0, len(m.removedlogin_grants))
-		for id := range m.removedlogin_grants {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeFeedbackEntries:
-		ids := make([]ent.Value, 0, len(m.removedfeedback_entries))
-		for id := range m.removedfeedback_entries {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeOidcIdentities:
-		ids := make([]ent.Value, 0, len(m.removedoidc_identities))
-		for id := range m.removedoidc_identities {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgePasskeys:
-		ids := make([]ent.Value, 0, len(m.removedpasskeys))
-		for id := range m.removedpasskeys {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeEmailChanges:
-		ids := make([]ent.Value, 0, len(m.removedemail_changes))
-		for id := range m.removedemail_changes {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeEmailChangeNotices:
-		ids := make([]ent.Value, 0, len(m.removedemail_change_notices))
-		for id := range m.removedemail_change_notices {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeMfaChallenges:
-		ids := make([]ent.Value, 0, len(m.removedmfa_challenges))
-		for id := range m.removedmfa_challenges {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeSessions:
-		ids := make([]ent.Value, 0, len(m.removedsessions))
-		for id := range m.removedsessions {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeTrustedDevices:
-		ids := make([]ent.Value, 0, len(m.removedtrusted_devices))
-		for id := range m.removedtrusted_devices {
-			ids = append(ids, id)
-		}
-		return ids
-	case account.EdgeSidebarGroups:
-		ids := make([]ent.Value, 0, len(m.removedsidebar_groups))
-		for id := range m.removedsidebar_groups {
-			ids = append(ids, id)
-		}
-		return ids
 	case account.EdgeSSHKeys:
 		ids := make([]ent.Value, 0, len(m.removedssh_keys))
 		for id := range m.removedssh_keys {
+			ids = append(ids, id)
+		}
+		return ids
+	case account.EdgeFiles:
+		ids := make([]ent.Value, 0, len(m.removedfiles))
+		for id := range m.removedfiles {
 			ids = append(ids, id)
 		}
 		return ids
@@ -4260,9 +4260,9 @@ func (m *AccountMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case account.EdgeUsageMonths:
-		ids := make([]ent.Value, 0, len(m.removedusage_months))
-		for id := range m.removedusage_months {
+	case account.EdgeHostedTerminals:
+		ids := make([]ent.Value, 0, len(m.removedhosted_terminals))
+		for id := range m.removedhosted_terminals {
 			ids = append(ids, id)
 		}
 		return ids
@@ -4278,6 +4278,36 @@ func (m *AccountMutation) ClearedEdges() []string {
 	}
 	if m.clearedapi_keys {
 		edges = append(edges, account.EdgeAPIKeys)
+	}
+	if m.clearedlogin_grants {
+		edges = append(edges, account.EdgeLoginGrants)
+	}
+	if m.clearedoidc_identities {
+		edges = append(edges, account.EdgeOidcIdentities)
+	}
+	if m.clearedpasskeys {
+		edges = append(edges, account.EdgePasskeys)
+	}
+	if m.clearedemail_changes {
+		edges = append(edges, account.EdgeEmailChanges)
+	}
+	if m.clearedemail_change_notices {
+		edges = append(edges, account.EdgeEmailChangeNotices)
+	}
+	if m.clearedmfa {
+		edges = append(edges, account.EdgeMfa)
+	}
+	if m.clearedmfa_challenges {
+		edges = append(edges, account.EdgeMfaChallenges)
+	}
+	if m.clearedsessions {
+		edges = append(edges, account.EdgeSessions)
+	}
+	if m.clearedtrusted_devices {
+		edges = append(edges, account.EdgeTrustedDevices)
+	}
+	if m.clearedfeedback_entries {
+		edges = append(edges, account.EdgeFeedbackEntries)
 	}
 	if m.clearedautomation_runs {
 		edges = append(edges, account.EdgeAutomationRuns)
@@ -4303,6 +4333,9 @@ func (m *AccountMutation) ClearedEdges() []string {
 	if m.clearedbilling_subscriptions {
 		edges = append(edges, account.EdgeBillingSubscriptions)
 	}
+	if m.clearedusage_months {
+		edges = append(edges, account.EdgeUsageMonths)
+	}
 	if m.clearedcalendar_entries {
 		edges = append(edges, account.EdgeCalendarEntries)
 	}
@@ -4321,8 +4354,11 @@ func (m *AccountMutation) ClearedEdges() []string {
 	if m.clearedconversations {
 		edges = append(edges, account.EdgeConversations)
 	}
-	if m.clearedhosted_terminals {
-		edges = append(edges, account.EdgeHostedTerminals)
+	if m.clearedsidebar_groups {
+		edges = append(edges, account.EdgeSidebarGroups)
+	}
+	if m.clearedsidebar_versions {
+		edges = append(edges, account.EdgeSidebarVersions)
 	}
 	if m.cleareddesktop_devices {
 		edges = append(edges, account.EdgeDesktopDevices)
@@ -4330,56 +4366,20 @@ func (m *AccountMutation) ClearedEdges() []string {
 	if m.cleareddevices {
 		edges = append(edges, account.EdgeDevices)
 	}
-	if m.clearedfiles {
-		edges = append(edges, account.EdgeFiles)
-	}
-	if m.clearedlogin_grants {
-		edges = append(edges, account.EdgeLoginGrants)
-	}
-	if m.clearedfeedback_entries {
-		edges = append(edges, account.EdgeFeedbackEntries)
-	}
-	if m.clearedoidc_identities {
-		edges = append(edges, account.EdgeOidcIdentities)
-	}
-	if m.clearedpasskeys {
-		edges = append(edges, account.EdgePasskeys)
-	}
-	if m.clearedemail_changes {
-		edges = append(edges, account.EdgeEmailChanges)
-	}
-	if m.clearedemail_change_notices {
-		edges = append(edges, account.EdgeEmailChangeNotices)
-	}
-	if m.clearedmfa {
-		edges = append(edges, account.EdgeMfa)
-	}
-	if m.clearedmfa_challenges {
-		edges = append(edges, account.EdgeMfaChallenges)
+	if m.clearedssh_keys {
+		edges = append(edges, account.EdgeSSHKeys)
 	}
 	if m.clearedresident_agents {
 		edges = append(edges, account.EdgeResidentAgents)
 	}
-	if m.clearedsessions {
-		edges = append(edges, account.EdgeSessions)
-	}
-	if m.clearedtrusted_devices {
-		edges = append(edges, account.EdgeTrustedDevices)
-	}
-	if m.clearedsidebar_groups {
-		edges = append(edges, account.EdgeSidebarGroups)
-	}
-	if m.clearedsidebar_versions {
-		edges = append(edges, account.EdgeSidebarVersions)
-	}
-	if m.clearedssh_keys {
-		edges = append(edges, account.EdgeSSHKeys)
+	if m.clearedfiles {
+		edges = append(edges, account.EdgeFiles)
 	}
 	if m.clearedtrash_items {
 		edges = append(edges, account.EdgeTrashItems)
 	}
-	if m.clearedusage_months {
-		edges = append(edges, account.EdgeUsageMonths)
+	if m.clearedhosted_terminals {
+		edges = append(edges, account.EdgeHostedTerminals)
 	}
 	return edges
 }
@@ -4392,6 +4392,26 @@ func (m *AccountMutation) EdgeCleared(name string) bool {
 		return m.clearedaccount_preferences
 	case account.EdgeAPIKeys:
 		return m.clearedapi_keys
+	case account.EdgeLoginGrants:
+		return m.clearedlogin_grants
+	case account.EdgeOidcIdentities:
+		return m.clearedoidc_identities
+	case account.EdgePasskeys:
+		return m.clearedpasskeys
+	case account.EdgeEmailChanges:
+		return m.clearedemail_changes
+	case account.EdgeEmailChangeNotices:
+		return m.clearedemail_change_notices
+	case account.EdgeMfa:
+		return m.clearedmfa
+	case account.EdgeMfaChallenges:
+		return m.clearedmfa_challenges
+	case account.EdgeSessions:
+		return m.clearedsessions
+	case account.EdgeTrustedDevices:
+		return m.clearedtrusted_devices
+	case account.EdgeFeedbackEntries:
+		return m.clearedfeedback_entries
 	case account.EdgeAutomationRuns:
 		return m.clearedautomation_runs
 	case account.EdgeAutomations:
@@ -4408,6 +4428,8 @@ func (m *AccountMutation) EdgeCleared(name string) bool {
 		return m.clearedbilling_reservations
 	case account.EdgeBillingSubscriptions:
 		return m.clearedbilling_subscriptions
+	case account.EdgeUsageMonths:
+		return m.clearedusage_months
 	case account.EdgeCalendarEntries:
 		return m.clearedcalendar_entries
 	case account.EdgeCalendarOperations:
@@ -4420,46 +4442,24 @@ func (m *AccountMutation) EdgeCleared(name string) bool {
 		return m.clearedconversation_create_requests
 	case account.EdgeConversations:
 		return m.clearedconversations
-	case account.EdgeHostedTerminals:
-		return m.clearedhosted_terminals
-	case account.EdgeDesktopDevices:
-		return m.cleareddesktop_devices
-	case account.EdgeDevices:
-		return m.cleareddevices
-	case account.EdgeFiles:
-		return m.clearedfiles
-	case account.EdgeLoginGrants:
-		return m.clearedlogin_grants
-	case account.EdgeFeedbackEntries:
-		return m.clearedfeedback_entries
-	case account.EdgeOidcIdentities:
-		return m.clearedoidc_identities
-	case account.EdgePasskeys:
-		return m.clearedpasskeys
-	case account.EdgeEmailChanges:
-		return m.clearedemail_changes
-	case account.EdgeEmailChangeNotices:
-		return m.clearedemail_change_notices
-	case account.EdgeMfa:
-		return m.clearedmfa
-	case account.EdgeMfaChallenges:
-		return m.clearedmfa_challenges
-	case account.EdgeResidentAgents:
-		return m.clearedresident_agents
-	case account.EdgeSessions:
-		return m.clearedsessions
-	case account.EdgeTrustedDevices:
-		return m.clearedtrusted_devices
 	case account.EdgeSidebarGroups:
 		return m.clearedsidebar_groups
 	case account.EdgeSidebarVersions:
 		return m.clearedsidebar_versions
+	case account.EdgeDesktopDevices:
+		return m.cleareddesktop_devices
+	case account.EdgeDevices:
+		return m.cleareddevices
 	case account.EdgeSSHKeys:
 		return m.clearedssh_keys
+	case account.EdgeResidentAgents:
+		return m.clearedresident_agents
+	case account.EdgeFiles:
+		return m.clearedfiles
 	case account.EdgeTrashItems:
 		return m.clearedtrash_items
-	case account.EdgeUsageMonths:
-		return m.clearedusage_months
+	case account.EdgeHostedTerminals:
+		return m.clearedhosted_terminals
 	}
 	return false
 }
@@ -4477,11 +4477,11 @@ func (m *AccountMutation) ClearEdge(name string) error {
 	case account.EdgeMfa:
 		m.ClearMfa()
 		return nil
-	case account.EdgeResidentAgents:
-		m.ClearResidentAgents()
-		return nil
 	case account.EdgeSidebarVersions:
 		m.ClearSidebarVersions()
+		return nil
+	case account.EdgeResidentAgents:
+		m.ClearResidentAgents()
 		return nil
 	}
 	return fmt.Errorf("unknown Account unique edge %s", name)
@@ -4496,6 +4496,36 @@ func (m *AccountMutation) ResetEdge(name string) error {
 		return nil
 	case account.EdgeAPIKeys:
 		m.ResetAPIKeys()
+		return nil
+	case account.EdgeLoginGrants:
+		m.ResetLoginGrants()
+		return nil
+	case account.EdgeOidcIdentities:
+		m.ResetOidcIdentities()
+		return nil
+	case account.EdgePasskeys:
+		m.ResetPasskeys()
+		return nil
+	case account.EdgeEmailChanges:
+		m.ResetEmailChanges()
+		return nil
+	case account.EdgeEmailChangeNotices:
+		m.ResetEmailChangeNotices()
+		return nil
+	case account.EdgeMfa:
+		m.ResetMfa()
+		return nil
+	case account.EdgeMfaChallenges:
+		m.ResetMfaChallenges()
+		return nil
+	case account.EdgeSessions:
+		m.ResetSessions()
+		return nil
+	case account.EdgeTrustedDevices:
+		m.ResetTrustedDevices()
+		return nil
+	case account.EdgeFeedbackEntries:
+		m.ResetFeedbackEntries()
 		return nil
 	case account.EdgeAutomationRuns:
 		m.ResetAutomationRuns()
@@ -4521,6 +4551,9 @@ func (m *AccountMutation) ResetEdge(name string) error {
 	case account.EdgeBillingSubscriptions:
 		m.ResetBillingSubscriptions()
 		return nil
+	case account.EdgeUsageMonths:
+		m.ResetUsageMonths()
+		return nil
 	case account.EdgeCalendarEntries:
 		m.ResetCalendarEntries()
 		return nil
@@ -4539,8 +4572,11 @@ func (m *AccountMutation) ResetEdge(name string) error {
 	case account.EdgeConversations:
 		m.ResetConversations()
 		return nil
-	case account.EdgeHostedTerminals:
-		m.ResetHostedTerminals()
+	case account.EdgeSidebarGroups:
+		m.ResetSidebarGroups()
+		return nil
+	case account.EdgeSidebarVersions:
+		m.ResetSidebarVersions()
 		return nil
 	case account.EdgeDesktopDevices:
 		m.ResetDesktopDevices()
@@ -4548,56 +4584,20 @@ func (m *AccountMutation) ResetEdge(name string) error {
 	case account.EdgeDevices:
 		m.ResetDevices()
 		return nil
-	case account.EdgeFiles:
-		m.ResetFiles()
-		return nil
-	case account.EdgeLoginGrants:
-		m.ResetLoginGrants()
-		return nil
-	case account.EdgeFeedbackEntries:
-		m.ResetFeedbackEntries()
-		return nil
-	case account.EdgeOidcIdentities:
-		m.ResetOidcIdentities()
-		return nil
-	case account.EdgePasskeys:
-		m.ResetPasskeys()
-		return nil
-	case account.EdgeEmailChanges:
-		m.ResetEmailChanges()
-		return nil
-	case account.EdgeEmailChangeNotices:
-		m.ResetEmailChangeNotices()
-		return nil
-	case account.EdgeMfa:
-		m.ResetMfa()
-		return nil
-	case account.EdgeMfaChallenges:
-		m.ResetMfaChallenges()
+	case account.EdgeSSHKeys:
+		m.ResetSSHKeys()
 		return nil
 	case account.EdgeResidentAgents:
 		m.ResetResidentAgents()
 		return nil
-	case account.EdgeSessions:
-		m.ResetSessions()
-		return nil
-	case account.EdgeTrustedDevices:
-		m.ResetTrustedDevices()
-		return nil
-	case account.EdgeSidebarGroups:
-		m.ResetSidebarGroups()
-		return nil
-	case account.EdgeSidebarVersions:
-		m.ResetSidebarVersions()
-		return nil
-	case account.EdgeSSHKeys:
-		m.ResetSSHKeys()
+	case account.EdgeFiles:
+		m.ResetFiles()
 		return nil
 	case account.EdgeTrashItems:
 		m.ResetTrashItems()
 		return nil
-	case account.EdgeUsageMonths:
-		m.ResetUsageMonths()
+	case account.EdgeHostedTerminals:
+		m.ResetHostedTerminals()
 		return nil
 	}
 	return fmt.Errorf("unknown Account edge %s", name)
@@ -35161,11 +35161,14 @@ type ConversationMutation struct {
 	clearedFields                    map[string]struct{}
 	account                          *string
 	clearedaccount                   bool
-	hosted_terminals                 map[string]struct{}
-	removedhosted_terminals          map[string]struct{}
-	clearedhosted_terminals          bool
-	terminal_session                 *string
-	clearedterminal_session          bool
+	messages                         map[int64]struct{}
+	removedmessages                  map[int64]struct{}
+	clearedmessages                  bool
+	plans                            map[string]struct{}
+	removedplans                     map[string]struct{}
+	clearedplans                     bool
+	resident_agents                  *int64
+	clearedresident_agents           bool
 	tool_outputs                     map[string]struct{}
 	removedtool_outputs              map[string]struct{}
 	clearedtool_outputs              bool
@@ -35185,26 +35188,23 @@ type ConversationMutation struct {
 	events                           map[int64]struct{}
 	removedevents                    map[int64]struct{}
 	clearedevents                    bool
-	messages                         map[int64]struct{}
-	removedmessages                  map[int64]struct{}
-	clearedmessages                  bool
-	plans                            map[string]struct{}
-	removedplans                     map[string]struct{}
-	clearedplans                     bool
 	question_waits                   map[int64]struct{}
 	removedquestion_waits            map[int64]struct{}
 	clearedquestion_waits            bool
 	queue_operations                 map[int64]struct{}
 	removedqueue_operations          map[int64]struct{}
 	clearedqueue_operations          bool
-	resident_agents                  *int64
-	clearedresident_agents           bool
 	submissions                      map[int64]struct{}
 	removedsubmissions               map[int64]struct{}
 	clearedsubmissions               bool
 	runs                             map[string]struct{}
 	removedruns                      map[string]struct{}
 	clearedruns                      bool
+	hosted_terminals                 map[string]struct{}
+	removedhosted_terminals          map[string]struct{}
+	clearedhosted_terminals          bool
+	terminal_session                 *string
+	clearedterminal_session          bool
 	done                             bool
 	oldValue                         func(context.Context) (*Conversation, error)
 	predicates                       []predicate.Conversation
@@ -36688,97 +36688,151 @@ func (m *ConversationMutation) ResetAccount() {
 	m.clearedaccount = false
 }
 
-// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by ids.
-func (m *ConversationMutation) AddHostedTerminalIDs(ids ...string) {
-	if m.hosted_terminals == nil {
-		m.hosted_terminals = make(map[string]struct{})
+// AddMessageIDs adds the "messages" edge to the Message entity by ids.
+func (m *ConversationMutation) AddMessageIDs(ids ...int64) {
+	if m.messages == nil {
+		m.messages = make(map[int64]struct{})
 	}
 	for i := range ids {
-		m.hosted_terminals[ids[i]] = struct{}{}
+		m.messages[ids[i]] = struct{}{}
 	}
 }
 
-// ClearHostedTerminals clears the "hosted_terminals" edge to the HostedTerminal entity.
-func (m *ConversationMutation) ClearHostedTerminals() {
-	m.clearedhosted_terminals = true
+// ClearMessages clears the "messages" edge to the Message entity.
+func (m *ConversationMutation) ClearMessages() {
+	m.clearedmessages = true
 }
 
-// HostedTerminalsCleared reports if the "hosted_terminals" edge to the HostedTerminal entity was cleared.
-func (m *ConversationMutation) HostedTerminalsCleared() bool {
-	return m.clearedhosted_terminals
+// MessagesCleared reports if the "messages" edge to the Message entity was cleared.
+func (m *ConversationMutation) MessagesCleared() bool {
+	return m.clearedmessages
 }
 
-// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to the HostedTerminal entity by IDs.
-func (m *ConversationMutation) RemoveHostedTerminalIDs(ids ...string) {
-	if m.removedhosted_terminals == nil {
-		m.removedhosted_terminals = make(map[string]struct{})
+// RemoveMessageIDs removes the "messages" edge to the Message entity by IDs.
+func (m *ConversationMutation) RemoveMessageIDs(ids ...int64) {
+	if m.removedmessages == nil {
+		m.removedmessages = make(map[int64]struct{})
 	}
 	for i := range ids {
-		delete(m.hosted_terminals, ids[i])
-		m.removedhosted_terminals[ids[i]] = struct{}{}
+		delete(m.messages, ids[i])
+		m.removedmessages[ids[i]] = struct{}{}
 	}
 }
 
-// RemovedHostedTerminals returns the removed IDs of the "hosted_terminals" edge to the HostedTerminal entity.
-func (m *ConversationMutation) RemovedHostedTerminalsIDs() (ids []string) {
-	for id := range m.removedhosted_terminals {
+// RemovedMessages returns the removed IDs of the "messages" edge to the Message entity.
+func (m *ConversationMutation) RemovedMessagesIDs() (ids []int64) {
+	for id := range m.removedmessages {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// HostedTerminalsIDs returns the "hosted_terminals" edge IDs in the mutation.
-func (m *ConversationMutation) HostedTerminalsIDs() (ids []string) {
-	for id := range m.hosted_terminals {
+// MessagesIDs returns the "messages" edge IDs in the mutation.
+func (m *ConversationMutation) MessagesIDs() (ids []int64) {
+	for id := range m.messages {
 		ids = append(ids, id)
 	}
 	return
 }
 
-// ResetHostedTerminals resets all changes to the "hosted_terminals" edge.
-func (m *ConversationMutation) ResetHostedTerminals() {
-	m.hosted_terminals = nil
-	m.clearedhosted_terminals = false
-	m.removedhosted_terminals = nil
+// ResetMessages resets all changes to the "messages" edge.
+func (m *ConversationMutation) ResetMessages() {
+	m.messages = nil
+	m.clearedmessages = false
+	m.removedmessages = nil
 }
 
-// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by id.
-func (m *ConversationMutation) SetTerminalSessionID(id string) {
-	m.terminal_session = &id
+// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by ids.
+func (m *ConversationMutation) AddPlanIDs(ids ...string) {
+	if m.plans == nil {
+		m.plans = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.plans[ids[i]] = struct{}{}
+	}
 }
 
-// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
-func (m *ConversationMutation) ClearTerminalSession() {
-	m.clearedterminal_session = true
+// ClearPlans clears the "plans" edge to the ConversationPlan entity.
+func (m *ConversationMutation) ClearPlans() {
+	m.clearedplans = true
 }
 
-// TerminalSessionCleared reports if the "terminal_session" edge to the TerminalSession entity was cleared.
-func (m *ConversationMutation) TerminalSessionCleared() bool {
-	return m.clearedterminal_session
+// PlansCleared reports if the "plans" edge to the ConversationPlan entity was cleared.
+func (m *ConversationMutation) PlansCleared() bool {
+	return m.clearedplans
 }
 
-// TerminalSessionID returns the "terminal_session" edge ID in the mutation.
-func (m *ConversationMutation) TerminalSessionID() (id string, exists bool) {
-	if m.terminal_session != nil {
-		return *m.terminal_session, true
+// RemovePlanIDs removes the "plans" edge to the ConversationPlan entity by IDs.
+func (m *ConversationMutation) RemovePlanIDs(ids ...string) {
+	if m.removedplans == nil {
+		m.removedplans = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.plans, ids[i])
+		m.removedplans[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPlans returns the removed IDs of the "plans" edge to the ConversationPlan entity.
+func (m *ConversationMutation) RemovedPlansIDs() (ids []string) {
+	for id := range m.removedplans {
+		ids = append(ids, id)
 	}
 	return
 }
 
-// TerminalSessionIDs returns the "terminal_session" edge IDs in the mutation.
+// PlansIDs returns the "plans" edge IDs in the mutation.
+func (m *ConversationMutation) PlansIDs() (ids []string) {
+	for id := range m.plans {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPlans resets all changes to the "plans" edge.
+func (m *ConversationMutation) ResetPlans() {
+	m.plans = nil
+	m.clearedplans = false
+	m.removedplans = nil
+}
+
+// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by id.
+func (m *ConversationMutation) SetResidentAgentsID(id int64) {
+	m.resident_agents = &id
+}
+
+// ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
+func (m *ConversationMutation) ClearResidentAgents() {
+	m.clearedresident_agents = true
+}
+
+// ResidentAgentsCleared reports if the "resident_agents" edge to the ResidentAgent entity was cleared.
+func (m *ConversationMutation) ResidentAgentsCleared() bool {
+	return m.clearedresident_agents
+}
+
+// ResidentAgentsID returns the "resident_agents" edge ID in the mutation.
+func (m *ConversationMutation) ResidentAgentsID() (id int64, exists bool) {
+	if m.resident_agents != nil {
+		return *m.resident_agents, true
+	}
+	return
+}
+
+// ResidentAgentsIDs returns the "resident_agents" edge IDs in the mutation.
 // Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// TerminalSessionID instead. It exists only for internal usage by the builders.
-func (m *ConversationMutation) TerminalSessionIDs() (ids []string) {
-	if id := m.terminal_session; id != nil {
+// ResidentAgentsID instead. It exists only for internal usage by the builders.
+func (m *ConversationMutation) ResidentAgentsIDs() (ids []int64) {
+	if id := m.resident_agents; id != nil {
 		ids = append(ids, *id)
 	}
 	return
 }
 
-// ResetTerminalSession resets all changes to the "terminal_session" edge.
-func (m *ConversationMutation) ResetTerminalSession() {
-	m.terminal_session = nil
-	m.clearedterminal_session = false
+// ResetResidentAgents resets all changes to the "resident_agents" edge.
+func (m *ConversationMutation) ResetResidentAgents() {
+	m.resident_agents = nil
+	m.clearedresident_agents = false
 }
 
 // AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by ids.
@@ -37129,114 +37183,6 @@ func (m *ConversationMutation) ResetEvents() {
 	m.removedevents = nil
 }
 
-// AddMessageIDs adds the "messages" edge to the Message entity by ids.
-func (m *ConversationMutation) AddMessageIDs(ids ...int64) {
-	if m.messages == nil {
-		m.messages = make(map[int64]struct{})
-	}
-	for i := range ids {
-		m.messages[ids[i]] = struct{}{}
-	}
-}
-
-// ClearMessages clears the "messages" edge to the Message entity.
-func (m *ConversationMutation) ClearMessages() {
-	m.clearedmessages = true
-}
-
-// MessagesCleared reports if the "messages" edge to the Message entity was cleared.
-func (m *ConversationMutation) MessagesCleared() bool {
-	return m.clearedmessages
-}
-
-// RemoveMessageIDs removes the "messages" edge to the Message entity by IDs.
-func (m *ConversationMutation) RemoveMessageIDs(ids ...int64) {
-	if m.removedmessages == nil {
-		m.removedmessages = make(map[int64]struct{})
-	}
-	for i := range ids {
-		delete(m.messages, ids[i])
-		m.removedmessages[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedMessages returns the removed IDs of the "messages" edge to the Message entity.
-func (m *ConversationMutation) RemovedMessagesIDs() (ids []int64) {
-	for id := range m.removedmessages {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// MessagesIDs returns the "messages" edge IDs in the mutation.
-func (m *ConversationMutation) MessagesIDs() (ids []int64) {
-	for id := range m.messages {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetMessages resets all changes to the "messages" edge.
-func (m *ConversationMutation) ResetMessages() {
-	m.messages = nil
-	m.clearedmessages = false
-	m.removedmessages = nil
-}
-
-// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by ids.
-func (m *ConversationMutation) AddPlanIDs(ids ...string) {
-	if m.plans == nil {
-		m.plans = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.plans[ids[i]] = struct{}{}
-	}
-}
-
-// ClearPlans clears the "plans" edge to the ConversationPlan entity.
-func (m *ConversationMutation) ClearPlans() {
-	m.clearedplans = true
-}
-
-// PlansCleared reports if the "plans" edge to the ConversationPlan entity was cleared.
-func (m *ConversationMutation) PlansCleared() bool {
-	return m.clearedplans
-}
-
-// RemovePlanIDs removes the "plans" edge to the ConversationPlan entity by IDs.
-func (m *ConversationMutation) RemovePlanIDs(ids ...string) {
-	if m.removedplans == nil {
-		m.removedplans = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.plans, ids[i])
-		m.removedplans[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedPlans returns the removed IDs of the "plans" edge to the ConversationPlan entity.
-func (m *ConversationMutation) RemovedPlansIDs() (ids []string) {
-	for id := range m.removedplans {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// PlansIDs returns the "plans" edge IDs in the mutation.
-func (m *ConversationMutation) PlansIDs() (ids []string) {
-	for id := range m.plans {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetPlans resets all changes to the "plans" edge.
-func (m *ConversationMutation) ResetPlans() {
-	m.plans = nil
-	m.clearedplans = false
-	m.removedplans = nil
-}
-
 // AddQuestionWaitIDs adds the "question_waits" edge to the QuestionWait entity by ids.
 func (m *ConversationMutation) AddQuestionWaitIDs(ids ...int64) {
 	if m.question_waits == nil {
@@ -37345,45 +37291,6 @@ func (m *ConversationMutation) ResetQueueOperations() {
 	m.removedqueue_operations = nil
 }
 
-// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by id.
-func (m *ConversationMutation) SetResidentAgentsID(id int64) {
-	m.resident_agents = &id
-}
-
-// ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
-func (m *ConversationMutation) ClearResidentAgents() {
-	m.clearedresident_agents = true
-}
-
-// ResidentAgentsCleared reports if the "resident_agents" edge to the ResidentAgent entity was cleared.
-func (m *ConversationMutation) ResidentAgentsCleared() bool {
-	return m.clearedresident_agents
-}
-
-// ResidentAgentsID returns the "resident_agents" edge ID in the mutation.
-func (m *ConversationMutation) ResidentAgentsID() (id int64, exists bool) {
-	if m.resident_agents != nil {
-		return *m.resident_agents, true
-	}
-	return
-}
-
-// ResidentAgentsIDs returns the "resident_agents" edge IDs in the mutation.
-// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
-// ResidentAgentsID instead. It exists only for internal usage by the builders.
-func (m *ConversationMutation) ResidentAgentsIDs() (ids []int64) {
-	if id := m.resident_agents; id != nil {
-		ids = append(ids, *id)
-	}
-	return
-}
-
-// ResetResidentAgents resets all changes to the "resident_agents" edge.
-func (m *ConversationMutation) ResetResidentAgents() {
-	m.resident_agents = nil
-	m.clearedresident_agents = false
-}
-
 // AddSubmissionIDs adds the "submissions" edge to the Submission entity by ids.
 func (m *ConversationMutation) AddSubmissionIDs(ids ...int64) {
 	if m.submissions == nil {
@@ -37490,6 +37397,99 @@ func (m *ConversationMutation) ResetRuns() {
 	m.runs = nil
 	m.clearedruns = false
 	m.removedruns = nil
+}
+
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by ids.
+func (m *ConversationMutation) AddHostedTerminalIDs(ids ...string) {
+	if m.hosted_terminals == nil {
+		m.hosted_terminals = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.hosted_terminals[ids[i]] = struct{}{}
+	}
+}
+
+// ClearHostedTerminals clears the "hosted_terminals" edge to the HostedTerminal entity.
+func (m *ConversationMutation) ClearHostedTerminals() {
+	m.clearedhosted_terminals = true
+}
+
+// HostedTerminalsCleared reports if the "hosted_terminals" edge to the HostedTerminal entity was cleared.
+func (m *ConversationMutation) HostedTerminalsCleared() bool {
+	return m.clearedhosted_terminals
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (m *ConversationMutation) RemoveHostedTerminalIDs(ids ...string) {
+	if m.removedhosted_terminals == nil {
+		m.removedhosted_terminals = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.hosted_terminals, ids[i])
+		m.removedhosted_terminals[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedHostedTerminals returns the removed IDs of the "hosted_terminals" edge to the HostedTerminal entity.
+func (m *ConversationMutation) RemovedHostedTerminalsIDs() (ids []string) {
+	for id := range m.removedhosted_terminals {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// HostedTerminalsIDs returns the "hosted_terminals" edge IDs in the mutation.
+func (m *ConversationMutation) HostedTerminalsIDs() (ids []string) {
+	for id := range m.hosted_terminals {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetHostedTerminals resets all changes to the "hosted_terminals" edge.
+func (m *ConversationMutation) ResetHostedTerminals() {
+	m.hosted_terminals = nil
+	m.clearedhosted_terminals = false
+	m.removedhosted_terminals = nil
+}
+
+// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by id.
+func (m *ConversationMutation) SetTerminalSessionID(id string) {
+	m.terminal_session = &id
+}
+
+// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
+func (m *ConversationMutation) ClearTerminalSession() {
+	m.clearedterminal_session = true
+}
+
+// TerminalSessionCleared reports if the "terminal_session" edge to the TerminalSession entity was cleared.
+func (m *ConversationMutation) TerminalSessionCleared() bool {
+	return m.clearedterminal_session
+}
+
+// TerminalSessionID returns the "terminal_session" edge ID in the mutation.
+func (m *ConversationMutation) TerminalSessionID() (id string, exists bool) {
+	if m.terminal_session != nil {
+		return *m.terminal_session, true
+	}
+	return
+}
+
+// TerminalSessionIDs returns the "terminal_session" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// TerminalSessionID instead. It exists only for internal usage by the builders.
+func (m *ConversationMutation) TerminalSessionIDs() (ids []string) {
+	if id := m.terminal_session; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTerminalSession resets all changes to the "terminal_session" edge.
+func (m *ConversationMutation) ResetTerminalSession() {
+	m.terminal_session = nil
+	m.clearedterminal_session = false
 }
 
 // Where appends a list predicates to the ConversationMutation builder.
@@ -38264,11 +38264,14 @@ func (m *ConversationMutation) AddedEdges() []string {
 	if m.account != nil {
 		edges = append(edges, conversation.EdgeAccount)
 	}
-	if m.hosted_terminals != nil {
-		edges = append(edges, conversation.EdgeHostedTerminals)
+	if m.messages != nil {
+		edges = append(edges, conversation.EdgeMessages)
 	}
-	if m.terminal_session != nil {
-		edges = append(edges, conversation.EdgeTerminalSession)
+	if m.plans != nil {
+		edges = append(edges, conversation.EdgePlans)
+	}
+	if m.resident_agents != nil {
+		edges = append(edges, conversation.EdgeResidentAgents)
 	}
 	if m.tool_outputs != nil {
 		edges = append(edges, conversation.EdgeToolOutputs)
@@ -38291,26 +38294,23 @@ func (m *ConversationMutation) AddedEdges() []string {
 	if m.events != nil {
 		edges = append(edges, conversation.EdgeEvents)
 	}
-	if m.messages != nil {
-		edges = append(edges, conversation.EdgeMessages)
-	}
-	if m.plans != nil {
-		edges = append(edges, conversation.EdgePlans)
-	}
 	if m.question_waits != nil {
 		edges = append(edges, conversation.EdgeQuestionWaits)
 	}
 	if m.queue_operations != nil {
 		edges = append(edges, conversation.EdgeQueueOperations)
 	}
-	if m.resident_agents != nil {
-		edges = append(edges, conversation.EdgeResidentAgents)
-	}
 	if m.submissions != nil {
 		edges = append(edges, conversation.EdgeSubmissions)
 	}
 	if m.runs != nil {
 		edges = append(edges, conversation.EdgeRuns)
+	}
+	if m.hosted_terminals != nil {
+		edges = append(edges, conversation.EdgeHostedTerminals)
+	}
+	if m.terminal_session != nil {
+		edges = append(edges, conversation.EdgeTerminalSession)
 	}
 	return edges
 }
@@ -38323,14 +38323,20 @@ func (m *ConversationMutation) AddedIDs(name string) []ent.Value {
 		if id := m.account; id != nil {
 			return []ent.Value{*id}
 		}
-	case conversation.EdgeHostedTerminals:
-		ids := make([]ent.Value, 0, len(m.hosted_terminals))
-		for id := range m.hosted_terminals {
+	case conversation.EdgeMessages:
+		ids := make([]ent.Value, 0, len(m.messages))
+		for id := range m.messages {
 			ids = append(ids, id)
 		}
 		return ids
-	case conversation.EdgeTerminalSession:
-		if id := m.terminal_session; id != nil {
+	case conversation.EdgePlans:
+		ids := make([]ent.Value, 0, len(m.plans))
+		for id := range m.plans {
+			ids = append(ids, id)
+		}
+		return ids
+	case conversation.EdgeResidentAgents:
+		if id := m.resident_agents; id != nil {
 			return []ent.Value{*id}
 		}
 	case conversation.EdgeToolOutputs:
@@ -38371,18 +38377,6 @@ func (m *ConversationMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case conversation.EdgeMessages:
-		ids := make([]ent.Value, 0, len(m.messages))
-		for id := range m.messages {
-			ids = append(ids, id)
-		}
-		return ids
-	case conversation.EdgePlans:
-		ids := make([]ent.Value, 0, len(m.plans))
-		for id := range m.plans {
-			ids = append(ids, id)
-		}
-		return ids
 	case conversation.EdgeQuestionWaits:
 		ids := make([]ent.Value, 0, len(m.question_waits))
 		for id := range m.question_waits {
@@ -38395,10 +38389,6 @@ func (m *ConversationMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case conversation.EdgeResidentAgents:
-		if id := m.resident_agents; id != nil {
-			return []ent.Value{*id}
-		}
 	case conversation.EdgeSubmissions:
 		ids := make([]ent.Value, 0, len(m.submissions))
 		for id := range m.submissions {
@@ -38411,6 +38401,16 @@ func (m *ConversationMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case conversation.EdgeHostedTerminals:
+		ids := make([]ent.Value, 0, len(m.hosted_terminals))
+		for id := range m.hosted_terminals {
+			ids = append(ids, id)
+		}
+		return ids
+	case conversation.EdgeTerminalSession:
+		if id := m.terminal_session; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
@@ -38418,8 +38418,11 @@ func (m *ConversationMutation) AddedIDs(name string) []ent.Value {
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ConversationMutation) RemovedEdges() []string {
 	edges := make([]string, 0, 17)
-	if m.removedhosted_terminals != nil {
-		edges = append(edges, conversation.EdgeHostedTerminals)
+	if m.removedmessages != nil {
+		edges = append(edges, conversation.EdgeMessages)
+	}
+	if m.removedplans != nil {
+		edges = append(edges, conversation.EdgePlans)
 	}
 	if m.removedtool_outputs != nil {
 		edges = append(edges, conversation.EdgeToolOutputs)
@@ -38436,12 +38439,6 @@ func (m *ConversationMutation) RemovedEdges() []string {
 	if m.removedevents != nil {
 		edges = append(edges, conversation.EdgeEvents)
 	}
-	if m.removedmessages != nil {
-		edges = append(edges, conversation.EdgeMessages)
-	}
-	if m.removedplans != nil {
-		edges = append(edges, conversation.EdgePlans)
-	}
 	if m.removedquestion_waits != nil {
 		edges = append(edges, conversation.EdgeQuestionWaits)
 	}
@@ -38454,6 +38451,9 @@ func (m *ConversationMutation) RemovedEdges() []string {
 	if m.removedruns != nil {
 		edges = append(edges, conversation.EdgeRuns)
 	}
+	if m.removedhosted_terminals != nil {
+		edges = append(edges, conversation.EdgeHostedTerminals)
+	}
 	return edges
 }
 
@@ -38461,9 +38461,15 @@ func (m *ConversationMutation) RemovedEdges() []string {
 // the given name in this mutation.
 func (m *ConversationMutation) RemovedIDs(name string) []ent.Value {
 	switch name {
-	case conversation.EdgeHostedTerminals:
-		ids := make([]ent.Value, 0, len(m.removedhosted_terminals))
-		for id := range m.removedhosted_terminals {
+	case conversation.EdgeMessages:
+		ids := make([]ent.Value, 0, len(m.removedmessages))
+		for id := range m.removedmessages {
+			ids = append(ids, id)
+		}
+		return ids
+	case conversation.EdgePlans:
+		ids := make([]ent.Value, 0, len(m.removedplans))
+		for id := range m.removedplans {
 			ids = append(ids, id)
 		}
 		return ids
@@ -38497,18 +38503,6 @@ func (m *ConversationMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
-	case conversation.EdgeMessages:
-		ids := make([]ent.Value, 0, len(m.removedmessages))
-		for id := range m.removedmessages {
-			ids = append(ids, id)
-		}
-		return ids
-	case conversation.EdgePlans:
-		ids := make([]ent.Value, 0, len(m.removedplans))
-		for id := range m.removedplans {
-			ids = append(ids, id)
-		}
-		return ids
 	case conversation.EdgeQuestionWaits:
 		ids := make([]ent.Value, 0, len(m.removedquestion_waits))
 		for id := range m.removedquestion_waits {
@@ -38533,6 +38527,12 @@ func (m *ConversationMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case conversation.EdgeHostedTerminals:
+		ids := make([]ent.Value, 0, len(m.removedhosted_terminals))
+		for id := range m.removedhosted_terminals {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
@@ -38543,11 +38543,14 @@ func (m *ConversationMutation) ClearedEdges() []string {
 	if m.clearedaccount {
 		edges = append(edges, conversation.EdgeAccount)
 	}
-	if m.clearedhosted_terminals {
-		edges = append(edges, conversation.EdgeHostedTerminals)
+	if m.clearedmessages {
+		edges = append(edges, conversation.EdgeMessages)
 	}
-	if m.clearedterminal_session {
-		edges = append(edges, conversation.EdgeTerminalSession)
+	if m.clearedplans {
+		edges = append(edges, conversation.EdgePlans)
+	}
+	if m.clearedresident_agents {
+		edges = append(edges, conversation.EdgeResidentAgents)
 	}
 	if m.clearedtool_outputs {
 		edges = append(edges, conversation.EdgeToolOutputs)
@@ -38570,26 +38573,23 @@ func (m *ConversationMutation) ClearedEdges() []string {
 	if m.clearedevents {
 		edges = append(edges, conversation.EdgeEvents)
 	}
-	if m.clearedmessages {
-		edges = append(edges, conversation.EdgeMessages)
-	}
-	if m.clearedplans {
-		edges = append(edges, conversation.EdgePlans)
-	}
 	if m.clearedquestion_waits {
 		edges = append(edges, conversation.EdgeQuestionWaits)
 	}
 	if m.clearedqueue_operations {
 		edges = append(edges, conversation.EdgeQueueOperations)
 	}
-	if m.clearedresident_agents {
-		edges = append(edges, conversation.EdgeResidentAgents)
-	}
 	if m.clearedsubmissions {
 		edges = append(edges, conversation.EdgeSubmissions)
 	}
 	if m.clearedruns {
 		edges = append(edges, conversation.EdgeRuns)
+	}
+	if m.clearedhosted_terminals {
+		edges = append(edges, conversation.EdgeHostedTerminals)
+	}
+	if m.clearedterminal_session {
+		edges = append(edges, conversation.EdgeTerminalSession)
 	}
 	return edges
 }
@@ -38600,10 +38600,12 @@ func (m *ConversationMutation) EdgeCleared(name string) bool {
 	switch name {
 	case conversation.EdgeAccount:
 		return m.clearedaccount
-	case conversation.EdgeHostedTerminals:
-		return m.clearedhosted_terminals
-	case conversation.EdgeTerminalSession:
-		return m.clearedterminal_session
+	case conversation.EdgeMessages:
+		return m.clearedmessages
+	case conversation.EdgePlans:
+		return m.clearedplans
+	case conversation.EdgeResidentAgents:
+		return m.clearedresident_agents
 	case conversation.EdgeToolOutputs:
 		return m.clearedtool_outputs
 	case conversation.EdgeRunUsage:
@@ -38618,20 +38620,18 @@ func (m *ConversationMutation) EdgeCleared(name string) bool {
 		return m.cleareddelegations
 	case conversation.EdgeEvents:
 		return m.clearedevents
-	case conversation.EdgeMessages:
-		return m.clearedmessages
-	case conversation.EdgePlans:
-		return m.clearedplans
 	case conversation.EdgeQuestionWaits:
 		return m.clearedquestion_waits
 	case conversation.EdgeQueueOperations:
 		return m.clearedqueue_operations
-	case conversation.EdgeResidentAgents:
-		return m.clearedresident_agents
 	case conversation.EdgeSubmissions:
 		return m.clearedsubmissions
 	case conversation.EdgeRuns:
 		return m.clearedruns
+	case conversation.EdgeHostedTerminals:
+		return m.clearedhosted_terminals
+	case conversation.EdgeTerminalSession:
+		return m.clearedterminal_session
 	}
 	return false
 }
@@ -38643,8 +38643,8 @@ func (m *ConversationMutation) ClearEdge(name string) error {
 	case conversation.EdgeAccount:
 		m.ClearAccount()
 		return nil
-	case conversation.EdgeTerminalSession:
-		m.ClearTerminalSession()
+	case conversation.EdgeResidentAgents:
+		m.ClearResidentAgents()
 		return nil
 	case conversation.EdgeAgentContexts:
 		m.ClearAgentContexts()
@@ -38652,8 +38652,8 @@ func (m *ConversationMutation) ClearEdge(name string) error {
 	case conversation.EdgeConversationTitleJobs:
 		m.ClearConversationTitleJobs()
 		return nil
-	case conversation.EdgeResidentAgents:
-		m.ClearResidentAgents()
+	case conversation.EdgeTerminalSession:
+		m.ClearTerminalSession()
 		return nil
 	}
 	return fmt.Errorf("unknown Conversation unique edge %s", name)
@@ -38666,11 +38666,14 @@ func (m *ConversationMutation) ResetEdge(name string) error {
 	case conversation.EdgeAccount:
 		m.ResetAccount()
 		return nil
-	case conversation.EdgeHostedTerminals:
-		m.ResetHostedTerminals()
+	case conversation.EdgeMessages:
+		m.ResetMessages()
 		return nil
-	case conversation.EdgeTerminalSession:
-		m.ResetTerminalSession()
+	case conversation.EdgePlans:
+		m.ResetPlans()
+		return nil
+	case conversation.EdgeResidentAgents:
+		m.ResetResidentAgents()
 		return nil
 	case conversation.EdgeToolOutputs:
 		m.ResetToolOutputs()
@@ -38693,26 +38696,23 @@ func (m *ConversationMutation) ResetEdge(name string) error {
 	case conversation.EdgeEvents:
 		m.ResetEvents()
 		return nil
-	case conversation.EdgeMessages:
-		m.ResetMessages()
-		return nil
-	case conversation.EdgePlans:
-		m.ResetPlans()
-		return nil
 	case conversation.EdgeQuestionWaits:
 		m.ResetQuestionWaits()
 		return nil
 	case conversation.EdgeQueueOperations:
 		m.ResetQueueOperations()
 		return nil
-	case conversation.EdgeResidentAgents:
-		m.ResetResidentAgents()
-		return nil
 	case conversation.EdgeSubmissions:
 		m.ResetSubmissions()
 		return nil
 	case conversation.EdgeRuns:
 		m.ResetRuns()
+		return nil
+	case conversation.EdgeHostedTerminals:
+		m.ResetHostedTerminals()
+		return nil
+	case conversation.EdgeTerminalSession:
+		m.ResetTerminalSession()
 		return nil
 	}
 	return fmt.Errorf("unknown Conversation edge %s", name)
@@ -72325,9 +72325,6 @@ type RunMutation struct {
 	clearedFields                       map[string]struct{}
 	conversation                        *string
 	clearedconversation                 bool
-	clara_message_reaction_calls        map[int64]struct{}
-	removedclara_message_reaction_calls map[int64]struct{}
-	clearedclara_message_reaction_calls bool
 	conversation_title_jobs             map[int64]struct{}
 	removedconversation_title_jobs      map[int64]struct{}
 	clearedconversation_title_jobs      bool
@@ -72337,6 +72334,9 @@ type RunMutation struct {
 	context_usage                       map[int64]struct{}
 	removedcontext_usage                map[int64]struct{}
 	clearedcontext_usage                bool
+	clara_message_reaction_calls        map[int64]struct{}
+	removedclara_message_reaction_calls map[int64]struct{}
+	clearedclara_message_reaction_calls bool
 	done                                bool
 	oldValue                            func(context.Context) (*Run, error)
 	predicates                          []predicate.Run
@@ -73227,60 +73227,6 @@ func (m *RunMutation) ResetConversation() {
 	m.clearedconversation = false
 }
 
-// AddClaraMessageReactionCallIDs adds the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by ids.
-func (m *RunMutation) AddClaraMessageReactionCallIDs(ids ...int64) {
-	if m.clara_message_reaction_calls == nil {
-		m.clara_message_reaction_calls = make(map[int64]struct{})
-	}
-	for i := range ids {
-		m.clara_message_reaction_calls[ids[i]] = struct{}{}
-	}
-}
-
-// ClearClaraMessageReactionCalls clears the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity.
-func (m *RunMutation) ClearClaraMessageReactionCalls() {
-	m.clearedclara_message_reaction_calls = true
-}
-
-// ClaraMessageReactionCallsCleared reports if the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity was cleared.
-func (m *RunMutation) ClaraMessageReactionCallsCleared() bool {
-	return m.clearedclara_message_reaction_calls
-}
-
-// RemoveClaraMessageReactionCallIDs removes the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by IDs.
-func (m *RunMutation) RemoveClaraMessageReactionCallIDs(ids ...int64) {
-	if m.removedclara_message_reaction_calls == nil {
-		m.removedclara_message_reaction_calls = make(map[int64]struct{})
-	}
-	for i := range ids {
-		delete(m.clara_message_reaction_calls, ids[i])
-		m.removedclara_message_reaction_calls[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedClaraMessageReactionCalls returns the removed IDs of the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity.
-func (m *RunMutation) RemovedClaraMessageReactionCallsIDs() (ids []int64) {
-	for id := range m.removedclara_message_reaction_calls {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ClaraMessageReactionCallsIDs returns the "clara_message_reaction_calls" edge IDs in the mutation.
-func (m *RunMutation) ClaraMessageReactionCallsIDs() (ids []int64) {
-	for id := range m.clara_message_reaction_calls {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetClaraMessageReactionCalls resets all changes to the "clara_message_reaction_calls" edge.
-func (m *RunMutation) ResetClaraMessageReactionCalls() {
-	m.clara_message_reaction_calls = nil
-	m.clearedclara_message_reaction_calls = false
-	m.removedclara_message_reaction_calls = nil
-}
-
 // AddConversationTitleJobIDs adds the "conversation_title_jobs" edge to the ConversationTitleJob entity by ids.
 func (m *RunMutation) AddConversationTitleJobIDs(ids ...int64) {
 	if m.conversation_title_jobs == nil {
@@ -73441,6 +73387,60 @@ func (m *RunMutation) ResetContextUsage() {
 	m.context_usage = nil
 	m.clearedcontext_usage = false
 	m.removedcontext_usage = nil
+}
+
+// AddClaraMessageReactionCallIDs adds the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by ids.
+func (m *RunMutation) AddClaraMessageReactionCallIDs(ids ...int64) {
+	if m.clara_message_reaction_calls == nil {
+		m.clara_message_reaction_calls = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.clara_message_reaction_calls[ids[i]] = struct{}{}
+	}
+}
+
+// ClearClaraMessageReactionCalls clears the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity.
+func (m *RunMutation) ClearClaraMessageReactionCalls() {
+	m.clearedclara_message_reaction_calls = true
+}
+
+// ClaraMessageReactionCallsCleared reports if the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity was cleared.
+func (m *RunMutation) ClaraMessageReactionCallsCleared() bool {
+	return m.clearedclara_message_reaction_calls
+}
+
+// RemoveClaraMessageReactionCallIDs removes the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by IDs.
+func (m *RunMutation) RemoveClaraMessageReactionCallIDs(ids ...int64) {
+	if m.removedclara_message_reaction_calls == nil {
+		m.removedclara_message_reaction_calls = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.clara_message_reaction_calls, ids[i])
+		m.removedclara_message_reaction_calls[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedClaraMessageReactionCalls returns the removed IDs of the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity.
+func (m *RunMutation) RemovedClaraMessageReactionCallsIDs() (ids []int64) {
+	for id := range m.removedclara_message_reaction_calls {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ClaraMessageReactionCallsIDs returns the "clara_message_reaction_calls" edge IDs in the mutation.
+func (m *RunMutation) ClaraMessageReactionCallsIDs() (ids []int64) {
+	for id := range m.clara_message_reaction_calls {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetClaraMessageReactionCalls resets all changes to the "clara_message_reaction_calls" edge.
+func (m *RunMutation) ResetClaraMessageReactionCalls() {
+	m.clara_message_reaction_calls = nil
+	m.clearedclara_message_reaction_calls = false
+	m.removedclara_message_reaction_calls = nil
 }
 
 // Where appends a list predicates to the RunMutation builder.
@@ -73935,9 +73935,6 @@ func (m *RunMutation) AddedEdges() []string {
 	if m.conversation != nil {
 		edges = append(edges, run.EdgeConversation)
 	}
-	if m.clara_message_reaction_calls != nil {
-		edges = append(edges, run.EdgeClaraMessageReactionCalls)
-	}
 	if m.conversation_title_jobs != nil {
 		edges = append(edges, run.EdgeConversationTitleJobs)
 	}
@@ -73946,6 +73943,9 @@ func (m *RunMutation) AddedEdges() []string {
 	}
 	if m.context_usage != nil {
 		edges = append(edges, run.EdgeContextUsage)
+	}
+	if m.clara_message_reaction_calls != nil {
+		edges = append(edges, run.EdgeClaraMessageReactionCalls)
 	}
 	return edges
 }
@@ -73958,12 +73958,6 @@ func (m *RunMutation) AddedIDs(name string) []ent.Value {
 		if id := m.conversation; id != nil {
 			return []ent.Value{*id}
 		}
-	case run.EdgeClaraMessageReactionCalls:
-		ids := make([]ent.Value, 0, len(m.clara_message_reaction_calls))
-		for id := range m.clara_message_reaction_calls {
-			ids = append(ids, id)
-		}
-		return ids
 	case run.EdgeConversationTitleJobs:
 		ids := make([]ent.Value, 0, len(m.conversation_title_jobs))
 		for id := range m.conversation_title_jobs {
@@ -73982,6 +73976,12 @@ func (m *RunMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case run.EdgeClaraMessageReactionCalls:
+		ids := make([]ent.Value, 0, len(m.clara_message_reaction_calls))
+		for id := range m.clara_message_reaction_calls {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
@@ -73989,9 +73989,6 @@ func (m *RunMutation) AddedIDs(name string) []ent.Value {
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *RunMutation) RemovedEdges() []string {
 	edges := make([]string, 0, 5)
-	if m.removedclara_message_reaction_calls != nil {
-		edges = append(edges, run.EdgeClaraMessageReactionCalls)
-	}
 	if m.removedconversation_title_jobs != nil {
 		edges = append(edges, run.EdgeConversationTitleJobs)
 	}
@@ -74001,6 +73998,9 @@ func (m *RunMutation) RemovedEdges() []string {
 	if m.removedcontext_usage != nil {
 		edges = append(edges, run.EdgeContextUsage)
 	}
+	if m.removedclara_message_reaction_calls != nil {
+		edges = append(edges, run.EdgeClaraMessageReactionCalls)
+	}
 	return edges
 }
 
@@ -74008,12 +74008,6 @@ func (m *RunMutation) RemovedEdges() []string {
 // the given name in this mutation.
 func (m *RunMutation) RemovedIDs(name string) []ent.Value {
 	switch name {
-	case run.EdgeClaraMessageReactionCalls:
-		ids := make([]ent.Value, 0, len(m.removedclara_message_reaction_calls))
-		for id := range m.removedclara_message_reaction_calls {
-			ids = append(ids, id)
-		}
-		return ids
 	case run.EdgeConversationTitleJobs:
 		ids := make([]ent.Value, 0, len(m.removedconversation_title_jobs))
 		for id := range m.removedconversation_title_jobs {
@@ -74032,6 +74026,12 @@ func (m *RunMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case run.EdgeClaraMessageReactionCalls:
+		ids := make([]ent.Value, 0, len(m.removedclara_message_reaction_calls))
+		for id := range m.removedclara_message_reaction_calls {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
@@ -74042,9 +74042,6 @@ func (m *RunMutation) ClearedEdges() []string {
 	if m.clearedconversation {
 		edges = append(edges, run.EdgeConversation)
 	}
-	if m.clearedclara_message_reaction_calls {
-		edges = append(edges, run.EdgeClaraMessageReactionCalls)
-	}
 	if m.clearedconversation_title_jobs {
 		edges = append(edges, run.EdgeConversationTitleJobs)
 	}
@@ -74053,6 +74050,9 @@ func (m *RunMutation) ClearedEdges() []string {
 	}
 	if m.clearedcontext_usage {
 		edges = append(edges, run.EdgeContextUsage)
+	}
+	if m.clearedclara_message_reaction_calls {
+		edges = append(edges, run.EdgeClaraMessageReactionCalls)
 	}
 	return edges
 }
@@ -74063,14 +74063,14 @@ func (m *RunMutation) EdgeCleared(name string) bool {
 	switch name {
 	case run.EdgeConversation:
 		return m.clearedconversation
-	case run.EdgeClaraMessageReactionCalls:
-		return m.clearedclara_message_reaction_calls
 	case run.EdgeConversationTitleJobs:
 		return m.clearedconversation_title_jobs
 	case run.EdgeTurnInputs:
 		return m.clearedturn_inputs
 	case run.EdgeContextUsage:
 		return m.clearedcontext_usage
+	case run.EdgeClaraMessageReactionCalls:
+		return m.clearedclara_message_reaction_calls
 	}
 	return false
 }
@@ -74093,9 +74093,6 @@ func (m *RunMutation) ResetEdge(name string) error {
 	case run.EdgeConversation:
 		m.ResetConversation()
 		return nil
-	case run.EdgeClaraMessageReactionCalls:
-		m.ResetClaraMessageReactionCalls()
-		return nil
 	case run.EdgeConversationTitleJobs:
 		m.ResetConversationTitleJobs()
 		return nil
@@ -74104,6 +74101,9 @@ func (m *RunMutation) ResetEdge(name string) error {
 		return nil
 	case run.EdgeContextUsage:
 		m.ResetContextUsage()
+		return nil
+	case run.EdgeClaraMessageReactionCalls:
+		m.ResetClaraMessageReactionCalls()
 		return nil
 	}
 	return fmt.Errorf("unknown Run edge %s", name)
@@ -75970,15 +75970,15 @@ type SessionMutation struct {
 	login_grants                 map[string]struct{}
 	removedlogin_grants          map[string]struct{}
 	clearedlogin_grants          bool
+	nostr_challenges             map[string]struct{}
+	removednostr_challenges      map[string]struct{}
+	clearednostr_challenges      bool
 	desktop_login_codes          map[string]struct{}
 	removeddesktop_login_codes   map[string]struct{}
 	cleareddesktop_login_codes   bool
 	desktop_device_grants        map[string]struct{}
 	removeddesktop_device_grants map[string]struct{}
 	cleareddesktop_device_grants bool
-	nostr_challenges             map[string]struct{}
-	removednostr_challenges      map[string]struct{}
-	clearednostr_challenges      bool
 	done                         bool
 	oldValue                     func(context.Context) (*Session, error)
 	predicates                   []predicate.Session
@@ -76605,6 +76605,60 @@ func (m *SessionMutation) ResetLoginGrants() {
 	m.removedlogin_grants = nil
 }
 
+// AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by ids.
+func (m *SessionMutation) AddNostrChallengeIDs(ids ...string) {
+	if m.nostr_challenges == nil {
+		m.nostr_challenges = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.nostr_challenges[ids[i]] = struct{}{}
+	}
+}
+
+// ClearNostrChallenges clears the "nostr_challenges" edge to the NostrChallenge entity.
+func (m *SessionMutation) ClearNostrChallenges() {
+	m.clearednostr_challenges = true
+}
+
+// NostrChallengesCleared reports if the "nostr_challenges" edge to the NostrChallenge entity was cleared.
+func (m *SessionMutation) NostrChallengesCleared() bool {
+	return m.clearednostr_challenges
+}
+
+// RemoveNostrChallengeIDs removes the "nostr_challenges" edge to the NostrChallenge entity by IDs.
+func (m *SessionMutation) RemoveNostrChallengeIDs(ids ...string) {
+	if m.removednostr_challenges == nil {
+		m.removednostr_challenges = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.nostr_challenges, ids[i])
+		m.removednostr_challenges[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedNostrChallenges returns the removed IDs of the "nostr_challenges" edge to the NostrChallenge entity.
+func (m *SessionMutation) RemovedNostrChallengesIDs() (ids []string) {
+	for id := range m.removednostr_challenges {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// NostrChallengesIDs returns the "nostr_challenges" edge IDs in the mutation.
+func (m *SessionMutation) NostrChallengesIDs() (ids []string) {
+	for id := range m.nostr_challenges {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetNostrChallenges resets all changes to the "nostr_challenges" edge.
+func (m *SessionMutation) ResetNostrChallenges() {
+	m.nostr_challenges = nil
+	m.clearednostr_challenges = false
+	m.removednostr_challenges = nil
+}
+
 // AddDesktopLoginCodeIDs adds the "desktop_login_codes" edge to the DesktopLoginCode entity by ids.
 func (m *SessionMutation) AddDesktopLoginCodeIDs(ids ...string) {
 	if m.desktop_login_codes == nil {
@@ -76711,60 +76765,6 @@ func (m *SessionMutation) ResetDesktopDeviceGrants() {
 	m.desktop_device_grants = nil
 	m.cleareddesktop_device_grants = false
 	m.removeddesktop_device_grants = nil
-}
-
-// AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by ids.
-func (m *SessionMutation) AddNostrChallengeIDs(ids ...string) {
-	if m.nostr_challenges == nil {
-		m.nostr_challenges = make(map[string]struct{})
-	}
-	for i := range ids {
-		m.nostr_challenges[ids[i]] = struct{}{}
-	}
-}
-
-// ClearNostrChallenges clears the "nostr_challenges" edge to the NostrChallenge entity.
-func (m *SessionMutation) ClearNostrChallenges() {
-	m.clearednostr_challenges = true
-}
-
-// NostrChallengesCleared reports if the "nostr_challenges" edge to the NostrChallenge entity was cleared.
-func (m *SessionMutation) NostrChallengesCleared() bool {
-	return m.clearednostr_challenges
-}
-
-// RemoveNostrChallengeIDs removes the "nostr_challenges" edge to the NostrChallenge entity by IDs.
-func (m *SessionMutation) RemoveNostrChallengeIDs(ids ...string) {
-	if m.removednostr_challenges == nil {
-		m.removednostr_challenges = make(map[string]struct{})
-	}
-	for i := range ids {
-		delete(m.nostr_challenges, ids[i])
-		m.removednostr_challenges[ids[i]] = struct{}{}
-	}
-}
-
-// RemovedNostrChallenges returns the removed IDs of the "nostr_challenges" edge to the NostrChallenge entity.
-func (m *SessionMutation) RemovedNostrChallengesIDs() (ids []string) {
-	for id := range m.removednostr_challenges {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// NostrChallengesIDs returns the "nostr_challenges" edge IDs in the mutation.
-func (m *SessionMutation) NostrChallengesIDs() (ids []string) {
-	for id := range m.nostr_challenges {
-		ids = append(ids, id)
-	}
-	return
-}
-
-// ResetNostrChallenges resets all changes to the "nostr_challenges" edge.
-func (m *SessionMutation) ResetNostrChallenges() {
-	m.nostr_challenges = nil
-	m.clearednostr_challenges = false
-	m.removednostr_challenges = nil
 }
 
 // Where appends a list predicates to the SessionMutation builder.
@@ -77104,14 +77104,14 @@ func (m *SessionMutation) AddedEdges() []string {
 	if m.login_grants != nil {
 		edges = append(edges, session.EdgeLoginGrants)
 	}
+	if m.nostr_challenges != nil {
+		edges = append(edges, session.EdgeNostrChallenges)
+	}
 	if m.desktop_login_codes != nil {
 		edges = append(edges, session.EdgeDesktopLoginCodes)
 	}
 	if m.desktop_device_grants != nil {
 		edges = append(edges, session.EdgeDesktopDeviceGrants)
-	}
-	if m.nostr_challenges != nil {
-		edges = append(edges, session.EdgeNostrChallenges)
 	}
 	return edges
 }
@@ -77130,6 +77130,12 @@ func (m *SessionMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case session.EdgeNostrChallenges:
+		ids := make([]ent.Value, 0, len(m.nostr_challenges))
+		for id := range m.nostr_challenges {
+			ids = append(ids, id)
+		}
+		return ids
 	case session.EdgeDesktopLoginCodes:
 		ids := make([]ent.Value, 0, len(m.desktop_login_codes))
 		for id := range m.desktop_login_codes {
@@ -77139,12 +77145,6 @@ func (m *SessionMutation) AddedIDs(name string) []ent.Value {
 	case session.EdgeDesktopDeviceGrants:
 		ids := make([]ent.Value, 0, len(m.desktop_device_grants))
 		for id := range m.desktop_device_grants {
-			ids = append(ids, id)
-		}
-		return ids
-	case session.EdgeNostrChallenges:
-		ids := make([]ent.Value, 0, len(m.nostr_challenges))
-		for id := range m.nostr_challenges {
 			ids = append(ids, id)
 		}
 		return ids
@@ -77158,14 +77158,14 @@ func (m *SessionMutation) RemovedEdges() []string {
 	if m.removedlogin_grants != nil {
 		edges = append(edges, session.EdgeLoginGrants)
 	}
+	if m.removednostr_challenges != nil {
+		edges = append(edges, session.EdgeNostrChallenges)
+	}
 	if m.removeddesktop_login_codes != nil {
 		edges = append(edges, session.EdgeDesktopLoginCodes)
 	}
 	if m.removeddesktop_device_grants != nil {
 		edges = append(edges, session.EdgeDesktopDeviceGrants)
-	}
-	if m.removednostr_challenges != nil {
-		edges = append(edges, session.EdgeNostrChallenges)
 	}
 	return edges
 }
@@ -77180,6 +77180,12 @@ func (m *SessionMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case session.EdgeNostrChallenges:
+		ids := make([]ent.Value, 0, len(m.removednostr_challenges))
+		for id := range m.removednostr_challenges {
+			ids = append(ids, id)
+		}
+		return ids
 	case session.EdgeDesktopLoginCodes:
 		ids := make([]ent.Value, 0, len(m.removeddesktop_login_codes))
 		for id := range m.removeddesktop_login_codes {
@@ -77189,12 +77195,6 @@ func (m *SessionMutation) RemovedIDs(name string) []ent.Value {
 	case session.EdgeDesktopDeviceGrants:
 		ids := make([]ent.Value, 0, len(m.removeddesktop_device_grants))
 		for id := range m.removeddesktop_device_grants {
-			ids = append(ids, id)
-		}
-		return ids
-	case session.EdgeNostrChallenges:
-		ids := make([]ent.Value, 0, len(m.removednostr_challenges))
-		for id := range m.removednostr_challenges {
 			ids = append(ids, id)
 		}
 		return ids
@@ -77211,14 +77211,14 @@ func (m *SessionMutation) ClearedEdges() []string {
 	if m.clearedlogin_grants {
 		edges = append(edges, session.EdgeLoginGrants)
 	}
+	if m.clearednostr_challenges {
+		edges = append(edges, session.EdgeNostrChallenges)
+	}
 	if m.cleareddesktop_login_codes {
 		edges = append(edges, session.EdgeDesktopLoginCodes)
 	}
 	if m.cleareddesktop_device_grants {
 		edges = append(edges, session.EdgeDesktopDeviceGrants)
-	}
-	if m.clearednostr_challenges {
-		edges = append(edges, session.EdgeNostrChallenges)
 	}
 	return edges
 }
@@ -77231,12 +77231,12 @@ func (m *SessionMutation) EdgeCleared(name string) bool {
 		return m.clearedaccount
 	case session.EdgeLoginGrants:
 		return m.clearedlogin_grants
+	case session.EdgeNostrChallenges:
+		return m.clearednostr_challenges
 	case session.EdgeDesktopLoginCodes:
 		return m.cleareddesktop_login_codes
 	case session.EdgeDesktopDeviceGrants:
 		return m.cleareddesktop_device_grants
-	case session.EdgeNostrChallenges:
-		return m.clearednostr_challenges
 	}
 	return false
 }
@@ -77262,14 +77262,14 @@ func (m *SessionMutation) ResetEdge(name string) error {
 	case session.EdgeLoginGrants:
 		m.ResetLoginGrants()
 		return nil
+	case session.EdgeNostrChallenges:
+		m.ResetNostrChallenges()
+		return nil
 	case session.EdgeDesktopLoginCodes:
 		m.ResetDesktopLoginCodes()
 		return nil
 	case session.EdgeDesktopDeviceGrants:
 		m.ResetDesktopDeviceGrants()
-		return nil
-	case session.EdgeNostrChallenges:
-		m.ResetNostrChallenges()
 		return nil
 	}
 	return fmt.Errorf("unknown Session edge %s", name)

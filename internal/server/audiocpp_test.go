@@ -15,14 +15,14 @@ import (
 	"time"
 
 	logrow "clara/ent/cloud/requestlog"
-	"clara/internal/agent"
-	"clara/internal/audit"
-	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
-	"clara/internal/runtimesettings"
+	agent "clara/internal/selected/agent/cloud"
+	audit "clara/internal/selected/audit/cloud"
+	toolchannel "clara/internal/selected/channels/cloud/tools"
+	requestlog "clara/internal/selected/observability/cloud"
+	runtimesettings "clara/internal/selected/settings/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/toolfixture"
-	"clara/internal/toolchannel"
 	"clara/pkg/tool/asr"
 	"connectrpc.com/connect"
 	"github.com/coder/websocket"
@@ -50,10 +50,10 @@ func TestAudioCPPDiscoveryAndChannels(t *testing.T) {
 		_, admin := registerBackupAccount(t, app, "audio-admin@example.test")
 		_, member := registerBackupAccount(t, app, "audio-member@example.test")
 		req := &v1.DiscoverAudioModelsRequest{Endpoint: upstream.URL + "/v1/", Kind: "speech", Model: "read + 1"}
-		if _, err := app.DiscoverAudioModels(ctx, preferenceRequest(req, member)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		if _, err := app.endpoints().DiscoverAudioModels(ctx, preferenceRequest(req, member)); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatal(err)
 		}
-		resp, err := app.DiscoverAudioModels(ctx, preferenceRequest(req, admin))
+		resp, err := app.endpoints().DiscoverAudioModels(ctx, preferenceRequest(req, admin))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -61,14 +61,14 @@ func TestAudioCPPDiscoveryAndChannels(t *testing.T) {
 			t.Fatal(resp.Msg)
 		}
 		req.Kind = "asr"
-		resp, err = app.DiscoverAudioModels(ctx, preferenceRequest(req, admin))
+		resp, err = app.endpoints().DiscoverAudioModels(ctx, preferenceRequest(req, admin))
 		if err != nil || len(resp.Msg.Models) != 1 || resp.Msg.Models[0].Id != "listen" || resp.Msg.Models[0].Streaming {
 			t.Fatalf("ASR: %v %v", resp, err)
 		}
 		ch := &v1.ToolChannel{Name: "audio", Provider: "audiocpp", Kind: "speech", Enabled: true, Endpoint: req.Endpoint,
 			Voice: &v1.RuntimeSpeechSettings{Voices: []*v1.RuntimeSpeechVoice{{Id: "tea", Alias: "A", Builtin: true}, {Id: "tea", Alias: "B"}, {Alias: "C"}}, SampleRate: 22050, Channels: 1}}
 		put := func() (*connect.Response[v1.PutToolChannelResponse], error) {
-			return app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: ch}, admin))
+			return app.endpoints().PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: ch}, admin))
 		}
 		if _, err := put(); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("missing model: %v", err)
@@ -91,7 +91,7 @@ func TestAudioCPPDiscoveryAndChannels(t *testing.T) {
 		if _, err := put(); err != nil {
 			t.Fatal(err)
 		}
-		list, err := app.ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, admin))
+		list, err := app.endpoints().ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, admin))
 		if err != nil || len(list.Msg.Channels) != 1 || list.Msg.Channels[0].Model != "other" || list.Msg.Channels[0].Voice.SampleRate != 0 {
 			t.Fatalf("updated channel %v %v", list, err)
 		}
@@ -143,7 +143,7 @@ func TestAudioCPPLiveDictation(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	db := app.Auth.DB
-	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log).Services
 	app.Agents.ToolChannels = toolfixture.Enable(t, db, toolchannel.Channel{Kind: "asr", Provider: "audiocpp", Model: "live", Endpoint: upstream.URL, Limits: runtimesettings.ToolLimits{ASRBytes: 8}})
 	server := httptest.NewServer(app.Handler(app.Auth.Config))
 	defer server.Close()
@@ -267,13 +267,13 @@ func TestAudioDiscoveryEachRequestHasOwnBudget(t *testing.T) {
 		setTimeout(30 * time.Second)
 		req := &v1.DiscoverAudioModelsRequest{Endpoint: upstream.URL + "/v1/", Kind: "speech", Model: "read"}
 		start := time.Now()
-		result, err := app.DiscoverAudioModels(ctx, preferenceRequest(req, token))
+		result, err := app.endpoints().DiscoverAudioModels(ctx, preferenceRequest(req, token))
 		if err != nil || !slices.Equal(result.Msg.Voices, []string{"rain"}) || len(result.Msg.Models) != 1 || models.Load() != 1 || voices.Load() != 1 || time.Since(start) < 40*time.Second {
 			t.Fatalf("two-step discovery in %v: %+v %v", time.Since(start), result, err)
 		}
 		setTimeout(time.Second)
 		start = time.Now()
-		result, err = app.DiscoverAudioModels(ctx, preferenceRequest(req, token))
+		result, err = app.endpoints().DiscoverAudioModels(ctx, preferenceRequest(req, token))
 		if err != nil || result.Msg.Warning != "audio_presets_failed" || models.Load() != 2 || voices.Load() != 2 || time.Since(start) >= 20*time.Second {
 			t.Fatalf("single-step timeout in %v: %+v %v", time.Since(start), result, err)
 		}

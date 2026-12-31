@@ -1317,6 +1317,166 @@ func (c *AccountClient) QueryAPIKeys(_m *Account) *APIKeyQuery {
 	return query
 }
 
+// QueryLoginGrants queries the login_grants edge of a Account.
+func (c *AccountClient) QueryLoginGrants(_m *Account) *LoginGrantQuery {
+	query := (&LoginGrantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(logingrant.Table, logingrant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.LoginGrantsTable, account.LoginGrantsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryOidcIdentities queries the oidc_identities edge of a Account.
+func (c *AccountClient) QueryOidcIdentities(_m *Account) *OIDCIdentityQuery {
+	query := (&OIDCIdentityClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(oidcidentity.Table, oidcidentity.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.OidcIdentitiesTable, account.OidcIdentitiesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPasskeys queries the passkeys edge of a Account.
+func (c *AccountClient) QueryPasskeys(_m *Account) *PasskeyQuery {
+	query := (&PasskeyClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(passkey.Table, passkey.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.PasskeysTable, account.PasskeysColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEmailChanges queries the email_changes edge of a Account.
+func (c *AccountClient) QueryEmailChanges(_m *Account) *EmailChangeQuery {
+	query := (&EmailChangeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(emailchange.Table, emailchange.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangesTable, account.EmailChangesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEmailChangeNotices queries the email_change_notices edge of a Account.
+func (c *AccountClient) QueryEmailChangeNotices(_m *Account) *EmailChangeNoticeQuery {
+	query := (&EmailChangeNoticeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(emailchangenotice.Table, emailchangenotice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangeNoticesTable, account.EmailChangeNoticesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryMfa queries the mfa edge of a Account.
+func (c *AccountClient) QueryMfa(_m *Account) *AccountMFAQuery {
+	query := (&AccountMFAClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(accountmfa.Table, accountmfa.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, account.MfaTable, account.MfaColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryMfaChallenges queries the mfa_challenges edge of a Account.
+func (c *AccountClient) QueryMfaChallenges(_m *Account) *MFAChallengeQuery {
+	query := (&MFAChallengeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(mfachallenge.Table, mfachallenge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.MfaChallengesTable, account.MfaChallengesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySessions queries the sessions edge of a Account.
+func (c *AccountClient) QuerySessions(_m *Account) *SessionQuery {
+	query := (&SessionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(session.Table, session.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.SessionsTable, account.SessionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTrustedDevices queries the trusted_devices edge of a Account.
+func (c *AccountClient) QueryTrustedDevices(_m *Account) *TrustedDeviceQuery {
+	query := (&TrustedDeviceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(trusteddevice.Table, trusteddevice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.TrustedDevicesTable, account.TrustedDevicesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFeedbackEntries queries the feedback_entries edge of a Account.
+func (c *AccountClient) QueryFeedbackEntries(_m *Account) *MessageFeedbackQuery {
+	query := (&MessageFeedbackClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(messagefeedback.Table, messagefeedback.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.FeedbackEntriesTable, account.FeedbackEntriesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryAutomationRuns queries the automation_runs edge of a Account.
 func (c *AccountClient) QueryAutomationRuns(_m *Account) *AutomationRunQuery {
 	query := (&AutomationRunClient{config: c.config}).Query()
@@ -1445,6 +1605,22 @@ func (c *AccountClient) QueryBillingSubscriptions(_m *Account) *BillingSubscript
 	return query
 }
 
+// QueryUsageMonths queries the usage_months edge of a Account.
+func (c *AccountClient) QueryUsageMonths(_m *Account) *UsageMonthQuery {
+	query := (&UsageMonthClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(usagemonth.Table, usagemonth.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.UsageMonthsTable, account.UsageMonthsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryCalendarEntries queries the calendar_entries edge of a Account.
 func (c *AccountClient) QueryCalendarEntries(_m *Account) *CalendarEntryQuery {
 	query := (&CalendarEntryClient{config: c.config}).Query()
@@ -1541,15 +1717,31 @@ func (c *AccountClient) QueryConversations(_m *Account) *ConversationQuery {
 	return query
 }
 
-// QueryHostedTerminals queries the hosted_terminals edge of a Account.
-func (c *AccountClient) QueryHostedTerminals(_m *Account) *HostedTerminalQuery {
-	query := (&HostedTerminalClient{config: c.config}).Query()
+// QuerySidebarGroups queries the sidebar_groups edge of a Account.
+func (c *AccountClient) QuerySidebarGroups(_m *Account) *SidebarGroupQuery {
+	query := (&SidebarGroupClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.HostedTerminalsTable, account.HostedTerminalsColumn),
+			sqlgraph.To(sidebargroup.Table, sidebargroup.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.SidebarGroupsTable, account.SidebarGroupsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySidebarVersions queries the sidebar_versions edge of a Account.
+func (c *AccountClient) QuerySidebarVersions(_m *Account) *SidebarVersionQuery {
+	query := (&SidebarVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, id),
+			sqlgraph.To(sidebarversion.Table, sidebarversion.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, account.SidebarVersionsTable, account.SidebarVersionsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1589,143 +1781,15 @@ func (c *AccountClient) QueryDevices(_m *Account) *DeviceQuery {
 	return query
 }
 
-// QueryFiles queries the files edge of a Account.
-func (c *AccountClient) QueryFiles(_m *Account) *FileQuery {
-	query := (&FileClient{config: c.config}).Query()
+// QuerySSHKeys queries the ssh_keys edge of a Account.
+func (c *AccountClient) QuerySSHKeys(_m *Account) *SSHKeyQuery {
+	query := (&SSHKeyClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(file.Table, file.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.FilesTable, account.FilesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryLoginGrants queries the login_grants edge of a Account.
-func (c *AccountClient) QueryLoginGrants(_m *Account) *LoginGrantQuery {
-	query := (&LoginGrantClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(logingrant.Table, logingrant.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.LoginGrantsTable, account.LoginGrantsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryFeedbackEntries queries the feedback_entries edge of a Account.
-func (c *AccountClient) QueryFeedbackEntries(_m *Account) *MessageFeedbackQuery {
-	query := (&MessageFeedbackClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(messagefeedback.Table, messagefeedback.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.FeedbackEntriesTable, account.FeedbackEntriesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryOidcIdentities queries the oidc_identities edge of a Account.
-func (c *AccountClient) QueryOidcIdentities(_m *Account) *OIDCIdentityQuery {
-	query := (&OIDCIdentityClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(oidcidentity.Table, oidcidentity.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.OidcIdentitiesTable, account.OidcIdentitiesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryPasskeys queries the passkeys edge of a Account.
-func (c *AccountClient) QueryPasskeys(_m *Account) *PasskeyQuery {
-	query := (&PasskeyClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(passkey.Table, passkey.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.PasskeysTable, account.PasskeysColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryEmailChanges queries the email_changes edge of a Account.
-func (c *AccountClient) QueryEmailChanges(_m *Account) *EmailChangeQuery {
-	query := (&EmailChangeClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(emailchange.Table, emailchange.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangesTable, account.EmailChangesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryEmailChangeNotices queries the email_change_notices edge of a Account.
-func (c *AccountClient) QueryEmailChangeNotices(_m *Account) *EmailChangeNoticeQuery {
-	query := (&EmailChangeNoticeClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(emailchangenotice.Table, emailchangenotice.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangeNoticesTable, account.EmailChangeNoticesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryMfa queries the mfa edge of a Account.
-func (c *AccountClient) QueryMfa(_m *Account) *AccountMFAQuery {
-	query := (&AccountMFAClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(accountmfa.Table, accountmfa.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, account.MfaTable, account.MfaColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryMfaChallenges queries the mfa_challenges edge of a Account.
-func (c *AccountClient) QueryMfaChallenges(_m *Account) *MFAChallengeQuery {
-	query := (&MFAChallengeClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(mfachallenge.Table, mfachallenge.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.MfaChallengesTable, account.MfaChallengesColumn),
+			sqlgraph.To(sshkey.Table, sshkey.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.SSHKeysTable, account.SSHKeysColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1749,79 +1813,15 @@ func (c *AccountClient) QueryResidentAgents(_m *Account) *ResidentAgentQuery {
 	return query
 }
 
-// QuerySessions queries the sessions edge of a Account.
-func (c *AccountClient) QuerySessions(_m *Account) *SessionQuery {
-	query := (&SessionClient{config: c.config}).Query()
+// QueryFiles queries the files edge of a Account.
+func (c *AccountClient) QueryFiles(_m *Account) *FileQuery {
+	query := (&FileClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(session.Table, session.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.SessionsTable, account.SessionsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryTrustedDevices queries the trusted_devices edge of a Account.
-func (c *AccountClient) QueryTrustedDevices(_m *Account) *TrustedDeviceQuery {
-	query := (&TrustedDeviceClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(trusteddevice.Table, trusteddevice.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.TrustedDevicesTable, account.TrustedDevicesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QuerySidebarGroups queries the sidebar_groups edge of a Account.
-func (c *AccountClient) QuerySidebarGroups(_m *Account) *SidebarGroupQuery {
-	query := (&SidebarGroupClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(sidebargroup.Table, sidebargroup.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.SidebarGroupsTable, account.SidebarGroupsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QuerySidebarVersions queries the sidebar_versions edge of a Account.
-func (c *AccountClient) QuerySidebarVersions(_m *Account) *SidebarVersionQuery {
-	query := (&SidebarVersionClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(sidebarversion.Table, sidebarversion.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, account.SidebarVersionsTable, account.SidebarVersionsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QuerySSHKeys queries the ssh_keys edge of a Account.
-func (c *AccountClient) QuerySSHKeys(_m *Account) *SSHKeyQuery {
-	query := (&SSHKeyClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(sshkey.Table, sshkey.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.SSHKeysTable, account.SSHKeysColumn),
+			sqlgraph.To(file.Table, file.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.FilesTable, account.FilesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -1845,15 +1845,15 @@ func (c *AccountClient) QueryTrashItems(_m *Account) *TrashItemQuery {
 	return query
 }
 
-// QueryUsageMonths queries the usage_months edge of a Account.
-func (c *AccountClient) QueryUsageMonths(_m *Account) *UsageMonthQuery {
-	query := (&UsageMonthClient{config: c.config}).Query()
+// QueryHostedTerminals queries the hosted_terminals edge of a Account.
+func (c *AccountClient) QueryHostedTerminals(_m *Account) *HostedTerminalQuery {
+	query := (&HostedTerminalClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(account.Table, account.FieldID, id),
-			sqlgraph.To(usagemonth.Table, usagemonth.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.UsageMonthsTable, account.UsageMonthsColumn),
+			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.HostedTerminalsTable, account.HostedTerminalsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -7273,15 +7273,15 @@ func (c *ConversationClient) QueryAccount(_m *Conversation) *AccountQuery {
 	return query
 }
 
-// QueryHostedTerminals queries the hosted_terminals edge of a Conversation.
-func (c *ConversationClient) QueryHostedTerminals(_m *Conversation) *HostedTerminalQuery {
-	query := (&HostedTerminalClient{config: c.config}).Query()
+// QueryMessages queries the messages edge of a Conversation.
+func (c *ConversationClient) QueryMessages(_m *Conversation) *MessageQuery {
+	query := (&MessageClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(conversation.Table, conversation.FieldID, id),
-			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, conversation.HostedTerminalsTable, conversation.HostedTerminalsColumn),
+			sqlgraph.To(message.Table, message.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.MessagesTable, conversation.MessagesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -7289,15 +7289,31 @@ func (c *ConversationClient) QueryHostedTerminals(_m *Conversation) *HostedTermi
 	return query
 }
 
-// QueryTerminalSession queries the terminal_session edge of a Conversation.
-func (c *ConversationClient) QueryTerminalSession(_m *Conversation) *TerminalSessionQuery {
-	query := (&TerminalSessionClient{config: c.config}).Query()
+// QueryPlans queries the plans edge of a Conversation.
+func (c *ConversationClient) QueryPlans(_m *Conversation) *ConversationPlanQuery {
+	query := (&ConversationPlanClient{config: c.config}).Query()
 	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
 		id := _m.ID
 		step := sqlgraph.NewStep(
 			sqlgraph.From(conversation.Table, conversation.FieldID, id),
-			sqlgraph.To(terminalsession.Table, terminalsession.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, conversation.TerminalSessionTable, conversation.TerminalSessionColumn),
+			sqlgraph.To(conversationplan.Table, conversationplan.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.PlansTable, conversation.PlansColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryResidentAgents queries the resident_agents edge of a Conversation.
+func (c *ConversationClient) QueryResidentAgents(_m *Conversation) *ResidentAgentQuery {
+	query := (&ResidentAgentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, id),
+			sqlgraph.To(residentagent.Table, residentagent.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, conversation.ResidentAgentsTable, conversation.ResidentAgentsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -7417,38 +7433,6 @@ func (c *ConversationClient) QueryEvents(_m *Conversation) *EventQuery {
 	return query
 }
 
-// QueryMessages queries the messages edge of a Conversation.
-func (c *ConversationClient) QueryMessages(_m *Conversation) *MessageQuery {
-	query := (&MessageClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(conversation.Table, conversation.FieldID, id),
-			sqlgraph.To(message.Table, message.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, conversation.MessagesTable, conversation.MessagesColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryPlans queries the plans edge of a Conversation.
-func (c *ConversationClient) QueryPlans(_m *Conversation) *ConversationPlanQuery {
-	query := (&ConversationPlanClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(conversation.Table, conversation.FieldID, id),
-			sqlgraph.To(conversationplan.Table, conversationplan.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, conversation.PlansTable, conversation.PlansColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
 // QueryQuestionWaits queries the question_waits edge of a Conversation.
 func (c *ConversationClient) QueryQuestionWaits(_m *Conversation) *QuestionWaitQuery {
 	query := (&QuestionWaitClient{config: c.config}).Query()
@@ -7481,22 +7465,6 @@ func (c *ConversationClient) QueryQueueOperations(_m *Conversation) *QueueOperat
 	return query
 }
 
-// QueryResidentAgents queries the resident_agents edge of a Conversation.
-func (c *ConversationClient) QueryResidentAgents(_m *Conversation) *ResidentAgentQuery {
-	query := (&ResidentAgentClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(conversation.Table, conversation.FieldID, id),
-			sqlgraph.To(residentagent.Table, residentagent.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, conversation.ResidentAgentsTable, conversation.ResidentAgentsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
 // QuerySubmissions queries the submissions edge of a Conversation.
 func (c *ConversationClient) QuerySubmissions(_m *Conversation) *SubmissionQuery {
 	query := (&SubmissionClient{config: c.config}).Query()
@@ -7522,6 +7490,38 @@ func (c *ConversationClient) QueryRuns(_m *Conversation) *RunQuery {
 			sqlgraph.From(conversation.Table, conversation.FieldID, id),
 			sqlgraph.To(run.Table, run.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, conversation.RunsTable, conversation.RunsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryHostedTerminals queries the hosted_terminals edge of a Conversation.
+func (c *ConversationClient) QueryHostedTerminals(_m *Conversation) *HostedTerminalQuery {
+	query := (&HostedTerminalClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, id),
+			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, conversation.HostedTerminalsTable, conversation.HostedTerminalsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTerminalSession queries the terminal_session edge of a Conversation.
+func (c *ConversationClient) QueryTerminalSession(_m *Conversation) *TerminalSessionQuery {
+	query := (&TerminalSessionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(conversation.Table, conversation.FieldID, id),
+			sqlgraph.To(terminalsession.Table, terminalsession.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, conversation.TerminalSessionTable, conversation.TerminalSessionColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -13618,22 +13618,6 @@ func (c *RunClient) QueryConversation(_m *Run) *ConversationQuery {
 	return query
 }
 
-// QueryClaraMessageReactionCalls queries the clara_message_reaction_calls edge of a Run.
-func (c *RunClient) QueryClaraMessageReactionCalls(_m *Run) *ClaraMessageReactionCallQuery {
-	query := (&ClaraMessageReactionCallClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(run.Table, run.FieldID, id),
-			sqlgraph.To(claramessagereactioncall.Table, claramessagereactioncall.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, run.ClaraMessageReactionCallsTable, run.ClaraMessageReactionCallsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
 // QueryConversationTitleJobs queries the conversation_title_jobs edge of a Run.
 func (c *RunClient) QueryConversationTitleJobs(_m *Run) *ConversationTitleJobQuery {
 	query := (&ConversationTitleJobClient{config: c.config}).Query()
@@ -13675,6 +13659,22 @@ func (c *RunClient) QueryContextUsage(_m *Run) *AgentContextRunUsageQuery {
 			sqlgraph.From(run.Table, run.FieldID, id),
 			sqlgraph.To(agentcontextrunusage.Table, agentcontextrunusage.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, run.ContextUsageTable, run.ContextUsageColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryClaraMessageReactionCalls queries the clara_message_reaction_calls edge of a Run.
+func (c *RunClient) QueryClaraMessageReactionCalls(_m *Run) *ClaraMessageReactionCallQuery {
+	query := (&ClaraMessageReactionCallClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(run.Table, run.FieldID, id),
+			sqlgraph.To(claramessagereactioncall.Table, claramessagereactioncall.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, run.ClaraMessageReactionCallsTable, run.ClaraMessageReactionCallsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -14129,6 +14129,22 @@ func (c *SessionClient) QueryLoginGrants(_m *Session) *LoginGrantQuery {
 	return query
 }
 
+// QueryNostrChallenges queries the nostr_challenges edge of a Session.
+func (c *SessionClient) QueryNostrChallenges(_m *Session) *NostrChallengeQuery {
+	query := (&NostrChallengeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(session.Table, session.FieldID, id),
+			sqlgraph.To(nostrchallenge.Table, nostrchallenge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, session.NostrChallengesTable, session.NostrChallengesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryDesktopLoginCodes queries the desktop_login_codes edge of a Session.
 func (c *SessionClient) QueryDesktopLoginCodes(_m *Session) *DesktopLoginCodeQuery {
 	query := (&DesktopLoginCodeClient{config: c.config}).Query()
@@ -14154,22 +14170,6 @@ func (c *SessionClient) QueryDesktopDeviceGrants(_m *Session) *DesktopDeviceGran
 			sqlgraph.From(session.Table, session.FieldID, id),
 			sqlgraph.To(desktopdevicegrant.Table, desktopdevicegrant.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, session.DesktopDeviceGrantsTable, session.DesktopDeviceGrantsColumn),
-		)
-		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
-		return fromV, nil
-	}
-	return query
-}
-
-// QueryNostrChallenges queries the nostr_challenges edge of a Session.
-func (c *SessionClient) QueryNostrChallenges(_m *Session) *NostrChallengeQuery {
-	query := (&NostrChallengeClient{config: c.config}).Query()
-	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
-		id := _m.ID
-		step := sqlgraph.NewStep(
-			sqlgraph.From(session.Table, session.FieldID, id),
-			sqlgraph.To(nostrchallenge.Table, nostrchallenge.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, session.NostrChallengesTable, session.NostrChallengesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil

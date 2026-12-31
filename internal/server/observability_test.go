@@ -14,12 +14,13 @@ import (
 	"time"
 
 	ent "clara/ent/cloud"
-	"clara/internal/audit"
-	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	auth "clara/internal/selected/account/cloud"
+	audit "clara/internal/selected/audit/cloud"
+	requestlog "clara/internal/selected/observability/cloud"
+	"clara/internal/selected/observability/cloud/api"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
@@ -30,13 +31,13 @@ func TestDiagnosticsCountsBlobBytes(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		admin := seedServerAccount(t, ctx, db, "admin@diagnostics.test", true)
-		app := &Server{Auth: auth.Service{DB: db}, Log: slog.Default()}
+		app := &Server{Context: Context{Auth: auth.Service{DB: db}, Log: slog.Default()}}
 		token, err := app.Auth.Issue(ctx, admin.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		req := preferenceRequest(&v1.GetDiagnosticsRequest{}, token)
-		if result, err := app.GetDiagnostics(ctx, req); err != nil || result.Msg.Accounts != 1 || result.Msg.Blobs != 0 || result.Msg.BlobBytes != 0 {
+		if result, err := app.endpoints().GetDiagnostics(ctx, req); err != nil || result.Msg.Accounts != 1 || result.Msg.Blobs != 0 || result.Msg.BlobBytes != 0 {
 			t.Fatalf("diagnostics for empty blob storage: %v %v", result, err)
 		}
 		if err := db.Blob.CreateBulk(
@@ -45,7 +46,7 @@ func TestDiagnosticsCountsBlobBytes(t *testing.T) {
 		).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if result, err := app.GetDiagnostics(ctx, req); err != nil || result.Msg.Blobs != 2 || result.Msg.BlobBytes != 19 {
+		if result, err := app.endpoints().GetDiagnostics(ctx, req); err != nil || result.Msg.Blobs != 2 || result.Msg.BlobBytes != 19 {
 			t.Fatalf("diagnostics for stored blobs: %v %v", result, err)
 		}
 	})
@@ -55,7 +56,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		admin := seedServerAccount(t, ctx, db, "admin@retention.test", true)
-		app := &Server{Auth: auth.Service{DB: db}, Log: slog.Default()}
+		app := &Server{Context: Context{Auth: auth.Service{DB: db}, Log: slog.Default()}}
 		token, err := app.Auth.Issue(ctx, admin.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -81,7 +82,7 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 		if err := db.AuditEntry.Update().SetCreatedAt(cutoff).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := app.SetLogRetention(ctx, preferenceRequest(&v1.SetLogRetentionRequest{
+		if _, err := app.endpoints().SetLogRetention(ctx, preferenceRequest(&v1.SetLogRetentionRequest{
 			BodyLimitBytes: proto.Int64(4),
 		}, token)); err != nil {
 			t.Fatal(err)
@@ -96,10 +97,10 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 		request := &v1.SetLogRetentionRequest{
 			RequestDays: proto.Int32(1), RequestCount: proto.Int32(7), AuditDays: proto.Int32(1), RecordBodies: proto.Bool(true),
 		}
-		if _, err := app.SetLogRetention(ctx, preferenceRequest(request, token)); err != nil {
+		if _, err := app.endpoints().SetLogRetention(ctx, preferenceRequest(request, token)); err != nil {
 			t.Fatal(err)
 		}
-		settings, err := app.GetLogRetention(ctx, preferenceRequest(&v1.GetLogRetentionRequest{}, token))
+		settings, err := app.endpoints().GetLogRetention(ctx, preferenceRequest(&v1.GetLogRetentionRequest{}, token))
 		if err != nil || settings.Msg.RequestDays != 1 || settings.Msg.RequestCount != 7 ||
 			settings.Msg.AuditDays != 1 || !settings.Msg.RecordBodies || settings.Msg.BodyLimitBytes != 4 {
 			t.Fatalf("retention settings: %v %v", settings, err)
@@ -107,12 +108,12 @@ func TestLogRetentionPrunesAndAudits(t *testing.T) {
 		if _, err := db.RequestLog.Get(ctx, aged); !ent.IsNotFound(err) {
 			t.Fatalf("aged request was not pruned: %v", err)
 		}
-		if _, err := app.ClearRequestLogs(ctx, preferenceRequest(&v1.ClearRequestLogsRequest{
+		if _, err := app.endpoints().ClearRequestLogs(ctx, preferenceRequest(&v1.ClearRequestLogsRequest{
 			From: created.Add(-time.Hour).UnixMilli(), Until: created.Add(time.Hour).UnixMilli(),
 		}, token)); err != nil {
 			t.Fatal(err)
 		}
-		recorded, err := app.ListAudit(ctx, preferenceRequest(&v1.ListAuditRequest{}, token))
+		recorded, err := app.endpoints().ListAudit(ctx, preferenceRequest(&v1.ListAuditRequest{}, token))
 		if err != nil || len(recorded.Msg.Entries) != 3 ||
 			recorded.Msg.Entries[0].Action != "requests.clear" || recorded.Msg.Entries[1].Action != "logs.retention.update" {
 			t.Fatalf("retention audit: %v %v", recorded, err)
@@ -154,7 +155,7 @@ func TestRequestStreamReplaysAcrossConnections(t *testing.T) {
 	authenticator := auth.Service{DB: root, Config: cfg}
 	admin := seedServerAccount(t, ctx, root, "admin@example.test", true)
 	member := seedServerAccount(t, ctx, root, "member@example.test", false)
-	app := &Server{Auth: authenticator, Log: slog.Default()}
+	app := &Server{Context: Context{Auth: authenticator, Log: slog.Default()}}
 	server := httptest.NewServer(app.Handler(cfg))
 	defer server.Close()
 	client := cloudv1connect.NewCloudServiceClient(http.DefaultClient, server.URL+"/api/rpc")
@@ -259,7 +260,7 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 		return "Bearer " + token
 	}
 	adminAuth, memberAuth := grant(admin.ID), grant(member.ID)
-	app := &Server{Auth: authn, Log: slog.Default()}
+	app := &Server{Context: Context{Auth: authn, Log: slog.Default()}}
 	srv := httptest.NewServer(app.Handler(cfg))
 	defer srv.Close()
 	client := cloudv1connect.NewCloudServiceClient(srv.Client(), srv.URL+"/api/rpc")
@@ -372,8 +373,8 @@ func TestLogBodyAuthorizationAndAccountSnapshots(t *testing.T) {
 		}
 		var exported struct {
 			requestlog.Entry
-			Input  *exportedBody `json:"input_body"`
-			Output *exportedBody `json:"output_body"`
+			Input  *observabilityapi.ExportedBody `json:"input_body"`
+			Output *observabilityapi.ExportedBody `json:"output_body"`
 		}
 		if err := json.Unmarshal(raw, &exported); err != nil {
 			t.Fatal(err)

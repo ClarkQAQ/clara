@@ -6,6 +6,7 @@ import (
 	"time"
 
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/selected/models/cloud/api"
 )
 
 type authorizationKey struct{ account, kind, id string }
@@ -22,9 +23,9 @@ type authorizationAttempt struct {
 
 // Tabs observing the same attempt share one provider exchange. The last
 // subscriber cancels the exchange on navigation or disconnect.
-func (s *Server) watchAuthorization(ctx context.Context, account, kind, id string, send func(*pageFrame) error) error {
+func (s *endpoints) watchAuthorization(ctx context.Context, account, kind, id string, send func(*pageFrame) error) error {
 	key := authorizationKey{account, kind, id}
-	hub := &s.pageEvents
+	hub := &s.state.pageEvents
 	hub.mu.Lock()
 	a := hub.attempts[key]
 	if a == nil {
@@ -73,15 +74,15 @@ func (s *Server) watchAuthorization(ctx context.Context, account, kind, id strin
 	}
 }
 
-func (s *Server) runAuthorization(ctx context.Context, key authorizationKey, a *authorizationAttempt) {
+func (s *endpoints) runAuthorization(ctx context.Context, key authorizationKey, a *authorizationAttempt) {
 	if key.kind == "login" {
 		value, err := s.Relay.AwaitCodexLogin(ctx, key.account, key.id)
 		a.mu.Lock()
 		defer a.mu.Unlock()
 		if err != nil {
-			a.err = s.rpcError(ctx, err)
+			a.err = s.RPCError(ctx, err)
 		} else {
-			response, _ := codexLoginResponse(value, nil)
+			response, _ := modelsapi.CodexLoginResponse(value, nil)
 			a.login = response.Msg
 		}
 		close(a.changed)
@@ -92,7 +93,7 @@ func (s *Server) runAuthorization(ctx context.Context, key authorizationKey, a *
 		done := err != nil || status == "confirmed" || status == "expired" || status == "need_verifycode"
 		a.mu.Lock()
 		if a.wechat != status || done {
-			a.wechat, a.done, a.err = status, done, s.rpcError(ctx, err)
+			a.wechat, a.done, a.err = status, done, s.RPCError(ctx, err)
 			close(a.changed)
 			a.changed = make(chan struct{})
 		}

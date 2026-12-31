@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/agent"
-	chats "clara/internal/agent/conversation"
-	"clara/internal/agent/demo"
-	"clara/internal/agent/subscriptions"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
+	chats "clara/internal/selected/chat/cloud"
+	"clara/internal/selected/chat/cloud/subscriptions"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
@@ -119,7 +119,7 @@ func TestClaraTimelinePaginatesMessages(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 		clara, err := agents.Conversations.Ensure(ctx, owner.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -136,7 +136,7 @@ func TestClaraTimelinePaginatesMessages(t *testing.T) {
 			{remainder + 1, pageSize, true},
 			{1, remainder, false},
 		} {
-			page, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: clara.ID, Before: before}, token))
+			page, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: clara.ID, Before: before}, token))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -268,55 +268,55 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	agents := agent.New(database, nil, nil, demo.Fixture{}, 2, slog.Default())
-	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-	resident, err := app.GetClara(ctx, preferenceRequest(&v1.GetClaraRequest{}, token))
+	app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
+	resident, err := app.endpoints().GetClara(ctx, preferenceRequest(&v1.GetClaraRequest{}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := resident.Msg.Presentation.Id
-	legacy, err := app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{Clara: true}, token))
+	legacy, err := app.endpoints().CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{Clara: true}, token))
 	if err != nil || legacy.Msg.Conversation.Id != id {
 		t.Fatalf("legacy identity changed: %v", err)
 	}
 	if err := database.Conversation.UpdateOneID(id).SetPlanMode(true).Exec(ctx); err != nil {
 		t.Fatal(err)
 	}
-	resident, err = app.GetClara(ctx, preferenceRequest(&v1.GetClaraRequest{}, token))
+	resident, err = app.endpoints().GetClara(ctx, preferenceRequest(&v1.GetClaraRequest{}, token))
 	if err != nil || resident.Msg.Presentation.PlanMode {
 		t.Fatalf("legacy plan flag leaked through resident presentation: %v", err)
 	}
-	if _, err := app.SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: id, Enabled: true}, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := app.endpoints().SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: id, Enabled: true}, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("resident plan mode accepted: %v", err)
 	}
-	if _, err := app.SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: id, Text: "wrong account"}, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := app.endpoints().SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: id, Text: "wrong account"}, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross account send: %v", err)
 	}
-	if _, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("cross account read: %v", err)
 	}
 	ordinary, err := agents.Conversations.Create(ctx, owner.ID, "ordinary", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: ordinary.ID, Text: "wrong runtime"}, token)); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := app.endpoints().SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: ordinary.ID, Text: "wrong runtime"}, token)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("wrong runtime accepted: %v", err)
 	}
-	if _, err := app.SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: ordinary.ID, Enabled: true}, token)); err != nil {
+	if _, err := app.endpoints().SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: ordinary.ID, Enabled: true}, token)); err != nil {
 		t.Fatal(err)
 	}
-	ordinaryTimeline, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: ordinary.ID}, token))
+	ordinaryTimeline, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: ordinary.ID}, token))
 	if err != nil || !ordinaryTimeline.Msg.PlanMode {
 		t.Fatalf("ordinary plan mode unavailable: %v", err)
 	}
-	sent, err := app.SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: id, Text: "web input", RequestId: "one"}, token))
+	sent, err := app.endpoints().SendClaraMessage(ctx, preferenceRequest(&v1.SendClaraMessageRequest{Id: id, Text: "web input", RequestId: "one"}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, token))
+	page, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, token))
 	if err != nil || len(page.Msg.Messages) != 1 {
 		t.Fatalf("timeline: %v", err)
 	}
-	compat, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: id}, token))
+	compat, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: id}, token))
 	if err != nil || compat.Msg.PlanMode {
 		t.Fatalf("legacy plan flag leaked through shared timeline: %v", err)
 	}
@@ -324,38 +324,38 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 		t.Fatal("missing web provenance")
 	}
 	reactionRequest := &v1.SetClaraMessageReactionRequest{Id: id, MessageId: sent.Msg.MessageId, Emoji: "👍"}
-	if _, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := app.endpoints().SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, foreign)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("foreign reaction accepted: %v", err)
 	}
-	reaction, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token))
+	reaction, err := app.endpoints().SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token))
 	if err != nil || reaction.Msg.State.UserEmoji != "👍" || reaction.Msg.State.Version <= page.Msg.Cursor {
 		t.Fatalf("user reaction: %+v %v", reaction, err)
 	}
 	version := reaction.Msg.State.Version
-	repeated, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token))
+	repeated, err := app.endpoints().SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token))
 	if err != nil || repeated.Msg.State.Version != version {
 		t.Fatalf("idempotent user reaction: %+v %v", repeated, err)
 	}
-	snapshot, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, token))
+	snapshot, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: id}, token))
 	if err != nil || len(snapshot.Msg.Reactions) != 1 || snapshot.Msg.Reactions[0].Version != version {
 		t.Fatalf("snapshot reaction: %+v %v", snapshot, err)
 	}
 	pageEnd := page.Msg.Messages[0].Sequence
 	olderQuery := &v1.GetClaraTimelineRequest{Id: id, Before: pageEnd}
-	excluded, err := app.GetClaraTimeline(ctx, preferenceRequest(olderQuery, token))
+	excluded, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(olderQuery, token))
 	if err != nil || len(excluded.Msg.Reactions) != 0 {
 		t.Fatalf("reaction outside requested page: %+v %v", excluded, err)
 	}
 	reactionRequest.Emoji = "plain text"
-	if _, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := app.endpoints().SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("invalid reaction accepted: %v", err)
 	}
 	reactionRequest.Emoji = ""
-	if _, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); err != nil {
+	if _, err := app.endpoints().SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); err != nil {
 		t.Fatal(err)
 	}
 	olderQuery.ReactionsAfter = &version
-	excluded, err = app.GetClaraTimeline(ctx, preferenceRequest(olderQuery, token))
+	excluded, err = app.endpoints().GetClaraTimeline(ctx, preferenceRequest(olderQuery, token))
 	if err != nil || len(excluded.Msg.Messages) != 0 || len(excluded.Msg.Reactions) != 1 {
 		t.Fatalf("missing off-page reaction change: %+v %v", excluded, err)
 	}
@@ -363,10 +363,10 @@ func TestResidentRPCIdentityIsolationAndCompatibility(t *testing.T) {
 		t.Fatalf("invalid reaction removal: %+v", clear)
 	}
 	reactionRequest.Id = ordinary.ID
-	if _, err := app.SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := app.endpoints().SetClaraMessageReaction(ctx, preferenceRequest(reactionRequest, token)); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("ordinary conversation accepted: %v", err)
 	}
-	if _, err := app.StopClaraRun(ctx, preferenceRequest(&v1.StopClaraRunRequest{Id: id, TurnId: sent.Msg.TurnId}, token)); err != nil {
+	if _, err := app.endpoints().StopClaraRun(ctx, preferenceRequest(&v1.StopClaraRunRequest{Id: id, TurnId: sent.Msg.TurnId}, token)); err != nil {
 		t.Fatal(err)
 	}
 }

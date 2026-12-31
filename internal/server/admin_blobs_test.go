@@ -9,12 +9,11 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/auditentry"
-	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+	knowledge "clara/internal/selected/knowledge/cloud"
+	blob "clara/internal/selected/storage/cloud"
 	store "clara/internal/store/cloud"
-
 	"connectrpc.com/connect"
 )
 
@@ -46,15 +45,15 @@ func TestAdminBlobLifecycle(t *testing.T) {
 		other := write("two", "/docs/keep.txt", "keep")
 		orphan := write("one", "/obsolete", "old")
 		write("one", "/obsolete", "new")
-		_, err := s.AdminListBlobs(ctx, preferenceRequest(&v1.AdminListBlobsRequest{}, user))
+		_, err := s.endpoints().AdminListBlobs(ctx, preferenceRequest(&v1.AdminListBlobsRequest{}, user))
 		requireErrorDetail(t, err, "admin_required")
-		_, err = s.AdminListBlobReferences(ctx, preferenceRequest(&v1.AdminListBlobReferencesRequest{Digest: key}, user))
+		_, err = s.endpoints().AdminListBlobReferences(ctx, preferenceRequest(&v1.AdminListBlobReferencesRequest{Digest: key}, user))
 		requireErrorDetail(t, err, "admin_required")
-		_, err = s.AdminCreateBlobDownload(ctx, preferenceRequest(&v1.AdminCreateBlobDownloadRequest{Digest: key}, user))
+		_, err = s.endpoints().AdminCreateBlobDownload(ctx, preferenceRequest(&v1.AdminCreateBlobDownloadRequest{Digest: key}, user))
 		requireErrorDetail(t, err, "admin_required")
-		_, err = s.AdminPreviewBlobDeletion(ctx, preferenceRequest(&v1.AdminPreviewBlobDeletionRequest{}, user))
+		_, err = s.endpoints().AdminPreviewBlobDeletion(ctx, preferenceRequest(&v1.AdminPreviewBlobDeletionRequest{}, user))
 		requireErrorDetail(t, err, "admin_required")
-		_, err = s.AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{}, user))
+		_, err = s.endpoints().AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{}, user))
 		requireErrorDetail(t, err, "admin_required")
 		image := write("two", "/image.bin", "\x89PNG\r\n\x1a\n")
 		empty := write("two", "/empty.TXT", "")
@@ -64,12 +63,12 @@ func TestAdminBlobLifecycle(t *testing.T) {
 			{image, "image.bin", "image/png"},
 			{empty, "empty.TXT", "text/plain"},
 		} {
-			list, err := s.AdminListBlobs(ctx, preferenceRequest(&v1.AdminListBlobsRequest{DigestPrefix: want.digest[:10]}, admin))
+			list, err := s.endpoints().AdminListBlobs(ctx, preferenceRequest(&v1.AdminListBlobsRequest{DigestPrefix: want.digest[:10]}, admin))
 			if err != nil || len(list.Msg.Blobs) != 1 || list.Msg.Blobs[0].Name != want.name || list.Msg.Blobs[0].MimeType != want.media {
 				t.Fatalf("list %q: %v %v", want.name, list, err)
 			}
 		}
-		grant, err := s.AdminCreateBlobDownload(ctx, preferenceRequest(&v1.AdminCreateBlobDownloadRequest{Digest: key, Preview: true}, admin))
+		grant, err := s.endpoints().AdminCreateBlobDownload(ctx, preferenceRequest(&v1.AdminCreateBlobDownloadRequest{Digest: key, Preview: true}, admin))
 		if err != nil || grant.Msg.ContentType != "text/markdown" {
 			t.Fatalf("grant %v %v", grant, err)
 		}
@@ -80,7 +79,7 @@ func TestAdminBlobLifecycle(t *testing.T) {
 		if rec.Code != 206 || rec.Body.String() != "sub" {
 			t.Fatalf("preview range: %v %q", rec.Code, rec.Body.String())
 		}
-		download, err := s.AdminCreateBlobDownload(ctx, preferenceRequest(&v1.AdminCreateBlobDownloadRequest{Digest: orphan}, admin))
+		download, err := s.endpoints().AdminCreateBlobDownload(ctx, preferenceRequest(&v1.AdminCreateBlobDownloadRequest{Digest: orphan}, admin))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +89,7 @@ func TestAdminBlobLifecycle(t *testing.T) {
 		digests := []string{key, orphan, key}
 		check := func() *v1.AdminPreviewBlobDeletionResponse {
 			t.Helper()
-			value, err := s.AdminPreviewBlobDeletion(ctx, preferenceRequest(&v1.AdminPreviewBlobDeletionRequest{Digests: digests}, admin))
+			value, err := s.endpoints().AdminPreviewBlobDeletion(ctx, preferenceRequest(&v1.AdminPreviewBlobDeletionRequest{Digests: digests}, admin))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -98,7 +97,7 @@ func TestAdminBlobLifecycle(t *testing.T) {
 		}
 		remove := func(revision string, confirmed bool) error {
 			t.Helper()
-			out, err := s.AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{Digests: digests, Revision: revision, ConfirmReferences: confirmed}, admin))
+			out, err := s.endpoints().AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{Digests: digests, Revision: revision, ConfirmReferences: confirmed}, admin))
 			if err == nil && (len(out.Msg.FailedDigests) != 0 || len(out.Msg.ReusedDigests) != 0) {
 				t.Fatal(out.Msg)
 			}
@@ -115,7 +114,7 @@ func TestAdminBlobLifecycle(t *testing.T) {
 		if err := remove(first.Revision, true); connect.CodeOf(err) != connect.CodeAborted {
 			t.Fatalf("stale impact: %v", err)
 		}
-		refs, err := s.AdminListBlobReferences(ctx, preferenceRequest(&v1.AdminListBlobReferencesRequest{Digest: key}, admin))
+		refs, err := s.endpoints().AdminListBlobReferences(ctx, preferenceRequest(&v1.AdminListBlobReferencesRequest{Digest: key}, admin))
 		if err != nil || len(refs.Msg.References) != 2 || refs.Msg.References[1].Account.Id != "two" || !refs.Msg.References[1].Trashed {
 			t.Fatalf("holders %v %v", refs, err)
 		}
@@ -212,7 +211,7 @@ func TestAdminBlobWikiAndSkills(t *testing.T) {
 		if err != nil || impact.Skills != 2 || impact.Pages != 1 || impact.AdditionalFiles != 2 {
 			t.Fatalf("impact %+v %v", impact, err)
 		}
-		out, err := s.AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{Digests: keys, Revision: impact.Revision, ConfirmReferences: true}, f.token["one"]))
+		out, err := s.endpoints().AdminDeleteBlobs(ctx, preferenceRequest(&v1.AdminDeleteBlobsRequest{Digests: keys, Revision: impact.Revision, ConfirmReferences: true}, f.token["one"]))
 		if err != nil || len(out.Msg.FailedDigests)+len(out.Msg.ReusedDigests) != 0 {
 			t.Fatalf("delete %v %v", out, err)
 		}

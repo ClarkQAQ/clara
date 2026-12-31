@@ -7,12 +7,13 @@ import (
 
 	"clara/ent/cloud/message"
 	"clara/ent/cloud/submission"
-	"clara/internal/agent"
-	"clara/internal/agent/demo"
 	"clara/internal/apperror"
 	"clara/internal/config"
-	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
+	"clara/internal/selected/chat/cloud/api"
+	knowledge "clara/internal/selected/knowledge/cloud"
 	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -23,7 +24,7 @@ func TestInlineComposerLifecycle(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	app.Knowledge = knowledge.New(app.Auth.DB, app.Blobs)
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default()).Services
 	app.Agents.Knowledge = app.Knowledge
 	space, err := app.Blobs.CreateLibraryNode(ctx, "one", "folder", "Manuals", "root")
 	if err != nil {
@@ -49,17 +50,17 @@ func TestInlineComposerLifecycle(t *testing.T) {
 	const draft = "📝 请ReviewChecklist\nChecklistReview。"
 	input := &v1.SendMessageRequest{Id: chat.ID, Text: "ignored", RequestId: "compose", ComposerContent: content,
 		Skills: []*v1.ComposerSkill{{Name: "stale"}}, KnowledgeReferences: []*v1.KnowledgeReference{{PageId: "stale"}}}
-	first, err := app.SendMessage(ctx, wikiRequest(fixture, "one", input))
+	first, err := app.endpoints().SendMessage(ctx, wikiRequest(fixture, "one", input))
 	if err != nil {
 		t.Fatal(err)
 	}
 	input.Text = draft
-	if retry, err := app.SendMessage(ctx, wikiRequest(fixture, "one", input)); err != nil || retry.Msg.MessageId != first.Msg.MessageId {
+	if retry, err := app.endpoints().SendMessage(ctx, wikiRequest(fixture, "one", input)); err != nil || retry.Msg.MessageId != first.Msg.MessageId {
 		t.Fatalf("retry with identical parts: %v, %v", retry, err)
 	}
 	snapshot := func() *v1.GetTimelineResponse {
 		t.Helper()
-		result, err := app.GetTimeline(ctx, wikiRequest(fixture, "one", &v1.GetTimelineRequest{Id: chat.ID}))
+		result, err := app.endpoints().GetTimeline(ctx, wikiRequest(fixture, "one", &v1.GetTimelineRequest{Id: chat.ID}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +71,7 @@ func TestInlineComposerLifecycle(t *testing.T) {
 		!proto.Equal(latest.Messages[0].ComposerContent, content) || !proto.Equal(latest.GetEditableInput().GetComposerContent(), content) {
 		t.Fatalf("inline timeline: %v", latest)
 	}
-	search, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", &v1.SearchMessagesRequest{Term: "ChecklistReview"}))
+	search, err := app.endpoints().SearchMessages(ctx, wikiRequest(fixture, "one", &v1.SearchMessagesRequest{Term: "ChecklistReview"}))
 	if err != nil || len(search.Msg.Hits) != 1 || search.Msg.Hits[0].Message.Text != draft || !proto.Equal(search.Msg.Hits[0].Message.ComposerContent, content) {
 		t.Fatalf("inline search: %v, %v", search, err)
 	}
@@ -83,7 +84,7 @@ func TestInlineComposerLifecycle(t *testing.T) {
 		t.Fatalf("queue with repeated references: %v", queue)
 	}
 	edited := &v1.ComposerContent{Parts: []*v1.ComposerPart{text("No references")}}
-	_, err = app.RegenerateReply(ctx, wikiRequest(fixture, "one", &v1.RegenerateReplyRequest{
+	_, err = app.endpoints().RegenerateReply(ctx, wikiRequest(fixture, "one", &v1.RegenerateReplyRequest{
 		Id: chat.ID, Target: &v1.RegenerateReplyRequest_TurnId{TurnId: first.Msg.TurnId},
 		Edit: &v1.TurnInputEdit{MessageId: first.Msg.MessageId, Text: "ignored", ComposerContent: edited},
 	}))
@@ -96,16 +97,16 @@ func TestInlineComposerLifecycle(t *testing.T) {
 		!proto.Equal(latest.Messages[0].ComposerContent, edited) || !proto.Equal(latest.GetEditableInput().GetComposerContent(), edited) {
 		t.Fatalf("edit did not replace all references: %v, %v, %v", item, latest, err)
 	}
-	resident, err := app.GetClara(ctx, wikiRequest(fixture, "one", &v1.GetClaraRequest{}))
+	resident, err := app.endpoints().GetClara(ctx, wikiRequest(fixture, "one", &v1.GetClaraRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	id := resident.Msg.Presentation.Id
 	wikiOnly := &v1.ComposerContent{Parts: []*v1.ComposerPart{wiki}}
-	if _, err := app.SendClaraMessage(ctx, wikiRequest(fixture, "one", &v1.SendClaraMessageRequest{Id: id, ComposerContent: wikiOnly})); err != nil {
+	if _, err := app.endpoints().SendClaraMessage(ctx, wikiRequest(fixture, "one", &v1.SendClaraMessageRequest{Id: id, ComposerContent: wikiOnly})); err != nil {
 		t.Fatal(err)
 	}
-	clara, err := app.GetClaraTimeline(ctx, wikiRequest(fixture, "one", &v1.GetClaraTimelineRequest{Id: id}))
+	clara, err := app.endpoints().GetClaraTimeline(ctx, wikiRequest(fixture, "one", &v1.GetClaraTimelineRequest{Id: id}))
 	if err != nil || len(clara.Msg.Messages) != 1 || clara.Msg.Messages[0].Text != page.Title || !proto.Equal(clara.Msg.Messages[0].ComposerContent, wikiOnly) {
 		t.Fatalf("Clara Wiki-only message: %v, %v", clara, err)
 	}
@@ -116,7 +117,7 @@ func TestConversationReferenceLifecycle(t *testing.T) {
 		ctx := t.Context()
 		f := testLibraryWithStore(t, config.Env{DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20}, db)
 		app := f.app
-		app.Agents = agent.New(db, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
+		app.Agents = agent.New(db, app.Blobs, nil, demo.Fixture{}, 1, slog.Default()).Services
 		current, err := app.Agents.Conversations.Create(ctx, "one", "Current", false)
 		if err != nil {
 			t.Fatal(err)
@@ -144,28 +145,28 @@ func TestConversationReferenceLifecycle(t *testing.T) {
 			}
 		}
 		for _, id := range []string{"", "deleted", current.ID, foreign.ID, temp.ID} {
-			_, err := app.SendMessage(ctx, wikiRequest(f, "one", &v1.SendMessageRequest{
+			_, err := app.endpoints().SendMessage(ctx, wikiRequest(f, "one", &v1.SendMessageRequest{
 				Id: current.ID, ComposerContent: &v1.ComposerContent{Parts: []*v1.ComposerPart{mention(source.ID), mention(id)}},
 			}))
 			unavailable(err)
 		}
 		content := &v1.ComposerContent{Parts: []*v1.ComposerPart{mention(source.ID), {Value: &v1.ComposerPart_Text{Text: " + "}}, mention(source.ID)}}
-		_, err = app.SendMessage(ctx, wikiRequest(f, "one", &v1.SendMessageRequest{Id: temp.ID, ComposerContent: content}))
+		_, err = app.endpoints().SendMessage(ctx, wikiRequest(f, "one", &v1.SendMessageRequest{Id: temp.ID, ComposerContent: content}))
 		unavailable(err)
 		if n, err := db.Submission.Query().Count(ctx); err != nil || n != 0 {
 			t.Fatalf("invalid submissions persisted: %d, %v", n, err)
 		}
 		input := &v1.SendMessageRequest{Id: current.ID, RequestId: "chat-ref", ComposerContent: content}
-		sent, err := app.SendMessage(ctx, wikiRequest(f, "one", input))
+		sent, err := app.endpoints().SendMessage(ctx, wikiRequest(f, "one", input))
 		if err != nil {
 			t.Fatal(err)
 		}
 		key := sent.Msg.MessageId
 		row, err := db.Message.Query().Where(message.KeyEQ(key)).Only(ctx)
-		if err != nil || row.Body != "Notes + Notes" || !proto.Equal(asComposerContent(row.ComposerContent), content) {
+		if err != nil || row.Body != "Notes + Notes" || !proto.Equal(chatapi.AsComposerContent(row.ComposerContent), content) {
 			t.Fatalf("stored content: %v, %v", row, err)
 		}
-		snapshot, err := app.GetTimeline(ctx, wikiRequest(f, "one", &v1.GetTimelineRequest{Id: current.ID}))
+		snapshot, err := app.endpoints().GetTimeline(ctx, wikiRequest(f, "one", &v1.GetTimelineRequest{Id: current.ID}))
 		if err != nil || len(snapshot.Msg.Messages) != 1 || snapshot.Msg.Messages[0].Text != row.Body ||
 			!proto.Equal(snapshot.Msg.Messages[0].ComposerContent, content) || !proto.Equal(snapshot.Msg.GetEditableInput().GetComposerContent(), content) {
 			t.Fatalf("timeline and editor: %v, %v", snapshot, err)
@@ -173,21 +174,21 @@ func TestConversationReferenceLifecycle(t *testing.T) {
 		if err := app.Agents.Conversations.DeleteConversation(ctx, "one", source.ID, nil); err != nil {
 			t.Fatal(err)
 		}
-		if retry, err := app.SendMessage(ctx, wikiRequest(f, "one", input)); err != nil || retry.Msg.MessageId != key {
+		if retry, err := app.endpoints().SendMessage(ctx, wikiRequest(f, "one", input)); err != nil || retry.Msg.MessageId != key {
 			t.Fatalf("retrying an accepted submission: %v, %v", retry, err)
 		}
 		edit := &v1.RegenerateReplyRequest{
 			Id: current.ID, Target: &v1.RegenerateReplyRequest_TurnId{TurnId: sent.Msg.TurnId},
 			Edit: &v1.TurnInputEdit{MessageId: key, RequestId: "edit-chat-ref", ComposerContent: content},
 		}
-		_, err = app.RegenerateReply(ctx, wikiRequest(f, "one", edit))
+		_, err = app.endpoints().RegenerateReply(ctx, wikiRequest(f, "one", edit))
 		unavailable(err)
 		edit.Edit.ComposerContent = &v1.ComposerContent{Parts: []*v1.ComposerPart{{Value: &v1.ComposerPart_Text{Text: "Removed"}}}}
-		if _, err := app.RegenerateReply(ctx, wikiRequest(f, "one", edit)); err != nil {
+		if _, err := app.endpoints().RegenerateReply(ctx, wikiRequest(f, "one", edit)); err != nil {
 			t.Fatal(err)
 		}
 		row, err = db.Message.Query().Where(message.KeyEQ(key)).Only(ctx)
-		if err != nil || row.Body != "Removed" || !proto.Equal(asComposerContent(row.ComposerContent), edit.Edit.ComposerContent) {
+		if err != nil || row.Body != "Removed" || !proto.Equal(chatapi.AsComposerContent(row.ComposerContent), edit.Edit.ComposerContent) {
 			t.Fatalf("edited reference: %v, %v", row, err)
 		}
 	})

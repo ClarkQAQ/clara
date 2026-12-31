@@ -10,7 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"clara/internal/container/node"
+	"clara/internal/selected/containers/cloud/node"
 	"github.com/samber/do/v2"
 )
 

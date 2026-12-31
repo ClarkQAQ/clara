@@ -9,14 +9,14 @@ import (
 	"testing"
 
 	logrow "clara/ent/cloud/requestlog"
-	"clara/internal/agent"
 	"clara/internal/apipath"
-	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
-	"clara/internal/runtimesettings"
+	agent "clara/internal/selected/agent/cloud"
+	toolchannel "clara/internal/selected/channels/cloud/tools"
+	requestlog "clara/internal/selected/observability/cloud"
+	runtimesettings "clara/internal/selected/settings/cloud"
 	"clara/internal/testutil/toolfixture"
-	"clara/internal/toolchannel"
 	"clara/pkg/tool/audio"
 	"connectrpc.com/connect"
 )
@@ -26,13 +26,13 @@ func TestRecognizeSpeechRPC(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	app := fixture.app
 	db := app.Auth.DB
-	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log).Services
 	recording, err := audio.EncodeWAV(make([]byte, 120*16000*2), 16000)
 	if err != nil {
 		t.Fatal(err)
 	}
 	request := &v1.RecognizeSpeechRequest{Audio: recording}
-	if _, err := app.RecognizeSpeech(ctx, preferenceRequest(request, fixture.token["one"])); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := app.endpoints().RecognizeSpeech(ctx, preferenceRequest(request, fixture.token["one"])); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("disabled ASR = %v", err)
 	} else {
 		requireErrorDetail(t, err, "tool_channel_unavailable")
@@ -51,7 +51,7 @@ func TestRecognizeSpeechRPC(t *testing.T) {
 	limits := runtimesettings.ToolLimits{ASRBytes: 5 << 20, ASRSeconds: 150}
 	channels := toolfixture.Enable(t, db, toolchannel.Channel{Kind: toolchannel.ASR, Provider: "deepseek", Endpoint: upstream.URL, Price: "0.78", Limits: limits})
 	app.Agents.ToolChannels = channels
-	clientLimits, err := app.GetClientLimits(ctx, preferenceRequest(&v1.GetClientLimitsRequest{}, fixture.token["one"]))
+	clientLimits, err := app.endpoints().GetClientLimits(ctx, preferenceRequest(&v1.GetClientLimitsRequest{}, fixture.token["one"]))
 	if err != nil || clientLimits.Msg.Limits["asr_bytes"] != int64(limits.ASRBytes) || clientLimits.Msg.Limits["asr_seconds"] != int64(limits.ASRSeconds) {
 		t.Fatalf("dictation limits = %v, %v", clientLimits, err)
 	}

@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"clara/internal/apperror"
-	"clara/internal/billing"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/selected/admin/cloud/api"
+	billing "clara/internal/selected/billing/cloud"
+	"clara/internal/selected/billing/cloud/api"
 	store "clara/internal/store/cloud"
 	"google.golang.org/protobuf/proto"
 )
@@ -29,7 +31,7 @@ func groupedCatalog(revision int64) *v1.BillingCatalog {
 
 func saveGroupedCatalog(t *testing.T, app *Server, token string, catalog *v1.BillingCatalog) *v1.BillingCatalog {
 	t.Helper()
-	resp, err := app.UpdateBillingCatalog(t.Context(), preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: catalog}, token))
+	resp, err := app.endpoints().UpdateBillingCatalog(t.Context(), preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: catalog}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +41,7 @@ func saveGroupedCatalog(t *testing.T, app *Server, token string, catalog *v1.Bil
 func TestGroupedCatalog(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		f := setupCheckout(t, db)
-		legacy := restoredTierPlan(billing.Tier{ID: "fixed", Offers: []billing.Offer{{ID: "old", Price: "28", Duration: 720 * time.Hour}}}, true)
+		legacy := billingapi.RestoredTierPlan(billing.Tier{ID: "fixed", Offers: []billing.Offer{{ID: "old", Price: "28", Duration: 720 * time.Hour}}}, true)
 		if legacy.Term != "monthly" || legacy.Tiers[0].Price != "" || len(legacy.Tiers[0].Offers) != 0 {
 			t.Fatalf("mapped a fixed 720-hour offer to a calendar month: %v", legacy)
 		}
@@ -56,7 +58,7 @@ func TestGroupedCatalog(t *testing.T) {
 		if again := saveGroupedCatalog(t, f.Server, f.adminToken, catalog); !proto.Equal(again, catalog) {
 			t.Fatalf("catalog changed on round trip: %v", again)
 		}
-		public, err := f.GetBillingCatalog(t.Context(), preferenceRequest(&v1.GetBillingCatalogRequest{}, f.buyer))
+		public, err := f.endpoints().GetBillingCatalog(t.Context(), preferenceRequest(&v1.GetBillingCatalogRequest{}, f.buyer))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -150,10 +152,10 @@ func TestCatalogModelAccessRestart(t *testing.T) {
 		}
 		restart := func(want *v1.BillingCatalog) {
 			t.Helper()
-			if err := f.billingService().EnsureCurrency(ctx); err != nil {
+			if err := f.endpoints().BillingService().EnsureCurrency(ctx); err != nil {
 				t.Fatal(err)
 			}
-			resp, err := f.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, f.adminToken))
+			resp, err := f.endpoints().GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, f.adminToken))
 			if err != nil || !proto.Equal(resp.Msg.Catalog, want) {
 				t.Fatalf("catalog after restart = %v, %v", resp, err)
 			}
@@ -181,7 +183,7 @@ func TestGroupedCatalogBackup(t *testing.T) {
 			!bytes.Contains(export.Body.Bytes(), []byte(`"available_model_ids"`)) || bytes.Contains(export.Body.Bytes(), []byte(`"model_ids"`)) {
 			t.Fatalf("unexpected export: %d %s", export.Code, export.Body)
 		}
-		preview := func(data []byte) backupPreview {
+		preview := func(data []byte) adminapi.BackupPreview {
 			t.Helper()
 			return readBackupTestPreview(t, backupUploadRequest(t, handler, "preview", token, data, nil, true, ""), http.StatusOK, "")
 		}
@@ -192,17 +194,17 @@ func TestGroupedCatalogBackup(t *testing.T) {
 		catalog.Revision += 2
 		data := export.Body.Bytes()
 		fingerprint := preview(data).Fingerprint
-		result := backupUploadRequest(t, handler, "import", token, data, []string{backupCatalog}, true, fingerprint)
+		result := backupUploadRequest(t, handler, "import", token, data, []string{adminapi.BackupCatalog}, true, fingerprint)
 		readBackupTestPreview(t, result, http.StatusOK, "")
 
 		removed := bytes.ReplaceAll(data, []byte(`"available_model_ids"`), []byte(`"model_ids"`))
 		for _, path := range []string{"preview", "import"} {
-			response := backupUploadRequest(t, handler, path, token, removed, []string{backupCatalog}, true, fingerprint)
+			response := backupUploadRequest(t, handler, path, token, removed, []string{adminapi.BackupCatalog}, true, fingerprint)
 			if response.Code != http.StatusBadRequest || response.Header().Get(apperror.HTTPCodeHeader) != "backup_invalid_file" {
 				t.Fatalf("removed model access field in %s: %d, %s", path, response.Code, response.Body)
 			}
 		}
-		current, err := app.GetBillingCatalog(t.Context(), preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, token))
+		current, err := app.endpoints().GetBillingCatalog(t.Context(), preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, token))
 		if err != nil || !proto.Equal(catalog, current.Msg.Catalog) {
 			t.Fatalf("unexpected catalog on restore: %v, %v", current, err)
 		}

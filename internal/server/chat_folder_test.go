@@ -6,9 +6,9 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/conversation"
-	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	blob "clara/internal/selected/storage/cloud"
 	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 )
@@ -27,7 +27,7 @@ func TestChatFolderPreference(t *testing.T) {
 		}
 		read := func(id, path string, version int64) {
 			t.Helper()
-			result, err := f.app.GetPreferences(ctx, wikiRequest(f, "one", &v1.GetPreferencesRequest{}))
+			result, err := f.app.endpoints().GetPreferences(ctx, wikiRequest(f, "one", &v1.GetPreferencesRequest{}))
 			check(err)
 			p := result.Msg.Preferences
 			if p.ChatFolderId != id || p.ChatFolderPath != path || p.ChatFolderVersion != version {
@@ -35,7 +35,7 @@ func TestChatFolderPreference(t *testing.T) {
 			}
 		}
 		set := func(id string, version int64) error {
-			_, err := f.app.UpdateChatFolder(ctx, wikiRequest(f, "one", &v1.UpdateChatFolderRequest{FolderId: id, Version: version}))
+			_, err := f.app.endpoints().UpdateChatFolder(ctx, wikiRequest(f, "one", &v1.UpdateChatFolderRequest{FolderId: id, Version: version}))
 			return err
 		}
 		read("", "/对话文件", 0)

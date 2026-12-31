@@ -9,9 +9,9 @@ import (
 	"clara/ent/cloud/run"
 	"clara/ent/cloud/submission"
 	"clara/ent/cloud/turninput"
-	"clara/internal/agent"
-	"clara/internal/auth"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
 	store "clara/internal/store/cloud"
 	"clara/pkg/model"
 )
@@ -26,13 +26,13 @@ func TestTimelineOffersCorrectionWithContinuation(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Create(ctx, owner.ID, "Correction", false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		const text = "Original text"
-		first, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: chat.ID, Text: text}, token))
+		first, err := app.endpoints().SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: chat.ID, Text: text}, token))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +63,7 @@ func TestTimelineOffersCorrectionWithContinuation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		latest, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
+		latest, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,0 +1,420 @@
+package prompting_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"strings"
+	"testing"
+
+	"clara/ent/cloud/agentcontext"
+	"clara/internal/selected/agent/cloud/agenttest"
+	"clara/internal/selected/agent/cloud/inspection"
+	chats "clara/internal/selected/chat/cloud"
+	chatlog "clara/internal/selected/chat/cloud/history"
+	"clara/internal/selected/storage/cloud"
+	"clara/internal/selected/storage/cloud/agentfs"
+	"clara/pkg/model"
+)
+
+func TestImportantMemoryOnlyChangesAtInputBoundaries(t *testing.T) {
+	s := agenttest.New(t)
+	ctx := t.Context()
+	chat := agenttest.OrdinaryTest(t, s)
+	agenttest.WriteTestMemory(t, s, strings.Repeat("长期记忆\n", 5200)+"remember-first")
+	language := &agenttest.CapturedPromptModel{Reply: func(_ context.Context, _ model.Call, step int) (model.StreamResponse, error) {
+		if step == 1 {
+			agenttest.WriteTestMemory(t, s, "remember-second")
+			return agenttest.ResidentPartsStream(
+				agenttest.FixtureToolCall("memory-test-plan", "clara__plan__update", `{"plan":[{"step":"look around","status":"in_progress"}]}`),
+				model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+			), nil
+		}
+		return agenttest.ResidentTextStream("finished"), nil
+	}}
+	s.Model = language
+	run := func(input string) {
+		t.Helper()
+		agenttest.SubmitTest(t, s, chat.ID, input, "steer")
+		if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("initial input")
+	run("renewed input")
+	agenttest.WriteTestMemory(t, s, "remember-second")
+	run("unchanged input")
+	agenttest.WriteTestMemory(t, s, "")
+	run("cleared input")
+	if len(language.Calls) != 5 {
+		t.Fatalf("expected five model calls, got %d", len(language.Calls))
+	}
+	agenttest.RequireMemoryImmediatelyBefore(t, language.Calls[0], "remember-first", "initial input")
+	if user := agenttest.PromptLayerText(language.Calls[1], model.MessageRoleUser); strings.Count(user, "remember-first") != 1 || strings.Contains(user, "remember-second") {
+		t.Fatalf("tools changed the current memory snapshot: %s", user)
+	}
+	agenttest.RequireMemoryImmediatelyBefore(t, language.Calls[2], "remember-second", "renewed input")
+	if user := agenttest.PromptLayerText(language.Calls[3], model.MessageRoleUser); strings.Count(user, "remember-second") != 1 {
+		t.Fatalf("unchanged memory had a duplicate context entry: %s", user)
+	}
+	agenttest.RequireMemoryImmediatelyBefore(t, language.Calls[4], "MEMORY.md is now empty", "cleared input")
+}
+
+func TestImportantMemoryRecoversInputBatchesWithTheirSnapshots(t *testing.T) {
+	s := agenttest.New(t)
+	ctx := t.Context()
+	chat := agenttest.OrdinaryTest(t, s)
+	agenttest.WriteTestMemory(t, s, "snapshot-first")
+	agenttest.SubmitTest(t, s, chat.ID, "first batch input", "steer")
+	j := agenttest.NextJob(t, s, chat.ID)
+	state, err := s.Execution.Begin(ctx, j)
+	if err != nil || state == nil {
+		t.Fatalf("start run: %+v, %v", state, err)
+	}
+	if input, err := s.Execution.Receive(ctx, j, state); err != nil || len(input) != 1 {
+		t.Fatalf("deliver first inputs: %v, %v", input, err)
+	}
+	agenttest.WriteTestMemory(t, s, "snapshot-steered")
+	agenttest.SubmitTest(t, s, chat.ID, "steered first input", "steer")
+	agenttest.SubmitTest(t, s, chat.ID, "steered second input", "steer")
+	if input, err := s.Execution.Receive(ctx, j, state); err != nil || len(input) != 2 {
+		t.Fatalf("deliver steering inputs: %v, %v", input, err)
+	}
+	agenttest.WriteTestMemory(t, s, "unobserved snapshot")
+	language := &agenttest.CapturedPromptModel{}
+	s.Model = language
+	if err := s.Execution.Run(ctx, j); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.Calls) != 1 {
+		t.Fatalf("expected one recovered model call, got %d", len(language.Calls))
+	}
+	call := language.Calls[0]
+	agenttest.RequireMemoryImmediatelyBefore(t, call, "snapshot-first", "first batch input")
+	agenttest.RequireMemoryImmediatelyBefore(t, call, "snapshot-steered", "steered first input")
+	user := agenttest.PromptLayerText(call, model.MessageRoleUser)
+	if strings.Count(user, "snapshot-steered") != 1 || strings.Contains(user, "unobserved snapshot") || !strings.Contains(user, "steered second input") {
+		t.Fatalf("recovery replayed the wrong snapshot or omitted an input: %s", user)
+	}
+	row, err := s.DB.AgentContext.Query().Where(agentcontext.ConversationIDEQ(chat.ID)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	history := string(row.History)
+	if strings.Contains(history, "snapshot-first") || strings.Contains(history, "snapshot-steered") {
+		t.Fatalf("important memory was persisted as conversation history: %s", history)
+	}
+}
+
+func TestImportantMemoryAfterSavingTemporaryChatAndRebuildingContext(t *testing.T) {
+	s := agenttest.New(t)
+	ctx := t.Context()
+	chat, err := s.Conversations.CreateTemporaryConversation(ctx, "one", "Temporary memory test", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	agenttest.WriteTestMemory(t, s, "saved-persona")
+	language := &agenttest.CapturedPromptModel{}
+	s.Model = language
+	run := func(id, input string) model.Call {
+		t.Helper()
+		before := len(language.Calls)
+		agenttest.SubmitTest(t, s, id, input, "steer")
+		if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, id)); err != nil {
+			t.Fatal(err)
+		}
+		if len(language.Calls) != before+1 {
+			t.Fatalf("expected one model call for %q", input)
+		}
+		return language.Calls[before]
+	}
+	call := run(chat.ID, "temporary input")
+	if strings.Contains(agenttest.PromptLayerText(call, model.MessageRoleUser), "saved-persona") || agenttest.PromptTool(call, "memory_index") || agenttest.PromptTool(call, "memory_search") {
+		t.Fatal("temporary chat received account memory")
+	}
+	if _, err := s.Conversations.SaveTemporaryConversation(ctx, "one", chat.ID); err != nil {
+		t.Fatal(err)
+	}
+	call = run(chat.ID, "saved input")
+	agenttest.RequireMemoryImmediatelyBefore(t, call, "saved-persona", "saved input")
+
+	branch, err := s.Conversations.Branch(ctx, "one", chat.ID, "Memory test branch", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	agenttest.WriteTestMemory(t, s, "updated-after-branch")
+	call = run(branch.ID, "branch input")
+	agenttest.RequireMemoryImmediatelyBefore(t, call, "updated-after-branch", "branch input")
+	agenttest.RequireMemoryImmediatelyBefore(t, call, "saved-persona", "saved input")
+	if strings.Count(agenttest.PromptLayerText(call, model.MessageRoleUser), "saved-persona") != 1 {
+		t.Fatal("branch did not retain exactly one copy of its historical revision")
+	}
+
+	if err := s.Context.Fold(ctx, "one", chat.ID); err != nil {
+		t.Fatal(err)
+	}
+	agenttest.WriteTestMemory(t, s, "updated-after-fold")
+	call = run(chat.ID, "folded input")
+	agenttest.RequireMemoryImmediatelyBefore(t, call, "updated-after-fold", "folded input")
+}
+
+func TestTemporaryChatPersonalizationSurvivesSavingAndRecovery(t *testing.T) {
+	for _, scenario := range []struct {
+		name           string
+		personalize    *bool
+		includeMemory  bool
+		includeAccount bool
+	}{
+		{name: "enabled", personalize: new(true), includeMemory: true, includeAccount: true},
+		{name: "disabled", personalize: new(false)},
+		{name: "legacy", includeAccount: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			s := agenttest.New(t)
+			ctx := t.Context()
+			chat, err := s.Conversations.CreateConversationWithFallback(ctx, "one", "Temporary personalization", "", false, "", "", true, nil,
+				chats.ConversationCreationOptions{PlanMode: new(false), TemporaryPersonalization: scenario.personalize})
+			if err != nil {
+				t.Fatal(err)
+			}
+			agenttest.WriteTestMemory(t, s, "account-personalization-memory")
+			write := func(scope blob.Scope, path, text string) {
+				t.Helper()
+				if err := s.Blobs.Scope(scope).Write(ctx, "one", path, []byte(text), 0600, true, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(blob.Instructions, blob.InstructionsPath, "account-personalization-rule")
+			write(blob.Space, "/AGENTS.md", "workspace-local-rule")
+			if _, err := s.Blobs.CreateLibraryNode(ctx, "one", "folder", "testing", "root"); err != nil {
+				t.Fatal(err)
+			}
+			folder, err := s.Blobs.Stat(ctx, "one", "/testing")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Blobs.CreateSkill(ctx, "one", folder.ID, "catalog-skill", []byte("---\nname: catalog-skill\ndescription: A test skill\n---\nExplicit skill content")); err != nil {
+				t.Fatal(err)
+			}
+
+			const input = "temporary message with Explicit skill content"
+			draft := "temporary message"
+			if _, err := s.Conversations.Submit(ctx, "one", chat.ID, chats.SubmitInput{Text: input, Draft: &draft,
+				Skills: []chatlog.ComposerSkill{{Name: "catalog-skill", Path: "local:///mnt/testing/catalog-skill/SKILL.md"}}}); err != nil {
+				t.Fatal(err)
+			}
+			j := agenttest.NextJob(t, s, chat.ID)
+			if state, err := s.Execution.Begin(ctx, j); err != nil || state == nil {
+				t.Fatalf("begin temporary run: %+v, %v", state, err)
+			}
+			if _, err := s.Conversations.SaveTemporaryConversation(ctx, "one", chat.ID); err != nil {
+				t.Fatal(err)
+			}
+			inspected, _, err := s.Inspection.ReadContextInspection(ctx, "one", chat.ID, nil, nil, &inspection.ContextInspection{})
+			if err != nil || !inspected.Temporary || inspected.ImportantMemoryAllowed() != scenario.includeMemory ||
+				inspected.PersonalizationAllowed() != scenario.includeAccount {
+				t.Fatalf("context inspection lost temporary settings: %+v, %v", inspected, err)
+			}
+			namespace := s.Workspace.WorkspaceNamespace(inspected)
+			for _, path := range []string{agentfs.MemoryPath} {
+				if _, err := namespace.Stat(ctx, path); !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("temporary memory path %s is visible: %v", path, err)
+				}
+			}
+			if body, err := namespace.Read(ctx, agentfs.InstructionsPath); scenario.includeAccount {
+				if err != nil || string(body) != "account-personalization-rule" {
+					t.Fatalf("missing account instruction mount: %q, %v", body, err)
+				}
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("account instruction mount is visible: %q, %v", body, err)
+			}
+			language := &agenttest.CapturedPromptModel{Reply: func(context.Context, model.Call, int) (model.StreamResponse, error) {
+				return agenttest.ResidentTextStream("Done"), nil
+			}}
+			s.Model = language
+			if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if len(language.Calls) != 1 {
+				t.Fatalf("model calls after recovery: %d", len(language.Calls))
+			}
+			call := language.Calls[0]
+			user := agenttest.PromptLayerText(call, model.MessageRoleUser)
+			developer := agenttest.PromptLayerText(call, model.MessageRoleDeveloper)
+			for _, marker := range []struct {
+				text, source string
+				present      bool
+			}{
+				{"account-personalization-memory", user, scenario.includeMemory},
+				{"account-personalization-rule", user, scenario.includeAccount},
+				{`"catalog-skill" (source: local:///mnt/testing/catalog-skill/SKILL.md)`, user, scenario.includeAccount},
+				{"workspace-local-rule", user, true},
+				{input, user, true},
+				{"local:///mnt/index", developer, false},
+				{"<account_memory>", developer, scenario.includeMemory},
+			} {
+				if strings.Contains(marker.source, marker.text) != marker.present {
+					t.Errorf("prompt presence of %q want %t", marker.text, marker.present)
+				}
+			}
+			if scenario.includeMemory {
+				agenttest.RequireMemoryImmediatelyBefore(t, call, "account-personalization-memory", input)
+			}
+
+			agenttest.WriteTestMemory(t, s, "memory-after-save")
+			agenttest.SubmitTest(t, s, chat.ID, "saved follow-up", "steer")
+			if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
+				t.Fatal(err)
+			}
+			if len(language.Calls) != 2 {
+				t.Fatalf("model calls after follow-up: %d", len(language.Calls))
+			}
+			call = language.Calls[1]
+			agenttest.RequireMemoryImmediatelyBefore(t, call, "memory-after-save", "saved follow-up")
+			if !strings.Contains(agenttest.PromptLayerText(call, model.MessageRoleUser), "account-personalization-rule") {
+				t.Fatal("saved chat lost the account instructions")
+			}
+		})
+	}
+}
+
+func TestSavingTemporaryChatKeepsActiveRunIsolatedOnRecovery(t *testing.T) {
+	s := agenttest.New(t)
+	ctx := t.Context()
+	chat, err := s.Conversations.CreateTemporaryConversation(ctx, "one", "Active temporary run", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	agenttest.WriteTestMemory(t, s, "active-persona")
+	agenttest.SubmitTest(t, s, chat.ID, "temporarily started input", "steer")
+	j := agenttest.NextJob(t, s, chat.ID)
+	j.Temporary = true
+	if state, err := s.Execution.Begin(ctx, j); err != nil || state == nil {
+		t.Fatalf("begin temporary run: %+v, %v", state, err)
+	}
+	if _, err := s.Conversations.SaveTemporaryConversation(ctx, "one", chat.ID); err != nil {
+		t.Fatal(err)
+	}
+	language := &agenttest.CapturedPromptModel{}
+	s.Model = language
+	if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.Calls) != 1 {
+		t.Fatalf("expected one recovered model call, got %d", len(language.Calls))
+	}
+	first := language.Calls[0]
+	if strings.Contains(agenttest.PromptLayerText(first, model.MessageRoleUser), "active-persona") || agenttest.PromptTool(first, "memory_index") || agenttest.PromptTool(first, "memory_search") {
+		t.Fatal("recovered temporary run received account memory")
+	}
+	agenttest.SubmitTest(t, s, chat.ID, "saved next input", "steer")
+	if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
+		t.Fatal(err)
+	}
+	if len(language.Calls) != 2 {
+		t.Fatalf("expected a new model call after saving, got %d", len(language.Calls))
+	}
+	agenttest.RequireMemoryImmediatelyBefore(t, language.Calls[1], "active-persona", "saved next input")
+}
+
+func TestMemoryMaintenanceThroughFileTools(t *testing.T) {
+	s := agenttest.New(t)
+	ctx := t.Context()
+	index := s.Blobs.Scope(blob.Space)
+	if err := index.Write(ctx, "one", "/orion.md", []byte("---\ntype: memory\ntitle: orion\n---\nOrion \u6bcf\u5468\u4e00\u5907\u4efd\n"), 0600, false, false); err != nil {
+		t.Fatal(err)
+	}
+	agenttest.WriteTestMemory(t, s, "\u504f\u597d\u7b80\u77ed\u56de\u7b54")
+
+	toolCall := func(name string, args map[string]any) model.StreamResponse {
+		t.Helper()
+		input, err := json.Marshal(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return agenttest.ResidentPartsStream(
+			agenttest.FixtureToolCall(name+"-fixture", name, string(input)),
+			model.StreamPart{Type: model.StreamPartTypeFinish, FinishReason: model.FinishReasonToolCalls},
+		)
+	}
+	run := func(input string, tools func(model.Call, int) model.StreamResponse) {
+		t.Helper()
+		chat := agenttest.OrdinaryTest(t, s)
+		s.Model = &agenttest.CapturedPromptModel{Reply: func(_ context.Context, call model.Call, step int) (model.StreamResponse, error) {
+			return tools(call, step), nil
+		}}
+		agenttest.SubmitTest(t, s, chat.ID, input, "steer")
+		if err := s.Execution.Run(ctx, agenttest.NextJob(t, s, chat.ID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	roots := []blob.SearchRoot{{Account: "one", Scope: blob.Space, Path: "/", Virtual: "/", Type: "memory"}}
+	assertSearch := func(query, path, content string) {
+		t.Helper()
+		page, err := s.Blobs.SearchNodes(ctx, "one", roots, query, "", 12)
+		if err != nil || len(page.Hits) != 1 || page.Hits[0].Path != path || page.Hits[0].Snippet != "" {
+			t.Fatalf("search for %q: %+v, %v", query, page, err)
+		}
+		if body, err := index.Read(ctx, "one", path); err != nil || !strings.Contains(string(body), content) {
+			t.Fatalf("read %q: %s, %v", path, body, err)
+		}
+	}
+
+	run("\u66f4\u6b63 Orion \u5907\u4efd\u65e5\u4e3a\u5468\u56db\uff0c\u5e76\u8bb0\u5728\u539f\u4e3b\u9898\u4e0b", func(call model.Call, step int) model.StreamResponse {
+		switch step {
+		case 1:
+			return toolCall("clara__library__list", map[string]any{"query": "Orion", "type": "memory"})
+		case 2:
+			agenttest.RequirePromptText(t, agenttest.MemoryToolResult(t, call, "clara__library__list"), "local:///mnt/orion.md")
+			return toolCall("read", map[string]any{"path": "local:///mnt/orion.md"})
+		case 3:
+			result := agenttest.MemoryToolResult(t, call, "read")
+			agenttest.RequirePromptText(t, result, "Orion \u6bcf\u5468\u4e00\u5907\u4efd")
+			return toolCall("edit", map[string]any{"path": "local:///mnt/orion.md", "edits": []map[string]string{{"oldText": "Orion \u6bcf\u5468\u4e00\u5907\u4efd", "newText": "Orion \u6bcf\u5468\u56db\u5907\u4efd"}}})
+		default:
+			return agenttest.ResidentTextStream("\u5df2\u66f4\u6b63\u5907\u4efd\u65e5\u3002")
+		}
+	})
+	assertSearch("Orion", "/orion.md", "\u6bcf\u5468\u56db\u5907\u4efd")
+	if page, err := s.Blobs.SearchNodes(ctx, "one", roots, "Orion weekly", "", 12); err != nil || len(page.Hits) != 0 {
+		t.Fatalf("unexpected hit: %+v %v", page, err)
+	}
+
+	run("\u8bf7\u8bb0\u4f4f Atlas \u5f52\u6863\u4fdd\u7559 14 \u5929", func(call model.Call, step int) model.StreamResponse {
+		switch step {
+		case 1:
+			return toolCall("clara__library__list", map[string]any{"query": "Atlas", "type": "memory"})
+		case 2:
+			var result struct{ Hits []any }
+			if err := json.Unmarshal([]byte(agenttest.MemoryToolResult(t, call, "clara__library__list")), &result); err != nil || len(result.Hits) != 0 {
+				t.Fatalf("new topic search: %+v, %v", result, err)
+			}
+			return toolCall("write", map[string]any{"path": "/mnt/atlas.md", "content": "---\ntype: memory\ntitle: atlas\n---\nAtlas \u5f52\u6863\u4fdd\u7559 14 \u5929\n"})
+		default:
+			return agenttest.ResidentTextStream("\u5df2\u4fdd\u5b58\u5f52\u6863\u4fdd\u7559\u65f6\u95f4\u3002")
+		}
+	})
+	assertSearch("Atlas", "/atlas.md", "\u4fdd\u7559 14 \u5929")
+
+	before, err := s.Blobs.SearchNodes(ctx, "one", roots, "", "", 12)
+	if err != nil || len(before.Hits) != 2 {
+		t.Fatalf("expected two topic documents: %+v, %v", before, err)
+	}
+	run("\u53ea\u56de\u7b54\u8fd9\u4e00\u6b21\uff0c2 \u52a0 3 \u7b49\u4e8e\u591a\u5c11\uff1f", func(_ model.Call, _ int) model.StreamResponse {
+		return agenttest.ResidentTextStream("5")
+	})
+	after, err := s.Blobs.SearchNodes(ctx, "one", roots, "", "", 12)
+	if err != nil || len(after.Hits) != len(before.Hits) {
+		t.Fatalf("one-off reply changed the topic listing: %+v, %v", after, err)
+	}
+	for i, file := range before.Hits {
+		if after.Hits[i].Path != file.Path || after.Hits[i].Modified != file.Modified {
+			t.Fatalf("one-off reply changed %s", file.Path)
+		}
+	}
+	body, err := s.Blobs.Scope(blob.Memory).Read(ctx, "one", blob.MemoryPath)
+	if err != nil || string(body) != "\u504f\u597d\u7b80\u77ed\u56de\u7b54" {
+		t.Fatalf("one-off reply changed important memory: %q, %v", body, err)
+	}
+}

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/device"
-	"clara/internal/deviceagent"
+	"clara/internal/selected/devices/cloud"
+	"clara/internal/selected/devices/code"
 	"github.com/coder/websocket"
 )
 

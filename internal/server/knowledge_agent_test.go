@@ -13,14 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/agent"
-	"clara/internal/agent/demo"
-	"clara/internal/auth"
-	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/knowledge"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/account/cloud"
+	"clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
+	"clara/internal/selected/knowledge/cloud"
+	"clara/internal/selected/storage/cloud"
 	"clara/internal/server"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
@@ -113,7 +113,7 @@ func TestKnowledgeAgentRPCPageEditAndProjectCitation(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	agents := agent.New(database, objects, nil, demo.Fixture{}, 2, logger)
 	agents.Knowledge = spaces
-	app := &server.Server{Auth: auth.Service{DB: database, Config: cfg}, Blobs: objects, Agents: agents, Knowledge: spaces, Log: logger}
+	app := &server.Server{Context: server.Context{Auth: auth.Service{DB: database, Config: cfg}, Blobs: objects, Agents: agents.Services, Knowledge: spaces, Log: logger}}
 	token, err := app.Auth.Issue(ctx, "one")
 	if err != nil {
 		t.Fatal(err)

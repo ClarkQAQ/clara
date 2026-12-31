@@ -13,12 +13,13 @@ import (
 	"time"
 
 	"clara/internal/apperror"
-	"clara/internal/audit"
-	"clara/internal/auth"
-	"clara/internal/billing"
-	"clara/internal/relay"
-	"clara/internal/requestlog"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	audit "clara/internal/selected/audit/cloud"
+	billing "clara/internal/selected/billing/cloud"
+	relay "clara/internal/selected/models/cloud"
+	"clara/internal/selected/models/cloud/api"
+	requestlog "clara/internal/selected/observability/cloud"
 	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
 	"github.com/coder/websocket"
@@ -76,7 +77,7 @@ func TestDesktopModelCatalogAndBilling(t *testing.T) {
 			if err := json.Unmarshal([]byte(raw), &result); err != nil || result.Models == nil || strings.Contains(raw, "private-upstream") {
 				t.Fatalf("catalog = %s, %v", raw, err)
 			}
-			web, err := app.ListModels(ctx, preferenceRequest(&v1.ListModelsRequest{}, browser))
+			web, err := app.endpoints().ListModels(ctx, preferenceRequest(&v1.ListModelsRequest{}, browser))
 			if err != nil || web.Msg.DefaultAlias != result.DefaultAlias || len(web.Msg.Models) != len(result.Models) {
 				t.Fatalf("WebUI catalog = %v %v, desktop = %+v", web, err, result)
 			}
@@ -146,10 +147,10 @@ func TestDesktopModelCatalogAndBilling(t *testing.T) {
 		if got := catalog(); got.DefaultAlias != alias || !reflect.DeepEqual(got.Models, []appwire.CloudModel{want}) {
 			t.Fatalf("catalog = %+v", got)
 		}
-		edit := asManaged(managed, "CNY", map[string]relay.Channel{channel.ID: channel})
+		edit := modelsapi.AsManaged(managed, "CNY", map[string]relay.Channel{channel.ID: channel})
 		edit.AllRequestsPrompt = "Updated instructions"
 		edit.AgentPrompt = ""
-		updated, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: edit}, browser))
+		updated, err := app.endpoints().PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: edit}, browser))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -9,19 +9,19 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/agent"
-	automations "clara/internal/agent/automation"
-	"clara/internal/audit"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/secret"
+	agent "clara/internal/selected/agent/cloud"
+	audit "clara/internal/selected/audit/cloud"
+	automations "clara/internal/selected/automation/cloud"
 	"connectrpc.com/connect"
 )
 
 func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	fixture := testLibrary(t, 1<<20)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log).Services
 	key, err := secret.New(base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	if err != nil {
 		t.Fatal(err)
@@ -126,12 +126,12 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 	post(inbox.InboxToken, "", mediaType, oversized, false, http.StatusRequestEntityTooLarge)
 	post(inbox.InboxToken, "", mediaType, oversized, true, http.StatusRequestEntityTooLarge)
 
-	catalog, err := app.billingService().Catalog(ctx)
+	catalog, err := app.endpoints().BillingService().Catalog(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	catalog.DefaultTierID = ""
-	catalog, err = app.billingService().SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog)
+	catalog, err = app.endpoints().BillingService().SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestAutomationInboxHTTPAndRPC(t *testing.T) {
 		t.Fatalf("rotated credentials after losing access: %v", err)
 	}
 	catalog.DefaultTierID = catalog.Tiers[0].ID
-	if _, err := app.billingService().SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog); err != nil {
+	if _, err := app.endpoints().BillingService().SaveCatalog(ctx, audit.Actor{}, catalog.Revision, catalog); err != nil {
 		t.Fatal(err)
 	}
 	receipt := post(inbox.InboxToken, "first", mediaType, message, false, http.StatusAccepted)["id"]

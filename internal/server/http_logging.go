@@ -10,6 +10,7 @@ import (
 
 	"clara/internal/apipath"
 	"clara/internal/logging"
+	"clara/internal/selected/cloud/cloud/endpoint"
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
@@ -76,11 +77,11 @@ func logHTTPRequest(c *echo.Context, values middleware.RequestLoggerValues) erro
 	switch {
 	case panicked:
 		level = slog.LevelError
-		attrs = append(attrs, slog.String("error_type", errorType(recovered.Err)), slog.String("stack", string(recovered.Stack)))
+		attrs = append(attrs, slog.String("error_type", endpoint.ErrorType(recovered.Err)), slog.String("stack", string(recovered.Stack)))
 	case values.Status >= http.StatusInternalServerError:
 		level = slog.LevelError
 		if values.Error != nil {
-			attrs = append(attrs, slog.String("error_type", errorType(values.Error)))
+			attrs = append(attrs, slog.String("error_type", endpoint.ErrorType(values.Error)))
 		}
 	case (values.RoutePath == "/assets/*" || values.RoutePath == apipath.Prefix+healthPath) && values.Status < http.StatusBadRequest:
 		level = slog.LevelDebug

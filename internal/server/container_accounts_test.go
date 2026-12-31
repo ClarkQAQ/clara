@@ -4,15 +4,15 @@ import (
 	"fmt"
 	"testing"
 
-	"clara/internal/auth"
-	"clara/internal/container/spec"
+	auth "clara/internal/selected/account/cloud"
+	"clara/internal/selected/containers/cloud/spec"
 	store "clara/internal/store/cloud"
 )
 
 func TestContainerAccountBatches(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
-		s := &Server{Auth: auth.Service{DB: db}}
+		s := &Server{Context: Context{Auth: auth.Service{DB: db}}}
 		state := spec.NewState()
 		state.Containers["empty"] = &spec.Container{}
 		state.Containers["one"] = &spec.Container{AccountID: "owner"}
@@ -22,7 +22,7 @@ func TestContainerAccountBatches(t *testing.T) {
 			id := fmt.Sprintf("deleted-%d", i)
 			state.Containers[id] = &spec.Container{AccountID: id}
 		}
-		refs, err := s.containerAccounts(ctx, state)
+		refs, err := s.endpoints().ContainerAccounts(ctx, state)
 		if err != nil {
 			t.Fatal(err)
 		}

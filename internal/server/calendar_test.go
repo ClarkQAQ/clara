@@ -4,11 +4,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"clara/internal/auth"
-	"clara/internal/calendar"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/account/cloud"
 	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -31,7 +30,7 @@ func checkCalendarConnect(t *testing.T, db *store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &Server{Auth: accounts, Calendar: calendar.New(db)}
+	app := &Server{Context: Context{Auth: accounts}}
 	site := httptest.NewServer(app.Handler(config.Env{}))
 	t.Cleanup(site.Close)
 	client := cloudv1connect.NewCalendarServiceClient(site.Client(), site.URL+"/api/rpc", connect.WithProtoJSON())

@@ -9,10 +9,10 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
 	store "clara/internal/store/cloud"
 )
 
@@ -26,7 +26,7 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 
 		for _, name := range []string{"linked", "inherited"} {
 			t.Run(name, func(t *testing.T) {
@@ -72,7 +72,7 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 					{Id: chat.ID, Before: replySequence},
 					{Id: chat.ID, After: replySequence},
 				} {
-					response, err := app.GetTimeline(ctx, preferenceRequest(request, token))
+					response, err := app.endpoints().GetTimeline(ctx, preferenceRequest(request, token))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -91,7 +91,7 @@ func TestTimelineFilesIncludeBothSidesOfPageBoundary(t *testing.T) {
 						t.Fatalf("incomplete file group in page %v: %v", request, ids)
 					}
 				}
-				response, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
+				response, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
 				if err != nil || len(response.Msg.Messages) != 4 || !response.Msg.Messages[2].SpeechEligible {
 					t.Fatalf("expected four independent rows and speech for the reply: %v, %v", response, err)
 				}
@@ -105,7 +105,7 @@ func TestBranchGroupsAcrossTimelineAndCopyPages(t *testing.T) {
 		ctx := t.Context()
 		owner := seedServerAccount(t, ctx, db, "branch-pages@example.test", false)
 		agents := agent.New(db, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: auth.Service{DB: db}, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: auth.Service{DB: db}, Agents: agents.Services, Log: slog.Default()}}
 		source, err := agents.Conversations.Create(ctx, owner.ID, "Source", false)
 		if err != nil {
 			t.Fatal(err)
@@ -148,7 +148,7 @@ func TestBranchGroupsAcrossTimelineAndCopyPages(t *testing.T) {
 			var split string
 			seen := make(map[string]bool)
 			for page := range 3 {
-				result, err := app.getTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: branch.ID, Before: before}, nil)
+				result, err := app.endpoints().ReadTimeline(ctx, owner.ID, &v1.GetTimelineRequest{Id: branch.ID, Before: before}, nil)
 				if err != nil {
 					t.Fatal(err)
 				}

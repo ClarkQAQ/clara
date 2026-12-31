@@ -16,14 +16,16 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/agentfs"
 	"clara/internal/apipath"
 	"clara/internal/apperror"
-	"clara/internal/audit"
-	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
-	"clara/internal/runtimesettings"
+	audit "clara/internal/selected/audit/cloud"
+	runtimesettings "clara/internal/selected/settings/cloud"
+	modulerpc "clara/internal/selected/sharing/cloud/rpc"
+	blob "clara/internal/selected/storage/cloud"
+	"clara/internal/selected/storage/cloud/agentfs"
+	"clara/internal/selected/storage/cloud/api"
 	"clara/internal/testutil"
 )
 
@@ -36,7 +38,7 @@ func TestTransferUploadRelayPlan(t *testing.T) {
 	escaped := `{"target":{"kind":"file","path":"/` + strings.Repeat(strings.Repeat(`\u0061`, 150)+"/", 20) + "end" + `"},"size":7}`
 	fixture.request(t, "one", http.MethodPost, route, []byte(escaped), http.StatusOK)
 	response := fixture.request(t, "one", http.MethodPost, route, request, http.StatusOK)
-	var plan transferUploadPlan
+	var plan storageapi.TransferUploadPlan
 	if err := json.Unmarshal(response.Body.Bytes(), &plan); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +66,7 @@ func TestTransferUploadRelayChineseMP3LibraryCategory(t *testing.T) {
 		t.Helper()
 		intent := fmt.Sprintf(`{"target":{"kind":"file","path":%q},"size":%d}`, "/"+name, len(body))
 		resp := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(intent), http.StatusOK)
-		var plan transferUploadPlan
+		var plan storageapi.TransferUploadPlan
 		if err := json.Unmarshal(resp.Body.Bytes(), &plan); err != nil {
 			t.Fatal(err)
 		}
@@ -109,7 +111,7 @@ func TestTransferUploadRelayVirtualText(t *testing.T) {
 		t.Helper()
 		intent := fmt.Sprintf(`{"target":{"kind":%q},"size":%d,"revision":%q}`, kind, len(body), revision)
 		prepared := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads", []byte(intent), http.StatusOK)
-		var plan transferUploadPlan
+		var plan storageapi.TransferUploadPlan
 		if err := json.Unmarshal(prepared.Body.Bytes(), &plan); err != nil {
 			t.Fatal(err)
 		}
@@ -269,16 +271,16 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		request.Header.Set(apipath.TransferModeHeader, "relay")
 		response := httptest.NewRecorder()
 		fixture.app.Handler(cfg).ServeHTTP(response, request)
-		var plan transferUploadPlan
+		var plan storageapi.TransferUploadPlan
 		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &plan) != nil || plan.Mode != "relay" {
 			t.Fatalf("Desktop upload = %d %s", response.Code, response.Body.String())
 		}
 	})
-	prepareAs := func(t *testing.T, actor, target string, size int, revision string) transferUploadPlan {
+	prepareAs := func(t *testing.T, actor, target string, size int, revision string) storageapi.TransferUploadPlan {
 		t.Helper()
 		request := []byte(fmt.Sprintf(`{"target":%s,"size":%d,"overwrite":%t,"revision":%q}`, target, size, revision != "", revision))
 		response := fixture.request(t, actor, http.MethodPost, route, request, http.StatusOK)
-		var plan transferUploadPlan
+		var plan storageapi.TransferUploadPlan
 		if err := json.Unmarshal(response.Body.Bytes(), &plan); err != nil {
 			t.Fatal(err)
 		}
@@ -297,11 +299,11 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		mu.Unlock()
 		return plan
 	}
-	prepare := func(t *testing.T, target string, size int, revision string) transferUploadPlan {
+	prepare := func(t *testing.T, target string, size int, revision string) storageapi.TransferUploadPlan {
 		t.Helper()
 		return prepareAs(t, "one", target, size, revision)
 	}
-	stage := func(t *testing.T, plan transferUploadPlan, body string, want int) {
+	stage := func(t *testing.T, plan storageapi.TransferUploadPlan, body string, want int) {
 		t.Helper()
 		request, err := http.NewRequestWithContext(ctx, plan.Method, plan.URL, strings.NewReader(body))
 		if err != nil {
@@ -375,7 +377,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 			mu.Lock()
 			stagedSizes[address.Path] = int64(len(body))
 			mu.Unlock()
-			stage(t, transferUploadPlan{Method: http.MethodPut, URL: grant.URL, Headers: map[string]string{"If-None-Match": "*"}}, body, http.StatusOK)
+			stage(t, storageapi.TransferUploadPlan{Method: http.MethodPut, URL: grant.URL, Headers: map[string]string{"If-None-Match": "*"}}, body, http.StatusOK)
 			fixture.request(t, "one", http.MethodPost, route+"/"+grant.ID+"/complete", nil, http.StatusBadRequest)
 			if err := database.BlobTransfer.UpdateOneID(grant.ID).SetCompleted(true).SetRevision("old-revision").Exec(ctx); err != nil {
 				t.Fatal(err)
@@ -396,8 +398,8 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		invite := createTestShareLink(t, fixture.app, fixture, &v1.ShareTarget{EntryId: pack.ID}, blob.ShareEditor)
-		acceptTestShareLink(t, fixture.app, fixture, invite, "two")
+		invite := createTestShareLink(t, modulerpc.New(fixture.app.endpoints().rpcHost()), fixture, &v1.ShareTarget{EntryId: pack.ID}, blob.ShareEditor)
+		acceptTestShareLink(t, modulerpc.New(fixture.app.endpoints().rpcHost()), fixture, invite, "two")
 		image, err := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
 		if err != nil {
 			t.Fatal(err)
@@ -530,7 +532,7 @@ func TestTypedFileRelay(t *testing.T) {
 			data := []byte(fmt.Sprintf(`{"target":{"kind":"file","path":"/unnamed"},"size":%d,"kindHint":"pdf"}`, size))
 			return fixture.request(t, "one", http.MethodPost, endpoint, data, want)
 		}
-		var plan transferUploadPlan
+		var plan storageapi.TransferUploadPlan
 		if err := json.Unmarshal(prepare(len(body), http.StatusOK).Body.Bytes(), &plan); err != nil {
 			t.Fatal(err)
 		}

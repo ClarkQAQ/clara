@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	"clara/internal/secret"
+	"clara/internal/selected/account/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 )
@@ -26,7 +26,7 @@ func TestBrowserLoginReplacesSession(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
-	app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
+	app := &Server{Context: Context{Auth: auth.Service{DB: db, Config: cfg}}}
 	site := httptest.NewServer(app.Handler(cfg))
 	t.Cleanup(site.Close)
 	client := cloudv1connect.NewCloudServiceClient(site.Client(), site.URL+"/api/rpc")
@@ -110,7 +110,7 @@ func TestAccountSecurityConnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := (&Server{Auth: accounts, OIDC: oidc, Passkeys: keys}).Handler(cfg)
+	handler := (&Server{Context: Context{Auth: accounts, OIDC: oidc, Passkeys: keys}}).Handler(cfg)
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	localOrigin := strings.Replace(server.URL, "127.0.0.1", "localhost", 1)

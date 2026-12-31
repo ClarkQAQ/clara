@@ -5,10 +5,10 @@ import (
 	"log/slog"
 	"testing"
 
-	"clara/internal/agent"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
 	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
 	"connectrpc.com/connect"
@@ -25,7 +25,7 @@ func TestTaskHistoryScopeAndPaging(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-		app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+		app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 		chat, err := agents.Conversations.Create(ctx, owner.ID, "tasks", false)
 		if err != nil {
 			t.Fatal(err)
@@ -39,7 +39,7 @@ func TestTaskHistoryScopeAndPaging(t *testing.T) {
 		add("sibling", "unrelated")
 		get := func(before, after int64) *v1.GetTaskHistoryResponse {
 			t.Helper()
-			resp, err := app.GetTaskHistory(ctx, preferenceRequest(&v1.GetTaskHistoryRequest{Id: chat.ID, TaskId: "child", Before: before, After: after}, token))
+			resp, err := app.endpoints().GetTaskHistory(ctx, preferenceRequest(&v1.GetTaskHistoryRequest{Id: chat.ID, TaskId: "child", Before: before, After: after}, token))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -57,7 +57,7 @@ func TestTaskHistoryScopeAndPaging(t *testing.T) {
 		if next.More || len(next.Events) != appwire.TaskPageSize || next.Events[0].Text != "1" {
 			t.Fatalf("forward: %v", next)
 		}
-		_, err = app.GetTaskHistory(ctx, preferenceRequest(&v1.GetTaskHistoryRequest{Id: chat.ID, TaskId: "child", After: 1, Before: 2}, token))
+		_, err = app.endpoints().GetTaskHistory(ctx, preferenceRequest(&v1.GetTaskHistoryRequest{Id: chat.ID, TaskId: "child", After: 1, Before: 2}, token))
 		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("conflicting cursors: %v", err)
 		}
@@ -65,7 +65,7 @@ func TestTaskHistoryScopeAndPaging(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = app.GetTaskHistory(ctx, preferenceRequest(&v1.GetTaskHistoryRequest{Id: chat.ID, TaskId: "child"}, foreign)); err == nil {
+		if _, err = app.endpoints().GetTaskHistory(ctx, preferenceRequest(&v1.GetTaskHistoryRequest{Id: chat.ID, TaskId: "child"}, foreign)); err == nil {
 			t.Fatal("another account could read the task")
 		}
 	})

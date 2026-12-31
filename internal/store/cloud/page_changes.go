@@ -23,7 +23,6 @@ import (
 	"clara/ent/cloud/billingorder"
 	"clara/ent/cloud/billingpreference"
 	"clara/ent/cloud/billingsubscription"
-	"clara/ent/cloud/calendarentry"
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/channeldelivery"
 	"clara/ent/cloud/channelpairing"
@@ -42,6 +41,9 @@ import (
 	"clara/ent/cloud/storagegrant"
 	"clara/ent/cloud/trashitem"
 	"clara/ent/cloud/trusteddevice"
+	"clara/internal/selected/account/cloud/profiles"
+	"clara/internal/store/entutil"
+	"clara/internal/store/pagechange"
 )
 
 type pageWatchers struct {
@@ -152,19 +154,24 @@ type pageMutation interface {
 	Tx() (*ent.Tx, error)
 }
 
+type pageSource = pagechange.Source
+
 func (s *Store) initPageChanges() {
+	for _, source := range extraChanges {
+		source().Attach(s.Client, s.pageMutation)
+	}
 	s.ChannelDelivery.Use(s.deliveryMutation)
 	s.RequestChange.Use(func(next ent.Mutator) ent.Mutator {
 		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
 			v, err := next.Mutate(ctx, m)
-			if err == nil && mutationAffectedRows(v) {
-				invalidateAfterCommit(m.(pageMutation), func() { s.watches.notify(eventTopic{requestLogs: true}) })
+			if err == nil && entutil.AffectedRows(v) {
+				entutil.AfterCommit(m.(pageMutation), func() { s.watches.notify(eventTopic{requestLogs: true}) })
 			}
 			return v, err
 		})
 	})
 	for _, client := range []interface{ Use(...ent.Hook) }{
-		s.AccountPreference, s.CalendarEntry, s.Automation, s.AutomationRun, s.AutomationMessage,
+		s.AccountPreference, s.Automation, s.AutomationRun, s.AutomationMessage,
 		s.ResidentAgent, s.ResidentEvent, s.Run, s.AgentTickRun, s.AgentTickSubscription, s.ArchiveJob, s.LibraryBookmark,
 		s.Device, s.DesktopDevice, s.SSHKey, s.HostedTerminal, s.ContainerState, s.ChannelPairing, s.ChannelBinding,
 		s.BillingOrder, s.BillingPreference, s.BillingSubscription, s.BillingCharge, s.BillingAdjustment, s.BillingCatalog,
@@ -186,8 +193,8 @@ func (s *Store) deliveryMutation(next ent.Mutator) ent.Mutator {
 		if m.Op().Is(ent.OpCreate) {
 			binding, _ := m.BindingID()
 			v, err := next.Mutate(ctx, mutation)
-			if err == nil && binding != "" && mutationAffectedRows(v) {
-				invalidateAfterCommit(m, func() { s.watches.notify(eventTopic{channelBindingID: binding}) })
+			if err == nil && binding != "" && entutil.AffectedRows(v) {
+				entutil.AfterCommit(m, func() { s.watches.notify(eventTopic{channelBindingID: binding}) })
 			}
 			return v, err
 		}
@@ -211,8 +218,8 @@ func (s *Store) deliveryMutation(next ent.Mutator) ent.Mutator {
 			}
 		}
 		v, err := next.Mutate(ctx, mutation)
-		if err == nil && mutationAffectedRows(v) {
-			invalidateAfterCommit(m, func() {
+		if err == nil && entutil.AffectedRows(v) {
+			entutil.AfterCommit(m, func() {
 				for _, id := range ids {
 					s.watches.notify(eventTopic{deliveryID: id})
 				}
@@ -237,7 +244,7 @@ func deviceTargetsChanged(mutation pageMutation) bool {
 		_, key := m.KeyID()
 		return !m.Op().Is(ent.OpUpdate|ent.OpUpdateOne) || revision || changed || enabled || key
 	case *ent.SessionMutation:
-		return sessionIdentityChanged(m)
+		return profiles.SessionIdentityChanged(m)
 	}
 	return false
 }
@@ -251,8 +258,8 @@ func (s *Store) pageMutation(next ent.Mutator) ent.Mutator {
 		}
 		v, err := next.Mutate(ctx, m)
 		targets := deviceTargetsChanged(mutation)
-		if err == nil && (len(owners) != 0 || targets) && mutationAffectedRows(v) {
-			invalidateAfterCommit(mutation, func() {
+		if err == nil && (len(owners) != 0 || targets) && entutil.AffectedRows(v) {
+			entutil.AfterCommit(mutation, func() {
 				if targets {
 					s.watches.notify(eventTopic{deviceTargets: true})
 				}
@@ -344,6 +351,13 @@ func mutationOwners[ID comparable](ctx context.Context, m interface {
 }
 
 func (s *Store) pageOwners(ctx context.Context, mutation pageMutation) (string, []string, error) {
+	if source := extraChanges[mutation.Type()]; source != nil {
+		m := mutation.(interface {
+			pageMutation
+			IDs(context.Context) ([]string, error)
+		})
+		return mutationOwners(ctx, m, source().Topic, func(c *ent.Client, ids []string) ([]string, error) { return source().Owners(ctx, c, ids) })
+	}
 	switch m := mutation.(type) {
 	case *ent.APIKeyMutation:
 		return mutationOwners(ctx, m, "api-key", func(c *ent.Client, ids []string) ([]string, error) {
@@ -395,7 +409,7 @@ func (s *Store) pageOwners(ctx context.Context, mutation pageMutation) (string, 
 			return "admin-retention", []string{""}, nil
 		}
 	case *ent.SessionMutation:
-		if !sessionIdentityChanged(m) {
+		if !profiles.SessionIdentityChanged(m) {
 			return "", nil, nil
 		}
 		// A bulk revoke normally needs no session reads. If the first page
@@ -479,10 +493,6 @@ func (s *Store) pageOwners(ctx context.Context, mutation pageMutation) (string, 
 	case *ent.AccountPreferenceMutation:
 		return mutationOwners(ctx, m, "preferences", func(c *ent.Client, ids []int64) ([]string, error) {
 			return c.AccountPreference.Query().Where(accountpreference.IDIn(ids...)).Select(accountpreference.FieldAccountID).Strings(ctx)
-		})
-	case *ent.CalendarEntryMutation:
-		return mutationOwners(ctx, m, "calendar", func(c *ent.Client, ids []string) ([]string, error) {
-			return c.CalendarEntry.Query().Where(calendarentry.IDIn(ids...)).Select(calendarentry.FieldAccountID).Strings(ctx)
 		})
 	case *ent.AutomationMutation:
 		return mutationOwners(ctx, m, "automations", func(c *ent.Client, ids []string) ([]string, error) {

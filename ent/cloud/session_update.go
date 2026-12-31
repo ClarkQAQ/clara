@@ -221,6 +221,21 @@ func (_u *SessionUpdate) AddLoginGrants(v ...*LoginGrant) *SessionUpdate {
 	return _u.AddLoginGrantIDs(ids...)
 }
 
+// AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by IDs.
+func (_u *SessionUpdate) AddNostrChallengeIDs(ids ...string) *SessionUpdate {
+	_u.mutation.AddNostrChallengeIDs(ids...)
+	return _u
+}
+
+// AddNostrChallenges adds the "nostr_challenges" edges to the NostrChallenge entity.
+func (_u *SessionUpdate) AddNostrChallenges(v ...*NostrChallenge) *SessionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddNostrChallengeIDs(ids...)
+}
+
 // AddDesktopLoginCodeIDs adds the "desktop_login_codes" edge to the DesktopLoginCode entity by IDs.
 func (_u *SessionUpdate) AddDesktopLoginCodeIDs(ids ...string) *SessionUpdate {
 	_u.mutation.AddDesktopLoginCodeIDs(ids...)
@@ -249,21 +264,6 @@ func (_u *SessionUpdate) AddDesktopDeviceGrants(v ...*DesktopDeviceGrant) *Sessi
 		ids[i] = v[i].ID
 	}
 	return _u.AddDesktopDeviceGrantIDs(ids...)
-}
-
-// AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by IDs.
-func (_u *SessionUpdate) AddNostrChallengeIDs(ids ...string) *SessionUpdate {
-	_u.mutation.AddNostrChallengeIDs(ids...)
-	return _u
-}
-
-// AddNostrChallenges adds the "nostr_challenges" edges to the NostrChallenge entity.
-func (_u *SessionUpdate) AddNostrChallenges(v ...*NostrChallenge) *SessionUpdate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddNostrChallengeIDs(ids...)
 }
 
 // Mutation returns the SessionMutation object of the builder.
@@ -296,6 +296,27 @@ func (_u *SessionUpdate) RemoveLoginGrants(v ...*LoginGrant) *SessionUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveLoginGrantIDs(ids...)
+}
+
+// ClearNostrChallenges clears all "nostr_challenges" edges to the NostrChallenge entity.
+func (_u *SessionUpdate) ClearNostrChallenges() *SessionUpdate {
+	_u.mutation.ClearNostrChallenges()
+	return _u
+}
+
+// RemoveNostrChallengeIDs removes the "nostr_challenges" edge to NostrChallenge entities by IDs.
+func (_u *SessionUpdate) RemoveNostrChallengeIDs(ids ...string) *SessionUpdate {
+	_u.mutation.RemoveNostrChallengeIDs(ids...)
+	return _u
+}
+
+// RemoveNostrChallenges removes "nostr_challenges" edges to NostrChallenge entities.
+func (_u *SessionUpdate) RemoveNostrChallenges(v ...*NostrChallenge) *SessionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveNostrChallengeIDs(ids...)
 }
 
 // ClearDesktopLoginCodes clears all "desktop_login_codes" edges to the DesktopLoginCode entity.
@@ -338,27 +359,6 @@ func (_u *SessionUpdate) RemoveDesktopDeviceGrants(v ...*DesktopDeviceGrant) *Se
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDesktopDeviceGrantIDs(ids...)
-}
-
-// ClearNostrChallenges clears all "nostr_challenges" edges to the NostrChallenge entity.
-func (_u *SessionUpdate) ClearNostrChallenges() *SessionUpdate {
-	_u.mutation.ClearNostrChallenges()
-	return _u
-}
-
-// RemoveNostrChallengeIDs removes the "nostr_challenges" edge to NostrChallenge entities by IDs.
-func (_u *SessionUpdate) RemoveNostrChallengeIDs(ids ...string) *SessionUpdate {
-	_u.mutation.RemoveNostrChallengeIDs(ids...)
-	return _u
-}
-
-// RemoveNostrChallenges removes "nostr_challenges" edges to NostrChallenge entities.
-func (_u *SessionUpdate) RemoveNostrChallenges(v ...*NostrChallenge) *SessionUpdate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveNostrChallengeIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -524,6 +524,51 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.NostrChallengesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.NostrChallengesTable,
+			Columns: []string{session.NostrChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedNostrChallengesIDs(); len(nodes) > 0 && !_u.mutation.NostrChallengesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.NostrChallengesTable,
+			Columns: []string{session.NostrChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.NostrChallengesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.NostrChallengesTable,
+			Columns: []string{session.NostrChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.DesktopLoginCodesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -607,51 +652,6 @@ func (_u *SessionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.NostrChallengesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   session.NostrChallengesTable,
-			Columns: []string{session.NostrChallengesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedNostrChallengesIDs(); len(nodes) > 0 && !_u.mutation.NostrChallengesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   session.NostrChallengesTable,
-			Columns: []string{session.NostrChallengesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.NostrChallengesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   session.NostrChallengesTable,
-			Columns: []string{session.NostrChallengesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -869,6 +869,21 @@ func (_u *SessionUpdateOne) AddLoginGrants(v ...*LoginGrant) *SessionUpdateOne {
 	return _u.AddLoginGrantIDs(ids...)
 }
 
+// AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by IDs.
+func (_u *SessionUpdateOne) AddNostrChallengeIDs(ids ...string) *SessionUpdateOne {
+	_u.mutation.AddNostrChallengeIDs(ids...)
+	return _u
+}
+
+// AddNostrChallenges adds the "nostr_challenges" edges to the NostrChallenge entity.
+func (_u *SessionUpdateOne) AddNostrChallenges(v ...*NostrChallenge) *SessionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddNostrChallengeIDs(ids...)
+}
+
 // AddDesktopLoginCodeIDs adds the "desktop_login_codes" edge to the DesktopLoginCode entity by IDs.
 func (_u *SessionUpdateOne) AddDesktopLoginCodeIDs(ids ...string) *SessionUpdateOne {
 	_u.mutation.AddDesktopLoginCodeIDs(ids...)
@@ -897,21 +912,6 @@ func (_u *SessionUpdateOne) AddDesktopDeviceGrants(v ...*DesktopDeviceGrant) *Se
 		ids[i] = v[i].ID
 	}
 	return _u.AddDesktopDeviceGrantIDs(ids...)
-}
-
-// AddNostrChallengeIDs adds the "nostr_challenges" edge to the NostrChallenge entity by IDs.
-func (_u *SessionUpdateOne) AddNostrChallengeIDs(ids ...string) *SessionUpdateOne {
-	_u.mutation.AddNostrChallengeIDs(ids...)
-	return _u
-}
-
-// AddNostrChallenges adds the "nostr_challenges" edges to the NostrChallenge entity.
-func (_u *SessionUpdateOne) AddNostrChallenges(v ...*NostrChallenge) *SessionUpdateOne {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddNostrChallengeIDs(ids...)
 }
 
 // Mutation returns the SessionMutation object of the builder.
@@ -944,6 +944,27 @@ func (_u *SessionUpdateOne) RemoveLoginGrants(v ...*LoginGrant) *SessionUpdateOn
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveLoginGrantIDs(ids...)
+}
+
+// ClearNostrChallenges clears all "nostr_challenges" edges to the NostrChallenge entity.
+func (_u *SessionUpdateOne) ClearNostrChallenges() *SessionUpdateOne {
+	_u.mutation.ClearNostrChallenges()
+	return _u
+}
+
+// RemoveNostrChallengeIDs removes the "nostr_challenges" edge to NostrChallenge entities by IDs.
+func (_u *SessionUpdateOne) RemoveNostrChallengeIDs(ids ...string) *SessionUpdateOne {
+	_u.mutation.RemoveNostrChallengeIDs(ids...)
+	return _u
+}
+
+// RemoveNostrChallenges removes "nostr_challenges" edges to NostrChallenge entities.
+func (_u *SessionUpdateOne) RemoveNostrChallenges(v ...*NostrChallenge) *SessionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveNostrChallengeIDs(ids...)
 }
 
 // ClearDesktopLoginCodes clears all "desktop_login_codes" edges to the DesktopLoginCode entity.
@@ -986,27 +1007,6 @@ func (_u *SessionUpdateOne) RemoveDesktopDeviceGrants(v ...*DesktopDeviceGrant) 
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDesktopDeviceGrantIDs(ids...)
-}
-
-// ClearNostrChallenges clears all "nostr_challenges" edges to the NostrChallenge entity.
-func (_u *SessionUpdateOne) ClearNostrChallenges() *SessionUpdateOne {
-	_u.mutation.ClearNostrChallenges()
-	return _u
-}
-
-// RemoveNostrChallengeIDs removes the "nostr_challenges" edge to NostrChallenge entities by IDs.
-func (_u *SessionUpdateOne) RemoveNostrChallengeIDs(ids ...string) *SessionUpdateOne {
-	_u.mutation.RemoveNostrChallengeIDs(ids...)
-	return _u
-}
-
-// RemoveNostrChallenges removes "nostr_challenges" edges to NostrChallenge entities.
-func (_u *SessionUpdateOne) RemoveNostrChallenges(v ...*NostrChallenge) *SessionUpdateOne {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveNostrChallengeIDs(ids...)
 }
 
 // Where appends a list predicates to the SessionUpdate builder.
@@ -1202,6 +1202,51 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.NostrChallengesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.NostrChallengesTable,
+			Columns: []string{session.NostrChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedNostrChallengesIDs(); len(nodes) > 0 && !_u.mutation.NostrChallengesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.NostrChallengesTable,
+			Columns: []string{session.NostrChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.NostrChallengesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.NostrChallengesTable,
+			Columns: []string{session.NostrChallengesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.DesktopLoginCodesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1285,51 +1330,6 @@ func (_u *SessionUpdateOne) sqlSave(ctx context.Context) (_node *Session, err er
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(desktopdevicegrant.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.NostrChallengesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   session.NostrChallengesTable,
-			Columns: []string{session.NostrChallengesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedNostrChallengesIDs(); len(nodes) > 0 && !_u.mutation.NostrChallengesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   session.NostrChallengesTable,
-			Columns: []string{session.NostrChallengesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.NostrChallengesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   session.NostrChallengesTable,
-			Columns: []string{session.NostrChallengesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(nostrchallenge.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

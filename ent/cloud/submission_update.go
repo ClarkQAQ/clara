@@ -6,7 +6,7 @@ import (
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/submission"
-	"clara/internal/composer"
+	"clara/modules/chat/cloud/composer"
 	"clara/pkg/tool/question"
 	"context"
 	"encoding/json/jsontext"

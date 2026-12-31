@@ -9,14 +9,14 @@ import (
 	"time"
 
 	"clara/ent/cloud/auditentry"
-	"clara/internal/agent"
-	"clara/internal/audit"
-	"clara/internal/auth"
-	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
-	"clara/internal/runtimesettings"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	audit "clara/internal/selected/audit/cloud"
+	device "clara/internal/selected/devices/cloud"
+	runtimesettings "clara/internal/selected/settings/cloud"
+	blob "clara/internal/selected/storage/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
@@ -39,7 +39,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		objects.UseRuntimeSettings(settings)
 		agents := agent.New(database, objects, nil, nil, 1, nil)
 		agents.Settings = settings
-		app := &Server{Auth: auth.Service{DB: database, Config: cfg, Settings: settings}, Blobs: objects, Agents: agents}
+		app := &Server{Context: Context{Auth: auth.Service{DB: database, Config: cfg, Settings: settings}, Blobs: objects, Agents: agents.Services}}
 		admin, err := app.Auth.Register(ctx, "first@settings.test", "fixture-password")
 		if err != nil || !admin.Admin {
 			t.Fatalf("first account = %v, error = %v", admin, err)
@@ -57,7 +57,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 			t.Fatal(err)
 		}
 		get := &v1.GetRuntimeSettingsRequest{}
-		beforeSave, err := app.GetRuntimeSettings(ctx, preferenceRequest(get, adminToken))
+		beforeSave, err := app.endpoints().GetRuntimeSettings(ctx, preferenceRequest(get, adminToken))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -65,23 +65,23 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 			Revision: beforeSave.Msg.Settings.Revision,
 			Group:    &v1.UpdateRuntimeSettingsRequest_Account{Account: &v1.RuntimeAccountSettings{Registration: false}},
 		}
-		if _, err := app.GetRuntimeSettings(ctx, connect.NewRequest(get)); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		if _, err := app.endpoints().GetRuntimeSettings(ctx, connect.NewRequest(get)); connect.CodeOf(err) != connect.CodeUnauthenticated {
 			t.Fatalf("anonymous read: %v", err)
 		}
-		if _, err := app.GetRuntimeSettings(ctx, preferenceRequest(get, memberToken)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		if _, err := app.endpoints().GetRuntimeSettings(ctx, preferenceRequest(get, memberToken)); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("member read: %v", err)
 		}
-		if _, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(change, memberToken)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		if _, err := app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(change, memberToken)); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("member write: %v", err)
 		}
-		accountSaved, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(change, adminToken))
+		accountSaved, err := app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(change, adminToken))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(change, adminToken)); connect.CodeOf(err) != connect.CodeAborted {
+		if _, err := app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(change, adminToken)); connect.CodeOf(err) != connect.CodeAborted {
 			t.Fatalf("stale write: %v", err)
 		}
-		methods, err := app.GetAuthMethods(ctx, connect.NewRequest(&v1.GetAuthMethodsRequest{}))
+		methods, err := app.endpoints().GetAuthMethods(ctx, connect.NewRequest(&v1.GetAuthMethodsRequest{}))
 		if err != nil || methods.Msg.Registration {
 			t.Fatalf("password registration abilities: %v, %v", methods, err)
 		}
@@ -96,7 +96,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, token := range []string{memberToken, newToken} {
-			sessions, err := app.ListSessions(ctx, preferenceRequest(&v1.ListSessionsRequest{}, token))
+			sessions, err := app.endpoints().ListSessions(ctx, preferenceRequest(&v1.ListSessionsRequest{}, token))
 			if err != nil || len(sessions.Msg.Sessions) != 2 {
 				t.Fatalf("sessions after credential cleanup = %v, error = %v", sessions, err)
 			}
@@ -107,14 +107,14 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 				MaxFileBytes: 4, TrashRetention: "1h",
 			}},
 		}
-		_, err = app.UpdateRuntimeSettings(ctx, preferenceRequest(storageChange, adminToken))
+		_, err = app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(storageChange, adminToken))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if usage, err := app.GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, memberToken)); err != nil || !usage.Msg.StorageDisabled {
+		if usage, err := app.endpoints().GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, memberToken)); err != nil || !usage.Msg.StorageDisabled {
 			t.Fatalf("storage without a plan: %v, %v", usage, err)
 		}
-		if _, err := app.billingService().SaveCatalog(ctx, audit.Actor{Identity: admin.ID}, 0, billingfixture.Settings(6)); err != nil {
+		if _, err := app.endpoints().BillingService().SaveCatalog(ctx, audit.Actor{Identity: admin.ID}, 0, billingfixture.Settings(6)); err != nil {
 			t.Fatal(err)
 		}
 		if err := objects.Write(ctx, member.ID, "/oversize", []byte("12345"), 0600, true, false); !errors.Is(err, fs.ErrInvalid) {
@@ -126,7 +126,7 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		if err := objects.Write(ctx, member.ID, "/two", []byte("5678"), 0600, true, false); !errors.Is(err, blob.ErrQuota) {
 			t.Fatalf("storage quota: %v", err)
 		}
-		usage, err := app.GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, memberToken))
+		usage, err := app.endpoints().GetUsage(ctx, preferenceRequest(&v1.GetUsageRequest{}, memberToken))
 		if err != nil || usage.Msg.StorageDisabled || usage.Msg.StorageQuota != 6 || usage.Msg.StorageBytes != 4 {
 			t.Fatalf("usage = %v, error = %v", usage, err)
 		}
@@ -140,7 +140,7 @@ func TestRuntimeSettingsSSH(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		app := &Server{Auth: auth.Service{DB: db, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}, Devices: &device.Service{DB: db}}
+		app := &Server{Context: Context{Auth: auth.Service{DB: db, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}, Devices: &device.Service{DB: db}}}
 		admin, err := app.Auth.Register(ctx, "admin@ssh-settings.test", "fixture-password")
 		if err != nil {
 			t.Fatal(err)
@@ -149,7 +149,7 @@ func TestRuntimeSettingsSSH(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		start, err := app.GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, token))
+		start, err := app.endpoints().GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, token))
 		if err != nil || start.Msg.Settings.Account.SshEnabled == nil || start.Msg.Settings.Account.GetSshEnabled() || app.Devices.SSHEnabled() {
 			t.Fatalf("unexpected initial SSH settings: %v, %v", start, err)
 		}
@@ -161,7 +161,7 @@ func TestRuntimeSettingsSSH(t *testing.T) {
 					Account: &v1.RuntimeAccountSettings{Registration: true, SshEnabled: enabled},
 				}},
 			}
-			result, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
+			result, err := app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
 			if err != nil || result.Msg.Settings.Account.GetSshEnabled() != want || settings.Account().SSHEnabled != want || app.Devices.SSHEnabled() != want {
 				t.Fatalf("SSH enabled, want %t: %v, %v", want, result, err)
 			}
@@ -179,7 +179,7 @@ func TestRuntimeSettingsNostrAdmission(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		app := &Server{Auth: auth.Service{DB: database, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}}
+		app := &Server{Context: Context{Auth: auth.Service{DB: database, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}}}
 		admin, err := app.Auth.Register(ctx, "first@nostr-settings.test", "fixture-password")
 		if err != nil {
 			t.Fatal(err)
@@ -197,7 +197,7 @@ func TestRuntimeSettingsNostrAdmission(t *testing.T) {
 					Registration: true, NostrAdmission: policy,
 				}},
 			}
-			response, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
+			response, err := app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
 			if wantCode != 0 {
 				if connect.CodeOf(err) != wantCode {
 					t.Fatalf("update admission: %v", err)
@@ -236,7 +236,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		}
 		agents := agent.New(database, nil, nil, nil, 1, nil)
 		agents.Settings = settings
-		app := &Server{Auth: auth.Service{DB: database, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}, Agents: agents}
+		app := &Server{Context: Context{Auth: auth.Service{DB: database, Settings: settings, Config: config.Env{SecretsConfigKey: testutil.SecretsConfigKey}}, Agents: agents.Services}}
 		admin, err := app.Auth.Register(ctx, "admin@settings.test", "fixture-password")
 		if err != nil {
 			t.Fatal(err)
@@ -263,7 +263,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 				Revision: revision,
 				Group:    &v1.UpdateRuntimeSettingsRequest_Patch{Patch: value},
 			}
-			return app.UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
+			return app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(request, token))
 		}
 		assertStored := func(expected runtimesettings.Values, auditCount int) {
 			t.Helper()
@@ -306,7 +306,7 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 			Storage:   runtimesettings.Storage{MaxFileBytes: 16, TrashRetention: 24 * time.Hour},
 		}
 		response, err := update(before.Revision, patch)
-		if err != nil || !proto.Equal(response.Msg.Settings, app.asRuntimeSettings(expected)) {
+		if err != nil || !proto.Equal(response.Msg.Settings, app.endpoints().AsRuntimeSettings(expected)) {
 			t.Fatalf("unexpected batch response: %v, %v", response, err)
 		}
 		if agent := response.Msg.Settings.Agent; agent.TickEnabled == nil || agent.GetTickEnabled() || agent.GetTickInterval() != expected.Agent.TickInterval.String() {
@@ -352,11 +352,11 @@ func TestRuntimeSettingsPatchIsAtomic(t *testing.T) {
 		expected.Revision++
 		expected.Overrides.ImageBytes = 0
 		assertStored(expected, 2)
-		bootstrap, err := app.GetClientLimits(ctx, connect.NewRequest(&v1.GetClientLimitsRequest{WebTimeoutsOnly: true}))
+		bootstrap, err := app.endpoints().GetClientLimits(ctx, connect.NewRequest(&v1.GetClientLimitsRequest{WebTimeoutsOnly: true}))
 		if err != nil || !reflect.DeepEqual(bootstrap.Msg.Limits, expected.Limits().WebTimeouts()) || bootstrap.Msg.LiveDictation {
 			t.Fatalf("public timeouts: %v, %v", bootstrap, err)
 		}
-		client, err := app.GetClientLimits(ctx, preferenceRequest(&v1.GetClientLimitsRequest{}, token))
+		client, err := app.endpoints().GetClientLimits(ctx, preferenceRequest(&v1.GetClientLimitsRequest{}, token))
 		if err != nil || client.Msg.Limits["image_bytes"] != 16 || client.Msg.Limits["pdf_bytes"] != 64 {
 			t.Fatalf("client limits = %v, %v", client, err)
 		}

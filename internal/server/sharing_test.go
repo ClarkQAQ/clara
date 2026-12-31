@@ -10,7 +10,6 @@ import (
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
-
 	"connectrpc.com/connect"
 )
 

@@ -17,12 +17,12 @@ import (
 	"time"
 
 	"clara/internal/config"
-	"clara/internal/device"
-	"clara/internal/deviceagent"
-	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/secret"
-	"clara/internal/setting"
+	device "clara/internal/selected/devices/cloud"
+	deviceagent "clara/internal/selected/devices/code"
+	relay "clara/internal/selected/models/cloud"
+	setting "clara/internal/selected/settings/code"
 	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
 	"clara/pkg/model"
@@ -52,7 +52,7 @@ func TestDesktopDeviceRename(t *testing.T) {
 		seed("two", "shared", "Host")
 		seed("two", "other", "Laptop")
 		rename := func(id, name string) error {
-			_, err := f.app.RenameDesktopDevice(ctx, preferenceRequest(&v1.RenameDesktopDeviceRequest{Id: id, Name: name}, f.token["two"]))
+			_, err := f.app.endpoints().RenameDesktopDevice(ctx, preferenceRequest(&v1.RenameDesktopDeviceRequest{Id: id, Name: name}, f.token["two"]))
 			return err
 		}
 		name := strings.Repeat("机", 80)
@@ -165,7 +165,7 @@ func TestDesktopReverseConnection(t *testing.T) {
 		}
 		list := func(actor string) []*v1.DesktopDevice {
 			t.Helper()
-			items, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, fixture.token[actor]))
+			items, err := app.endpoints().ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, fixture.token[actor]))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -223,14 +223,14 @@ func TestDesktopReverseConnection(t *testing.T) {
 			t.Fatalf("unexpected desktop %v", d)
 		}
 		change := func(actor string, on bool) error {
-			_, err := app.SetDesktopDeviceEnabled(ctx, preferenceRequest(&v1.SetDesktopDeviceEnabledRequest{Id: d.Id, Enabled: on}, fixture.token[actor]))
+			_, err := app.endpoints().SetDesktopDeviceEnabled(ctx, preferenceRequest(&v1.SetDesktopDeviceEnabledRequest{Id: d.Id, Enabled: on}, fixture.token[actor]))
 			return err
 		}
 		if err := change("two", false); err == nil {
 			t.Fatal("another account changed the connection")
 		}
 		rename := func(actor, name string) error {
-			_, err := app.RenameDesktopDevice(ctx, preferenceRequest(&v1.RenameDesktopDeviceRequest{Id: d.Id, Name: name}, fixture.token[actor]))
+			_, err := app.endpoints().RenameDesktopDevice(ctx, preferenceRequest(&v1.RenameDesktopDeviceRequest{Id: d.Id, Name: name}, fixture.token[actor]))
 			return err
 		}
 		if err := rename("two", "foreign"); connect.CodeOf(err) != connect.CodeNotFound {
@@ -255,7 +255,7 @@ func TestDesktopReverseConnection(t *testing.T) {
 		if got := await(true); got.Name != "开发机 Mac" || got.Id != d.Id || got.SessionId != d.SessionId || !got.Enabled || got.LastSeenAt != d.LastSeenAt {
 			t.Fatalf("renamed desktop: %v", got)
 		}
-		refs, err := app.SearchDevices(ctx, preferenceRequest(&v1.SearchDevicesRequest{Query: "开发机"}, browser))
+		refs, err := app.endpoints().SearchDevices(ctx, preferenceRequest(&v1.SearchDevicesRequest{Query: "开发机"}, browser))
 		if err != nil || len(refs.Msg.Devices) != 1 || refs.Msg.Devices[0].Id != d.Id || refs.Msg.Devices[0].Name != "开发机 Mac" {
 			t.Fatalf("renamed desktop reference: %v %v", refs, err)
 		}
@@ -342,7 +342,7 @@ exit 1`
 		if _, err := run(ctx, "echo resumed"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := app.RevokeSession(ctx, preferenceRequest(&v1.RevokeSessionRequest{Id: d.SessionId}, browser)); err != nil {
+		if _, err := app.endpoints().RevokeSession(ctx, preferenceRequest(&v1.RevokeSessionRequest{Id: d.SessionId}, browser)); err != nil {
 			t.Fatal(err)
 		}
 		stop(true)

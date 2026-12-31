@@ -18,14 +18,14 @@ import (
 
 	"clara/ent/cloud/auditentry"
 	"clara/internal/apipath"
-	"clara/internal/auth"
-	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/container"
-	"clara/internal/container/spec"
-	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/account/cloud"
+	"clara/internal/selected/containers/cloud"
+	"clara/internal/selected/containers/cloud/spec"
+	"clara/internal/selected/devices/cloud"
+	"clara/internal/selected/storage/cloud"
 	"clara/internal/server"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
@@ -52,7 +52,7 @@ func TestContainerRPCPermissionsAndTransfers(t *testing.T) {
 	containers, err := container.New(t.Context(), db, blobs, t.TempDir())
 	check(err)
 	t.Cleanup(containers.Close)
-	app := &server.Server{Auth: auth.Service{DB: db, Config: cfg}, Blobs: blobs, Containers: containers, Devices: &device.Service{DB: db, Containers: containers}, Log: slog.New(slog.DiscardHandler)}
+	app := &server.Server{Context: server.Context{Auth: auth.Service{DB: db, Config: cfg}, Blobs: blobs, Containers: containers, Devices: &device.Service{DB: db, Containers: containers}, Log: slog.New(slog.DiscardHandler)}}
 	site := httptest.NewServer(app.Handler(cfg))
 	t.Cleanup(site.Close)
 	rpc := cloudv1connect.NewCloudServiceClient(site.Client(), site.URL+apipath.Prefix+"/rpc")

@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/auth"
 	"clara/internal/config"
-	"clara/internal/relay"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	relay "clara/internal/selected/models/cloud"
 	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -21,7 +21,7 @@ func TestModelChannelEditor(t *testing.T) {
 		_, member := registerBackupAccount(t, app, "member@channels.test")
 		put := func(channel *v1.ModelChannel) *v1.ModelChannel {
 			t.Helper()
-			response, err := app.PutModelChannel(ctx, preferenceRequest(&v1.PutModelChannelRequest{Channel: channel}, admin))
+			response, err := app.endpoints().PutModelChannel(ctx, preferenceRequest(&v1.PutModelChannelRequest{Channel: channel}, admin))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -35,7 +35,7 @@ func TestModelChannelEditor(t *testing.T) {
 			Keys:           []*v1.ModelChannelKey{{Name: "primary", Enabled: true, Secret: new("test-key")}},
 			Headers:        []*v1.ModelChannelHeader{{Name: "x-tenant", Value: new("test-tenant")}},
 		})
-		list, err := app.ListModelChannels(ctx, preferenceRequest(&v1.ListModelChannelsRequest{}, admin))
+		list, err := app.endpoints().ListModelChannels(ctx, preferenceRequest(&v1.ListModelChannelsRequest{}, admin))
 		if err != nil || len(list.Msg.Channels) != 1 || !proto.Equal(list.Msg.Channels[0], channel) ||
 			channel.Keys[0].Secret != nil || channel.Headers[0].Value != nil || channel.ModelProtocols.GetOverrides()["first"] != "completions" {
 			t.Fatalf("unexpected channel metadata: %v", err)
@@ -44,7 +44,7 @@ func TestModelChannelEditor(t *testing.T) {
 			t.Fatal("missing channel timing settings")
 		}
 		channel.LimitOverrides = map[string]int64{"tool_timeout": 42}
-		if _, err := app.PutModelChannel(ctx, preferenceRequest(&v1.PutModelChannelRequest{Channel: channel}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if _, err := app.endpoints().PutModelChannel(ctx, preferenceRequest(&v1.PutModelChannelRequest{Channel: channel}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("wrong override scope: %v", err)
 		}
 		channel.LimitOverrides = map[string]int64{"upstream_header_timeout": 0}
@@ -62,10 +62,10 @@ func TestModelChannelEditor(t *testing.T) {
 		}
 
 		request := &v1.RevealModelChannelValuesRequest{ChannelId: channel.Id}
-		if _, err := app.RevealModelChannelValues(ctx, preferenceRequest(request, member)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		if _, err := app.endpoints().RevealModelChannelValues(ctx, preferenceRequest(request, member)); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("non-admin reveal: %v", err)
 		}
-		values, err := app.RevealModelChannelValues(ctx, preferenceRequest(request, admin))
+		values, err := app.endpoints().RevealModelChannelValues(ctx, preferenceRequest(request, admin))
 		if err != nil || values.Header().Get("Cache-Control") != "no-store" ||
 			values.Msg.Keys[channel.Keys[0].Id] != "test-key" || values.Msg.Headers["X-Tenant"] != "test-tenant" {
 			t.Fatalf("unexpected channel credentials after edit: %v", err)
@@ -83,7 +83,7 @@ func TestManagedModelPricingTimeRanges(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(service.Close)
-		app := &Server{Auth: authentication, Relay: service}
+		app := &Server{Context: Context{Auth: authentication, Relay: service}}
 		admin := seedServerAccount(t, ctx, db, "admin@pricing-rpc.test", true)
 		token, err := authentication.Issue(ctx, admin.ID)
 		if err != nil {
@@ -91,7 +91,7 @@ func TestManagedModelPricingTimeRanges(t *testing.T) {
 		}
 		save := func(model *v1.ManagedModel) *v1.ManagedModel {
 			t.Helper()
-			response, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, token))
+			response, err := app.endpoints().PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, token))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -117,7 +117,7 @@ func TestManagedModelPricingTimeRanges(t *testing.T) {
 		if rule.StartTime != "" || rule.EndTime != "" || len(rule.TimeRanges) != 2 || !proto.Equal(rule.TimeRanges[0], first) || !proto.Equal(rule.TimeRanges[1], second) {
 			t.Fatalf("the new time ranges did not take precedence over the legacy fields: %v", rule)
 		}
-		listed, err := app.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, token))
+		listed, err := app.endpoints().ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, token))
 		if err != nil {
 			t.Fatal(err)
 		}

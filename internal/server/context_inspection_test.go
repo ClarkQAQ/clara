@@ -8,9 +8,9 @@ import (
 
 	"clara/ent/cloud/agentcontext"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
-	"clara/internal/agent/demo"
 	v1 "clara/internal/rpc/cloud/v1"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
 	"clara/pkg/model"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -24,7 +24,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, contextInspectionModel{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, contextInspectionModel{}, 1, slog.Default()).Services
 	ordinary, err := app.Agents.Conversations.Create(ctx, "one", "\u4e0a\u4e0b\u6587\u6d4b\u8bd5", false)
 	if err != nil {
 		t.Fatal(err)
@@ -62,16 +62,16 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 		request := &v1.GetConversationContextRequest{Id: id}
 		summaryRequest := &v1.GetConversationContextRequest{Id: id, SummaryOnly: true}
 		for _, request := range []*v1.GetConversationContextRequest{request, summaryRequest} {
-			if _, err := app.GetConversationContext(ctx, preferenceRequest(request, fixture.token["two"])); connect.CodeOf(err) != connect.CodeNotFound {
+			if _, err := app.endpoints().GetConversationContext(ctx, preferenceRequest(request, fixture.token["two"])); connect.CodeOf(err) != connect.CodeNotFound {
 				t.Fatalf("cross-account context for %s: %v", id, err)
 			}
-			if _, err := app.GetConversationContext(ctx, connect.NewRequest(request)); connect.CodeOf(err) != connect.CodeUnauthenticated {
+			if _, err := app.endpoints().GetConversationContext(ctx, connect.NewRequest(request)); connect.CodeOf(err) != connect.CodeUnauthenticated {
 				t.Fatalf("anonymous context for %s: %v", id, err)
 			}
 		}
 		read := func(request *v1.GetConversationContextRequest) *v1.GetConversationContextResponse {
 			t.Helper()
-			result, err := app.GetConversationContext(ctx, preferenceRequest(request, fixture.token["one"]))
+			result, err := app.endpoints().GetConversationContext(ctx, preferenceRequest(request, fixture.token["one"]))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -108,7 +108,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 			{Id: id, SummaryOnly: true, Version: &snapshot.Version},
 			{Id: id, SummaryOnly: true, Before: snapshot.NextBefore, Version: &snapshot.Version},
 		} {
-			if _, err := app.GetConversationContext(ctx, preferenceRequest(cursor, fixture.token["one"])); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			if _, err := app.endpoints().GetConversationContext(ctx, preferenceRequest(cursor, fixture.token["one"])); connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("summary accepted a pagination field for %s: %v", id, err)
 			}
 		}
@@ -123,7 +123,7 @@ func TestGetConversationContextAccessAndPagination(t *testing.T) {
 		if err := app.Auth.DB.AgentContext.Update().Where(agentcontext.ConversationIDEQ(id)).AddVersion(1).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := app.GetConversationContext(ctx, preferenceRequest(older, fixture.token["one"])); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		if _, err := app.endpoints().GetConversationContext(ctx, preferenceRequest(older, fixture.token["one"])); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("stale cursor for %s: %v", id, err)
 		}
 	}

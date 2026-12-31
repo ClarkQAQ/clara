@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
-	msgcontract "clara/internal/agent/tools/messaging/contract"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	msgcontract "clara/internal/selected/channels/agent/contract"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
@@ -43,7 +43,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 				t.Fatal(err)
 			}
 			agents := agent.New(database, nil, nil, nil, 1, slog.Default())
-			app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
+			app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
 			chat, err := agents.Conversations.Create(ctx, owner.ID, name, resident)
 			if err != nil {
 				t.Fatal(err)
@@ -87,13 +87,13 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 				}
 			}
 			if resident {
-				page, err := app.GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: chat.ID}, token))
+				page, err := app.endpoints().GetClaraTimeline(ctx, preferenceRequest(&v1.GetClaraTimelineRequest{Id: chat.ID}, token))
 				if err != nil {
 					t.Fatal(err)
 				}
 				checkHistory(page.Msg.Process)
 			} else {
-				page, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
+				page, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -105,7 +105,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 			headers.Set("Authorization", "Bearer "+token)
 			watchCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
-			err = app.watchTimeline(watchCtx, headers, chat.ID, 0, func(event *v1.Event) error {
+			err = app.endpoints().WatchTimeline(watchCtx, headers, chat.ID, 0, func(event *v1.Event) error {
 				if event == nil {
 					return nil
 				}
@@ -132,7 +132,7 @@ func TestFaceEventsAreLiveOnlyAndExpiredBatchesAdvance(t *testing.T) {
 				t.Fatal(err)
 			}
 			headers.Set("Authorization", "Bearer "+foreignToken)
-			if err := app.watchTimeline(ctx, headers, chat.ID, 0, func(*v1.Event) error {
+			if err := app.endpoints().WatchTimeline(ctx, headers, chat.ID, 0, func(*v1.Event) error {
 				t.Error("foreign account received a Face event")
 				return stop
 			}); connect.CodeOf(err) != connect.CodeNotFound {

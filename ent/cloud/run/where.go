@@ -977,29 +977,6 @@ func HasConversationWith(preds ...predicate.Conversation) predicate.Run {
 	})
 }
 
-// HasClaraMessageReactionCalls applies the HasEdge predicate on the "clara_message_reaction_calls" edge.
-func HasClaraMessageReactionCalls() predicate.Run {
-	return predicate.Run(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, ClaraMessageReactionCallsTable, ClaraMessageReactionCallsColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasClaraMessageReactionCallsWith applies the HasEdge predicate on the "clara_message_reaction_calls" edge with a given conditions (other predicates).
-func HasClaraMessageReactionCallsWith(preds ...predicate.ClaraMessageReactionCall) predicate.Run {
-	return predicate.Run(func(s *sql.Selector) {
-		step := newClaraMessageReactionCallsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
 // HasConversationTitleJobs applies the HasEdge predicate on the "conversation_title_jobs" edge.
 func HasConversationTitleJobs() predicate.Run {
 	return predicate.Run(func(s *sql.Selector) {
@@ -1061,6 +1038,29 @@ func HasContextUsage() predicate.Run {
 func HasContextUsageWith(preds ...predicate.AgentContextRunUsage) predicate.Run {
 	return predicate.Run(func(s *sql.Selector) {
 		step := newContextUsageStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasClaraMessageReactionCalls applies the HasEdge predicate on the "clara_message_reaction_calls" edge.
+func HasClaraMessageReactionCalls() predicate.Run {
+	return predicate.Run(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ClaraMessageReactionCallsTable, ClaraMessageReactionCallsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasClaraMessageReactionCallsWith applies the HasEdge predicate on the "clara_message_reaction_calls" edge with a given conditions (other predicates).
+func HasClaraMessageReactionCallsWith(preds ...predicate.ClaraMessageReactionCall) predicate.Run {
+	return predicate.Run(func(s *sql.Selector) {
+		step := newClaraMessageReactionCallsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

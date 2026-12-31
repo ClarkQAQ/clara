@@ -301,21 +301,6 @@ func (_u *RunUpdate) SetConversation(v *Conversation) *RunUpdate {
 	return _u.SetConversationID(v.ID)
 }
 
-// AddClaraMessageReactionCallIDs adds the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by IDs.
-func (_u *RunUpdate) AddClaraMessageReactionCallIDs(ids ...int64) *RunUpdate {
-	_u.mutation.AddClaraMessageReactionCallIDs(ids...)
-	return _u
-}
-
-// AddClaraMessageReactionCalls adds the "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
-func (_u *RunUpdate) AddClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddClaraMessageReactionCallIDs(ids...)
-}
-
 // AddConversationTitleJobIDs adds the "conversation_title_jobs" edge to the ConversationTitleJob entity by IDs.
 func (_u *RunUpdate) AddConversationTitleJobIDs(ids ...int64) *RunUpdate {
 	_u.mutation.AddConversationTitleJobIDs(ids...)
@@ -361,6 +346,21 @@ func (_u *RunUpdate) AddContextUsage(v ...*AgentContextRunUsage) *RunUpdate {
 	return _u.AddContextUsageIDs(ids...)
 }
 
+// AddClaraMessageReactionCallIDs adds the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by IDs.
+func (_u *RunUpdate) AddClaraMessageReactionCallIDs(ids ...int64) *RunUpdate {
+	_u.mutation.AddClaraMessageReactionCallIDs(ids...)
+	return _u
+}
+
+// AddClaraMessageReactionCalls adds the "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
+func (_u *RunUpdate) AddClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddClaraMessageReactionCallIDs(ids...)
+}
+
 // Mutation returns the RunMutation object of the builder.
 func (_u *RunUpdate) Mutation() *RunMutation {
 	return _u.mutation
@@ -370,27 +370,6 @@ func (_u *RunUpdate) Mutation() *RunMutation {
 func (_u *RunUpdate) ClearConversation() *RunUpdate {
 	_u.mutation.ClearConversation()
 	return _u
-}
-
-// ClearClaraMessageReactionCalls clears all "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
-func (_u *RunUpdate) ClearClaraMessageReactionCalls() *RunUpdate {
-	_u.mutation.ClearClaraMessageReactionCalls()
-	return _u
-}
-
-// RemoveClaraMessageReactionCallIDs removes the "clara_message_reaction_calls" edge to ClaraMessageReactionCall entities by IDs.
-func (_u *RunUpdate) RemoveClaraMessageReactionCallIDs(ids ...int64) *RunUpdate {
-	_u.mutation.RemoveClaraMessageReactionCallIDs(ids...)
-	return _u
-}
-
-// RemoveClaraMessageReactionCalls removes "clara_message_reaction_calls" edges to ClaraMessageReactionCall entities.
-func (_u *RunUpdate) RemoveClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveClaraMessageReactionCallIDs(ids...)
 }
 
 // ClearConversationTitleJobs clears all "conversation_title_jobs" edges to the ConversationTitleJob entity.
@@ -454,6 +433,27 @@ func (_u *RunUpdate) RemoveContextUsage(v ...*AgentContextRunUsage) *RunUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveContextUsageIDs(ids...)
+}
+
+// ClearClaraMessageReactionCalls clears all "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
+func (_u *RunUpdate) ClearClaraMessageReactionCalls() *RunUpdate {
+	_u.mutation.ClearClaraMessageReactionCalls()
+	return _u
+}
+
+// RemoveClaraMessageReactionCallIDs removes the "clara_message_reaction_calls" edge to ClaraMessageReactionCall entities by IDs.
+func (_u *RunUpdate) RemoveClaraMessageReactionCallIDs(ids ...int64) *RunUpdate {
+	_u.mutation.RemoveClaraMessageReactionCallIDs(ids...)
+	return _u
+}
+
+// RemoveClaraMessageReactionCalls removes "clara_message_reaction_calls" edges to ClaraMessageReactionCall entities.
+func (_u *RunUpdate) RemoveClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveClaraMessageReactionCallIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -611,51 +611,6 @@ func (_u *RunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.ClaraMessageReactionCallsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   run.ClaraMessageReactionCallsTable,
-			Columns: []string{run.ClaraMessageReactionCallsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedClaraMessageReactionCallsIDs(); len(nodes) > 0 && !_u.mutation.ClaraMessageReactionCallsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   run.ClaraMessageReactionCallsTable,
-			Columns: []string{run.ClaraMessageReactionCallsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.ClaraMessageReactionCallsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   run.ClaraMessageReactionCallsTable,
-			Columns: []string{run.ClaraMessageReactionCallsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
 	if _u.mutation.ConversationTitleJobsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -784,6 +739,51 @@ func (_u *RunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(agentcontextrunusage.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ClaraMessageReactionCallsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   run.ClaraMessageReactionCallsTable,
+			Columns: []string{run.ClaraMessageReactionCallsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedClaraMessageReactionCallsIDs(); len(nodes) > 0 && !_u.mutation.ClaraMessageReactionCallsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   run.ClaraMessageReactionCallsTable,
+			Columns: []string{run.ClaraMessageReactionCallsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ClaraMessageReactionCallsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   run.ClaraMessageReactionCallsTable,
+			Columns: []string{run.ClaraMessageReactionCallsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1081,21 +1081,6 @@ func (_u *RunUpdateOne) SetConversation(v *Conversation) *RunUpdateOne {
 	return _u.SetConversationID(v.ID)
 }
 
-// AddClaraMessageReactionCallIDs adds the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by IDs.
-func (_u *RunUpdateOne) AddClaraMessageReactionCallIDs(ids ...int64) *RunUpdateOne {
-	_u.mutation.AddClaraMessageReactionCallIDs(ids...)
-	return _u
-}
-
-// AddClaraMessageReactionCalls adds the "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
-func (_u *RunUpdateOne) AddClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddClaraMessageReactionCallIDs(ids...)
-}
-
 // AddConversationTitleJobIDs adds the "conversation_title_jobs" edge to the ConversationTitleJob entity by IDs.
 func (_u *RunUpdateOne) AddConversationTitleJobIDs(ids ...int64) *RunUpdateOne {
 	_u.mutation.AddConversationTitleJobIDs(ids...)
@@ -1141,6 +1126,21 @@ func (_u *RunUpdateOne) AddContextUsage(v ...*AgentContextRunUsage) *RunUpdateOn
 	return _u.AddContextUsageIDs(ids...)
 }
 
+// AddClaraMessageReactionCallIDs adds the "clara_message_reaction_calls" edge to the ClaraMessageReactionCall entity by IDs.
+func (_u *RunUpdateOne) AddClaraMessageReactionCallIDs(ids ...int64) *RunUpdateOne {
+	_u.mutation.AddClaraMessageReactionCallIDs(ids...)
+	return _u
+}
+
+// AddClaraMessageReactionCalls adds the "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
+func (_u *RunUpdateOne) AddClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddClaraMessageReactionCallIDs(ids...)
+}
+
 // Mutation returns the RunMutation object of the builder.
 func (_u *RunUpdateOne) Mutation() *RunMutation {
 	return _u.mutation
@@ -1150,27 +1150,6 @@ func (_u *RunUpdateOne) Mutation() *RunMutation {
 func (_u *RunUpdateOne) ClearConversation() *RunUpdateOne {
 	_u.mutation.ClearConversation()
 	return _u
-}
-
-// ClearClaraMessageReactionCalls clears all "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
-func (_u *RunUpdateOne) ClearClaraMessageReactionCalls() *RunUpdateOne {
-	_u.mutation.ClearClaraMessageReactionCalls()
-	return _u
-}
-
-// RemoveClaraMessageReactionCallIDs removes the "clara_message_reaction_calls" edge to ClaraMessageReactionCall entities by IDs.
-func (_u *RunUpdateOne) RemoveClaraMessageReactionCallIDs(ids ...int64) *RunUpdateOne {
-	_u.mutation.RemoveClaraMessageReactionCallIDs(ids...)
-	return _u
-}
-
-// RemoveClaraMessageReactionCalls removes "clara_message_reaction_calls" edges to ClaraMessageReactionCall entities.
-func (_u *RunUpdateOne) RemoveClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveClaraMessageReactionCallIDs(ids...)
 }
 
 // ClearConversationTitleJobs clears all "conversation_title_jobs" edges to the ConversationTitleJob entity.
@@ -1234,6 +1213,27 @@ func (_u *RunUpdateOne) RemoveContextUsage(v ...*AgentContextRunUsage) *RunUpdat
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveContextUsageIDs(ids...)
+}
+
+// ClearClaraMessageReactionCalls clears all "clara_message_reaction_calls" edges to the ClaraMessageReactionCall entity.
+func (_u *RunUpdateOne) ClearClaraMessageReactionCalls() *RunUpdateOne {
+	_u.mutation.ClearClaraMessageReactionCalls()
+	return _u
+}
+
+// RemoveClaraMessageReactionCallIDs removes the "clara_message_reaction_calls" edge to ClaraMessageReactionCall entities by IDs.
+func (_u *RunUpdateOne) RemoveClaraMessageReactionCallIDs(ids ...int64) *RunUpdateOne {
+	_u.mutation.RemoveClaraMessageReactionCallIDs(ids...)
+	return _u
+}
+
+// RemoveClaraMessageReactionCalls removes "clara_message_reaction_calls" edges to ClaraMessageReactionCall entities.
+func (_u *RunUpdateOne) RemoveClaraMessageReactionCalls(v ...*ClaraMessageReactionCall) *RunUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveClaraMessageReactionCallIDs(ids...)
 }
 
 // Where appends a list predicates to the RunUpdate builder.
@@ -1421,51 +1421,6 @@ func (_u *RunUpdateOne) sqlSave(ctx context.Context) (_node *Run, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.ClaraMessageReactionCallsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   run.ClaraMessageReactionCallsTable,
-			Columns: []string{run.ClaraMessageReactionCallsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedClaraMessageReactionCallsIDs(); len(nodes) > 0 && !_u.mutation.ClaraMessageReactionCallsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   run.ClaraMessageReactionCallsTable,
-			Columns: []string{run.ClaraMessageReactionCallsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.ClaraMessageReactionCallsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   run.ClaraMessageReactionCallsTable,
-			Columns: []string{run.ClaraMessageReactionCallsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
 	if _u.mutation.ConversationTitleJobsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1594,6 +1549,51 @@ func (_u *RunUpdateOne) sqlSave(ctx context.Context) (_node *Run, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(agentcontextrunusage.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ClaraMessageReactionCallsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   run.ClaraMessageReactionCallsTable,
+			Columns: []string{run.ClaraMessageReactionCallsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedClaraMessageReactionCallsIDs(); len(nodes) > 0 && !_u.mutation.ClaraMessageReactionCallsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   run.ClaraMessageReactionCallsTable,
+			Columns: []string{run.ClaraMessageReactionCallsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ClaraMessageReactionCallsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   run.ClaraMessageReactionCallsTable,
+			Columns: []string{run.ClaraMessageReactionCallsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claramessagereactioncall.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

@@ -12,13 +12,13 @@ import (
 	"clara/ent/cloud/event"
 	"clara/ent/cloud/questionwait"
 	"clara/ent/cloud/run"
-	"clara/internal/agent"
-	"clara/internal/agent/demo"
 	"clara/internal/apperror"
 	"clara/internal/config"
-	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
+	device "clara/internal/selected/devices/cloud"
 	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -30,7 +30,7 @@ func testConversationStreams(t *testing.T, db *store.Store) (libraryFixture, clo
 		DataRoot: t.TempDir(), BlobBackend: "localfs", MaxFileBytes: 1 << 20,
 	}, db)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default()).Services
 	http := httptest.NewServer(app.Handler(config.Env{}))
 	t.Cleanup(http.Close)
 	return fixture, cloudv1connect.NewCloudServiceClient(http.Client(), http.URL+"/api/rpc", connect.WithProtoJSON())
@@ -82,7 +82,7 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, db *store
 	}
 	create := func(token, title string, temporary bool) string {
 		t.Helper()
-		result, err := app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{Title: title, Temporary: temporary}, token))
+		result, err := app.endpoints().CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{Title: title, Temporary: temporary}, token))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,14 +128,14 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, db *store
 	if changes := receiveStream(t, device).GetChanges(); len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetActivity().GetPreview() != "\u65b0\u56de\u590d" {
 		t.Fatalf("reply was not pushed: %v", changes)
 	}
-	if _, err := app.MarkConversationRead(ctx, preferenceRequest(&v1.MarkConversationReadRequest{Id: id, ThroughMessageSequence: sequence}, owner)); err != nil {
+	if _, err := app.endpoints().MarkConversationRead(ctx, preferenceRequest(&v1.MarkConversationReadRequest{Id: id, ThroughMessageSequence: sequence}, owner)); err != nil {
 		t.Fatal(err)
 	}
 	if changes := receiveStream(t, device).GetChanges(); len(changes.GetUpserts()) != 1 || changes.Upserts[0].GetActivity().GetReadSequence() != sequence {
 		t.Fatalf("read state was not pushed: %v", changes)
 	}
 	for _, locked := range []bool{true, false} {
-		if _, err := app.SetConversationLocked(ctx, preferenceRequest(&v1.SetConversationLockedRequest{Id: id, Locked: locked}, owner)); err != nil {
+		if _, err := app.endpoints().SetConversationLocked(ctx, preferenceRequest(&v1.SetConversationLockedRequest{Id: id, Locked: locked}, owner)); err != nil {
 			t.Fatal(err)
 		}
 		changes := receiveStream(t, device).GetChanges()
@@ -144,7 +144,7 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, db *store
 		}
 	}
 	for _, pinned := range []bool{true, false} {
-		result, err := app.SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{Id: id, Pinned: proto.Bool(pinned)}, owner))
+		result, err := app.endpoints().SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{Id: id, Pinned: proto.Bool(pinned)}, owner))
 		if err != nil || result.Msg.GetConversation().GetPinned() != pinned {
 			t.Fatalf("set pinned state %t: %v, %v", pinned, result, err)
 		}
@@ -155,24 +155,24 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, db *store
 	}
 
 	disconnect()
-	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Title: proto.String("\u79bb\u7ebf\u671f\u95f4\u6539\u540d")}, owner)); err != nil {
+	if _, err := app.endpoints().UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: id, Title: proto.String("\u79bb\u7ebf\u671f\u95f4\u6539\u540d")}, owner)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.SaveTemporaryConversation(ctx, preferenceRequest(&v1.SaveTemporaryConversationRequest{Id: temporary}, owner)); err != nil {
+	if _, err := app.endpoints().SaveTemporaryConversation(ctx, preferenceRequest(&v1.SaveTemporaryConversationRequest{Id: temporary}, owner)); err != nil {
 		t.Fatal(err)
 	}
-	group, err := app.PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
+	group, err := app.endpoints().PutSidebarGroup(ctx, preferenceRequest(&v1.PutSidebarGroupRequest{
 		Group: &v1.SidebarGroup{Title: "\u9879\u76ee", FolderEntryId: projectFolderFixture(t, db, "one", "/\u9879\u76ee")},
 	}, owner))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.UpdateSidebarSettings(ctx, preferenceRequest(&v1.UpdateSidebarSettingsRequest{Sidebar: &v1.SidebarSettings{Sort: "manual"}}, owner)); err != nil {
+	if _, err := app.endpoints().UpdateSidebarSettings(ctx, preferenceRequest(&v1.UpdateSidebarSettingsRequest{Sidebar: &v1.SidebarSettings{Sort: "manual"}}, owner)); err != nil {
 		t.Fatal(err)
 	}
 	background := create(owner, "\u540e\u53f0\u804a\u5929", false)
 	backgroundSequence := writeReply(background, "background-turn", "background-reply", "\u79bb\u7ebf\u671f\u95f4\u56de\u590d")
-	if _, err := app.UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: background, Title: proto.String("\u540e\u53f0\u751f\u6210\u7684\u6807\u9898")}, owner)); err != nil {
+	if _, err := app.endpoints().UpdateConversation(ctx, preferenceRequest(&v1.UpdateConversationRequest{Id: background, Title: proto.String("\u540e\u53f0\u751f\u6210\u7684\u6807\u9898")}, owner)); err != nil {
 		t.Fatal(err)
 	}
 	device = watch(ctx, second)
@@ -211,7 +211,7 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, db *store
 		changes.Upserts[0].GetActivity().GetId() != background || changes.Upserts[0].GetActivity().GetReadSequence() != backgroundSequence {
 		t.Fatalf("background read state was not pushed: %v", changes)
 	}
-	if _, err := app.DeleteSidebarGroup(ctx, preferenceRequest(&v1.DeleteSidebarGroupRequest{
+	if _, err := app.endpoints().DeleteSidebarGroup(ctx, preferenceRequest(&v1.DeleteSidebarGroupRequest{
 		Id: group.Msg.Sidebar.Groups[0].Id, Version: group.Msg.Sidebar.Version,
 	}, owner)); err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, db *store
 	if changes := receiveStream(t, device).GetChanges(); changes.GetSidebar() == nil || len(changes.Sidebar.Groups) != 0 {
 		t.Fatalf("project deletion was not pushed: %v", changes)
 	}
-	if _, err := app.UpdateSidebarSettings(ctx, preferenceRequest(&v1.UpdateSidebarSettingsRequest{
+	if _, err := app.endpoints().UpdateSidebarSettings(ctx, preferenceRequest(&v1.UpdateSidebarSettingsRequest{
 		Sidebar: &v1.SidebarSettings{Sort: "updated"}, Version: snapshot.SidebarSettings.Version,
 	}, owner)); err != nil {
 		t.Fatal(err)
@@ -227,7 +227,7 @@ func checkConversationWorkspaceStreamsChangesAndRecovers(t *testing.T, db *store
 	if changes := receiveStream(t, device).GetChanges(); changes.GetSidebarSettings().GetSettings().GetSort() != "updated" {
 		t.Fatalf("sidebar settings were not pushed: %v", changes)
 	}
-	if _, err := app.DeleteConversation(ctx, preferenceRequest(&v1.DeleteConversationRequest{Id: id}, second)); err != nil {
+	if _, err := app.endpoints().DeleteConversation(ctx, preferenceRequest(&v1.DeleteConversationRequest{Id: id}, second)); err != nil {
 		t.Fatal(err)
 	}
 	if changes := receiveStream(t, device).GetChanges(); !slices.Equal(changes.GetRemovedIds(), []string{id}) {
@@ -400,13 +400,13 @@ func checkConversationTimelineStreamsPlanAndResumes(t *testing.T, db *store.Stor
 	}
 	control := func(key, action string) {
 		t.Helper()
-		if _, err := app.ControlPlan(ctx, preferenceRequest(&v1.ControlPlanRequest{Id: chat.ID, PlanId: key, Action: action}, token)); err != nil {
+		if _, err := app.endpoints().ControlPlan(ctx, preferenceRequest(&v1.ControlPlanRequest{Id: chat.ID, PlanId: key, Action: action}, token)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	storePlan("old-plan", "paused", "old-turn")
 	storePlan("new-plan", "pending", "")
-	initial, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
+	initial, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: chat.ID}, token))
 	if err != nil || initial.Msg.GetPendingPlan().GetId() != "new-plan" || initial.Msg.GetPlan().GetId() != "old-plan" {
 		t.Fatalf("timeline did not show both plans: %v", err)
 	}
@@ -422,7 +422,7 @@ func checkConversationTimelineStreamsPlanAndResumes(t *testing.T, db *store.Stor
 		t.Fatalf("plan change was not pushed: %v", second)
 	}
 	disconnect()
-	if _, err := app.SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: chat.ID}, token)); err != nil {
+	if _, err := app.endpoints().SetPlanMode(ctx, preferenceRequest(&v1.SetPlanModeRequest{Id: chat.ID}, token)); err != nil {
 		t.Fatal(err)
 	}
 	resumed := watch(ctx, second.Sequence)
@@ -480,7 +480,7 @@ func checkConversationWorkspaceMultiplexesTimeline(t *testing.T, db *store.Store
 		if event := receiveStream(t, stream).GetTimelineEvent(); event.GetKind() != "message" || event.GetSequence() != sequence {
 			t.Fatalf("timeline event was not pushed: %v", event)
 		}
-		if _, err := app.SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{
+		if _, err := app.endpoints().SetConversationPresentation(ctx, preferenceRequest(&v1.SetConversationPresentationRequest{
 			Id: chat.ID, Title: proto.String("\u65f6\u95f4\u7ebf\u4e0e\u5de5\u4f5c\u533a"),
 		}, fixture.token["one"])); err != nil {
 			t.Fatal(err)
@@ -654,7 +654,7 @@ func TestWorkspaceDecisionReplay(t *testing.T) {
 					if err := db.ConversationPlan.Create().SetID(m.Key).SetConversationID(chat.ID).SetState("pending").SetMarkdown("review").SetCreatedAt(2).Exec(ctx); err != nil {
 						t.Fatal(err)
 					}
-					if _, err := s.markConversationRead(ctx, "one", chat.ID, m.ID); err != nil {
+					if _, err := s.endpoints().RecordConversationRead(ctx, "one", chat.ID, m.ID); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -671,7 +671,7 @@ func TestWorkspaceDecisionReplay(t *testing.T) {
 		}
 		read := func() *v1.ConversationWorkspaceSnapshot {
 			t.Helper()
-			w, err := s.readConversationWorkspace(ctx, "one")
+			w, err := s.endpoints().ReadConversationWorkspace(ctx, "one")
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -7,13 +7,13 @@ import (
 
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/run"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	auth "clara/internal/selected/account/cloud"
+	"clara/internal/selected/cloud/cloud/endpoint"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
-
 	"connectrpc.com/connect"
 )
 
@@ -21,7 +21,7 @@ func TestAccountNameAndSelfDeletion(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
-		app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
+		app := &Server{Context: Context{Auth: auth.Service{DB: db, Config: cfg}}}
 		site := httptest.NewServer(app.Handler(cfg))
 		t.Cleanup(site.Close)
 		client := cloudv1connect.NewCloudServiceClient(site.Client(), site.URL+"/api/rpc")
@@ -37,7 +37,7 @@ func TestAccountNameAndSelfDeletion(t *testing.T) {
 		owner := register("owner@example.test")
 		member := register("member@example.test")
 		if owner.Account.DisplayName != "" || owner.Account.EffectiveDisplayName != "owner" ||
-			asAccount(seedServerAccount(t, ctx, db, `multi@part@example.test`, false)).EffectiveDisplayName != "multi@part" {
+			endpoint.AsAccount(seedServerAccount(t, ctx, db, `multi@part@example.test`, false)).EffectiveDisplayName != "multi@part" {
 			t.Fatal("name fallback did not use the final @")
 		}
 		same, err := client.UpdateAccountName(ctx, preferenceRequest(&v1.UpdateAccountNameRequest{DisplayName: "member"}, member.Token))

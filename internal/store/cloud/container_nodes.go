@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	ent "clara/ent/cloud"
-	"clara/internal/container/spec"
+	"clara/internal/selected/containers/cloud/spec"
 )
 
 type legacyPlacement struct {

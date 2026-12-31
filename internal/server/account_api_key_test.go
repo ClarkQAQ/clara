@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	"clara/ent/cloud/apikey"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/account/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
@@ -21,7 +21,7 @@ func TestAccountAPIKeyConnect(t *testing.T) {
 		ctx := t.Context()
 		cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
 		accounts := auth.Service{DB: db, Config: cfg}
-		site := httptest.NewServer((&Server{Auth: accounts}).Handler(cfg))
+		site := httptest.NewServer((&Server{Context: Context{Auth: accounts}}).Handler(cfg))
 		t.Cleanup(site.Close)
 		client := cloudv1connect.NewCloudServiceClient(site.Client(), site.URL+"/api/rpc")
 

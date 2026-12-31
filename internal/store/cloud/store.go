@@ -23,6 +23,7 @@ import (
 	"clara/ent/cloud/run"
 	_ "clara/ent/cloud/runtime"
 	"clara/ent/cloud/submission"
+	"clara/internal/selected/account/cloud/profiles"
 	"clara/pkg/core"
 
 	"entgo.io/ent/dialect"
@@ -47,8 +48,8 @@ type Config struct {
 
 type Store struct {
 	*ent.Client
-	dialect      string
-	accounts     accountCaches
+	dialect string
+	*profiles.Cache
 	watches      eventWatches
 	pages        pageWatchers
 	serverLock   *sql.Conn
@@ -97,7 +98,7 @@ func open(ctx context.Context, cfg Config, initialize, server bool) (*Store, err
 	}
 	store.Client = ent.NewClient(ent.Driver(driver))
 	store.dialect = backend
-	store.initAccountCaches()
+	store.Cache = profiles.New(store.Client)
 	store.initPageChanges()
 	if backend == dialect.SQLite {
 		store.sqliteWrites = make(chan struct{}, 1)
@@ -170,7 +171,7 @@ func (s *Store) lockPostgres(ctx context.Context, pool *sql.DB) error {
 
 func (s *Store) Close() error {
 	s.closeOnce.Do(func() {
-		s.accounts.close()
+		s.Cache.Close()
 		if s.serverLock != nil {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()

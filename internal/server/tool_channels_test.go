@@ -7,8 +7,9 @@ import (
 	"time"
 
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/selected/channels/cloud/api"
+	toolchannel "clara/internal/selected/channels/cloud/tools"
 	store "clara/internal/store/cloud"
-	"clara/internal/toolchannel"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 )
@@ -19,19 +20,19 @@ func TestToolChannelRouting(t *testing.T) {
 		app, _ := setupBackupServer(t, db, 7)
 		owner, admin := registerBackupAccount(t, app, "tool-admin@example.test")
 		account, token := registerBackupAccount(t, app, "tool-member@example.test")
-		svc, err := app.toolChannelService()
+		svc, err := app.endpoints().ToolChannelService()
 		if err != nil {
 			t.Fatal(err)
 		}
 		if err := svc.Wallet.EnsureCurrency(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := app.ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, token)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		if _, err := app.endpoints().ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, token)); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatal(err)
 		}
 		put := func(c *v1.ToolChannel) *v1.ToolChannel {
 			t.Helper()
-			r, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: c}, admin))
+			r, err := app.endpoints().PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: c}, admin))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -59,11 +60,11 @@ func TestToolChannelRouting(t *testing.T) {
 		before := proto.CloneOf(a)
 		a.Name = "renamed"
 		a = put(a)
-		if _, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: before}, admin)); connect.CodeOf(err) != connect.CodeAborted {
+		if _, err := app.endpoints().PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: before}, admin)); connect.CodeOf(err) != connect.CodeAborted {
 			t.Fatalf("stale update: %v", err)
 		}
 		change := func(cat *v1.BillingCatalog) (*v1.BillingCatalog, error) {
-			r, err := app.UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: cat}, admin))
+			r, err := app.endpoints().UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: cat}, admin))
 			if err != nil {
 				return nil, err
 			}
@@ -97,7 +98,7 @@ func TestToolChannelRouting(t *testing.T) {
 		}
 		check(account.ID, a.Id, "channel-a-secret")
 		update := func(op, tierID string) {
-			_, err := app.UpdateAccountBilling(ctx, preferenceRequest(&v1.UpdateAccountBillingRequest{AccountId: account.ID, IdempotencyKey: "tool-test-" + op, Operation: op, TierId: tierID}, admin))
+			_, err := app.endpoints().UpdateAccountBilling(ctx, preferenceRequest(&v1.UpdateAccountBillingRequest{AccountId: account.ID, IdempotencyKey: "tool-test-" + op, Operation: op, TierId: tierID}, admin))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -111,13 +112,13 @@ func TestToolChannelRouting(t *testing.T) {
 		if available, err := svc.Available(ctx, account.ID); err != nil || available[toolchannel.ASR].ID != asr.Id || available[toolchannel.ASR].Secret != "" {
 			t.Fatalf("unexpected ASR discovery: %v", err)
 		}
-		user, err := app.GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, token))
+		user, err := app.endpoints().GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, token))
 		if err != nil || !user.Msg.Overview.Rights.Search.Enabled || user.Msg.Overview.Rights.Search.ChannelId != "" ||
 			!user.Msg.Overview.Rights.Asr.Enabled || user.Msg.Overview.Rights.Asr.ChannelId != "" {
 			t.Fatalf("account view %v, %v", user, err)
 		}
 		remove := func(c *v1.ToolChannel) error {
-			_, err := app.DeleteToolChannel(ctx, preferenceRequest(&v1.DeleteToolChannelRequest{Id: c.Id, Revision: c.Revision}, admin))
+			_, err := app.endpoints().DeleteToolChannel(ctx, preferenceRequest(&v1.DeleteToolChannelRequest{Id: c.Id, Revision: c.Revision}, admin))
 			return err
 		}
 		if err := remove(b); connect.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -129,18 +130,18 @@ func TestToolChannelRouting(t *testing.T) {
 		b.Enabled = false
 		b = put(b)
 		check(account.ID, "", "")
-		disabled, err := app.GetAccountBilling(ctx, preferenceRequest(&v1.GetAccountBillingRequest{AccountId: account.ID}, admin))
+		disabled, err := app.endpoints().GetAccountBilling(ctx, preferenceRequest(&v1.GetAccountBillingRequest{AccountId: account.ID}, admin))
 		if err != nil || disabled.Msg.Overview.Billing.Rights.Search.Enabled {
 			t.Fatalf("disabled channel in account view: %v, %v", disabled, err)
 		}
 		b.Secret = proto.String("")
-		cleared, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: b}, admin))
+		cleared, err := app.endpoints().PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: b}, admin))
 		if err != nil || cleared.Msg.Channel.HasSecret {
 			t.Fatalf("clear saved secret: %v", err)
 		}
 		b = cleared.Msg.Channel
 		b.Enabled = true
-		if _, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: b}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if _, err := app.endpoints().PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: b}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("enable channel without key: %v", err)
 		}
 		catalog.Plans[0].Tiers[0].Rights.Search = &v1.ToolRight{ChannelId: a.Id}
@@ -153,7 +154,7 @@ func TestToolChannelRouting(t *testing.T) {
 		if _, err := svc.Resolve(ctx, account.ID, toolchannel.ASR); !errors.Is(err, toolchannel.ErrUnavailable) {
 			t.Fatalf("explicitly disabled ASR: %v", err)
 		}
-		reloaded, err := app.GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, admin))
+		reloaded, err := app.endpoints().GetBillingCatalog(ctx, preferenceRequest(&v1.GetBillingCatalogRequest{Admin: true}, admin))
 		if err != nil || !proto.Equal(reloaded.Msg.Catalog.Plans[0].Tiers[0].Rights.Asr, &v1.ToolRight{}) {
 			t.Fatalf("disabled ASR did not persist: %v, %v", reloaded, err)
 		}
@@ -178,15 +179,15 @@ func TestProcessingLimitEditors(t *testing.T) {
 		ctx := t.Context()
 		app, _ := setupBackupServer(t, db, 1)
 		_, admin := registerBackupAccount(t, app, "limits-admin@example.test")
-		runtime, err := app.GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, admin))
+		runtime, err := app.endpoints().GetRuntimeSettings(ctx, preferenceRequest(&v1.GetRuntimeSettingsRequest{}, admin))
 		if err != nil {
 			t.Fatal(err)
 		}
-		tools, err := app.ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, admin))
+		tools, err := app.endpoints().ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, admin))
 		if err != nil {
 			t.Fatal(err)
 		}
-		models, err := app.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
+		models, err := app.endpoints().ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -204,7 +205,7 @@ func TestProcessingLimitEditors(t *testing.T) {
 			"background_tokens": 0,
 			"http_timeout":      int64(90 * time.Second),
 		}
-		updated, err := app.UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
+		updated, err := app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
 			Revision: runtime.Msg.Settings.Revision,
 			Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{
 				LimitOverrides: overrides,
@@ -213,7 +214,7 @@ func TestProcessingLimitEditors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		models, err = app.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
+		models, err = app.endpoints().ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,7 +233,7 @@ func TestProcessingLimitEditors(t *testing.T) {
 				t.Fatalf("still a deployment setting: %q", key)
 			}
 		}
-		_, err = app.UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
+		_, err = app.endpoints().UpdateRuntimeSettings(ctx, preferenceRequest(&v1.UpdateRuntimeSettingsRequest{
 			Revision: updated.Msg.Settings.Revision,
 			Group: &v1.UpdateRuntimeSettingsRequest_Patch{Patch: &v1.RuntimeSettingsPatch{
 				LimitOverrides: map[string]int64{"tool_timeout": int64(22 * time.Minute)},
@@ -241,14 +242,14 @@ func TestProcessingLimitEditors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		tools, err = app.ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, admin))
+		tools, err = app.endpoints().ListToolChannels(ctx, preferenceRequest(&v1.ListToolChannelsRequest{}, admin))
 		if err != nil || tools.Msg.DefaultLimits["web_timeout"] != int64(22*time.Minute) || tools.Msg.DefaultLimits["ocr_timeout"] != int64(22*time.Minute) {
 			t.Fatalf("channel defaults did not follow the system settings: %v, %v", tools, err)
 		}
 		search := &v1.ToolChannel{Kind: "search", Name: "one", Provider: "deepseek"}
 		put := func(values map[string]int64) (*v1.ToolChannel, error) {
 			search.LimitOverrides = values
-			result, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: search}, admin))
+			result, err := app.endpoints().PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: search}, admin))
 			if err != nil {
 				return nil, err
 			}
@@ -270,13 +271,13 @@ func TestProcessingLimitEditors(t *testing.T) {
 		model := &v1.ManagedModel{Id: "test"}
 		for _, bad := range []map[string]int64{{"image_edge": -1}, {"asr_seconds": 2}} {
 			model.LimitOverrides = bad
-			if _, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			if _, err := app.endpoints().PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("invalid image settings %v: %v", bad, err)
 			}
 		}
 		for _, n := range []int64{39, 0} {
 			model.LimitOverrides = map[string]int64{"input_images": n}
-			created, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin))
+			created, err := app.endpoints().PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin))
 			if err != nil || created.Msg.Model.LimitOverrides["input_images"] != n || n == 0 && len(created.Msg.Model.LimitOverrides) != 0 {
 				t.Fatalf("model image count %d: %+v %v", n, created, err)
 			}
@@ -284,7 +285,7 @@ func TestProcessingLimitEditors(t *testing.T) {
 		}
 		for _, n := range []int64{24000, 0, -1} {
 			model.LimitOverrides = map[string]int64{"keep_recent_tokens": n}
-			created, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin))
+			created, err := app.endpoints().PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -299,10 +300,10 @@ func TestProcessingLimitEditors(t *testing.T) {
 			{"upstream_header_timeout": 0, "upstream_idle_timeout": 0},
 		} {
 			model.LimitOverrides = values
-			if _, err := app.PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin)); err != nil {
+			if _, err := app.endpoints().PutManagedModel(ctx, preferenceRequest(&v1.PutManagedModelRequest{Model: model}, admin)); err != nil {
 				t.Fatal(err)
 			}
-			models, err := app.ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
+			models, err := app.endpoints().ListManagedModels(ctx, preferenceRequest(&v1.ListManagedModelsRequest{}, admin))
 			if err != nil || len(models.Msg.Models) != 1 {
 				t.Fatalf("read model timeouts: %v, %v", models, err)
 			}
@@ -330,11 +331,11 @@ func TestToolChannelSpeechTimeoutRPC(t *testing.T) {
 		{"90s", map[string]int64{"speech_timeout": 0}, 0},
 	} {
 		msg := &v1.ToolChannel{Kind: toolchannel.Speech, Voice: &v1.RuntimeSpeechSettings{RequestTimeout: tc.voice}, LimitOverrides: tc.overrides}
-		ch, err := parseToolChannel(msg)
+		ch, err := channelsapi.ParseToolChannel(msg)
 		if err != nil || ch.Limits.SpeechTimeout != tc.want || ch.Voice.RequestTimeout != 0 {
 			t.Fatalf("speech timeout %+v: %+v, %v", tc, ch.Limits, err)
 		}
-		out := asToolChannel(ch)
+		out := channelsapi.AsToolChannel(ch)
 		if out.LimitOverrides["speech_timeout"] != int64(tc.want) || tc.want == 0 && out.Voice.RequestTimeout != "" {
 			t.Fatalf("unexpected timeout projection: %v", out)
 		}

@@ -3,12 +3,12 @@ package toolfixture
 import (
 	"testing"
 
-	"clara/internal/audit"
-	"clara/internal/billing"
 	"clara/internal/secret"
+	"clara/internal/selected/audit/cloud"
+	"clara/internal/selected/billing/cloud"
+	"clara/internal/selected/channels/cloud/tools"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
-	"clara/internal/toolchannel"
 )
 
 func Enable(t *testing.T, db *store.Store, ch toolchannel.Channel) *toolchannel.Service {

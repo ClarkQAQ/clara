@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	v1 "clara/internal/rpc/cloud/v1"
+	toolchannel "clara/internal/selected/channels/cloud/tools"
 	store "clara/internal/store/cloud"
-	"clara/internal/toolchannel"
 	"connectrpc.com/connect"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/proto"
@@ -23,7 +23,7 @@ func TestMCPChannelRights(t *testing.T) {
 		app, _ := setupBackupServer(t, db, 7)
 		_, admin := registerBackupAccount(t, app, "admin@example.test")
 		user, token := registerBackupAccount(t, app, "member@example.test")
-		svc, err := app.toolChannelService()
+		svc, err := app.endpoints().ToolChannelService()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +49,7 @@ func TestMCPChannelRights(t *testing.T) {
 		defer server.Close()
 		draft := &v1.ToolChannel{Kind: "mcp", Provider: "mcp", Name: "地图", Enabled: true, Endpoint: server.URL + "/mcp/?region=cn", Price: "5", McpTransport: "streamable_http", McpHeaders: &v1.MCPHeaders{Values: map[string]string{"X-Token": "mcp-credential"}}}
 		discover := func(c *v1.ToolChannel, actor string, testOnly bool) ([]*v1.MCPTool, error) {
-			res, err := app.DiscoverMCPTools(ctx, preferenceRequest(&v1.DiscoverMCPToolsRequest{Channel: c, TestOnly: testOnly}, actor))
+			res, err := app.endpoints().DiscoverMCPTools(ctx, preferenceRequest(&v1.DiscoverMCPToolsRequest{Channel: c, TestOnly: testOnly}, actor))
 			if err != nil {
 				return nil, err
 			}
@@ -73,7 +73,7 @@ func TestMCPChannelRights(t *testing.T) {
 		draft.McpTools[1].Enabled = false
 		put := func(c *v1.ToolChannel) *v1.ToolChannel {
 			t.Helper()
-			res, err := app.PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: c}, admin))
+			res, err := app.endpoints().PutToolChannel(ctx, preferenceRequest(&v1.PutToolChannelRequest{Channel: c}, admin))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +105,7 @@ func TestMCPChannelRights(t *testing.T) {
 		b := put(draft)
 		check := func(names ...string) {
 			t.Helper()
-			overview, err := app.GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, token))
+			overview, err := app.endpoints().GetMyBillingOverview(ctx, preferenceRequest(&v1.GetMyBillingOverviewRequest{}, token))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -138,7 +138,7 @@ func TestMCPChannelRights(t *testing.T) {
 		}}
 		save := func() {
 			t.Helper()
-			res, err := app.UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: cat}, admin))
+			res, err := app.endpoints().UpdateBillingCatalog(ctx, preferenceRequest(&v1.UpdateBillingCatalogRequest{Catalog: cat}, admin))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -170,10 +170,10 @@ func TestMCPChannelRights(t *testing.T) {
 		if _, _, err := svc.ResolveMCP(ctx, user.ID, a.Id, "weather"); !errors.Is(err, toolchannel.ErrUnavailable) {
 			t.Fatal(err)
 		}
-		if _, err := app.DeleteToolChannel(ctx, preferenceRequest(&v1.DeleteToolChannelRequest{Id: a.Id, Revision: a.Revision}, admin)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		if _, err := app.endpoints().DeleteToolChannel(ctx, preferenceRequest(&v1.DeleteToolChannelRequest{Id: a.Id, Revision: a.Revision}, admin)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatal(err)
 		}
-		if _, err := app.UpdateAccountBilling(ctx, preferenceRequest(&v1.UpdateAccountBillingRequest{AccountId: user.ID, IdempotencyKey: "open-mcp", Operation: "open", TierId: "paid"}, admin)); err != nil {
+		if _, err := app.endpoints().UpdateAccountBilling(ctx, preferenceRequest(&v1.UpdateAccountBillingRequest{AccountId: user.ID, IdempotencyKey: "open-mcp", Operation: "open", TierId: "paid"}, admin)); err != nil {
 			t.Fatal(err)
 		}
 		check(a.Name, b.Name, c.Name)

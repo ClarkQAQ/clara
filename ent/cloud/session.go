@@ -51,12 +51,12 @@ type SessionEdges struct {
 	Account *Account `json:"account,omitempty"`
 	// LoginGrants holds the value of the login_grants edge.
 	LoginGrants []*LoginGrant `json:"login_grants,omitempty"`
+	// NostrChallenges holds the value of the nostr_challenges edge.
+	NostrChallenges []*NostrChallenge `json:"nostr_challenges,omitempty"`
 	// DesktopLoginCodes holds the value of the desktop_login_codes edge.
 	DesktopLoginCodes []*DesktopLoginCode `json:"desktop_login_codes,omitempty"`
 	// DesktopDeviceGrants holds the value of the desktop_device_grants edge.
 	DesktopDeviceGrants []*DesktopDeviceGrant `json:"desktop_device_grants,omitempty"`
-	// NostrChallenges holds the value of the nostr_challenges edge.
-	NostrChallenges []*NostrChallenge `json:"nostr_challenges,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [5]bool
@@ -82,10 +82,19 @@ func (e SessionEdges) LoginGrantsOrErr() ([]*LoginGrant, error) {
 	return nil, &NotLoadedError{edge: "login_grants"}
 }
 
+// NostrChallengesOrErr returns the NostrChallenges value or an error if the edge
+// was not loaded in eager-loading.
+func (e SessionEdges) NostrChallengesOrErr() ([]*NostrChallenge, error) {
+	if e.loadedTypes[2] {
+		return e.NostrChallenges, nil
+	}
+	return nil, &NotLoadedError{edge: "nostr_challenges"}
+}
+
 // DesktopLoginCodesOrErr returns the DesktopLoginCodes value or an error if the edge
 // was not loaded in eager-loading.
 func (e SessionEdges) DesktopLoginCodesOrErr() ([]*DesktopLoginCode, error) {
-	if e.loadedTypes[2] {
+	if e.loadedTypes[3] {
 		return e.DesktopLoginCodes, nil
 	}
 	return nil, &NotLoadedError{edge: "desktop_login_codes"}
@@ -94,19 +103,10 @@ func (e SessionEdges) DesktopLoginCodesOrErr() ([]*DesktopLoginCode, error) {
 // DesktopDeviceGrantsOrErr returns the DesktopDeviceGrants value or an error if the edge
 // was not loaded in eager-loading.
 func (e SessionEdges) DesktopDeviceGrantsOrErr() ([]*DesktopDeviceGrant, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[4] {
 		return e.DesktopDeviceGrants, nil
 	}
 	return nil, &NotLoadedError{edge: "desktop_device_grants"}
-}
-
-// NostrChallengesOrErr returns the NostrChallenges value or an error if the edge
-// was not loaded in eager-loading.
-func (e SessionEdges) NostrChallengesOrErr() ([]*NostrChallenge, error) {
-	if e.loadedTypes[4] {
-		return e.NostrChallenges, nil
-	}
-	return nil, &NotLoadedError{edge: "nostr_challenges"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -230,6 +230,11 @@ func (_m *Session) QueryLoginGrants() *LoginGrantQuery {
 	return NewSessionClient(_m.config).QueryLoginGrants(_m)
 }
 
+// QueryNostrChallenges queries the "nostr_challenges" edge of the Session entity.
+func (_m *Session) QueryNostrChallenges() *NostrChallengeQuery {
+	return NewSessionClient(_m.config).QueryNostrChallenges(_m)
+}
+
 // QueryDesktopLoginCodes queries the "desktop_login_codes" edge of the Session entity.
 func (_m *Session) QueryDesktopLoginCodes() *DesktopLoginCodeQuery {
 	return NewSessionClient(_m.config).QueryDesktopLoginCodes(_m)
@@ -238,11 +243,6 @@ func (_m *Session) QueryDesktopLoginCodes() *DesktopLoginCodeQuery {
 // QueryDesktopDeviceGrants queries the "desktop_device_grants" edge of the Session entity.
 func (_m *Session) QueryDesktopDeviceGrants() *DesktopDeviceGrantQuery {
 	return NewSessionClient(_m.config).QueryDesktopDeviceGrants(_m)
-}
-
-// QueryNostrChallenges queries the "nostr_challenges" edge of the Session entity.
-func (_m *Session) QueryNostrChallenges() *NostrChallengeQuery {
-	return NewSessionClient(_m.config).QueryNostrChallenges(_m)
 }
 
 // Update returns a builder for updating this Session.

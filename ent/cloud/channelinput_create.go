@@ -6,7 +6,7 @@ import (
 	"clara/ent/cloud/channelbinding"
 	"clara/ent/cloud/channelinput"
 	"clara/ent/cloud/message"
-	"clara/internal/channel/wire"
+	"clara/modules/channels/cloud/wire"
 	"context"
 	"errors"
 	"fmt"

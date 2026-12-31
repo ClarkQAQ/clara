@@ -7,9 +7,10 @@ import (
 	"testing"
 
 	"clara/internal/apperror"
-	"clara/internal/auth"
-	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	"clara/internal/selected/cloud/cloud/endpoint"
+	device "clara/internal/selected/devices/cloud"
 	"connectrpc.com/connect"
 )
 
@@ -37,7 +38,7 @@ func requireErrorDetail(t *testing.T, err error, reason string) *v1.ErrorDetail 
 func TestRPCErrorDoesNotExposePrivateContext(t *testing.T) {
 	s := &Server{}
 	const private = "private diagnostic context"
-	err := s.rpcError(t.Context(), fmt.Errorf("%s: %w", private, auth.ErrSecurityVerification))
+	err := s.endpoints().RPCError(t.Context(), fmt.Errorf("%s: %w", private, auth.ErrSecurityVerification))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !errors.Is(err, auth.ErrSecurityVerification) {
 		t.Fatalf("unexpected error %v", err)
 	}
@@ -45,7 +46,7 @@ func TestRPCErrorDoesNotExposePrivateContext(t *testing.T) {
 	if strings.Contains(err.Error(), private) {
 		t.Fatalf("Connect error leaked private context: %v", err)
 	}
-	err = s.rpcError(t.Context(), errors.New(private))
+	err = s.endpoints().RPCError(t.Context(), errors.New(private))
 	if connect.CodeOf(err) != connect.CodeInternal || strings.Contains(err.Error(), private) {
 		t.Fatalf("unexpected internal error %v", err)
 	}
@@ -58,12 +59,12 @@ func TestStoredErrorKeepsLegacyTextAndDecodesDetails(t *testing.T) {
 		Reason: reason, Params: map[string]string{"run_id": "turn-1"}, UpstreamHTTPStatus: 429,
 	}, "The provider rate limit was reached")
 
-	message, detail := storedError(value)
+	message, detail := endpoint.StoredError(value)
 	if message != "The provider rate limit was reached" || detail.GetReason() != reason ||
 		detail.GetUpstreamHttpStatus() != 429 || detail.GetParams()["run_id"] != "turn-1" {
 		t.Fatalf("unexpected stored error %q, %v", message, detail)
 	}
-	message, detail = storedError(legacy)
+	message, detail = endpoint.StoredError(legacy)
 	if message != legacy || detail != nil {
 		t.Fatalf("unexpected legacy error %q, %v", message, detail)
 	}
@@ -80,7 +81,7 @@ func TestRPCDeviceErrors(t *testing.T) {
 		device.DesktopSessionChanged:   connect.CodeFailedPrecondition,
 		device.DesktopPaused:           connect.CodeFailedPrecondition,
 	} {
-		err := s.rpcError(t.Context(), fmt.Errorf("terminal: %w", apperror.New(reason, "Device request failed")))
+		err := s.endpoints().RPCError(t.Context(), fmt.Errorf("terminal: %w", apperror.New(reason, "Device request failed")))
 		if connect.CodeOf(err) != code {
 			t.Fatalf("%s: %v", reason, err)
 		}

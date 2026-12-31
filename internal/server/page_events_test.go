@@ -13,8 +13,8 @@ import (
 
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/accountpreference"
-	"clara/internal/channel"
 	v1 "clara/internal/rpc/cloud/v1"
+	channel "clara/internal/selected/channels/cloud"
 	store "clara/internal/store/cloud"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -268,7 +268,7 @@ func TestPageAuthorizationSharesWeChatAttempt(t *testing.T) {
 	done := make(chan error, 2)
 	for range 2 {
 		go func() {
-			done <- app.watchAuthorization(ctx, "one", "wechat", id, func(frame *pageFrame) error {
+			done <- app.endpoints().watchAuthorization(ctx, "one", "wechat", id, func(frame *pageFrame) error {
 				statuses <- frame.GetWechat().GetStatus()
 				return nil
 			})

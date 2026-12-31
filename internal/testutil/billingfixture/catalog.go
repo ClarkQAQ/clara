@@ -3,8 +3,8 @@ package billingfixture
 import (
 	"testing"
 
-	"clara/internal/audit"
-	"clara/internal/billing"
+	"clara/internal/selected/audit/cloud"
+	"clara/internal/selected/billing/cloud"
 	store "clara/internal/store/cloud"
 )
 

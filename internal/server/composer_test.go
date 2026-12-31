@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"clara/ent/cloud/accountpreference"
-	"clara/internal/agent"
-	chats "clara/internal/agent/conversation"
-	"clara/internal/agent/demo"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	auth "clara/internal/selected/account/cloud"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
+	chats "clara/internal/selected/chat/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -39,8 +39,8 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	agents := agent.New(database, nil, nil, demo.Fixture{}, 2, slog.Default())
-	app := Server{Auth: accounts, Agents: agents, Log: slog.Default()}
-	result, err := app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "queue"}}, token))
+	app := Server{Context: Context{Auth: accounts, Agents: agents.Services, Log: slog.Default()}}
+	result, err := app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "queue"}}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,15 +53,15 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if settings := result.Msg.Preferences.Composer; settings.DisablePlanModeOnApproval != nil || settings.PromptSuggestions != nil {
 		t.Fatal("legacy composer preferences should preserve omitted defaults")
 	}
-	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "steer"}}, token))
+	_, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "steer"}}, token))
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale preference accepted: %v", err)
 	}
-	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "invalid"}, Version: 1}, token))
+	_, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{Composer: &v1.ComposerSettings{FollowupMode: "invalid"}, Version: 1}, token))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("invalid preference accepted: %v", err)
 	}
-	isolated, err := app.GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, foreign))
+	isolated, err := app.endpoints().GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, foreign))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,20 +71,20 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	for field, groups := range map[string]string{"showUltraMode": "toolGroups", "show_ultra_mode": "tool_groups"} {
 		legacy := []byte(`{"followupMode":"queue","` + field + `":false,"` + groups + `":{"codemode":false,"terminal":false}}`)
 		database.AccountPreference.Update().Where(accountpreference.AccountIDEQ(owner.ID)).SetComposer(legacy).ExecX(ctx)
-		restored, err := app.GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, token))
+		restored, err := app.endpoints().GetPreferences(ctx, preferenceRequest(&v1.GetPreferencesRequest{}, token))
 		if err != nil || restored.Msg.Preferences.Composer.ShowSwarmMode == nil || restored.Msg.Preferences.Composer.GetShowSwarmMode() {
 			t.Fatalf("lost saved visibility for %s: %v", field, err)
 		}
 	}
 	// Unrelated preference writes preserve the editor mode and its version.
-	updated, err := app.UpdateAppearance(ctx, preferenceRequest(&v1.UpdateAppearanceRequest{Appearance: appearanceFixture()}, token))
+	updated, err := app.endpoints().UpdateAppearance(ctx, preferenceRequest(&v1.UpdateAppearanceRequest{Appearance: appearanceFixture()}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if updated.Msg.Preferences.Composer.FollowupMode != "queue" || updated.Msg.Preferences.ComposerVersion != 1 {
 		t.Fatal("appearance overwrote composer")
 	}
-	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+	result, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "queue", ShowContextUsage: proto.Bool(false), PromptSuggestions: proto.Bool(false)}, Version: 1,
 	}, token))
 	if err != nil {
@@ -97,13 +97,13 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if strings.Contains(string(saved.Composer), "toolGroups") || strings.Contains(string(saved.Composer), "tool_groups") {
 		t.Fatal("saving preferences retained obsolete tool switches")
 	}
-	_, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+	_, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "queue", ShowContextUsage: proto.Bool(true)}, Version: 1,
 	}, token))
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale context usage update accepted: %v", err)
 	}
-	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+	result, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "steer"}, Version: 2,
 	}, token))
 	if err != nil {
@@ -115,7 +115,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if settings := result.Msg.Preferences.Composer; settings.PromptSuggestions == nil || settings.GetPromptSuggestions() {
 		t.Fatalf("old client overwrote disabled prompt suggestions: %v", settings)
 	}
-	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+	result, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "steer", ShowContextUsage: proto.Bool(true)}, Version: 3,
 	}, token))
 	if err != nil {
@@ -124,11 +124,11 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if settings := result.Msg.Preferences.Composer; !settings.GetShowContextUsage() || settings.FollowupMode != "steer" {
 		t.Fatalf("re-enabling context usage changed other composer preferences: %v", settings)
 	}
-	initial, err := app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{}, token))
+	initial, err := app.endpoints().CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{}, token))
 	if err != nil || !initial.Msg.GetConversation().GetPlanMode() {
 		t.Fatalf("initial account default did not enable planning: %v", err)
 	}
-	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+	result, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "steer", DefaultPlanMode: proto.Bool(false),
 			DisablePlanModeOnApproval: proto.Bool(false),
 			ShowSwarmMode:             proto.Bool(false), ShowPersistentMode: proto.Bool(true)}, Version: 4,
@@ -136,7 +136,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil {
 		t.Fatalf("explicitly disabled plan default was not saved: %v", err)
 	}
-	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+	result, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "steer"}, Version: 5,
 	}, token))
 	if err != nil || result.Msg.GetPreferences().GetComposer().DefaultPlanMode == nil || result.Msg.GetPreferences().GetComposer().GetDefaultPlanMode() {
@@ -148,7 +148,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if settings := result.Msg.Preferences.Composer; settings.DisablePlanModeOnApproval == nil || settings.GetDisablePlanModeOnApproval() {
 		t.Fatalf("an older client changed plan approval behavior: %v", settings)
 	}
-	result, err = app.UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
+	result, err = app.endpoints().UpdateComposerSettings(ctx, preferenceRequest(&v1.UpdateComposerSettingsRequest{
 		Composer: &v1.ComposerSettings{FollowupMode: "steer", ShowPersistentMode: proto.Bool(false),
 			DisablePlanModeOnApproval: proto.Bool(true)}, Version: 6,
 	}, token))
@@ -162,7 +162,7 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 		settings.ShowPersistentMode == nil || settings.GetShowPersistentMode() || !settings.GetShowContextUsage() {
 		t.Fatalf("independent runtime visibility update failed: %v", settings)
 	}
-	override, err := app.CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{PlanMode: proto.Bool(true)}, token))
+	override, err := app.endpoints().CreateConversation(ctx, preferenceRequest(&v1.CreateConversationRequest{PlanMode: proto.Bool(true)}, token))
 	if err != nil || !override.Msg.GetConversation().GetPlanMode() {
 		t.Fatalf("explicit conversation mode was not applied: %v", err)
 	}
@@ -173,18 +173,18 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 	if c.PlanMode {
 		t.Fatal("new conversation did not use the saved default")
 	}
-	first, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "first", RequestId: "one", Mode: "steer"}, token))
+	first, err := app.endpoints().SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "first", RequestId: "one", Mode: "steer"}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	queued, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "queued", RequestId: "two", Mode: "queue"}, token))
+	queued, err := app.endpoints().SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "queued", RequestId: "two", Mode: "queue"}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if first.Msg.MessageId == "" || queued.Msg.Status != "queued" {
 		t.Fatal("submission status missing")
 	}
-	snapshot, err := app.GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: c.ID}, token))
+	snapshot, err := app.endpoints().GetTimeline(ctx, preferenceRequest(&v1.GetTimelineRequest{Id: c.ID}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,31 +192,31 @@ func TestComposerPreferencesAndQueueRPC(t *testing.T) {
 		snapshot.Msg.Queue.Messages[0].Mode != "queue" || snapshot.Msg.Queue.Messages[0].SubmissionSequence <= 0 {
 		t.Fatal("queue was not separate from timeline")
 	}
-	_, err = app.GetMessageQueue(ctx, preferenceRequest(&v1.GetMessageQueueRequest{Id: c.ID}, foreign))
+	_, err = app.endpoints().GetMessageQueue(ctx, preferenceRequest(&v1.GetMessageQueueRequest{Id: c.ID}, foreign))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("queue leaked: %v", err)
 	}
-	_, err = app.UpdateMessageQueue(ctx, preferenceRequest(&v1.UpdateMessageQueueRequest{Id: c.ID, MessageId: queued.Msg.MessageId, Action: "remove", Version: snapshot.Msg.Queue.Version - 1}, token))
+	_, err = app.endpoints().UpdateMessageQueue(ctx, preferenceRequest(&v1.UpdateMessageQueueRequest{Id: c.ID, MessageId: queued.Msg.MessageId, Action: "remove", Version: snapshot.Msg.Queue.Version - 1}, token))
 	if connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale queue mutation accepted: %v", err)
 	}
-	steer, err := app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "steering", RequestId: "guide", Mode: "steer"}, token))
+	steer, err := app.endpoints().SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "steering", RequestId: "guide", Mode: "steer"}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = app.StopTurn(ctx, preferenceRequest(&v1.StopTurnRequest{Id: c.ID, TurnId: first.Msg.TurnId}, token))
+	_, err = app.endpoints().StopTurn(ctx, preferenceRequest(&v1.StopTurnRequest{Id: c.ID, TurnId: first.Msg.TurnId}, token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	returned, err := app.GetMessageQueue(ctx, preferenceRequest(&v1.GetMessageQueueRequest{Id: c.ID}, token))
+	returned, err := app.endpoints().GetMessageQueue(ctx, preferenceRequest(&v1.GetMessageQueueRequest{Id: c.ID}, token))
 	if err != nil || len(returned.Msg.Queue.Returned) != 2 || returned.Msg.Queue.Returned[0] != queued.Msg.MessageId || returned.Msg.Queue.Returned[1] != steer.Msg.MessageId {
 		t.Fatalf("stop returns: %v %v", returned, err)
 	}
-	claim, err := app.UpdateMessageQueue(ctx, preferenceRequest(&v1.UpdateMessageQueueRequest{Id: c.ID, Action: "take_all", Version: returned.Msg.Queue.Version, RequestId: "take-once"}, token))
+	claim, err := app.endpoints().UpdateMessageQueue(ctx, preferenceRequest(&v1.UpdateMessageQueueRequest{Id: c.ID, Action: "take_all", Version: returned.Msg.Queue.Version, RequestId: "take-once"}, token))
 	if err != nil || len(claim.Msg.Returned) != 2 || claim.Msg.Returned[0].Draft != "queued" || claim.Msg.Returned[1].Draft != "steering" || len(claim.Msg.Queue.Returned) != 0 {
 		t.Fatalf("claim: %v %v", claim, err)
 	}
-	_, err = app.SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "new", RequestId: "three", Mode: "steer"}, token))
+	_, err = app.endpoints().SendMessage(ctx, preferenceRequest(&v1.SendMessageRequest{Id: c.ID, Text: "new", RequestId: "three", Mode: "steer"}, token))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("paused queue send accepted without decision: %v", err)
 	}
@@ -226,7 +226,7 @@ func TestMessageRPCDecodedByteLimit(t *testing.T) {
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default())
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, slog.Default()).Services
 	host := httptest.NewServer(app.Handler(app.Auth.Config))
 	defer host.Close()
 	client := cloudv1connect.NewCloudServiceClient(host.Client(), host.URL+"/api/rpc", connect.WithProtoJSON())

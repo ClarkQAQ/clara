@@ -30,10 +30,10 @@ type RunQuery struct {
 	inters                        []Interceptor
 	predicates                    []predicate.Run
 	withConversation              *ConversationQuery
-	withClaraMessageReactionCalls *ClaraMessageReactionCallQuery
 	withConversationTitleJobs     *ConversationTitleJobQuery
 	withTurnInputs                *TurnInputQuery
 	withContextUsage              *AgentContextRunUsageQuery
+	withClaraMessageReactionCalls *ClaraMessageReactionCallQuery
 	modifiers                     []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -86,28 +86,6 @@ func (_q *RunQuery) QueryConversation() *ConversationQuery {
 			sqlgraph.From(run.Table, run.FieldID, selector),
 			sqlgraph.To(conversation.Table, conversation.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, run.ConversationTable, run.ConversationColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryClaraMessageReactionCalls chains the current query on the "clara_message_reaction_calls" edge.
-func (_q *RunQuery) QueryClaraMessageReactionCalls() *ClaraMessageReactionCallQuery {
-	query := (&ClaraMessageReactionCallClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(run.Table, run.FieldID, selector),
-			sqlgraph.To(claramessagereactioncall.Table, claramessagereactioncall.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, run.ClaraMessageReactionCallsTable, run.ClaraMessageReactionCallsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -174,6 +152,28 @@ func (_q *RunQuery) QueryContextUsage() *AgentContextRunUsageQuery {
 			sqlgraph.From(run.Table, run.FieldID, selector),
 			sqlgraph.To(agentcontextrunusage.Table, agentcontextrunusage.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, run.ContextUsageTable, run.ContextUsageColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryClaraMessageReactionCalls chains the current query on the "clara_message_reaction_calls" edge.
+func (_q *RunQuery) QueryClaraMessageReactionCalls() *ClaraMessageReactionCallQuery {
+	query := (&ClaraMessageReactionCallClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(run.Table, run.FieldID, selector),
+			sqlgraph.To(claramessagereactioncall.Table, claramessagereactioncall.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, run.ClaraMessageReactionCallsTable, run.ClaraMessageReactionCallsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -374,10 +374,10 @@ func (_q *RunQuery) Clone() *RunQuery {
 		inters:                        append([]Interceptor{}, _q.inters...),
 		predicates:                    append([]predicate.Run{}, _q.predicates...),
 		withConversation:              _q.withConversation.Clone(),
-		withClaraMessageReactionCalls: _q.withClaraMessageReactionCalls.Clone(),
 		withConversationTitleJobs:     _q.withConversationTitleJobs.Clone(),
 		withTurnInputs:                _q.withTurnInputs.Clone(),
 		withContextUsage:              _q.withContextUsage.Clone(),
+		withClaraMessageReactionCalls: _q.withClaraMessageReactionCalls.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -393,17 +393,6 @@ func (_q *RunQuery) WithConversation(opts ...func(*ConversationQuery)) *RunQuery
 		opt(query)
 	}
 	_q.withConversation = query
-	return _q
-}
-
-// WithClaraMessageReactionCalls tells the query-builder to eager-load the nodes that are connected to
-// the "clara_message_reaction_calls" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *RunQuery) WithClaraMessageReactionCalls(opts ...func(*ClaraMessageReactionCallQuery)) *RunQuery {
-	query := (&ClaraMessageReactionCallClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withClaraMessageReactionCalls = query
 	return _q
 }
 
@@ -437,6 +426,17 @@ func (_q *RunQuery) WithContextUsage(opts ...func(*AgentContextRunUsageQuery)) *
 		opt(query)
 	}
 	_q.withContextUsage = query
+	return _q
+}
+
+// WithClaraMessageReactionCalls tells the query-builder to eager-load the nodes that are connected to
+// the "clara_message_reaction_calls" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *RunQuery) WithClaraMessageReactionCalls(opts ...func(*ClaraMessageReactionCallQuery)) *RunQuery {
+	query := (&ClaraMessageReactionCallClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withClaraMessageReactionCalls = query
 	return _q
 }
 
@@ -520,10 +520,10 @@ func (_q *RunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Run, err
 		_spec       = _q.querySpec()
 		loadedTypes = [5]bool{
 			_q.withConversation != nil,
-			_q.withClaraMessageReactionCalls != nil,
 			_q.withConversationTitleJobs != nil,
 			_q.withTurnInputs != nil,
 			_q.withContextUsage != nil,
+			_q.withClaraMessageReactionCalls != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -553,15 +553,6 @@ func (_q *RunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Run, err
 			return nil, err
 		}
 	}
-	if query := _q.withClaraMessageReactionCalls; query != nil {
-		if err := _q.loadClaraMessageReactionCalls(ctx, query, nodes,
-			func(n *Run) { n.Edges.ClaraMessageReactionCalls = []*ClaraMessageReactionCall{} },
-			func(n *Run, e *ClaraMessageReactionCall) {
-				n.Edges.ClaraMessageReactionCalls = append(n.Edges.ClaraMessageReactionCalls, e)
-			}); err != nil {
-			return nil, err
-		}
-	}
 	if query := _q.withConversationTitleJobs; query != nil {
 		if err := _q.loadConversationTitleJobs(ctx, query, nodes,
 			func(n *Run) { n.Edges.ConversationTitleJobs = []*ConversationTitleJob{} },
@@ -582,6 +573,15 @@ func (_q *RunQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Run, err
 		if err := _q.loadContextUsage(ctx, query, nodes,
 			func(n *Run) { n.Edges.ContextUsage = []*AgentContextRunUsage{} },
 			func(n *Run, e *AgentContextRunUsage) { n.Edges.ContextUsage = append(n.Edges.ContextUsage, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withClaraMessageReactionCalls; query != nil {
+		if err := _q.loadClaraMessageReactionCalls(ctx, query, nodes,
+			func(n *Run) { n.Edges.ClaraMessageReactionCalls = []*ClaraMessageReactionCall{} },
+			func(n *Run, e *ClaraMessageReactionCall) {
+				n.Edges.ClaraMessageReactionCalls = append(n.Edges.ClaraMessageReactionCalls, e)
+			}); err != nil {
 			return nil, err
 		}
 	}
@@ -614,36 +614,6 @@ func (_q *RunQuery) loadConversation(ctx context.Context, query *ConversationQue
 		for i := range nodes {
 			assign(nodes[i], n)
 		}
-	}
-	return nil
-}
-func (_q *RunQuery) loadClaraMessageReactionCalls(ctx context.Context, query *ClaraMessageReactionCallQuery, nodes []*Run, init func(*Run), assign func(*Run, *ClaraMessageReactionCall)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Run)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(claramessagereactioncall.FieldRunID)
-	}
-	query.Where(predicate.ClaraMessageReactionCall(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(run.ClaraMessageReactionCallsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.RunID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "run_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
 	}
 	return nil
 }
@@ -725,6 +695,36 @@ func (_q *RunQuery) loadContextUsage(ctx context.Context, query *AgentContextRun
 	}
 	query.Where(predicate.AgentContextRunUsage(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(run.ContextUsageColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.RunID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "run_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *RunQuery) loadClaraMessageReactionCalls(ctx context.Context, query *ClaraMessageReactionCallQuery, nodes []*Run, init func(*Run), assign func(*Run, *ClaraMessageReactionCall)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Run)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(claramessagereactioncall.FieldRunID)
+	}
+	query.Where(predicate.ClaraMessageReactionCall(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(run.ClaraMessageReactionCallsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

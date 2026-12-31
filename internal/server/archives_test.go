@@ -18,9 +18,10 @@ import (
 	"time"
 
 	ent "clara/ent/cloud"
-	"clara/internal/blob"
 	"clara/internal/config"
-	"clara/internal/knowledge"
+	"clara/internal/selected/knowledge/cloud"
+	"clara/internal/selected/sharing/cloud"
+	"clara/internal/selected/storage/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 	"clara/internal/testutil/sharefixture"
@@ -104,10 +105,10 @@ func testArchiveRoundTrip(t *testing.T, dsn string) {
 	}
 	dir, err := s.CreateLibraryNode(ctx, "one", "folder", "设计", "root")
 	check(err)
-	sharefixture.Join(t, ctx, s, "one", "two", blob.ShareTarget{EntryID: dir.ID}, blob.ShareEditor)
+	sharefixture.Join(t, ctx, s, "one", "two", sharing.ShareTarget{EntryID: dir.ID}, blob.ShareEditor)
 	p, err := pages.CreatePage(ctx, "two", knowledge.CreatePageInput{ParentID: dir.ID, Title: "规范", Markdown: "正文", Description: "Guide", Tags: []string{"test"}})
 	check(err)
-	sharefixture.Join(t, ctx, s, "one", "two", blob.ShareTarget{EntryID: p.ID}, blob.ShareViewer)
+	sharefixture.Join(t, ctx, s, "one", "two", sharing.ShareTarget{EntryID: p.ID}, blob.ShareViewer)
 	if got, err := pages.GetPage(ctx, "two", p.ID); err != nil || got.Role != "editor" {
 		t.Fatalf("inherited access: %+v %v", got, err)
 	}

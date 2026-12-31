@@ -1,0 +1,109 @@
+package agentfs
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"testing"
+
+	"clara/internal/selected/sharing/cloud"
+	"clara/internal/selected/storage/cloud"
+	"clara/internal/testutil/sharefixture"
+	corefs "clara/pkg/tool/fs"
+)
+
+func TestFileSourcePinsPathAndChecksRevision(t *testing.T) {
+	ctx := t.Context()
+	store, _ := workspaceStore(t)
+	const name = "/first/\u56fe\u7247.png"
+	const other = "/second/\u56fe\u7247.png"
+	if err := store.Write(ctx, "one", name, []byte("first"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Write(ctx, "one", other, []byte("second"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	cwd := "local:///mnt/first"
+	files := Files{Store: store, Account: "one", CwdSource: func() string { return cwd }}
+	source, err := files.ReadFileSource(ctx, "\u56fe\u7247.png", 5)
+	canonical := (Target{Scheme: "local", Path: MountRoot + name}).String()
+	if err != nil || source.Canonical != canonical || source.Name != "\u56fe\u7247.png" || string(source.Data) != "first" || source.Revision == "" || source.Sensitive {
+		t.Fatalf("initial source: %+v, %v", source, err)
+	}
+	if _, err := files.ReadFileSource(ctx, "\u56fe\u7247.png", 4); !errors.Is(err, ErrFileSourceTooLarge) {
+		t.Fatalf("oversize source: %v", err)
+	}
+	source.Data = nil
+	cwd = "local:///mnt/second"
+	if err := files.ValidateFileSource(ctx, source, 5); err != nil {
+		t.Fatalf("source lost after working directory changed: %v", err)
+	}
+	if err := store.Write(ctx, "one", name, []byte("other"), 0600, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.ValidateFileSource(ctx, source, 5); !errors.Is(err, blob.ErrVersionConflict) {
+		t.Fatalf("changed source: %v", err)
+	}
+}
+
+func TestFileSourceRechecksSharedGrant(t *testing.T) {
+	ctx := t.Context()
+	store, _ := workspaceStore(t)
+	const name = "/shared/screenshot.png"
+	if err := store.Write(ctx, "one", name, []byte("picture"), 0600, true, false); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := store.Stat(ctx, "one", "/shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sharefixture.Join(t, ctx, store, "one", "two", sharing.ShareTarget{EntryID: entry.ID}, blob.ShareViewer)
+	files := Files{Store: store, Account: "two"}
+	unreadable := SharedRoot + "/" + entry.ID + "/unavailable.png"
+	if _, err := files.ReadFileSource(ctx, unreadable, 20); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("unavailable shared source: %v", err)
+	}
+	source, err := files.ReadFileSource(ctx, SharedRoot+"/"+entry.ID+"/screenshot.png", 20)
+	if err != nil || !source.Sensitive || string(source.Data) != "picture" {
+		t.Fatalf("shared source: %+v, %v", source, err)
+	}
+	if err := store.RemoveMember(ctx, "one", entry.ID, "two"); err != nil {
+		t.Fatal(err)
+	}
+	if err := files.ValidateFileSource(ctx, source, 20); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("shared source after revocation: %v", err)
+	}
+}
+
+type fileSourceFS struct {
+	corefs.FS
+	data []byte
+	size int64
+}
+
+func (f fileSourceFS) Stat(context.Context, corefs.Path) (corefs.Entry, error) {
+	return corefs.Entry{Mode: 0600, Size: f.size}, nil
+}
+
+func (f fileSourceFS) Open(context.Context, corefs.Path) (io.ReadCloser, error) {
+	return io.NopCloser(bytes.NewReader(f.data)), nil
+}
+
+func TestRemoteFileSourceChecksActualLengthAndRevision(t *testing.T) {
+	ctx := t.Context()
+	target := Target{Scheme: "sftp", Alias: "host", Path: "/screen.png"}
+	storage := fileSourceFS{size: 4, data: []byte("picture")}
+	if _, err := readRemoteFileSource(ctx, storage, target, 4, ""); !errors.Is(err, ErrFileSourceTooLarge) {
+		t.Fatalf("oversize remote source after stat: %v", err)
+	}
+	source, err := readRemoteFileSource(ctx, storage, target, 7, "")
+	if err != nil || source.Canonical != target.String() || string(source.Data) != "picture" || source.Revision == "" {
+		t.Fatalf("remote source: %+v, %v", source, err)
+	}
+	storage.data = []byte("changed")
+	if _, err := readRemoteFileSource(ctx, storage, target, 7, source.Revision); !errors.Is(err, blob.ErrVersionConflict) {
+		t.Fatalf("changed remote source: %v", err)
+	}
+}

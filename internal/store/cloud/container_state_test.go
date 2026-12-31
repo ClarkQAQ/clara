@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"clara/internal/container/spec"
+	"clara/internal/selected/containers/cloud/spec"
 	"clara/internal/testutil/postgresfixture"
 )
 

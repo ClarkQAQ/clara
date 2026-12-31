@@ -52,14 +52,14 @@ const (
 	FieldSequence = "sequence"
 	// EdgeConversation holds the string denoting the conversation edge name in mutations.
 	EdgeConversation = "conversation"
-	// EdgeClaraMessageReactionCalls holds the string denoting the clara_message_reaction_calls edge name in mutations.
-	EdgeClaraMessageReactionCalls = "clara_message_reaction_calls"
 	// EdgeConversationTitleJobs holds the string denoting the conversation_title_jobs edge name in mutations.
 	EdgeConversationTitleJobs = "conversation_title_jobs"
 	// EdgeTurnInputs holds the string denoting the turn_inputs edge name in mutations.
 	EdgeTurnInputs = "turn_inputs"
 	// EdgeContextUsage holds the string denoting the context_usage edge name in mutations.
 	EdgeContextUsage = "context_usage"
+	// EdgeClaraMessageReactionCalls holds the string denoting the clara_message_reaction_calls edge name in mutations.
+	EdgeClaraMessageReactionCalls = "clara_message_reaction_calls"
 	// Table holds the table name of the run in the database.
 	Table = "runs"
 	// ConversationTable is the table that holds the conversation relation/edge.
@@ -69,13 +69,6 @@ const (
 	ConversationInverseTable = "conversations"
 	// ConversationColumn is the table column denoting the conversation relation/edge.
 	ConversationColumn = "conversation_id"
-	// ClaraMessageReactionCallsTable is the table that holds the clara_message_reaction_calls relation/edge.
-	ClaraMessageReactionCallsTable = "clara_message_reaction_calls"
-	// ClaraMessageReactionCallsInverseTable is the table name for the ClaraMessageReactionCall entity.
-	// It exists in this package in order to avoid circular dependency with the "claramessagereactioncall" package.
-	ClaraMessageReactionCallsInverseTable = "clara_message_reaction_calls"
-	// ClaraMessageReactionCallsColumn is the table column denoting the clara_message_reaction_calls relation/edge.
-	ClaraMessageReactionCallsColumn = "run_id"
 	// ConversationTitleJobsTable is the table that holds the conversation_title_jobs relation/edge.
 	ConversationTitleJobsTable = "conversation_title_jobs"
 	// ConversationTitleJobsInverseTable is the table name for the ConversationTitleJob entity.
@@ -97,6 +90,13 @@ const (
 	ContextUsageInverseTable = "agent_context_run_usage"
 	// ContextUsageColumn is the table column denoting the context_usage relation/edge.
 	ContextUsageColumn = "run_id"
+	// ClaraMessageReactionCallsTable is the table that holds the clara_message_reaction_calls relation/edge.
+	ClaraMessageReactionCallsTable = "clara_message_reaction_calls"
+	// ClaraMessageReactionCallsInverseTable is the table name for the ClaraMessageReactionCall entity.
+	// It exists in this package in order to avoid circular dependency with the "claramessagereactioncall" package.
+	ClaraMessageReactionCallsInverseTable = "clara_message_reaction_calls"
+	// ClaraMessageReactionCallsColumn is the table column denoting the clara_message_reaction_calls relation/edge.
+	ClaraMessageReactionCallsColumn = "run_id"
 )
 
 // Columns holds all SQL columns for run fields.
@@ -312,20 +312,6 @@ func ByConversationField(field string, opts ...sql.OrderTermOption) OrderOption 
 	}
 }
 
-// ByClaraMessageReactionCallsCount orders the results by clara_message_reaction_calls count.
-func ByClaraMessageReactionCallsCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newClaraMessageReactionCallsStep(), opts...)
-	}
-}
-
-// ByClaraMessageReactionCalls orders the results by clara_message_reaction_calls terms.
-func ByClaraMessageReactionCalls(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newClaraMessageReactionCallsStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
 // ByConversationTitleJobsCount orders the results by conversation_title_jobs count.
 func ByConversationTitleJobsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -367,18 +353,25 @@ func ByContextUsage(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newContextUsageStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByClaraMessageReactionCallsCount orders the results by clara_message_reaction_calls count.
+func ByClaraMessageReactionCallsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newClaraMessageReactionCallsStep(), opts...)
+	}
+}
+
+// ByClaraMessageReactionCalls orders the results by clara_message_reaction_calls terms.
+func ByClaraMessageReactionCalls(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newClaraMessageReactionCallsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newConversationStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ConversationInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, ConversationTable, ConversationColumn),
-	)
-}
-func newClaraMessageReactionCallsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(ClaraMessageReactionCallsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, ClaraMessageReactionCallsTable, ClaraMessageReactionCallsColumn),
 	)
 }
 func newConversationTitleJobsStep() *sqlgraph.Step {
@@ -400,5 +393,12 @@ func newContextUsageStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ContextUsageInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ContextUsageTable, ContextUsageColumn),
+	)
+}
+func newClaraMessageReactionCallsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ClaraMessageReactionCallsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ClaraMessageReactionCallsTable, ClaraMessageReactionCallsColumn),
 	)
 }

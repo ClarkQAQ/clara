@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/agent"
-	"clara/internal/agent/agenttest"
-	"clara/internal/device"
 	v1 "clara/internal/rpc/cloud/v1"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/agenttest"
+	device "clara/internal/selected/devices/cloud"
 	store "clara/internal/store/cloud"
 	"clara/pkg/appwire"
 	corefs "clara/pkg/tool/fs"
@@ -53,26 +53,27 @@ func TestDeviceStatusRPC(t *testing.T) {
 		defer cancel()
 		f := adminDeviceFixture(t, db)
 		app, admin, owner := f.app, f.token["one"], f.token["two"]
-		app.Agents = agent.New(db, app.Blobs, app.Devices, nil, 1, app.Log)
+		agents := agent.New(db, app.Blobs, app.Devices, nil, 1, app.Log)
+		app.Agents = agents.Services
 		const id = agenttest.DesktopFixtureID
 		login := db.Session.Create().SetID("desktop-session").SetAccountID("two").SetDesktop(true).
 			SetClientID(id).SetDeviceName("Laptop").SetPlatform("linux").SaveX(ctx)
-		conn := agenttest.DesktopSocket(t, app.Agents, login)
+		conn := agenttest.DesktopSocket(t, agents, login)
 		go serveStatusFixture(ctx, conn)
 		req := &v1.GetDeviceStatusRequest{Kind: "desktop", Id: id}
 		other := &v1.AdminGetDeviceStatusRequest{AccountId: "two", Kind: "desktop", Id: id}
-		if _, err := app.GetDeviceStatus(ctx, preferenceRequest(req, admin)); connect.CodeOf(err) != connect.CodeNotFound {
+		if _, err := app.endpoints().GetDeviceStatus(ctx, preferenceRequest(req, admin)); connect.CodeOf(err) != connect.CodeNotFound {
 			t.Fatalf("wrong account: %v", err)
 		}
-		if _, err := app.GetDeviceStatus(ctx, preferenceRequest(&v1.GetDeviceStatusRequest{Kind: "container", Id: id}, owner)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		if _, err := app.endpoints().GetDeviceStatus(ctx, preferenceRequest(&v1.GetDeviceStatusRequest{Kind: "container", Id: id}, owner)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("invalid kind: %v", err)
 		}
-		if _, err := app.AdminGetDeviceStatus(ctx, preferenceRequest(other, owner)); connect.CodeOf(err) != connect.CodePermissionDenied {
+		if _, err := app.endpoints().AdminGetDeviceStatus(ctx, preferenceRequest(other, owner)); connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("admin required: %v", err)
 		}
 		read := func() *v1.GetDeviceStatusResponse {
 			t.Helper()
-			response, err := app.GetDeviceStatus(ctx, preferenceRequest(req, owner))
+			response, err := app.endpoints().GetDeviceStatus(ctx, preferenceRequest(req, owner))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -135,7 +136,7 @@ func TestDeviceStatusRPC(t *testing.T) {
 				t.Fatalf("wrong conversation: %v", item)
 			}
 		}
-		foreign, err := app.AdminGetDeviceStatus(ctx, preferenceRequest(other, admin))
+		foreign, err := app.endpoints().AdminGetDeviceStatus(ctx, preferenceRequest(other, admin))
 		if err != nil || foreign.Msg.Activity.RunningCount != count || foreign.Msg.Activity.TerminalCount != 1 || len(foreign.Msg.Activity.Conversations) != 0 || foreign.Msg.Connection.CheckedAt != check.CheckedAt {
 			t.Fatalf("admin activity: %v %v", foreign, err)
 		}
@@ -162,7 +163,7 @@ func TestDeviceStatusRPC(t *testing.T) {
 			t.Fatalf("offline status: %v", offline)
 		}
 		db.Account.UpdateOneID("two").SetDisabled(true).ExecX(ctx)
-		if _, err := app.AdminGetDeviceStatus(ctx, preferenceRequest(other, admin)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		if _, err := app.endpoints().AdminGetDeviceStatus(ctx, preferenceRequest(other, admin)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("disabled account: %v", err)
 		}
 	})
@@ -196,7 +197,7 @@ func TestSSHStatusList(t *testing.T) {
 		if err != nil || check.State != "offline" || check.CheckedAt == 0 {
 			t.Fatalf("offline: %+v %v", check, err)
 		}
-		list, err := app.ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, owner))
+		list, err := app.endpoints().ListDevices(ctx, preferenceRequest(&v1.ListDevicesRequest{}, owner))
 		if err != nil {
 			t.Fatal(err)
 		}

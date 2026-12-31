@@ -10,16 +10,16 @@ import (
 	"strings"
 	"testing"
 
-	"clara/internal/auth"
-	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	auth "clara/internal/selected/account/cloud"
+	sharing "clara/internal/selected/sharing/cloud"
+	blob "clara/internal/selected/storage/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"clara/internal/testutil/sharefixture"
-
 	"connectrpc.com/connect"
 )
 
@@ -59,8 +59,8 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 	if err := store.Write(ctx, "one", "/outside/SKILL.md", []byte("hidden"), 0600, true, false); err != nil {
 		t.Fatal(err)
 	}
-	app := &Server{Auth: auth.Service{DB: database, Config: cfg}, Blobs: store, Log: slog.Default()}
-	_, handler := cloudv1connect.NewCloudServiceHandler(app)
+	app := &Server{Context: Context{Auth: auth.Service{DB: database, Config: cfg}, Blobs: store, Log: slog.Default()}}
+	_, handler := cloudv1connect.NewCloudServiceHandler(app.endpoints())
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	client := cloudv1connect.NewCloudServiceClient(server.Client(), server.URL)
@@ -110,7 +110,7 @@ func TestSkillsStreamIsolationAndCancellation(t *testing.T) {
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	batches := 0
-	err = app.streamSkills(canceled, "one", func([]*v1.Skill) error {
+	err = app.endpoints().StreamSkills(canceled, "one", func([]*v1.Skill) error {
 		batches++
 		cancel()
 		return nil
@@ -177,7 +177,7 @@ func testSkillPages(t *testing.T, app *Server, client cloudv1connect.CloudServic
 	canceled, cancel := context.WithCancel(ctx)
 	defer cancel()
 	batches := 0
-	err = app.streamSkillPage(canceled, "one", &v1.ListSkillsRequest{Query: "第一行 第二行", Limit: 20}, func(frame *v1.ListSkillsResponse) error {
+	err = app.endpoints().StreamSkillPage(canceled, "one", &v1.ListSkillsRequest{Query: "第一行 第二行", Limit: 20}, func(frame *v1.ListSkillsResponse) error {
 		batches++
 		if len(frame.Skills) == 0 || len(frame.Skills) >= 20 {
 			t.Fatalf("expected a partial first batch, got %d", len(frame.Skills))
@@ -227,7 +227,7 @@ func TestSkillPageSparseMatches(t *testing.T) {
 			return nil
 		}
 		req := &v1.ListSkillsRequest{Query: "find", Limit: 3}
-		if err := app.streamSkillPage(ctx, "one", req, send); err != nil {
+		if err := app.endpoints().StreamSkillPage(ctx, "one", req, send); err != nil {
 			t.Fatal(err)
 		}
 		var first []*v1.Skill
@@ -239,7 +239,7 @@ func TestSkillPageSparseMatches(t *testing.T) {
 		}
 		req.Cursor = frames[len(frames)-1].NextCursor
 		frames = nil
-		if err := app.streamSkillPage(ctx, "one", req, send); err != nil {
+		if err := app.endpoints().StreamSkillPage(ctx, "one", req, send); err != nil {
 			t.Fatal(err)
 		}
 		if len(frames) != 1 || frames[0].NextCursor != "" || len(frames[0].Skills) != 1 ||
@@ -276,7 +276,7 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 		find := func(query string) []*v1.Skill {
 			t.Helper()
 			var items []*v1.Skill
-			err := app.streamSkillPage(ctx, "two", &v1.ListSkillsRequest{Query: query, Limit: 20}, func(frame *v1.ListSkillsResponse) error {
+			err := app.endpoints().StreamSkillPage(ctx, "two", &v1.ListSkillsRequest{Query: query, Limit: 20}, func(frame *v1.ListSkillsResponse) error {
 				items = append(items, frame.Skills...)
 				return nil
 			})
@@ -285,7 +285,7 @@ func TestSkillPageMetadataAndSharing(t *testing.T) {
 			}
 			return items
 		}
-		invite := sharefixture.Create(t, ctx, app.Blobs, "one", blob.ShareTarget{EntryID: sharedID}, blob.ShareViewer)
+		invite := sharefixture.Create(t, ctx, app.Blobs, "one", sharing.ShareTarget{EntryID: sharedID}, blob.ShareViewer)
 		if items := find(""); len(items) != 1 || items[0].Path != "/mnt/Writing/draft/SKILL.md" {
 			t.Fatalf("pending share: %v", items)
 		}

@@ -4,41 +4,52 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"mime"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
 	"clara/internal/apipath"
 	"clara/internal/apperror"
-	"clara/internal/auth"
-	"clara/internal/billing"
-	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	auth "clara/internal/selected/account/cloud"
+	billing "clara/internal/selected/billing/cloud"
+	"clara/internal/selected/cloud/cloud/endpoint"
+	blob "clara/internal/selected/storage/cloud"
 	"clara/internal/swagger"
+	"clara/internal/transport"
 	"clara/pkg/appwire"
 	"clara/pkg/util/weborigin"
 	"clara/web"
-
 	"connectrpc.com/connect"
 	"github.com/labstack/echo/v5"
+	"github.com/samber/do/v2"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
+type rpcService = transport.Service
+
+func (s *endpoints) rpcHost() transport.Host {
+	i := do.New()
+	do.ProvideValue(i, s.Blobs)
+	do.ProvideValue(i, s.Knowledge)
+	do.ProvideValue(i, &s.state.pagePresence)
+	return transport.Host{Services: i, StorageError: s.StorageRPCError, SecretsConfigKey: s.Auth.Config.SecretsConfigKey, DB: s.Auth.DB, Account: s.Account, RPCError: s.RPCError, Error: endpoint.ConnectError, PublicError: endpoint.PublicConnectError}
+}
+
 const healthPath = "/health"
 
-func errorType(err error) string { return fmt.Sprintf("%T", err) }
-
-func (s *Server) Handler(cfg config.Env) http.Handler {
+func (srv *Server) Handler(cfg config.Env) http.Handler {
+	s := srv.endpoints()
 	logger := s.Log
 	if logger == nil {
 		logger = slog.Default()
@@ -59,14 +70,14 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	configureHTTPMiddleware(app, transferOrigins...)
 
 	api := app.Group(apipath.Prefix)
-	api.POST(billing.NotifyPath, echo.WrapHandler(http.HandlerFunc(s.notifyPayment)))
+	api.POST(billing.NotifyPath, echo.WrapHandler(http.HandlerFunc(s.NotifyPayment)))
 	registerGet(api, "/html-preview", http.HandlerFunc(serveHTMLPreview))
 	api.Match([]string{http.MethodGet, http.MethodHead}, healthPath, func(c *echo.Context) error {
 		c.Response().Header().Set("Cache-Control", "no-store")
 		c.Response().Header().Set("X-Clara-Status", "ok")
 		return c.NoContent(http.StatusNoContent)
 	})
-	api.GET("/asr/live", echo.WrapHandler(http.HandlerFunc(s.dictate)))
+	api.GET("/asr/live", echo.WrapHandler(http.HandlerFunc(s.Dictate)))
 	api.GET("/desktop/status", func(c *echo.Context) error {
 		c.Response().Header().Set("Cache-Control", "no-store")
 		return c.JSON(http.StatusOK, map[string]int{"version": appwire.DesktopVersion})
@@ -78,19 +89,13 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	api.POST("/desktop/logout", echo.WrapHandler(http.HandlerFunc(s.DesktopLogout)))
 	if s.Containers != nil {
 		api.GET("/containers/connect", echo.WrapHandler(http.HandlerFunc(s.Containers.Connect)))
-		api.Match([]string{"GET", "POST"}, "/containers/transfer", echo.WrapHandler(withWebOrigin(withSecurityAudit(s.libraryAuth(s.containerTransfer)))))
+		api.Match([]string{"GET", "POST"}, "/containers/transfer", echo.WrapHandler(withWebOrigin(withSecurityAudit(s.LibraryAuth(s.ContainerTransfer)))))
 	}
-	api.GET("/desktop/connect", echo.WrapHandler(http.HandlerFunc(s.connectDesktop)))
-	api.Match([]string{http.MethodGet, http.MethodPost}, "/desktop/tools", echo.WrapHandler(http.HandlerFunc(s.desktopTools)))
-	api.GET("/desktop/models", echo.WrapHandler(http.HandlerFunc(s.desktopModels)))
-	api.POST("/desktop/responses", echo.WrapHandler(http.HandlerFunc(s.desktopModels)))
-	nostr := api.Group("/nostr")
-	nostr.POST("/login", echo.WrapHandler(http.HandlerFunc(s.nostrLogin)))
-	nostr.POST("/link/begin", echo.WrapHandler(s.beginNostrAction(auth.NostrLink)))
-	nostr.POST("/link", echo.WrapHandler(s.finishNostrAction(auth.NostrLink)))
-	nostr.POST("/reauth/begin", echo.WrapHandler(s.beginNostrAction(auth.NostrReauth)))
-	nostr.POST("/reauth", echo.WrapHandler(s.finishNostrAction(auth.NostrReauth)))
-	nostr.POST("/unlink", echo.WrapHandler(http.HandlerFunc(s.unlinkNostr)))
+	api.GET("/desktop/connect", echo.WrapHandler(http.HandlerFunc(s.ConnectDesktop)))
+	api.Match([]string{http.MethodGet, http.MethodPost}, "/desktop/tools", echo.WrapHandler(http.HandlerFunc(s.DesktopTools)))
+	api.GET("/desktop/models", echo.WrapHandler(http.HandlerFunc(s.DesktopModels)))
+	api.POST("/desktop/responses", echo.WrapHandler(http.HandlerFunc(s.DesktopModels)))
+	s.AccountRoutes(api, appendTrailingSlash)
 	options := []connect.HandlerOption{
 		connect.WithReadMaxBytes(1 << 20),
 		connect.WithConditionalHandlerOptions(func(spec connect.Spec) []connect.HandlerOption {
@@ -112,41 +117,25 @@ func (s *Server) Handler(cfg config.Env) http.Handler {
 	}
 	prefix, handler := cloudv1connect.NewCloudServiceHandler(s, options...)
 	registerRPC(api, prefix, withWebOrigin(withSecurityAudit(handler)), v1.File_cloud_v1_cloud_proto.Services().ByName("CloudService"))
-	prefix, handler = cloudv1connect.NewPagesServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_cloud_v1_pages_proto.Services().ByName("PagesService"))
-	prefix, handler = cloudv1connect.NewAccountStorageServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_cloud_v1_account_storage_proto.Services().ByName("AccountStorageService"))
-	prefix, handler = cloudv1connect.NewSharingServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_cloud_v1_sharing_proto.Services().ByName("SharingService"))
-	prefix, handler = cloudv1connect.NewCalendarServiceHandler(s, options...)
-	registerRPC(api, prefix, handler, v1.File_cloud_v1_calendar_proto.Services().ByName("CalendarService"))
+	host := s.rpcHost()
+	for _, key := range slices.Sorted(maps.Keys(rpcServices)) {
+		prefix, handler, descriptor := rpcServices[key](host, options...)
+		registerRPC(api, prefix, handler, descriptor)
+	}
 	api.Match([]string{http.MethodGet, http.MethodHead}, "/rpc/swagger", appendTrailingSlash)
 	registerGet(api, "/rpc/swagger/*", http.StripPrefix(apipath.Prefix+"/rpc/swagger", swagger.Handler()))
-	api.Any("/files", echo.WrapHandler(http.HandlerFunc(s.files)))
-	api.POST("/transfers/uploads", echo.WrapHandler(s.libraryAuth(s.prepareTransferUpload)))
-	api.GET("/library/references", echo.WrapHandler(s.libraryAuth(s.chatFileReferences)))
-	api.Match([]string{http.MethodPut, http.MethodDelete}, "/transfers/conversation-upload", echo.WrapHandler(s.libraryAuth(s.conversationUpload)))
-	api.POST("/transfers/uploads/:id/progress", echo.WrapHandler(s.libraryAuth(s.transferUploadProgress)))
-	api.GET("/transfers/uploads/:id/status", echo.WrapHandler(s.libraryAuth(s.transferUploadStatus)))
-	api.POST("/transfers/uploads/:id/complete", echo.WrapHandler(s.libraryAuth(s.completeTransferUpload)))
-	api.POST("/transfers/downloads", echo.WrapHandler(s.libraryAuth(s.prepareTransferDownload)))
-	api.POST("/automations/:id/inbox", echo.WrapHandler(http.HandlerFunc(s.automationInbox)))
-	s.libraryRoutes(api)
+	api.GET("/library/references", echo.WrapHandler(s.LibraryAuth(s.ChatFileReferences)))
+	api.POST("/automations/:id/inbox", echo.WrapHandler(http.HandlerFunc(s.AutomationInbox)))
+	s.LibraryRoutes(api)
 
-	api.Match([]string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodPost, http.MethodDelete}, "/storage/shared/:id", s.sharedStorageFile)
-	registerGet(api, "/library/download/:ticket", http.HandlerFunc(s.ticketDownload))
-	registerGet(api, "/admin/request-logs/export/:ticket", http.HandlerFunc(s.downloadRequestLogs))
-	api.POST("/admin/backup/export", echo.WrapHandler(http.HandlerFunc(s.exportBackup)))
+	registerGet(api, "/admin/request-logs/export/:ticket", http.HandlerFunc(s.DownloadRequestLogs))
+	api.POST("/admin/backup/export", echo.WrapHandler(http.HandlerFunc(s.ExportBackup)))
 	api.POST("/admin/backup/preview", echo.WrapHandler(withWebOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.uploadBackup(w, r, false)
+		s.UploadBackup(w, r, false)
 	}))))
 	api.POST("/admin/backup/import", echo.WrapHandler(withWebOrigin(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		s.uploadBackup(w, r, true)
+		s.UploadBackup(w, r, true)
 	}))))
-	if s.OIDC != nil {
-		api.Any("/oidc/*", echo.WrapHandler(s.OIDC))
-		api.Any("/oidc", appendTrailingSlash)
-	}
 	if s.Relay != nil {
 		api.Any("/v1/*", echo.WrapHandler(http.StripPrefix(apipath.Prefix, s.Relay)))
 		api.Any("/v1", appendTrailingSlash)
@@ -248,8 +237,6 @@ func nostrSignerPolicy(policy string) string {
 	return policy + "; " + connect + " wss:"
 }
 
-type webOriginKey struct{}
-
 func withSecurityAudit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := auth.AuditSession(r.Context(), r.Header.Get("Authorization"))
@@ -259,14 +246,9 @@ func withSecurityAudit(next http.Handler) http.Handler {
 
 func withWebOrigin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), webOriginKey{}, weborigin.FromRequest(r))
+		ctx := context.WithValue(r.Context(), endpoint.WebOriginKey{}, weborigin.FromRequest(r))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
-}
-
-func requestWebOrigin(ctx context.Context) string {
-	origin, _ := ctx.Value(webOriginKey{}).(string)
-	return origin
 }
 
 func registerRPC(api *echo.Group, prefix string, handler http.Handler, service protoreflect.ServiceDescriptor) {
@@ -338,74 +320,4 @@ func redirectHTTPPath(c *echo.Context, escaped string) error {
 	destination := url.URL{Path: decoded, RawPath: escaped, RawQuery: r.URL.RawQuery}
 	http.Redirect(c.Response(), r, destination.String(), http.StatusTemporaryRedirect)
 	return nil
-}
-
-func (s *Server) files(w http.ResponseWriter, r *http.Request) {
-	account, err := s.Auth.AuthenticateSession(r.Context(), r.Header.Get("Authorization"))
-	if err != nil {
-		if !writeNostrAdmissionError(w, err) {
-			apperror.WriteHTTP(w, http.StatusUnauthorized, "login_required", "Authentication is required")
-		}
-		return
-	}
-	name, err := blobPath(r)
-	if err != nil {
-		apperror.WriteHTTP(w, http.StatusBadRequest, "file_path_invalid", "The file path is invalid")
-		return
-	}
-	switch r.Method {
-	case http.MethodGet, http.MethodHead:
-		content, err := s.Blobs.DownloadMetadata(r.Context(), account.ID, name)
-		if errors.Is(err, fs.ErrNotExist) {
-			http.NotFound(w, r)
-			return
-		}
-		if err != nil {
-			apperror.WriteHTTP(w, http.StatusInternalServerError, "file_read_failed", "The file could not be read")
-			return
-		}
-		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)})
-		s.serveTransferContent(w, r, content, "application/octet-stream", disposition)
-	case http.MethodPut:
-		var revision string
-		if value := r.Header.Get("If-Match"); value != "" {
-			revision, err = parseLibraryRevision(value)
-			if err != nil {
-				s.transferUploadError(w, r, err)
-				return
-			}
-		}
-		result, err := s.Blobs.WriteStream(r.Context(), account.ID, name, r.Body, 0600, true, revision != "" || r.URL.Query().Get("overwrite") == "1", revision)
-		if errors.Is(err, blob.ErrVersionConflict) || errors.Is(err, fs.ErrExist) || errors.Is(err, blob.ErrQuota) ||
-			errors.Is(err, fs.ErrInvalid) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
-			s.transferUploadError(w, r, err)
-			return
-		}
-		if errors.Is(err, blob.ErrTreeLimit) {
-			apperror.WriteHTTP(w, http.StatusRequestEntityTooLarge, "file_too_large_or_incomplete", "The file exceeds the size limit or was not uploaded completely")
-			return
-		}
-		if err != nil {
-			apperror.WriteHTTP(w, http.StatusConflict, "file_save_failed", "The file could not be saved. Check its name, duplicates, and the account quota")
-			return
-		}
-		writeTransferUploadComplete(w, result)
-	case http.MethodDelete:
-		if err := s.Blobs.Remove(r.Context(), account.ID, name, false); err != nil {
-			apperror.WriteHTTP(w, http.StatusConflict, "file_delete_failed", "The file could not be deleted")
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	default:
-		w.Header().Set("Allow", "GET, HEAD, PUT, DELETE")
-		apperror.WriteHTTP(w, http.StatusMethodNotAllowed, "method_not_allowed", "The HTTP method is not supported")
-	}
-}
-
-func blobPath(r *http.Request) (string, error) {
-	name := r.URL.Query().Get("path")
-	if name == "/" || !strings.HasPrefix(name, "/") {
-		return "", fs.ErrInvalid
-	}
-	return name, nil
 }

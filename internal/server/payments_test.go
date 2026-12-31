@@ -25,11 +25,12 @@ import (
 
 	"clara/ent/cloud/billingorder"
 	"clara/ent/cloud/session"
-	"clara/internal/audit"
-	"clara/internal/billing"
-	"clara/internal/billing/payment"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/secret"
+	audit "clara/internal/selected/audit/cloud"
+	billing "clara/internal/selected/billing/cloud"
+	"clara/internal/selected/billing/cloud/payment"
+	"clara/internal/selected/cloud/cloud/endpoint"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil/postgresfixture"
 	"connectrpc.com/connect"
@@ -117,10 +118,10 @@ func (f *vibeFixture) putApp(t *testing.T, name string, sandbox bool) *v1.Paymen
 	}
 	req := &v1.PutPaymentApplicationRequest{Application: &v1.PaymentApplication{Provider: payment.AlipayVibePay, Name: name, AppId: name, SellerId: "seller", Enabled: true, Current: true, Sandbox: sandbox},
 		PrivateKey: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: private})), PublicKey: base64.StdEncoding.EncodeToString(public)}
-	if _, err := f.PutPaymentApplication(t.Context(), preferenceRequest(req, f.buyer)); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := f.endpoints().PutPaymentApplication(t.Context(), preferenceRequest(req, f.buyer)); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("non-admin: %v", err)
 	}
-	saved, err := f.PutPaymentApplication(t.Context(), preferenceRequest(req, f.adminToken))
+	saved, err := f.endpoints().PutPaymentApplication(t.Context(), preferenceRequest(req, f.adminToken))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +146,7 @@ func setupVibe(t *testing.T, db *store.Store) *vibeFixture {
 		return nil, fmt.Errorf("unexpected request %v", c)
 	}}
 	f := &vibeFixture{checkoutFixture: setupCheckout(t, db), gateway: g, now: time.Now().Truncate(time.Second)}
-	service := f.billingService()
+	service := f.endpoints().BillingService()
 	service.Debug = false
 	service.Now = func() time.Time { return f.now }
 	service.Origin = "https://clara.test"
@@ -167,8 +168,8 @@ func (f *vibeFixture) create(t *testing.T, p *v1.BillingPurchase, key string) *v
 	if req.Provider != "" {
 		req.Provider = payment.AlipayVibePay
 	}
-	ctx := context.WithValue(t.Context(), webOriginKey{}, f.Billing.Origin)
-	result, err := f.CreateBillingOrder(ctx, preferenceRequest(req, f.buyer))
+	ctx := context.WithValue(t.Context(), endpoint.WebOriginKey{}, f.Billing.Origin)
+	result, err := f.endpoints().CreateBillingOrder(ctx, preferenceRequest(req, f.buyer))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,13 +214,13 @@ func TestVibePayCheckout(t *testing.T) {
 		a := f.app
 		a.Name = "renamed"
 		edit := preferenceRequest(&v1.PutPaymentApplicationRequest{Application: a}, f.adminToken)
-		if _, err := f.PutPaymentApplication(ctx, edit); err != nil {
+		if _, err := f.endpoints().PutPaymentApplication(ctx, edit); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.PutPaymentApplication(ctx, edit); err == nil {
+		if _, err := f.endpoints().PutPaymentApplication(ctx, edit); err == nil {
 			t.Fatal("stale revision")
 		}
-		if _, err := f.ListPaymentApplications(ctx, preferenceRequest(&v1.ListPaymentApplicationsRequest{}, f.buyer)); err == nil {
+		if _, err := f.endpoints().ListPaymentApplications(ctx, preferenceRequest(&v1.ListPaymentApplicationsRequest{}, f.buyer)); err == nil {
 			t.Fatal("buyer read applications")
 		}
 		p := &v1.BillingPurchase{TopupId: "bundle"}
@@ -245,7 +246,7 @@ func TestVibePayCheckout(t *testing.T) {
 			}
 			return map[string]string{"code": "40004", "sub_code": "ACQ.TRADE_NOT_EXIST"}, nil
 		}
-		if _, err := f.UpdateLocale(ctx, preferenceRequest(&v1.UpdateLocaleRequest{Locale: "en"}, f.buyer)); err != nil {
+		if _, err := f.endpoints().UpdateLocale(ctx, preferenceRequest(&v1.UpdateLocaleRequest{Locale: "en"}, f.buyer)); err != nil {
 			t.Fatal(err)
 		}
 		again := f.create(t, p, "bundle")
@@ -256,11 +257,11 @@ func TestVibePayCheckout(t *testing.T) {
 			t.Fatalf("localized checkout retry: %v", retry)
 		}
 		req := &v1.ManageBillingPaymentRequest{Id: o.Id, Action: "refresh"}
-		if _, err := f.ManageBillingPayment(ctx, preferenceRequest(req, f.other)); err == nil {
+		if _, err := f.endpoints().ManageBillingPayment(ctx, preferenceRequest(req, f.other)); err == nil {
 			t.Fatal("cross-account checkout")
 		}
 		f.Billing.Debug = true
-		if _, err := f.ResolveDebugPayment(ctx, preferenceRequest(&v1.ResolveDebugPaymentRequest{Id: o.Id, Result: "succeeded"}, f.buyer)); err == nil {
+		if _, err := f.endpoints().ResolveDebugPayment(ctx, preferenceRequest(&v1.ResolveDebugPaymentRequest{Id: o.Id, Result: "succeeded"}, f.buyer)); err == nil {
 			t.Fatal("simulated real payment")
 		}
 		f.Billing.Debug = false
@@ -305,7 +306,7 @@ func TestVibePayCheckout(t *testing.T) {
 		if !send(f.notify(t, o, map[string]string{"trade_status": "TRADE_CLOSED", "gmt_payment": ""})) {
 			t.Fatal("late close")
 		}
-		orders, err := f.ListBillingOrders(ctx, preferenceRequest(&v1.ListBillingOrdersRequest{Admin: true, Id: o.Id}, f.adminToken))
+		orders, err := f.endpoints().ListBillingOrders(ctx, preferenceRequest(&v1.ListBillingOrdersRequest{Admin: true, Id: o.Id}, f.adminToken))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -323,12 +324,12 @@ func TestVibePayAmounts(t *testing.T) {
 		for _, amount := range []string{"0.01", "10.000", "100000000", "0.001", "10.005", "100000000.01", "100000001"} {
 			ok := amount == "0.01" || amount == "10.000" || amount == "100000000"
 			p := &v1.BillingPurchase{Amount: amount}
-			q, err := f.PreviewBillingOrder(ctx, preferenceRequest(&v1.PreviewBillingOrderRequest{Purchase: p}, f.buyer))
+			q, err := f.endpoints().PreviewBillingOrder(ctx, preferenceRequest(&v1.PreviewBillingOrderRequest{Purchase: p}, f.buyer))
 			if err != nil || len(q.Msg.Methods) != 1 || (q.Msg.Methods[0].UnavailableReason == "") != ok {
 				t.Fatalf("preview %s: %v %v", amount, q, err)
 			}
 			req := &v1.CreateBillingOrderRequest{Purchase: p, Provider: payment.AlipayVibePay, Token: q.Msg.Token, IdempotencyKey: "test" + strings.ReplaceAll(amount, ".", "_")}
-			_, err = f.CreateBillingOrder(ctx, preferenceRequest(req, f.buyer))
+			_, err = f.endpoints().CreateBillingOrder(ctx, preferenceRequest(req, f.buyer))
 			if (err == nil) != ok {
 				t.Fatalf("%s: %v", amount, err)
 			}
@@ -339,7 +340,7 @@ func TestVibePayAmounts(t *testing.T) {
 			t.Fatalf("%v %v", q, err)
 		}
 		f.app.Enabled = false
-		if _, err := f.PutPaymentApplication(ctx, preferenceRequest(&v1.PutPaymentApplicationRequest{Application: f.app}, f.adminToken)); err != nil {
+		if _, err := f.endpoints().PutPaymentApplication(ctx, preferenceRequest(&v1.PutPaymentApplicationRequest{Application: f.app}, f.adminToken)); err != nil {
 			t.Fatal(err)
 		}
 		q, _, err = f.Billing.Preview(ctx, "unused", billing.Purchase{Amount: "1"})
@@ -511,11 +512,11 @@ func TestVibePayDeleteWhileUnsettled(t *testing.T) {
 			t.Fatal(err)
 		}
 		own := func() error {
-			_, err := f.DeleteOwnAccount(ctx, preferenceRequest(&v1.DeleteOwnAccountRequest{}, f.buyer))
+			_, err := f.endpoints().DeleteOwnAccount(ctx, preferenceRequest(&v1.DeleteOwnAccountRequest{}, f.buyer))
 			return err
 		}
 		admin := func() error {
-			_, err := f.DeleteAccount(ctx, preferenceRequest(&v1.DeleteAccountRequest{Id: o.AccountId}, f.adminToken))
+			_, err := f.endpoints().DeleteAccount(ctx, preferenceRequest(&v1.DeleteAccountRequest{Id: o.AccountId}, f.adminToken))
 			return err
 		}
 		f.gateway.reply = func(c gatewayCall) (map[string]string, error) { return nil, context.DeadlineExceeded }
@@ -589,10 +590,10 @@ func TestVibePayCloseRaceAndDeletion(t *testing.T) {
 		if _, err := f.Billing.NotifyPayment(f.notify(t, second, nil)); err != nil {
 			t.Fatal(err)
 		}
-		_, err = f.DeleteOwnAccount(ctx, preferenceRequest(&v1.DeleteOwnAccountRequest{}, f.buyer))
+		_, err = f.endpoints().DeleteOwnAccount(ctx, preferenceRequest(&v1.DeleteOwnAccountRequest{}, f.buyer))
 		requireErrorDetail(t, err, "billing_payments_pending")
 		f.now = f.now.Add(11 * time.Second)
-		if _, err = f.DeleteOwnAccount(ctx, preferenceRequest(&v1.DeleteOwnAccountRequest{}, f.buyer)); err != nil {
+		if _, err = f.endpoints().DeleteOwnAccount(ctx, preferenceRequest(&v1.DeleteOwnAccountRequest{}, f.buyer)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -668,7 +669,7 @@ func TestVibePaySwitchDuringCheckout(t *testing.T) {
 		req := f.preview(t, p, "stale")
 		req.Provider = payment.AlipayVibePay
 		f.putApp(t, "app-b", false)
-		if _, err := f.CreateBillingOrder(t.Context(), preferenceRequest(req, f.buyer)); err == nil {
+		if _, err := f.endpoints().CreateBillingOrder(t.Context(), preferenceRequest(req, f.buyer)); err == nil {
 			t.Fatal("accepted sandbox preview in production")
 		}
 		ctx := t.Context()
@@ -751,7 +752,7 @@ func TestVibePayDeadlineAndRefundNotification(t *testing.T) {
 		expired.Provider = payment.AlipayVibePay
 		first := f.create(t, p, "first").Order
 		f.now = f.now.Add(14*time.Minute + time.Second)
-		_, err := f.CreateBillingOrder(ctx, preferenceRequest(expired, f.buyer))
+		_, err := f.endpoints().CreateBillingOrder(ctx, preferenceRequest(expired, f.buyer))
 		requireErrorDetail(t, err, "billing_quote_changed")
 		f.gateway.reply = func(c gatewayCall) (map[string]string, error) {
 			if c.method == "alipay.trade.close" {

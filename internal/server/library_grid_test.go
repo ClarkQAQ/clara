@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"testing"
 
-	"clara/internal/blob"
 	"clara/internal/config"
+	"clara/internal/selected/storage/cloud"
 	store "clara/internal/store/cloud"
 )
 

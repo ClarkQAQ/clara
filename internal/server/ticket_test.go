@@ -8,10 +8,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"clara/internal/auth"
-	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
+	auth "clara/internal/selected/account/cloud"
+	blob "clara/internal/selected/storage/cloud"
 	"clara/internal/testutil"
 	"clara/internal/testutil/billingfixture"
 	"connectrpc.com/connect"
@@ -38,13 +38,13 @@ func TestSignedDownloadRangeAndChangedContents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := &Server{Auth: authentication, Blobs: objects, Log: slog.Default()}
+	app := &Server{Context: Context{Auth: authentication, Blobs: objects, Log: slog.Default()}}
 	if err := objects.Write(ctx, "test", "/report.txt", []byte("0123456789"), 0600, false, false); err != nil {
 		t.Fatal(err)
 	}
 	request := connect.NewRequest(&v1.CreateDownloadRequest{Path: "/report.txt"})
 	request.Header().Set("Authorization", "Bearer "+token)
-	result, err := app.CreateDownload(ctx, request)
+	result, err := app.endpoints().CreateDownload(ctx, request)
 	if err != nil {
 		t.Fatal(err)
 	}

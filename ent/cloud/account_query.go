@@ -62,6 +62,16 @@ type AccountQuery struct {
 	predicates                     []predicate.Account
 	withAccountPreferences         *AccountPreferenceQuery
 	withAPIKeys                    *APIKeyQuery
+	withLoginGrants                *LoginGrantQuery
+	withOidcIdentities             *OIDCIdentityQuery
+	withPasskeys                   *PasskeyQuery
+	withEmailChanges               *EmailChangeQuery
+	withEmailChangeNotices         *EmailChangeNoticeQuery
+	withMfa                        *AccountMFAQuery
+	withMfaChallenges              *MFAChallengeQuery
+	withSessions                   *SessionQuery
+	withTrustedDevices             *TrustedDeviceQuery
+	withFeedbackEntries            *MessageFeedbackQuery
 	withAutomationRuns             *AutomationRunQuery
 	withAutomations                *AutomationQuery
 	withBillingAdjustments         *BillingAdjustmentQuery
@@ -70,32 +80,22 @@ type AccountQuery struct {
 	withBillingCharges             *BillingChargeQuery
 	withBillingReservations        *BillingReservationQuery
 	withBillingSubscriptions       *BillingSubscriptionQuery
+	withUsageMonths                *UsageMonthQuery
 	withCalendarEntries            *CalendarEntryQuery
 	withCalendarOperations         *CalendarOperationQuery
 	withChannelBindings            *ChannelBindingQuery
 	withChannelPairings            *ChannelPairingQuery
 	withConversationCreateRequests *ConversationCreateRequestQuery
 	withConversations              *ConversationQuery
-	withHostedTerminals            *HostedTerminalQuery
-	withDesktopDevices             *DesktopDeviceQuery
-	withDevices                    *DeviceQuery
-	withFiles                      *FileQuery
-	withLoginGrants                *LoginGrantQuery
-	withFeedbackEntries            *MessageFeedbackQuery
-	withOidcIdentities             *OIDCIdentityQuery
-	withPasskeys                   *PasskeyQuery
-	withEmailChanges               *EmailChangeQuery
-	withEmailChangeNotices         *EmailChangeNoticeQuery
-	withMfa                        *AccountMFAQuery
-	withMfaChallenges              *MFAChallengeQuery
-	withResidentAgents             *ResidentAgentQuery
-	withSessions                   *SessionQuery
-	withTrustedDevices             *TrustedDeviceQuery
 	withSidebarGroups              *SidebarGroupQuery
 	withSidebarVersions            *SidebarVersionQuery
+	withDesktopDevices             *DesktopDeviceQuery
+	withDevices                    *DeviceQuery
 	withSSHKeys                    *SSHKeyQuery
+	withResidentAgents             *ResidentAgentQuery
+	withFiles                      *FileQuery
 	withTrashItems                 *TrashItemQuery
-	withUsageMonths                *UsageMonthQuery
+	withHostedTerminals            *HostedTerminalQuery
 	modifiers                      []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -170,6 +170,226 @@ func (_q *AccountQuery) QueryAPIKeys() *APIKeyQuery {
 			sqlgraph.From(account.Table, account.FieldID, selector),
 			sqlgraph.To(apikey.Table, apikey.FieldID),
 			sqlgraph.Edge(sqlgraph.O2O, false, account.APIKeysTable, account.APIKeysColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryLoginGrants chains the current query on the "login_grants" edge.
+func (_q *AccountQuery) QueryLoginGrants() *LoginGrantQuery {
+	query := (&LoginGrantClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(logingrant.Table, logingrant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.LoginGrantsTable, account.LoginGrantsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryOidcIdentities chains the current query on the "oidc_identities" edge.
+func (_q *AccountQuery) QueryOidcIdentities() *OIDCIdentityQuery {
+	query := (&OIDCIdentityClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(oidcidentity.Table, oidcidentity.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.OidcIdentitiesTable, account.OidcIdentitiesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPasskeys chains the current query on the "passkeys" edge.
+func (_q *AccountQuery) QueryPasskeys() *PasskeyQuery {
+	query := (&PasskeyClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(passkey.Table, passkey.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.PasskeysTable, account.PasskeysColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEmailChanges chains the current query on the "email_changes" edge.
+func (_q *AccountQuery) QueryEmailChanges() *EmailChangeQuery {
+	query := (&EmailChangeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(emailchange.Table, emailchange.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangesTable, account.EmailChangesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEmailChangeNotices chains the current query on the "email_change_notices" edge.
+func (_q *AccountQuery) QueryEmailChangeNotices() *EmailChangeNoticeQuery {
+	query := (&EmailChangeNoticeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(emailchangenotice.Table, emailchangenotice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangeNoticesTable, account.EmailChangeNoticesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryMfa chains the current query on the "mfa" edge.
+func (_q *AccountQuery) QueryMfa() *AccountMFAQuery {
+	query := (&AccountMFAClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(accountmfa.Table, accountmfa.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, account.MfaTable, account.MfaColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryMfaChallenges chains the current query on the "mfa_challenges" edge.
+func (_q *AccountQuery) QueryMfaChallenges() *MFAChallengeQuery {
+	query := (&MFAChallengeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(mfachallenge.Table, mfachallenge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.MfaChallengesTable, account.MfaChallengesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySessions chains the current query on the "sessions" edge.
+func (_q *AccountQuery) QuerySessions() *SessionQuery {
+	query := (&SessionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(session.Table, session.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.SessionsTable, account.SessionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryTrustedDevices chains the current query on the "trusted_devices" edge.
+func (_q *AccountQuery) QueryTrustedDevices() *TrustedDeviceQuery {
+	query := (&TrustedDeviceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(trusteddevice.Table, trusteddevice.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.TrustedDevicesTable, account.TrustedDevicesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryFeedbackEntries chains the current query on the "feedback_entries" edge.
+func (_q *AccountQuery) QueryFeedbackEntries() *MessageFeedbackQuery {
+	query := (&MessageFeedbackClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(messagefeedback.Table, messagefeedback.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.FeedbackEntriesTable, account.FeedbackEntriesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -353,6 +573,28 @@ func (_q *AccountQuery) QueryBillingSubscriptions() *BillingSubscriptionQuery {
 	return query
 }
 
+// QueryUsageMonths chains the current query on the "usage_months" edge.
+func (_q *AccountQuery) QueryUsageMonths() *UsageMonthQuery {
+	query := (&UsageMonthClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(usagemonth.Table, usagemonth.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.UsageMonthsTable, account.UsageMonthsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryCalendarEntries chains the current query on the "calendar_entries" edge.
 func (_q *AccountQuery) QueryCalendarEntries() *CalendarEntryQuery {
 	query := (&CalendarEntryClient{config: _q.config}).Query()
@@ -485,9 +727,9 @@ func (_q *AccountQuery) QueryConversations() *ConversationQuery {
 	return query
 }
 
-// QueryHostedTerminals chains the current query on the "hosted_terminals" edge.
-func (_q *AccountQuery) QueryHostedTerminals() *HostedTerminalQuery {
-	query := (&HostedTerminalClient{config: _q.config}).Query()
+// QuerySidebarGroups chains the current query on the "sidebar_groups" edge.
+func (_q *AccountQuery) QuerySidebarGroups() *SidebarGroupQuery {
+	query := (&SidebarGroupClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -498,8 +740,30 @@ func (_q *AccountQuery) QueryHostedTerminals() *HostedTerminalQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.HostedTerminalsTable, account.HostedTerminalsColumn),
+			sqlgraph.To(sidebargroup.Table, sidebargroup.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.SidebarGroupsTable, account.SidebarGroupsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySidebarVersions chains the current query on the "sidebar_versions" edge.
+func (_q *AccountQuery) QuerySidebarVersions() *SidebarVersionQuery {
+	query := (&SidebarVersionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(account.Table, account.FieldID, selector),
+			sqlgraph.To(sidebarversion.Table, sidebarversion.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, account.SidebarVersionsTable, account.SidebarVersionsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -551,9 +815,9 @@ func (_q *AccountQuery) QueryDevices() *DeviceQuery {
 	return query
 }
 
-// QueryFiles chains the current query on the "files" edge.
-func (_q *AccountQuery) QueryFiles() *FileQuery {
-	query := (&FileClient{config: _q.config}).Query()
+// QuerySSHKeys chains the current query on the "ssh_keys" edge.
+func (_q *AccountQuery) QuerySSHKeys() *SSHKeyQuery {
+	query := (&SSHKeyClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -564,184 +828,8 @@ func (_q *AccountQuery) QueryFiles() *FileQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(file.Table, file.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.FilesTable, account.FilesColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryLoginGrants chains the current query on the "login_grants" edge.
-func (_q *AccountQuery) QueryLoginGrants() *LoginGrantQuery {
-	query := (&LoginGrantClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(logingrant.Table, logingrant.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.LoginGrantsTable, account.LoginGrantsColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryFeedbackEntries chains the current query on the "feedback_entries" edge.
-func (_q *AccountQuery) QueryFeedbackEntries() *MessageFeedbackQuery {
-	query := (&MessageFeedbackClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(messagefeedback.Table, messagefeedback.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.FeedbackEntriesTable, account.FeedbackEntriesColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryOidcIdentities chains the current query on the "oidc_identities" edge.
-func (_q *AccountQuery) QueryOidcIdentities() *OIDCIdentityQuery {
-	query := (&OIDCIdentityClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(oidcidentity.Table, oidcidentity.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.OidcIdentitiesTable, account.OidcIdentitiesColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryPasskeys chains the current query on the "passkeys" edge.
-func (_q *AccountQuery) QueryPasskeys() *PasskeyQuery {
-	query := (&PasskeyClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(passkey.Table, passkey.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.PasskeysTable, account.PasskeysColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryEmailChanges chains the current query on the "email_changes" edge.
-func (_q *AccountQuery) QueryEmailChanges() *EmailChangeQuery {
-	query := (&EmailChangeClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(emailchange.Table, emailchange.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangesTable, account.EmailChangesColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryEmailChangeNotices chains the current query on the "email_change_notices" edge.
-func (_q *AccountQuery) QueryEmailChangeNotices() *EmailChangeNoticeQuery {
-	query := (&EmailChangeNoticeClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(emailchangenotice.Table, emailchangenotice.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.EmailChangeNoticesTable, account.EmailChangeNoticesColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryMfa chains the current query on the "mfa" edge.
-func (_q *AccountQuery) QueryMfa() *AccountMFAQuery {
-	query := (&AccountMFAClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(accountmfa.Table, accountmfa.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, account.MfaTable, account.MfaColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryMfaChallenges chains the current query on the "mfa_challenges" edge.
-func (_q *AccountQuery) QueryMfaChallenges() *MFAChallengeQuery {
-	query := (&MFAChallengeClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(mfachallenge.Table, mfachallenge.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.MfaChallengesTable, account.MfaChallengesColumn),
+			sqlgraph.To(sshkey.Table, sshkey.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.SSHKeysTable, account.SSHKeysColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -771,9 +859,9 @@ func (_q *AccountQuery) QueryResidentAgents() *ResidentAgentQuery {
 	return query
 }
 
-// QuerySessions chains the current query on the "sessions" edge.
-func (_q *AccountQuery) QuerySessions() *SessionQuery {
-	query := (&SessionClient{config: _q.config}).Query()
+// QueryFiles chains the current query on the "files" edge.
+func (_q *AccountQuery) QueryFiles() *FileQuery {
+	query := (&FileClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -784,96 +872,8 @@ func (_q *AccountQuery) QuerySessions() *SessionQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(session.Table, session.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.SessionsTable, account.SessionsColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QueryTrustedDevices chains the current query on the "trusted_devices" edge.
-func (_q *AccountQuery) QueryTrustedDevices() *TrustedDeviceQuery {
-	query := (&TrustedDeviceClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(trusteddevice.Table, trusteddevice.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.TrustedDevicesTable, account.TrustedDevicesColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QuerySidebarGroups chains the current query on the "sidebar_groups" edge.
-func (_q *AccountQuery) QuerySidebarGroups() *SidebarGroupQuery {
-	query := (&SidebarGroupClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(sidebargroup.Table, sidebargroup.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.SidebarGroupsTable, account.SidebarGroupsColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QuerySidebarVersions chains the current query on the "sidebar_versions" edge.
-func (_q *AccountQuery) QuerySidebarVersions() *SidebarVersionQuery {
-	query := (&SidebarVersionClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(sidebarversion.Table, sidebarversion.FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, account.SidebarVersionsTable, account.SidebarVersionsColumn),
-		)
-		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
-		return fromU, nil
-	}
-	return query
-}
-
-// QuerySSHKeys chains the current query on the "ssh_keys" edge.
-func (_q *AccountQuery) QuerySSHKeys() *SSHKeyQuery {
-	query := (&SSHKeyClient{config: _q.config}).Query()
-	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
-		if err := _q.prepareQuery(ctx); err != nil {
-			return nil, err
-		}
-		selector := _q.sqlQuery(ctx)
-		if err := selector.Err(); err != nil {
-			return nil, err
-		}
-		step := sqlgraph.NewStep(
-			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(sshkey.Table, sshkey.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.SSHKeysTable, account.SSHKeysColumn),
+			sqlgraph.To(file.Table, file.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.FilesTable, account.FilesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -903,9 +903,9 @@ func (_q *AccountQuery) QueryTrashItems() *TrashItemQuery {
 	return query
 }
 
-// QueryUsageMonths chains the current query on the "usage_months" edge.
-func (_q *AccountQuery) QueryUsageMonths() *UsageMonthQuery {
-	query := (&UsageMonthClient{config: _q.config}).Query()
+// QueryHostedTerminals chains the current query on the "hosted_terminals" edge.
+func (_q *AccountQuery) QueryHostedTerminals() *HostedTerminalQuery {
+	query := (&HostedTerminalClient{config: _q.config}).Query()
 	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
 		if err := _q.prepareQuery(ctx); err != nil {
 			return nil, err
@@ -916,8 +916,8 @@ func (_q *AccountQuery) QueryUsageMonths() *UsageMonthQuery {
 		}
 		step := sqlgraph.NewStep(
 			sqlgraph.From(account.Table, account.FieldID, selector),
-			sqlgraph.To(usagemonth.Table, usagemonth.FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, account.UsageMonthsTable, account.UsageMonthsColumn),
+			sqlgraph.To(hostedterminal.Table, hostedterminal.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, account.HostedTerminalsTable, account.HostedTerminalsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -1119,6 +1119,16 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		predicates:                     append([]predicate.Account{}, _q.predicates...),
 		withAccountPreferences:         _q.withAccountPreferences.Clone(),
 		withAPIKeys:                    _q.withAPIKeys.Clone(),
+		withLoginGrants:                _q.withLoginGrants.Clone(),
+		withOidcIdentities:             _q.withOidcIdentities.Clone(),
+		withPasskeys:                   _q.withPasskeys.Clone(),
+		withEmailChanges:               _q.withEmailChanges.Clone(),
+		withEmailChangeNotices:         _q.withEmailChangeNotices.Clone(),
+		withMfa:                        _q.withMfa.Clone(),
+		withMfaChallenges:              _q.withMfaChallenges.Clone(),
+		withSessions:                   _q.withSessions.Clone(),
+		withTrustedDevices:             _q.withTrustedDevices.Clone(),
+		withFeedbackEntries:            _q.withFeedbackEntries.Clone(),
 		withAutomationRuns:             _q.withAutomationRuns.Clone(),
 		withAutomations:                _q.withAutomations.Clone(),
 		withBillingAdjustments:         _q.withBillingAdjustments.Clone(),
@@ -1127,32 +1137,22 @@ func (_q *AccountQuery) Clone() *AccountQuery {
 		withBillingCharges:             _q.withBillingCharges.Clone(),
 		withBillingReservations:        _q.withBillingReservations.Clone(),
 		withBillingSubscriptions:       _q.withBillingSubscriptions.Clone(),
+		withUsageMonths:                _q.withUsageMonths.Clone(),
 		withCalendarEntries:            _q.withCalendarEntries.Clone(),
 		withCalendarOperations:         _q.withCalendarOperations.Clone(),
 		withChannelBindings:            _q.withChannelBindings.Clone(),
 		withChannelPairings:            _q.withChannelPairings.Clone(),
 		withConversationCreateRequests: _q.withConversationCreateRequests.Clone(),
 		withConversations:              _q.withConversations.Clone(),
-		withHostedTerminals:            _q.withHostedTerminals.Clone(),
-		withDesktopDevices:             _q.withDesktopDevices.Clone(),
-		withDevices:                    _q.withDevices.Clone(),
-		withFiles:                      _q.withFiles.Clone(),
-		withLoginGrants:                _q.withLoginGrants.Clone(),
-		withFeedbackEntries:            _q.withFeedbackEntries.Clone(),
-		withOidcIdentities:             _q.withOidcIdentities.Clone(),
-		withPasskeys:                   _q.withPasskeys.Clone(),
-		withEmailChanges:               _q.withEmailChanges.Clone(),
-		withEmailChangeNotices:         _q.withEmailChangeNotices.Clone(),
-		withMfa:                        _q.withMfa.Clone(),
-		withMfaChallenges:              _q.withMfaChallenges.Clone(),
-		withResidentAgents:             _q.withResidentAgents.Clone(),
-		withSessions:                   _q.withSessions.Clone(),
-		withTrustedDevices:             _q.withTrustedDevices.Clone(),
 		withSidebarGroups:              _q.withSidebarGroups.Clone(),
 		withSidebarVersions:            _q.withSidebarVersions.Clone(),
+		withDesktopDevices:             _q.withDesktopDevices.Clone(),
+		withDevices:                    _q.withDevices.Clone(),
 		withSSHKeys:                    _q.withSSHKeys.Clone(),
+		withResidentAgents:             _q.withResidentAgents.Clone(),
+		withFiles:                      _q.withFiles.Clone(),
 		withTrashItems:                 _q.withTrashItems.Clone(),
-		withUsageMonths:                _q.withUsageMonths.Clone(),
+		withHostedTerminals:            _q.withHostedTerminals.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -1179,6 +1179,116 @@ func (_q *AccountQuery) WithAPIKeys(opts ...func(*APIKeyQuery)) *AccountQuery {
 		opt(query)
 	}
 	_q.withAPIKeys = query
+	return _q
+}
+
+// WithLoginGrants tells the query-builder to eager-load the nodes that are connected to
+// the "login_grants" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithLoginGrants(opts ...func(*LoginGrantQuery)) *AccountQuery {
+	query := (&LoginGrantClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withLoginGrants = query
+	return _q
+}
+
+// WithOidcIdentities tells the query-builder to eager-load the nodes that are connected to
+// the "oidc_identities" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithOidcIdentities(opts ...func(*OIDCIdentityQuery)) *AccountQuery {
+	query := (&OIDCIdentityClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withOidcIdentities = query
+	return _q
+}
+
+// WithPasskeys tells the query-builder to eager-load the nodes that are connected to
+// the "passkeys" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithPasskeys(opts ...func(*PasskeyQuery)) *AccountQuery {
+	query := (&PasskeyClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPasskeys = query
+	return _q
+}
+
+// WithEmailChanges tells the query-builder to eager-load the nodes that are connected to
+// the "email_changes" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithEmailChanges(opts ...func(*EmailChangeQuery)) *AccountQuery {
+	query := (&EmailChangeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEmailChanges = query
+	return _q
+}
+
+// WithEmailChangeNotices tells the query-builder to eager-load the nodes that are connected to
+// the "email_change_notices" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithEmailChangeNotices(opts ...func(*EmailChangeNoticeQuery)) *AccountQuery {
+	query := (&EmailChangeNoticeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEmailChangeNotices = query
+	return _q
+}
+
+// WithMfa tells the query-builder to eager-load the nodes that are connected to
+// the "mfa" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithMfa(opts ...func(*AccountMFAQuery)) *AccountQuery {
+	query := (&AccountMFAClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withMfa = query
+	return _q
+}
+
+// WithMfaChallenges tells the query-builder to eager-load the nodes that are connected to
+// the "mfa_challenges" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithMfaChallenges(opts ...func(*MFAChallengeQuery)) *AccountQuery {
+	query := (&MFAChallengeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withMfaChallenges = query
+	return _q
+}
+
+// WithSessions tells the query-builder to eager-load the nodes that are connected to
+// the "sessions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithSessions(opts ...func(*SessionQuery)) *AccountQuery {
+	query := (&SessionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSessions = query
+	return _q
+}
+
+// WithTrustedDevices tells the query-builder to eager-load the nodes that are connected to
+// the "trusted_devices" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithTrustedDevices(opts ...func(*TrustedDeviceQuery)) *AccountQuery {
+	query := (&TrustedDeviceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTrustedDevices = query
+	return _q
+}
+
+// WithFeedbackEntries tells the query-builder to eager-load the nodes that are connected to
+// the "feedback_entries" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithFeedbackEntries(opts ...func(*MessageFeedbackQuery)) *AccountQuery {
+	query := (&MessageFeedbackClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withFeedbackEntries = query
 	return _q
 }
 
@@ -1270,6 +1380,17 @@ func (_q *AccountQuery) WithBillingSubscriptions(opts ...func(*BillingSubscripti
 	return _q
 }
 
+// WithUsageMonths tells the query-builder to eager-load the nodes that are connected to
+// the "usage_months" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithUsageMonths(opts ...func(*UsageMonthQuery)) *AccountQuery {
+	query := (&UsageMonthClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withUsageMonths = query
+	return _q
+}
+
 // WithCalendarEntries tells the query-builder to eager-load the nodes that are connected to
 // the "calendar_entries" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *AccountQuery) WithCalendarEntries(opts ...func(*CalendarEntryQuery)) *AccountQuery {
@@ -1336,14 +1457,25 @@ func (_q *AccountQuery) WithConversations(opts ...func(*ConversationQuery)) *Acc
 	return _q
 }
 
-// WithHostedTerminals tells the query-builder to eager-load the nodes that are connected to
-// the "hosted_terminals" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithHostedTerminals(opts ...func(*HostedTerminalQuery)) *AccountQuery {
-	query := (&HostedTerminalClient{config: _q.config}).Query()
+// WithSidebarGroups tells the query-builder to eager-load the nodes that are connected to
+// the "sidebar_groups" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithSidebarGroups(opts ...func(*SidebarGroupQuery)) *AccountQuery {
+	query := (&SidebarGroupClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withHostedTerminals = query
+	_q.withSidebarGroups = query
+	return _q
+}
+
+// WithSidebarVersions tells the query-builder to eager-load the nodes that are connected to
+// the "sidebar_versions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithSidebarVersions(opts ...func(*SidebarVersionQuery)) *AccountQuery {
+	query := (&SidebarVersionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSidebarVersions = query
 	return _q
 }
 
@@ -1369,102 +1501,14 @@ func (_q *AccountQuery) WithDevices(opts ...func(*DeviceQuery)) *AccountQuery {
 	return _q
 }
 
-// WithFiles tells the query-builder to eager-load the nodes that are connected to
-// the "files" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithFiles(opts ...func(*FileQuery)) *AccountQuery {
-	query := (&FileClient{config: _q.config}).Query()
+// WithSSHKeys tells the query-builder to eager-load the nodes that are connected to
+// the "ssh_keys" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithSSHKeys(opts ...func(*SSHKeyQuery)) *AccountQuery {
+	query := (&SSHKeyClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withFiles = query
-	return _q
-}
-
-// WithLoginGrants tells the query-builder to eager-load the nodes that are connected to
-// the "login_grants" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithLoginGrants(opts ...func(*LoginGrantQuery)) *AccountQuery {
-	query := (&LoginGrantClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withLoginGrants = query
-	return _q
-}
-
-// WithFeedbackEntries tells the query-builder to eager-load the nodes that are connected to
-// the "feedback_entries" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithFeedbackEntries(opts ...func(*MessageFeedbackQuery)) *AccountQuery {
-	query := (&MessageFeedbackClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withFeedbackEntries = query
-	return _q
-}
-
-// WithOidcIdentities tells the query-builder to eager-load the nodes that are connected to
-// the "oidc_identities" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithOidcIdentities(opts ...func(*OIDCIdentityQuery)) *AccountQuery {
-	query := (&OIDCIdentityClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withOidcIdentities = query
-	return _q
-}
-
-// WithPasskeys tells the query-builder to eager-load the nodes that are connected to
-// the "passkeys" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithPasskeys(opts ...func(*PasskeyQuery)) *AccountQuery {
-	query := (&PasskeyClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withPasskeys = query
-	return _q
-}
-
-// WithEmailChanges tells the query-builder to eager-load the nodes that are connected to
-// the "email_changes" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithEmailChanges(opts ...func(*EmailChangeQuery)) *AccountQuery {
-	query := (&EmailChangeClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withEmailChanges = query
-	return _q
-}
-
-// WithEmailChangeNotices tells the query-builder to eager-load the nodes that are connected to
-// the "email_change_notices" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithEmailChangeNotices(opts ...func(*EmailChangeNoticeQuery)) *AccountQuery {
-	query := (&EmailChangeNoticeClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withEmailChangeNotices = query
-	return _q
-}
-
-// WithMfa tells the query-builder to eager-load the nodes that are connected to
-// the "mfa" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithMfa(opts ...func(*AccountMFAQuery)) *AccountQuery {
-	query := (&AccountMFAClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withMfa = query
-	return _q
-}
-
-// WithMfaChallenges tells the query-builder to eager-load the nodes that are connected to
-// the "mfa_challenges" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithMfaChallenges(opts ...func(*MFAChallengeQuery)) *AccountQuery {
-	query := (&MFAChallengeClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withMfaChallenges = query
+	_q.withSSHKeys = query
 	return _q
 }
 
@@ -1479,58 +1523,14 @@ func (_q *AccountQuery) WithResidentAgents(opts ...func(*ResidentAgentQuery)) *A
 	return _q
 }
 
-// WithSessions tells the query-builder to eager-load the nodes that are connected to
-// the "sessions" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithSessions(opts ...func(*SessionQuery)) *AccountQuery {
-	query := (&SessionClient{config: _q.config}).Query()
+// WithFiles tells the query-builder to eager-load the nodes that are connected to
+// the "files" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithFiles(opts ...func(*FileQuery)) *AccountQuery {
+	query := (&FileClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withSessions = query
-	return _q
-}
-
-// WithTrustedDevices tells the query-builder to eager-load the nodes that are connected to
-// the "trusted_devices" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithTrustedDevices(opts ...func(*TrustedDeviceQuery)) *AccountQuery {
-	query := (&TrustedDeviceClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withTrustedDevices = query
-	return _q
-}
-
-// WithSidebarGroups tells the query-builder to eager-load the nodes that are connected to
-// the "sidebar_groups" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithSidebarGroups(opts ...func(*SidebarGroupQuery)) *AccountQuery {
-	query := (&SidebarGroupClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withSidebarGroups = query
-	return _q
-}
-
-// WithSidebarVersions tells the query-builder to eager-load the nodes that are connected to
-// the "sidebar_versions" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithSidebarVersions(opts ...func(*SidebarVersionQuery)) *AccountQuery {
-	query := (&SidebarVersionClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withSidebarVersions = query
-	return _q
-}
-
-// WithSSHKeys tells the query-builder to eager-load the nodes that are connected to
-// the "ssh_keys" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithSSHKeys(opts ...func(*SSHKeyQuery)) *AccountQuery {
-	query := (&SSHKeyClient{config: _q.config}).Query()
-	for _, opt := range opts {
-		opt(query)
-	}
-	_q.withSSHKeys = query
+	_q.withFiles = query
 	return _q
 }
 
@@ -1545,14 +1545,14 @@ func (_q *AccountQuery) WithTrashItems(opts ...func(*TrashItemQuery)) *AccountQu
 	return _q
 }
 
-// WithUsageMonths tells the query-builder to eager-load the nodes that are connected to
-// the "usage_months" edge. The optional arguments are used to configure the query builder of the edge.
-func (_q *AccountQuery) WithUsageMonths(opts ...func(*UsageMonthQuery)) *AccountQuery {
-	query := (&UsageMonthClient{config: _q.config}).Query()
+// WithHostedTerminals tells the query-builder to eager-load the nodes that are connected to
+// the "hosted_terminals" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AccountQuery) WithHostedTerminals(opts ...func(*HostedTerminalQuery)) *AccountQuery {
+	query := (&HostedTerminalClient{config: _q.config}).Query()
 	for _, opt := range opts {
 		opt(query)
 	}
-	_q.withUsageMonths = query
+	_q.withHostedTerminals = query
 	return _q
 }
 
@@ -1637,6 +1637,16 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 		loadedTypes = [36]bool{
 			_q.withAccountPreferences != nil,
 			_q.withAPIKeys != nil,
+			_q.withLoginGrants != nil,
+			_q.withOidcIdentities != nil,
+			_q.withPasskeys != nil,
+			_q.withEmailChanges != nil,
+			_q.withEmailChangeNotices != nil,
+			_q.withMfa != nil,
+			_q.withMfaChallenges != nil,
+			_q.withSessions != nil,
+			_q.withTrustedDevices != nil,
+			_q.withFeedbackEntries != nil,
 			_q.withAutomationRuns != nil,
 			_q.withAutomations != nil,
 			_q.withBillingAdjustments != nil,
@@ -1645,32 +1655,22 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			_q.withBillingCharges != nil,
 			_q.withBillingReservations != nil,
 			_q.withBillingSubscriptions != nil,
+			_q.withUsageMonths != nil,
 			_q.withCalendarEntries != nil,
 			_q.withCalendarOperations != nil,
 			_q.withChannelBindings != nil,
 			_q.withChannelPairings != nil,
 			_q.withConversationCreateRequests != nil,
 			_q.withConversations != nil,
-			_q.withHostedTerminals != nil,
-			_q.withDesktopDevices != nil,
-			_q.withDevices != nil,
-			_q.withFiles != nil,
-			_q.withLoginGrants != nil,
-			_q.withFeedbackEntries != nil,
-			_q.withOidcIdentities != nil,
-			_q.withPasskeys != nil,
-			_q.withEmailChanges != nil,
-			_q.withEmailChangeNotices != nil,
-			_q.withMfa != nil,
-			_q.withMfaChallenges != nil,
-			_q.withResidentAgents != nil,
-			_q.withSessions != nil,
-			_q.withTrustedDevices != nil,
 			_q.withSidebarGroups != nil,
 			_q.withSidebarVersions != nil,
+			_q.withDesktopDevices != nil,
+			_q.withDevices != nil,
 			_q.withSSHKeys != nil,
+			_q.withResidentAgents != nil,
+			_q.withFiles != nil,
 			_q.withTrashItems != nil,
-			_q.withUsageMonths != nil,
+			_q.withHostedTerminals != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -1703,6 +1703,77 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 	if query := _q.withAPIKeys; query != nil {
 		if err := _q.loadAPIKeys(ctx, query, nodes, nil,
 			func(n *Account, e *APIKey) { n.Edges.APIKeys = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withLoginGrants; query != nil {
+		if err := _q.loadLoginGrants(ctx, query, nodes,
+			func(n *Account) { n.Edges.LoginGrants = []*LoginGrant{} },
+			func(n *Account, e *LoginGrant) { n.Edges.LoginGrants = append(n.Edges.LoginGrants, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withOidcIdentities; query != nil {
+		if err := _q.loadOidcIdentities(ctx, query, nodes,
+			func(n *Account) { n.Edges.OidcIdentities = []*OIDCIdentity{} },
+			func(n *Account, e *OIDCIdentity) { n.Edges.OidcIdentities = append(n.Edges.OidcIdentities, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPasskeys; query != nil {
+		if err := _q.loadPasskeys(ctx, query, nodes,
+			func(n *Account) { n.Edges.Passkeys = []*Passkey{} },
+			func(n *Account, e *Passkey) { n.Edges.Passkeys = append(n.Edges.Passkeys, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withEmailChanges; query != nil {
+		if err := _q.loadEmailChanges(ctx, query, nodes,
+			func(n *Account) { n.Edges.EmailChanges = []*EmailChange{} },
+			func(n *Account, e *EmailChange) { n.Edges.EmailChanges = append(n.Edges.EmailChanges, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withEmailChangeNotices; query != nil {
+		if err := _q.loadEmailChangeNotices(ctx, query, nodes,
+			func(n *Account) { n.Edges.EmailChangeNotices = []*EmailChangeNotice{} },
+			func(n *Account, e *EmailChangeNotice) {
+				n.Edges.EmailChangeNotices = append(n.Edges.EmailChangeNotices, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withMfa; query != nil {
+		if err := _q.loadMfa(ctx, query, nodes, nil,
+			func(n *Account, e *AccountMFA) { n.Edges.Mfa = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withMfaChallenges; query != nil {
+		if err := _q.loadMfaChallenges(ctx, query, nodes,
+			func(n *Account) { n.Edges.MfaChallenges = []*MFAChallenge{} },
+			func(n *Account, e *MFAChallenge) { n.Edges.MfaChallenges = append(n.Edges.MfaChallenges, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSessions; query != nil {
+		if err := _q.loadSessions(ctx, query, nodes,
+			func(n *Account) { n.Edges.Sessions = []*Session{} },
+			func(n *Account, e *Session) { n.Edges.Sessions = append(n.Edges.Sessions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withTrustedDevices; query != nil {
+		if err := _q.loadTrustedDevices(ctx, query, nodes,
+			func(n *Account) { n.Edges.TrustedDevices = []*TrustedDevice{} },
+			func(n *Account, e *TrustedDevice) { n.Edges.TrustedDevices = append(n.Edges.TrustedDevices, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withFeedbackEntries; query != nil {
+		if err := _q.loadFeedbackEntries(ctx, query, nodes,
+			func(n *Account) { n.Edges.FeedbackEntries = []*MessageFeedback{} },
+			func(n *Account, e *MessageFeedback) { n.Edges.FeedbackEntries = append(n.Edges.FeedbackEntries, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1770,6 +1841,13 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			return nil, err
 		}
 	}
+	if query := _q.withUsageMonths; query != nil {
+		if err := _q.loadUsageMonths(ctx, query, nodes,
+			func(n *Account) { n.Edges.UsageMonths = []*UsageMonth{} },
+			func(n *Account, e *UsageMonth) { n.Edges.UsageMonths = append(n.Edges.UsageMonths, e) }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withCalendarEntries; query != nil {
 		if err := _q.loadCalendarEntries(ctx, query, nodes,
 			func(n *Account) { n.Edges.CalendarEntries = []*CalendarEntry{} },
@@ -1816,10 +1894,16 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			return nil, err
 		}
 	}
-	if query := _q.withHostedTerminals; query != nil {
-		if err := _q.loadHostedTerminals(ctx, query, nodes,
-			func(n *Account) { n.Edges.HostedTerminals = []*HostedTerminal{} },
-			func(n *Account, e *HostedTerminal) { n.Edges.HostedTerminals = append(n.Edges.HostedTerminals, e) }); err != nil {
+	if query := _q.withSidebarGroups; query != nil {
+		if err := _q.loadSidebarGroups(ctx, query, nodes,
+			func(n *Account) { n.Edges.SidebarGroups = []*SidebarGroup{} },
+			func(n *Account, e *SidebarGroup) { n.Edges.SidebarGroups = append(n.Edges.SidebarGroups, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSidebarVersions; query != nil {
+		if err := _q.loadSidebarVersions(ctx, query, nodes, nil,
+			func(n *Account, e *SidebarVersion) { n.Edges.SidebarVersions = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -1837,67 +1921,10 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			return nil, err
 		}
 	}
-	if query := _q.withFiles; query != nil {
-		if err := _q.loadFiles(ctx, query, nodes,
-			func(n *Account) { n.Edges.Files = []*File{} },
-			func(n *Account, e *File) { n.Edges.Files = append(n.Edges.Files, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withLoginGrants; query != nil {
-		if err := _q.loadLoginGrants(ctx, query, nodes,
-			func(n *Account) { n.Edges.LoginGrants = []*LoginGrant{} },
-			func(n *Account, e *LoginGrant) { n.Edges.LoginGrants = append(n.Edges.LoginGrants, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withFeedbackEntries; query != nil {
-		if err := _q.loadFeedbackEntries(ctx, query, nodes,
-			func(n *Account) { n.Edges.FeedbackEntries = []*MessageFeedback{} },
-			func(n *Account, e *MessageFeedback) { n.Edges.FeedbackEntries = append(n.Edges.FeedbackEntries, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withOidcIdentities; query != nil {
-		if err := _q.loadOidcIdentities(ctx, query, nodes,
-			func(n *Account) { n.Edges.OidcIdentities = []*OIDCIdentity{} },
-			func(n *Account, e *OIDCIdentity) { n.Edges.OidcIdentities = append(n.Edges.OidcIdentities, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withPasskeys; query != nil {
-		if err := _q.loadPasskeys(ctx, query, nodes,
-			func(n *Account) { n.Edges.Passkeys = []*Passkey{} },
-			func(n *Account, e *Passkey) { n.Edges.Passkeys = append(n.Edges.Passkeys, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withEmailChanges; query != nil {
-		if err := _q.loadEmailChanges(ctx, query, nodes,
-			func(n *Account) { n.Edges.EmailChanges = []*EmailChange{} },
-			func(n *Account, e *EmailChange) { n.Edges.EmailChanges = append(n.Edges.EmailChanges, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withEmailChangeNotices; query != nil {
-		if err := _q.loadEmailChangeNotices(ctx, query, nodes,
-			func(n *Account) { n.Edges.EmailChangeNotices = []*EmailChangeNotice{} },
-			func(n *Account, e *EmailChangeNotice) {
-				n.Edges.EmailChangeNotices = append(n.Edges.EmailChangeNotices, e)
-			}); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withMfa; query != nil {
-		if err := _q.loadMfa(ctx, query, nodes, nil,
-			func(n *Account, e *AccountMFA) { n.Edges.Mfa = e }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withMfaChallenges; query != nil {
-		if err := _q.loadMfaChallenges(ctx, query, nodes,
-			func(n *Account) { n.Edges.MfaChallenges = []*MFAChallenge{} },
-			func(n *Account, e *MFAChallenge) { n.Edges.MfaChallenges = append(n.Edges.MfaChallenges, e) }); err != nil {
+	if query := _q.withSSHKeys; query != nil {
+		if err := _q.loadSSHKeys(ctx, query, nodes,
+			func(n *Account) { n.Edges.SSHKeys = []*SSHKey{} },
+			func(n *Account, e *SSHKey) { n.Edges.SSHKeys = append(n.Edges.SSHKeys, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1907,37 +1934,10 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			return nil, err
 		}
 	}
-	if query := _q.withSessions; query != nil {
-		if err := _q.loadSessions(ctx, query, nodes,
-			func(n *Account) { n.Edges.Sessions = []*Session{} },
-			func(n *Account, e *Session) { n.Edges.Sessions = append(n.Edges.Sessions, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withTrustedDevices; query != nil {
-		if err := _q.loadTrustedDevices(ctx, query, nodes,
-			func(n *Account) { n.Edges.TrustedDevices = []*TrustedDevice{} },
-			func(n *Account, e *TrustedDevice) { n.Edges.TrustedDevices = append(n.Edges.TrustedDevices, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withSidebarGroups; query != nil {
-		if err := _q.loadSidebarGroups(ctx, query, nodes,
-			func(n *Account) { n.Edges.SidebarGroups = []*SidebarGroup{} },
-			func(n *Account, e *SidebarGroup) { n.Edges.SidebarGroups = append(n.Edges.SidebarGroups, e) }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withSidebarVersions; query != nil {
-		if err := _q.loadSidebarVersions(ctx, query, nodes, nil,
-			func(n *Account, e *SidebarVersion) { n.Edges.SidebarVersions = e }); err != nil {
-			return nil, err
-		}
-	}
-	if query := _q.withSSHKeys; query != nil {
-		if err := _q.loadSSHKeys(ctx, query, nodes,
-			func(n *Account) { n.Edges.SSHKeys = []*SSHKey{} },
-			func(n *Account, e *SSHKey) { n.Edges.SSHKeys = append(n.Edges.SSHKeys, e) }); err != nil {
+	if query := _q.withFiles; query != nil {
+		if err := _q.loadFiles(ctx, query, nodes,
+			func(n *Account) { n.Edges.Files = []*File{} },
+			func(n *Account, e *File) { n.Edges.Files = append(n.Edges.Files, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1948,10 +1948,10 @@ func (_q *AccountQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Acco
 			return nil, err
 		}
 	}
-	if query := _q.withUsageMonths; query != nil {
-		if err := _q.loadUsageMonths(ctx, query, nodes,
-			func(n *Account) { n.Edges.UsageMonths = []*UsageMonth{} },
-			func(n *Account, e *UsageMonth) { n.Edges.UsageMonths = append(n.Edges.UsageMonths, e) }); err != nil {
+	if query := _q.withHostedTerminals; query != nil {
+		if err := _q.loadHostedTerminals(ctx, query, nodes,
+			func(n *Account) { n.Edges.HostedTerminals = []*HostedTerminal{} },
+			func(n *Account, e *HostedTerminal) { n.Edges.HostedTerminals = append(n.Edges.HostedTerminals, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1997,6 +1997,303 @@ func (_q *AccountQuery) loadAPIKeys(ctx context.Context, query *APIKeyQuery, nod
 	}
 	query.Where(predicate.APIKey(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(account.APIKeysColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadLoginGrants(ctx context.Context, query *LoginGrantQuery, nodes []*Account, init func(*Account), assign func(*Account, *LoginGrant)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(logingrant.FieldTargetID)
+	}
+	query.Where(predicate.LoginGrant(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.LoginGrantsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.TargetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "target_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadOidcIdentities(ctx context.Context, query *OIDCIdentityQuery, nodes []*Account, init func(*Account), assign func(*Account, *OIDCIdentity)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(oidcidentity.FieldAccountID)
+	}
+	query.Where(predicate.OIDCIdentity(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.OidcIdentitiesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadPasskeys(ctx context.Context, query *PasskeyQuery, nodes []*Account, init func(*Account), assign func(*Account, *Passkey)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(passkey.FieldAccountID)
+	}
+	query.Where(predicate.Passkey(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.PasskeysColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadEmailChanges(ctx context.Context, query *EmailChangeQuery, nodes []*Account, init func(*Account), assign func(*Account, *EmailChange)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(emailchange.FieldAccountID)
+	}
+	query.Where(predicate.EmailChange(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.EmailChangesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadEmailChangeNotices(ctx context.Context, query *EmailChangeNoticeQuery, nodes []*Account, init func(*Account), assign func(*Account, *EmailChangeNotice)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(emailchangenotice.FieldAccountID)
+	}
+	query.Where(predicate.EmailChangeNotice(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.EmailChangeNoticesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadMfa(ctx context.Context, query *AccountMFAQuery, nodes []*Account, init func(*Account), assign func(*Account, *AccountMFA)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(accountmfa.FieldAccountID)
+	}
+	query.Where(predicate.AccountMFA(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.MfaColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadMfaChallenges(ctx context.Context, query *MFAChallengeQuery, nodes []*Account, init func(*Account), assign func(*Account, *MFAChallenge)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(mfachallenge.FieldAccountID)
+	}
+	query.Where(predicate.MFAChallenge(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.MfaChallengesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadSessions(ctx context.Context, query *SessionQuery, nodes []*Account, init func(*Account), assign func(*Account, *Session)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(session.FieldAccountID)
+	}
+	query.Where(predicate.Session(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.SessionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadTrustedDevices(ctx context.Context, query *TrustedDeviceQuery, nodes []*Account, init func(*Account), assign func(*Account, *TrustedDevice)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(trusteddevice.FieldAccountID)
+	}
+	query.Where(predicate.TrustedDevice(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.TrustedDevicesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadFeedbackEntries(ctx context.Context, query *MessageFeedbackQuery, nodes []*Account, init func(*Account), assign func(*Account, *MessageFeedback)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(messagefeedback.FieldAccountID)
+	}
+	query.Where(predicate.MessageFeedback(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.FeedbackEntriesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {
@@ -2252,6 +2549,36 @@ func (_q *AccountQuery) loadBillingSubscriptions(ctx context.Context, query *Bil
 	}
 	return nil
 }
+func (_q *AccountQuery) loadUsageMonths(ctx context.Context, query *UsageMonthQuery, nodes []*Account, init func(*Account), assign func(*Account, *UsageMonth)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(usagemonth.FieldAccountID)
+	}
+	query.Where(predicate.UsageMonth(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.UsageMonthsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
 func (_q *AccountQuery) loadCalendarEntries(ctx context.Context, query *CalendarEntryQuery, nodes []*Account, init func(*Account), assign func(*Account, *CalendarEntry)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[string]*Account)
@@ -2432,7 +2759,7 @@ func (_q *AccountQuery) loadConversations(ctx context.Context, query *Conversati
 	}
 	return nil
 }
-func (_q *AccountQuery) loadHostedTerminals(ctx context.Context, query *HostedTerminalQuery, nodes []*Account, init func(*Account), assign func(*Account, *HostedTerminal)) error {
+func (_q *AccountQuery) loadSidebarGroups(ctx context.Context, query *SidebarGroupQuery, nodes []*Account, init func(*Account), assign func(*Account, *SidebarGroup)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[string]*Account)
 	for i := range nodes {
@@ -2443,10 +2770,37 @@ func (_q *AccountQuery) loadHostedTerminals(ctx context.Context, query *HostedTe
 		}
 	}
 	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(hostedterminal.FieldAccountID)
+		query.ctx.AppendFieldOnce(sidebargroup.FieldAccountID)
 	}
-	query.Where(predicate.HostedTerminal(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.HostedTerminalsColumn), fks...))
+	query.Where(predicate.SidebarGroup(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.SidebarGroupsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AccountID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AccountQuery) loadSidebarVersions(ctx context.Context, query *SidebarVersionQuery, nodes []*Account, init func(*Account), assign func(*Account, *SidebarVersion)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Account)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(sidebarversion.FieldAccountID)
+	}
+	query.Where(predicate.SidebarVersion(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.SidebarVersionsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {
@@ -2522,7 +2876,7 @@ func (_q *AccountQuery) loadDevices(ctx context.Context, query *DeviceQuery, nod
 	}
 	return nil
 }
-func (_q *AccountQuery) loadFiles(ctx context.Context, query *FileQuery, nodes []*Account, init func(*Account), assign func(*Account, *File)) error {
+func (_q *AccountQuery) loadSSHKeys(ctx context.Context, query *SSHKeyQuery, nodes []*Account, init func(*Account), assign func(*Account, *SSHKey)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[string]*Account)
 	for i := range nodes {
@@ -2533,247 +2887,10 @@ func (_q *AccountQuery) loadFiles(ctx context.Context, query *FileQuery, nodes [
 		}
 	}
 	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(file.FieldAccountID)
+		query.ctx.AppendFieldOnce(sshkey.FieldAccountID)
 	}
-	query.Where(predicate.File(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.FilesColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadLoginGrants(ctx context.Context, query *LoginGrantQuery, nodes []*Account, init func(*Account), assign func(*Account, *LoginGrant)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(logingrant.FieldTargetID)
-	}
-	query.Where(predicate.LoginGrant(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.LoginGrantsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.TargetID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "target_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadFeedbackEntries(ctx context.Context, query *MessageFeedbackQuery, nodes []*Account, init func(*Account), assign func(*Account, *MessageFeedback)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(messagefeedback.FieldAccountID)
-	}
-	query.Where(predicate.MessageFeedback(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.FeedbackEntriesColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadOidcIdentities(ctx context.Context, query *OIDCIdentityQuery, nodes []*Account, init func(*Account), assign func(*Account, *OIDCIdentity)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(oidcidentity.FieldAccountID)
-	}
-	query.Where(predicate.OIDCIdentity(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.OidcIdentitiesColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadPasskeys(ctx context.Context, query *PasskeyQuery, nodes []*Account, init func(*Account), assign func(*Account, *Passkey)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(passkey.FieldAccountID)
-	}
-	query.Where(predicate.Passkey(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.PasskeysColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadEmailChanges(ctx context.Context, query *EmailChangeQuery, nodes []*Account, init func(*Account), assign func(*Account, *EmailChange)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(emailchange.FieldAccountID)
-	}
-	query.Where(predicate.EmailChange(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.EmailChangesColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadEmailChangeNotices(ctx context.Context, query *EmailChangeNoticeQuery, nodes []*Account, init func(*Account), assign func(*Account, *EmailChangeNotice)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(emailchangenotice.FieldAccountID)
-	}
-	query.Where(predicate.EmailChangeNotice(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.EmailChangeNoticesColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadMfa(ctx context.Context, query *AccountMFAQuery, nodes []*Account, init func(*Account), assign func(*Account, *AccountMFA)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(accountmfa.FieldAccountID)
-	}
-	query.Where(predicate.AccountMFA(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.MfaColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadMfaChallenges(ctx context.Context, query *MFAChallengeQuery, nodes []*Account, init func(*Account), assign func(*Account, *MFAChallenge)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(mfachallenge.FieldAccountID)
-	}
-	query.Where(predicate.MFAChallenge(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.MfaChallengesColumn), fks...))
+	query.Where(predicate.SSHKey(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.SSHKeysColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {
@@ -2816,7 +2933,7 @@ func (_q *AccountQuery) loadResidentAgents(ctx context.Context, query *ResidentA
 	}
 	return nil
 }
-func (_q *AccountQuery) loadSessions(ctx context.Context, query *SessionQuery, nodes []*Account, init func(*Account), assign func(*Account, *Session)) error {
+func (_q *AccountQuery) loadFiles(ctx context.Context, query *FileQuery, nodes []*Account, init func(*Account), assign func(*Account, *File)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[string]*Account)
 	for i := range nodes {
@@ -2827,127 +2944,10 @@ func (_q *AccountQuery) loadSessions(ctx context.Context, query *SessionQuery, n
 		}
 	}
 	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(session.FieldAccountID)
+		query.ctx.AppendFieldOnce(file.FieldAccountID)
 	}
-	query.Where(predicate.Session(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.SessionsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadTrustedDevices(ctx context.Context, query *TrustedDeviceQuery, nodes []*Account, init func(*Account), assign func(*Account, *TrustedDevice)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(trusteddevice.FieldAccountID)
-	}
-	query.Where(predicate.TrustedDevice(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.TrustedDevicesColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadSidebarGroups(ctx context.Context, query *SidebarGroupQuery, nodes []*Account, init func(*Account), assign func(*Account, *SidebarGroup)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(sidebargroup.FieldAccountID)
-	}
-	query.Where(predicate.SidebarGroup(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.SidebarGroupsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadSidebarVersions(ctx context.Context, query *SidebarVersionQuery, nodes []*Account, init func(*Account), assign func(*Account, *SidebarVersion)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(sidebarversion.FieldAccountID)
-	}
-	query.Where(predicate.SidebarVersion(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.SidebarVersionsColumn), fks...))
-	}))
-	neighbors, err := query.All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, n := range neighbors {
-		fk := n.AccountID
-		node, ok := nodeids[fk]
-		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "account_id" returned %v for node %v`, fk, n.ID)
-		}
-		assign(node, n)
-	}
-	return nil
-}
-func (_q *AccountQuery) loadSSHKeys(ctx context.Context, query *SSHKeyQuery, nodes []*Account, init func(*Account), assign func(*Account, *SSHKey)) error {
-	fks := make([]driver.Value, 0, len(nodes))
-	nodeids := make(map[string]*Account)
-	for i := range nodes {
-		fks = append(fks, nodes[i].ID)
-		nodeids[nodes[i].ID] = nodes[i]
-		if init != nil {
-			init(nodes[i])
-		}
-	}
-	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(sshkey.FieldAccountID)
-	}
-	query.Where(predicate.SSHKey(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.SSHKeysColumn), fks...))
+	query.Where(predicate.File(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.FilesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {
@@ -2993,7 +2993,7 @@ func (_q *AccountQuery) loadTrashItems(ctx context.Context, query *TrashItemQuer
 	}
 	return nil
 }
-func (_q *AccountQuery) loadUsageMonths(ctx context.Context, query *UsageMonthQuery, nodes []*Account, init func(*Account), assign func(*Account, *UsageMonth)) error {
+func (_q *AccountQuery) loadHostedTerminals(ctx context.Context, query *HostedTerminalQuery, nodes []*Account, init func(*Account), assign func(*Account, *HostedTerminal)) error {
 	fks := make([]driver.Value, 0, len(nodes))
 	nodeids := make(map[string]*Account)
 	for i := range nodes {
@@ -3004,10 +3004,10 @@ func (_q *AccountQuery) loadUsageMonths(ctx context.Context, query *UsageMonthQu
 		}
 	}
 	if len(query.ctx.Fields) > 0 {
-		query.ctx.AppendFieldOnce(usagemonth.FieldAccountID)
+		query.ctx.AppendFieldOnce(hostedterminal.FieldAccountID)
 	}
-	query.Where(predicate.UsageMonth(func(s *sql.Selector) {
-		s.Where(sql.InValues(s.C(account.UsageMonthsColumn), fks...))
+	query.Where(predicate.HostedTerminal(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(account.HostedTerminalsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/channel"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/channels/cloud"
 	"connectrpc.com/connect"
 )
 

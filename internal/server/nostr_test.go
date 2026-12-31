@@ -15,13 +15,13 @@ import (
 	"time"
 
 	"clara/internal/apperror"
-	"clara/internal/audit"
-	"clara/internal/auth"
-	"clara/internal/authzen"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
-	"clara/internal/runtimesettings"
+	"clara/internal/selected/account/cloud"
+	"clara/internal/selected/account/cloud/authzen"
+	"clara/internal/selected/audit/cloud"
+	"clara/internal/selected/settings/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
 	"fiatjaf.com/nostr"
@@ -66,7 +66,7 @@ func TestNostrLoginAndDerivedSessionAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(admission.Close)
-	app := &Server{Auth: auth.Service{DB: db, Config: cfg, Settings: settings, AuthZEN: admission}}
+	app := &Server{Context: Context{Auth: auth.Service{DB: db, Config: cfg, Settings: settings, AuthZEN: admission}}}
 	selectPolicy := func(requirement runtimesettings.NostrAdmission) {
 		t.Helper()
 		_, err := settings.Update(ctx, audit.Actor{Identity: "test"}, settings.Current().Revision, func(next *runtimesettings.Values) error {

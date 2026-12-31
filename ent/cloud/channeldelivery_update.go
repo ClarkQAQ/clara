@@ -5,7 +5,7 @@ package cloud
 import (
 	"clara/ent/cloud/channeldelivery"
 	"clara/ent/cloud/predicate"
-	"clara/internal/channel/wire"
+	"clara/modules/channels/cloud/wire"
 	"context"
 	"encoding/json/jsontext"
 	"errors"

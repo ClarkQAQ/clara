@@ -7,10 +7,10 @@ import (
 
 	"clara/ent/cloud/agenttickrun"
 	"clara/ent/cloud/residentagent"
-	"clara/internal/agent"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
-	"clara/internal/runtimesettings"
+	"clara/internal/selected/agent/cloud"
+	"clara/internal/selected/settings/cloud"
 	"connectrpc.com/connect"
 )
 
@@ -26,7 +26,7 @@ func TestAgentTickSubscriptionsRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.Auth.Settings = settings
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log).Services
 	app.Agents.Settings = settings
 	server := httptest.NewServer(app.Handler(app.Auth.Config))
 	defer server.Close()
@@ -99,7 +99,7 @@ func TestAgentTickDeliveriesRPC(t *testing.T) {
 	fixture := testLibrary(t, 1<<20)
 	app := fixture.app
 	db := app.Auth.DB
-	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(db, app.Blobs, nil, nil, 1, app.Log).Services
 	ctx := t.Context()
 	owner, err := app.Agents.Conversations.Ensure(ctx, "one")
 	if err != nil {

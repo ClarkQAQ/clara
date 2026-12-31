@@ -14,12 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/blob"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/storage/cloud"
 	"clara/internal/testutil/postgresfixture"
-
 	"connectrpc.com/connect"
 )
 

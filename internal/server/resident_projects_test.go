@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
+	"clara/internal/selected/storage/cloud"
 	store "clara/internal/store/cloud"
 )
 

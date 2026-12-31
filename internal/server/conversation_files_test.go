@@ -9,10 +9,12 @@ import (
 	"testing"
 
 	ent "clara/ent/cloud"
-	"clara/internal/agent"
-	chatlog "clara/internal/agent/history"
-	"clara/internal/blob"
 	v1 "clara/internal/rpc/cloud/v1"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/chat/cloud/api"
+	chatlog "clara/internal/selected/chat/cloud/history"
+	blob "clara/internal/selected/storage/cloud"
+	"clara/internal/selected/storage/cloud/api"
 	"connectrpc.com/connect"
 )
 
@@ -20,7 +22,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	fixture := testLibrary(t, 0)
 	ctx, app := t.Context(), fixture.app
 	app.Auth.Config.SecretsConfigKey = base64.StdEncoding.EncodeToString(make([]byte, 32))
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, nil, 1, app.Log).Services
 	chat, err := app.Agents.Conversations.Create(ctx, "one", "\u6587\u4ef6\u6d4b\u8bd5", false)
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +31,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 
 	prepare := fixture.request(t, "one", http.MethodPost, "/api/transfers/uploads",
 		[]byte(`{"target":{"kind":"conversation_upload","path":"`+requestPath+`"},"size":5}`), http.StatusOK)
-	var plan transferUploadPlan
+	var plan storageapi.TransferUploadPlan
 	if err := json.Unmarshal(prepare.Body.Bytes(), &plan); err != nil || plan.Mode != "relay" || plan.Method != http.MethodPut {
 		t.Fatalf("upload preparation = %+v, %v", plan, err)
 	}
@@ -47,7 +49,7 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	fixture.request(t, "one", http.MethodGet, fmt.Sprintf("/api/library/entry?id=%d", oldID), nil, http.StatusBadRequest)
 	fixture.request(t, "one", http.MethodPost, "/api/transfers/downloads",
 		fmt.Appendf(nil, `{"target":{"kind":"conversation_file","path":%q},"purpose":"download"}`, oldPath), http.StatusBadRequest)
-	if attachment := asFileAttachment(&chatlog.MessageAttachment{Path: node.Path, Name: node.Name}); attachment.GetFileId() != node.ID {
+	if attachment := chatapi.AsFileAttachment(&chatlog.MessageAttachment{Path: node.Path, Name: node.Name}); attachment.GetFileId() != node.ID {
 		t.Fatalf("RPC file ID = %q, want %q", attachment.GetFileId(), node.ID)
 	}
 	downloadRequest := fmt.Sprintf(`{"target":{"kind":"conversation_file","path":%q},"purpose":"download"}`, node.Path)
@@ -79,26 +81,26 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 		t.Fatalf("download body = %q", response.Body.String())
 	}
 	deleteFiles := true
-	if _, err := app.DeleteConversation(ctx, wikiRequest(fixture, "two", &v1.DeleteConversationRequest{
+	if _, err := app.endpoints().DeleteConversation(ctx, wikiRequest(fixture, "two", &v1.DeleteConversationRequest{
 		Id: chat.ID, DeleteFiles: &deleteFiles,
 	})); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("different account deleted conversation: %v", err)
 	}
-	if _, err := app.DeleteConversation(ctx, wikiRequest(fixture, "one", &v1.DeleteConversationRequest{
+	if _, err := app.endpoints().DeleteConversation(ctx, wikiRequest(fixture, "one", &v1.DeleteConversationRequest{
 		Id: chat.ID, DeleteFiles: &deleteFiles,
 	})); err != nil {
 		t.Fatal(err)
 	}
 	fixture.request(t, "", http.MethodGet, transfer.URL, nil, http.StatusNotFound)
-	prefs, err := app.GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
+	prefs, err := app.endpoints().GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
 	if err != nil || !prefs.Msg.GetPreferences().GetDeleteConversationFiles() {
 		t.Fatalf("delete preference = %v, %v", prefs, err)
 	}
-	trash, err := app.ListTrash(ctx, wikiRequest(fixture, "one", &v1.ListTrashRequest{}))
+	trash, err := app.endpoints().ListTrash(ctx, wikiRequest(fixture, "one", &v1.ListTrashRequest{}))
 	if err != nil || len(trash.Msg.Items) != 1 || trash.Msg.Items[0].Path != blob.DefaultChatFolder+"/test.txt" {
 		t.Fatalf("conversation recycle bin = %v, %v", trash, err)
 	}
-	if _, err := app.RestoreTrash(ctx, wikiRequest(fixture, "one", &v1.RestoreTrashRequest{Id: trash.Msg.Items[0].Id})); err != nil {
+	if _, err := app.endpoints().RestoreTrash(ctx, wikiRequest(fixture, "one", &v1.RestoreTrashRequest{Id: trash.Msg.Items[0].Id})); err != nil {
 		t.Fatal(err)
 	}
 	fixture.request(t, "one", http.MethodGet, "/api/files?path="+url.QueryEscape(blob.DefaultChatFolder+"/test.txt"), nil, http.StatusOK)
@@ -110,11 +112,11 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 	if _, err := app.Blobs.CreateChatOutput(ctx, "one", retained.ID, "note.txt", []byte("keep"), nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.DeleteConversation(ctx, wikiRequest(fixture, "one", &v1.DeleteConversationRequest{Id: retained.ID})); err != nil {
+	if _, err := app.endpoints().DeleteConversation(ctx, wikiRequest(fixture, "one", &v1.DeleteConversationRequest{Id: retained.ID})); err != nil {
 		t.Fatal(err)
 	}
 	fixture.request(t, "one", http.MethodGet, "/api/files?path="+url.QueryEscape(blob.DefaultChatFolder+"/note.txt"), nil, http.StatusOK)
-	prefs, err = app.GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
+	prefs, err = app.endpoints().GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
 	if err != nil || !prefs.Msg.GetPreferences().GetDeleteConversationFiles() {
 		t.Fatalf("legacy delete changed the remembered choice: %v, %v", prefs, err)
 	}
@@ -123,12 +125,12 @@ func TestConversationFileTransferAndDeletePreference(t *testing.T) {
 		t.Fatal(err)
 	}
 	deleteFiles = false
-	if _, err := app.DeleteConversation(ctx, wikiRequest(fixture, "one", &v1.DeleteConversationRequest{
+	if _, err := app.endpoints().DeleteConversation(ctx, wikiRequest(fixture, "one", &v1.DeleteConversationRequest{
 		Id: unchecked.ID, DeleteFiles: &deleteFiles,
 	})); err != nil {
 		t.Fatal(err)
 	}
-	prefs, err = app.GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
+	prefs, err = app.endpoints().GetPreferences(ctx, wikiRequest(fixture, "one", &v1.GetPreferencesRequest{}))
 	if err != nil || prefs.Msg.GetPreferences().GetDeleteConversationFiles() {
 		t.Fatalf("unchecked delete preference was not saved: %v, %v", prefs, err)
 	}

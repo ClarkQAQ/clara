@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"testing"
 
-	"clara/internal/agent"
-	"clara/internal/agent/demo"
 	v1 "clara/internal/rpc/cloud/v1"
+	agent "clara/internal/selected/agent/cloud"
+	"clara/internal/selected/agent/cloud/demo"
 	"connectrpc.com/connect"
 )
 
@@ -14,7 +14,7 @@ func TestSearchMessagesGroupedRPC(t *testing.T) {
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, app.Log)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, app.Log).Services
 	title, err := app.Agents.Conversations.Create(ctx, "one", "Manual", false)
 	if err != nil {
 		t.Fatal(err)
@@ -28,27 +28,27 @@ func TestSearchMessagesGroupedRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := &v1.SearchMessagesRequest{Term: "manual", GroupByConversation: true, Limit: 1}
-	first, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req))
+	first, err := app.endpoints().SearchMessages(ctx, wikiRequest(fixture, "one", req))
 	if err != nil || len(first.Msg.Hits) != 1 || first.Msg.NextCursor == "" || first.Msg.Hits[0].ConversationId != title.ID ||
 		first.Msg.Hits[0].Title != "Manual" || first.Msg.Hits[0].Message != nil {
 		t.Fatalf("title-only hit: %v, %v", first, err)
 	}
 	req.Cursor = first.Msg.NextCursor
-	second, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req))
+	second, err := app.endpoints().SearchMessages(ctx, wikiRequest(fixture, "one", req))
 	if err != nil || len(second.Msg.Hits) != 1 || second.Msg.NextCursor != "" || second.Msg.Hits[0].ConversationId != body.ID ||
 		second.Msg.Hits[0].Message.GetText() != "See the manual" {
 		t.Fatalf("message hit: %v, %v", second, err)
 	}
 	req.Term = "notes"
-	if _, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := app.endpoints().SearchMessages(ctx, wikiRequest(fixture, "one", req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("cursor accepted for different term: %v", err)
 	}
 	req.Term, req.ExcludeConversationId = "manual", title.ID
-	if _, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := app.endpoints().SearchMessages(ctx, wikiRequest(fixture, "one", req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("cursor accepted for different excluded conversation: %v", err)
 	}
 	req.Cursor = ""
-	excluded, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req))
+	excluded, err := app.endpoints().SearchMessages(ctx, wikiRequest(fixture, "one", req))
 	if err != nil || len(excluded.Msg.Hits) != 1 || excluded.Msg.Hits[0].ConversationId != body.ID || excluded.Msg.NextCursor != "" {
 		t.Fatalf("expected a full page after excluding the title hit: %v, %v", excluded, err)
 	}
@@ -58,7 +58,7 @@ func TestSearchMessagesUngroupedRPC(t *testing.T) {
 	ctx := t.Context()
 	fixture := testLibrary(t, 0)
 	app := fixture.app
-	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, app.Log)
+	app.Agents = agent.New(app.Auth.DB, app.Blobs, nil, demo.Fixture{}, 1, app.Log).Services
 	for i, count := range []int{1, 201} {
 		chat, err := app.Agents.Conversations.Create(ctx, "one", "Notes", false)
 		if err != nil {
@@ -74,7 +74,7 @@ func TestSearchMessagesUngroupedRPC(t *testing.T) {
 	req := &v1.SearchMessagesRequest{Term: "needle"}
 	seen := 0
 	for {
-		page, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req))
+		page, err := app.endpoints().SearchMessages(ctx, wikiRequest(fixture, "one", req))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +98,7 @@ func TestSearchMessagesUngroupedRPC(t *testing.T) {
 		if req.Limit == 0 {
 			req.Limit = 17
 			req.Term = "other"
-			if _, err := app.SearchMessages(ctx, wikiRequest(fixture, "one", req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			if _, err := app.endpoints().SearchMessages(ctx, wikiRequest(fixture, "one", req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 				t.Fatalf("cursor accepted for different term: %v", err)
 			}
 			req.Term = "needle"

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"clara/internal/apperror"
-	"clara/internal/blob"
+	"clara/internal/selected/storage/cloud"
 )
 
 func TestLibraryMoveHTTP(t *testing.T) {

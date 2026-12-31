@@ -38,12 +38,12 @@ const (
 	EdgeAccount = "account"
 	// EdgeLoginGrants holds the string denoting the login_grants edge name in mutations.
 	EdgeLoginGrants = "login_grants"
+	// EdgeNostrChallenges holds the string denoting the nostr_challenges edge name in mutations.
+	EdgeNostrChallenges = "nostr_challenges"
 	// EdgeDesktopLoginCodes holds the string denoting the desktop_login_codes edge name in mutations.
 	EdgeDesktopLoginCodes = "desktop_login_codes"
 	// EdgeDesktopDeviceGrants holds the string denoting the desktop_device_grants edge name in mutations.
 	EdgeDesktopDeviceGrants = "desktop_device_grants"
-	// EdgeNostrChallenges holds the string denoting the nostr_challenges edge name in mutations.
-	EdgeNostrChallenges = "nostr_challenges"
 	// AccountFieldID holds the string denoting the ID field of the Account.
 	AccountFieldID = "id"
 	// NostrChallengeFieldID holds the string denoting the ID field of the NostrChallenge.
@@ -64,6 +64,13 @@ const (
 	LoginGrantsInverseTable = "login_grants"
 	// LoginGrantsColumn is the table column denoting the login_grants relation/edge.
 	LoginGrantsColumn = "source_session"
+	// NostrChallengesTable is the table that holds the nostr_challenges relation/edge.
+	NostrChallengesTable = "nostr_challenges"
+	// NostrChallengesInverseTable is the table name for the NostrChallenge entity.
+	// It exists in this package in order to avoid circular dependency with the "nostrchallenge" package.
+	NostrChallengesInverseTable = "nostr_challenges"
+	// NostrChallengesColumn is the table column denoting the nostr_challenges relation/edge.
+	NostrChallengesColumn = "session_id"
 	// DesktopLoginCodesTable is the table that holds the desktop_login_codes relation/edge.
 	DesktopLoginCodesTable = "desktop_login_codes"
 	// DesktopLoginCodesInverseTable is the table name for the DesktopLoginCode entity.
@@ -78,13 +85,6 @@ const (
 	DesktopDeviceGrantsInverseTable = "desktop_device_grants"
 	// DesktopDeviceGrantsColumn is the table column denoting the desktop_device_grants relation/edge.
 	DesktopDeviceGrantsColumn = "source_session"
-	// NostrChallengesTable is the table that holds the nostr_challenges relation/edge.
-	NostrChallengesTable = "nostr_challenges"
-	// NostrChallengesInverseTable is the table name for the NostrChallenge entity.
-	// It exists in this package in order to avoid circular dependency with the "nostrchallenge" package.
-	NostrChallengesInverseTable = "nostr_challenges"
-	// NostrChallengesColumn is the table column denoting the nostr_challenges relation/edge.
-	NostrChallengesColumn = "session_id"
 )
 
 // Columns holds all SQL columns for session fields.
@@ -222,6 +222,20 @@ func ByLoginGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByNostrChallengesCount orders the results by nostr_challenges count.
+func ByNostrChallengesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newNostrChallengesStep(), opts...)
+	}
+}
+
+// ByNostrChallenges orders the results by nostr_challenges terms.
+func ByNostrChallenges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newNostrChallengesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByDesktopLoginCodesCount orders the results by desktop_login_codes count.
 func ByDesktopLoginCodesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -249,20 +263,6 @@ func ByDesktopDeviceGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOpti
 		sqlgraph.OrderByNeighborTerms(s, newDesktopDeviceGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
-
-// ByNostrChallengesCount orders the results by nostr_challenges count.
-func ByNostrChallengesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newNostrChallengesStep(), opts...)
-	}
-}
-
-// ByNostrChallenges orders the results by nostr_challenges terms.
-func ByNostrChallenges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newNostrChallengesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
 func newAccountStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -277,6 +277,13 @@ func newLoginGrantsStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, LoginGrantsTable, LoginGrantsColumn),
 	)
 }
+func newNostrChallengesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(NostrChallengesInverseTable, NostrChallengeFieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, NostrChallengesTable, NostrChallengesColumn),
+	)
+}
 func newDesktopLoginCodesStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -289,12 +296,5 @@ func newDesktopDeviceGrantsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DesktopDeviceGrantsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, DesktopDeviceGrantsTable, DesktopDeviceGrantsColumn),
-	)
-}
-func newNostrChallengesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(NostrChallengesInverseTable, NostrChallengeFieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, NostrChallengesTable, NostrChallengesColumn),
 	)
 }

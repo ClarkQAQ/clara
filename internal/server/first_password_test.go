@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"clara/ent/cloud/session"
-	"clara/internal/auth"
 	"clara/internal/config"
 	v1 "clara/internal/rpc/cloud/v1"
 	"clara/internal/rpc/cloud/v1/cloudv1connect"
+	"clara/internal/selected/account/cloud"
 	store "clara/internal/store/cloud"
 	"clara/internal/testutil"
 	"connectrpc.com/connect"
@@ -20,7 +20,7 @@ func TestFirstPasswordRequiresRecentlyVerifiedDirectSession(t *testing.T) {
 	forEachServerDatabase(t, func(t *testing.T, db *store.Store) {
 		ctx := t.Context()
 		cfg := config.Env{Registration: true, SecretsConfigKey: testutil.SecretsConfigKey}
-		app := &Server{Auth: auth.Service{DB: db, Config: cfg}}
+		app := &Server{Context: Context{Auth: auth.Service{DB: db, Config: cfg}}}
 		site := httptest.NewServer(app.Handler(cfg))
 		t.Cleanup(site.Close)
 		client := cloudv1connect.NewCloudServiceClient(site.Client(), site.URL+"/api/rpc")

@@ -640,6 +640,236 @@ func HasAPIKeysWith(preds ...predicate.APIKey) predicate.Account {
 	})
 }
 
+// HasLoginGrants applies the HasEdge predicate on the "login_grants" edge.
+func HasLoginGrants() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, LoginGrantsTable, LoginGrantsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasLoginGrantsWith applies the HasEdge predicate on the "login_grants" edge with a given conditions (other predicates).
+func HasLoginGrantsWith(preds ...predicate.LoginGrant) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newLoginGrantsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasOidcIdentities applies the HasEdge predicate on the "oidc_identities" edge.
+func HasOidcIdentities() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, OidcIdentitiesTable, OidcIdentitiesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasOidcIdentitiesWith applies the HasEdge predicate on the "oidc_identities" edge with a given conditions (other predicates).
+func HasOidcIdentitiesWith(preds ...predicate.OIDCIdentity) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newOidcIdentitiesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasPasskeys applies the HasEdge predicate on the "passkeys" edge.
+func HasPasskeys() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, PasskeysTable, PasskeysColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPasskeysWith applies the HasEdge predicate on the "passkeys" edge with a given conditions (other predicates).
+func HasPasskeysWith(preds ...predicate.Passkey) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newPasskeysStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasEmailChanges applies the HasEdge predicate on the "email_changes" edge.
+func HasEmailChanges() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, EmailChangesTable, EmailChangesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasEmailChangesWith applies the HasEdge predicate on the "email_changes" edge with a given conditions (other predicates).
+func HasEmailChangesWith(preds ...predicate.EmailChange) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newEmailChangesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasEmailChangeNotices applies the HasEdge predicate on the "email_change_notices" edge.
+func HasEmailChangeNotices() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, EmailChangeNoticesTable, EmailChangeNoticesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasEmailChangeNoticesWith applies the HasEdge predicate on the "email_change_notices" edge with a given conditions (other predicates).
+func HasEmailChangeNoticesWith(preds ...predicate.EmailChangeNotice) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newEmailChangeNoticesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasMfa applies the HasEdge predicate on the "mfa" edge.
+func HasMfa() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, MfaTable, MfaColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasMfaWith applies the HasEdge predicate on the "mfa" edge with a given conditions (other predicates).
+func HasMfaWith(preds ...predicate.AccountMFA) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newMfaStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasMfaChallenges applies the HasEdge predicate on the "mfa_challenges" edge.
+func HasMfaChallenges() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, MfaChallengesTable, MfaChallengesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasMfaChallengesWith applies the HasEdge predicate on the "mfa_challenges" edge with a given conditions (other predicates).
+func HasMfaChallengesWith(preds ...predicate.MFAChallenge) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newMfaChallengesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSessions applies the HasEdge predicate on the "sessions" edge.
+func HasSessions() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SessionsTable, SessionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSessionsWith applies the HasEdge predicate on the "sessions" edge with a given conditions (other predicates).
+func HasSessionsWith(preds ...predicate.Session) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newSessionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasTrustedDevices applies the HasEdge predicate on the "trusted_devices" edge.
+func HasTrustedDevices() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, TrustedDevicesTable, TrustedDevicesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTrustedDevicesWith applies the HasEdge predicate on the "trusted_devices" edge with a given conditions (other predicates).
+func HasTrustedDevicesWith(preds ...predicate.TrustedDevice) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newTrustedDevicesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasFeedbackEntries applies the HasEdge predicate on the "feedback_entries" edge.
+func HasFeedbackEntries() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, FeedbackEntriesTable, FeedbackEntriesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasFeedbackEntriesWith applies the HasEdge predicate on the "feedback_entries" edge with a given conditions (other predicates).
+func HasFeedbackEntriesWith(preds ...predicate.MessageFeedback) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newFeedbackEntriesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasAutomationRuns applies the HasEdge predicate on the "automation_runs" edge.
 func HasAutomationRuns() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
@@ -824,6 +1054,29 @@ func HasBillingSubscriptionsWith(preds ...predicate.BillingSubscription) predica
 	})
 }
 
+// HasUsageMonths applies the HasEdge predicate on the "usage_months" edge.
+func HasUsageMonths() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, UsageMonthsTable, UsageMonthsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasUsageMonthsWith applies the HasEdge predicate on the "usage_months" edge with a given conditions (other predicates).
+func HasUsageMonthsWith(preds ...predicate.UsageMonth) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newUsageMonthsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasCalendarEntries applies the HasEdge predicate on the "calendar_entries" edge.
 func HasCalendarEntries() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
@@ -962,21 +1215,44 @@ func HasConversationsWith(preds ...predicate.Conversation) predicate.Account {
 	})
 }
 
-// HasHostedTerminals applies the HasEdge predicate on the "hosted_terminals" edge.
-func HasHostedTerminals() predicate.Account {
+// HasSidebarGroups applies the HasEdge predicate on the "sidebar_groups" edge.
+func HasSidebarGroups() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
+			sqlgraph.Edge(sqlgraph.O2M, false, SidebarGroupsTable, SidebarGroupsColumn),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})
 }
 
-// HasHostedTerminalsWith applies the HasEdge predicate on the "hosted_terminals" edge with a given conditions (other predicates).
-func HasHostedTerminalsWith(preds ...predicate.HostedTerminal) predicate.Account {
+// HasSidebarGroupsWith applies the HasEdge predicate on the "sidebar_groups" edge with a given conditions (other predicates).
+func HasSidebarGroupsWith(preds ...predicate.SidebarGroup) predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
-		step := newHostedTerminalsStep()
+		step := newSidebarGroupsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSidebarVersions applies the HasEdge predicate on the "sidebar_versions" edge.
+func HasSidebarVersions() predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, SidebarVersionsTable, SidebarVersionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSidebarVersionsWith applies the HasEdge predicate on the "sidebar_versions" edge with a given conditions (other predicates).
+func HasSidebarVersionsWith(preds ...predicate.SidebarVersion) predicate.Account {
+	return predicate.Account(func(s *sql.Selector) {
+		step := newSidebarVersionsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)
@@ -1031,205 +1307,21 @@ func HasDevicesWith(preds ...predicate.Device) predicate.Account {
 	})
 }
 
-// HasFiles applies the HasEdge predicate on the "files" edge.
-func HasFiles() predicate.Account {
+// HasSSHKeys applies the HasEdge predicate on the "ssh_keys" edge.
+func HasSSHKeys() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, FilesTable, FilesColumn),
+			sqlgraph.Edge(sqlgraph.O2M, false, SSHKeysTable, SSHKeysColumn),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})
 }
 
-// HasFilesWith applies the HasEdge predicate on the "files" edge with a given conditions (other predicates).
-func HasFilesWith(preds ...predicate.File) predicate.Account {
+// HasSSHKeysWith applies the HasEdge predicate on the "ssh_keys" edge with a given conditions (other predicates).
+func HasSSHKeysWith(preds ...predicate.SSHKey) predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
-		step := newFilesStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasLoginGrants applies the HasEdge predicate on the "login_grants" edge.
-func HasLoginGrants() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, LoginGrantsTable, LoginGrantsColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasLoginGrantsWith applies the HasEdge predicate on the "login_grants" edge with a given conditions (other predicates).
-func HasLoginGrantsWith(preds ...predicate.LoginGrant) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newLoginGrantsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasFeedbackEntries applies the HasEdge predicate on the "feedback_entries" edge.
-func HasFeedbackEntries() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, FeedbackEntriesTable, FeedbackEntriesColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasFeedbackEntriesWith applies the HasEdge predicate on the "feedback_entries" edge with a given conditions (other predicates).
-func HasFeedbackEntriesWith(preds ...predicate.MessageFeedback) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newFeedbackEntriesStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasOidcIdentities applies the HasEdge predicate on the "oidc_identities" edge.
-func HasOidcIdentities() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, OidcIdentitiesTable, OidcIdentitiesColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasOidcIdentitiesWith applies the HasEdge predicate on the "oidc_identities" edge with a given conditions (other predicates).
-func HasOidcIdentitiesWith(preds ...predicate.OIDCIdentity) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newOidcIdentitiesStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasPasskeys applies the HasEdge predicate on the "passkeys" edge.
-func HasPasskeys() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, PasskeysTable, PasskeysColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasPasskeysWith applies the HasEdge predicate on the "passkeys" edge with a given conditions (other predicates).
-func HasPasskeysWith(preds ...predicate.Passkey) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newPasskeysStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasEmailChanges applies the HasEdge predicate on the "email_changes" edge.
-func HasEmailChanges() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, EmailChangesTable, EmailChangesColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasEmailChangesWith applies the HasEdge predicate on the "email_changes" edge with a given conditions (other predicates).
-func HasEmailChangesWith(preds ...predicate.EmailChange) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newEmailChangesStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasEmailChangeNotices applies the HasEdge predicate on the "email_change_notices" edge.
-func HasEmailChangeNotices() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, EmailChangeNoticesTable, EmailChangeNoticesColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasEmailChangeNoticesWith applies the HasEdge predicate on the "email_change_notices" edge with a given conditions (other predicates).
-func HasEmailChangeNoticesWith(preds ...predicate.EmailChangeNotice) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newEmailChangeNoticesStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasMfa applies the HasEdge predicate on the "mfa" edge.
-func HasMfa() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, MfaTable, MfaColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasMfaWith applies the HasEdge predicate on the "mfa" edge with a given conditions (other predicates).
-func HasMfaWith(preds ...predicate.AccountMFA) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newMfaStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasMfaChallenges applies the HasEdge predicate on the "mfa_challenges" edge.
-func HasMfaChallenges() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, MfaChallengesTable, MfaChallengesColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasMfaChallengesWith applies the HasEdge predicate on the "mfa_challenges" edge with a given conditions (other predicates).
-func HasMfaChallengesWith(preds ...predicate.MFAChallenge) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newMfaChallengesStep()
+		step := newSSHKeysStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)
@@ -1261,113 +1353,21 @@ func HasResidentAgentsWith(preds ...predicate.ResidentAgent) predicate.Account {
 	})
 }
 
-// HasSessions applies the HasEdge predicate on the "sessions" edge.
-func HasSessions() predicate.Account {
+// HasFiles applies the HasEdge predicate on the "files" edge.
+func HasFiles() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, SessionsTable, SessionsColumn),
+			sqlgraph.Edge(sqlgraph.O2M, false, FilesTable, FilesColumn),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})
 }
 
-// HasSessionsWith applies the HasEdge predicate on the "sessions" edge with a given conditions (other predicates).
-func HasSessionsWith(preds ...predicate.Session) predicate.Account {
+// HasFilesWith applies the HasEdge predicate on the "files" edge with a given conditions (other predicates).
+func HasFilesWith(preds ...predicate.File) predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
-		step := newSessionsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasTrustedDevices applies the HasEdge predicate on the "trusted_devices" edge.
-func HasTrustedDevices() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, TrustedDevicesTable, TrustedDevicesColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasTrustedDevicesWith applies the HasEdge predicate on the "trusted_devices" edge with a given conditions (other predicates).
-func HasTrustedDevicesWith(preds ...predicate.TrustedDevice) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newTrustedDevicesStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasSidebarGroups applies the HasEdge predicate on the "sidebar_groups" edge.
-func HasSidebarGroups() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, SidebarGroupsTable, SidebarGroupsColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasSidebarGroupsWith applies the HasEdge predicate on the "sidebar_groups" edge with a given conditions (other predicates).
-func HasSidebarGroupsWith(preds ...predicate.SidebarGroup) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newSidebarGroupsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasSidebarVersions applies the HasEdge predicate on the "sidebar_versions" edge.
-func HasSidebarVersions() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2O, false, SidebarVersionsTable, SidebarVersionsColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasSidebarVersionsWith applies the HasEdge predicate on the "sidebar_versions" edge with a given conditions (other predicates).
-func HasSidebarVersionsWith(preds ...predicate.SidebarVersion) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newSidebarVersionsStep()
-		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
-			for _, p := range preds {
-				p(s)
-			}
-		})
-	})
-}
-
-// HasSSHKeys applies the HasEdge predicate on the "ssh_keys" edge.
-func HasSSHKeys() predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := sqlgraph.NewStep(
-			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, SSHKeysTable, SSHKeysColumn),
-		)
-		sqlgraph.HasNeighbors(s, step)
-	})
-}
-
-// HasSSHKeysWith applies the HasEdge predicate on the "ssh_keys" edge with a given conditions (other predicates).
-func HasSSHKeysWith(preds ...predicate.SSHKey) predicate.Account {
-	return predicate.Account(func(s *sql.Selector) {
-		step := newSSHKeysStep()
+		step := newFilesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)
@@ -1399,21 +1399,21 @@ func HasTrashItemsWith(preds ...predicate.TrashItem) predicate.Account {
 	})
 }
 
-// HasUsageMonths applies the HasEdge predicate on the "usage_months" edge.
-func HasUsageMonths() predicate.Account {
+// HasHostedTerminals applies the HasEdge predicate on the "hosted_terminals" edge.
+func HasHostedTerminals() predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
 		step := sqlgraph.NewStep(
 			sqlgraph.From(Table, FieldID),
-			sqlgraph.Edge(sqlgraph.O2M, false, UsageMonthsTable, UsageMonthsColumn),
+			sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
 		)
 		sqlgraph.HasNeighbors(s, step)
 	})
 }
 
-// HasUsageMonthsWith applies the HasEdge predicate on the "usage_months" edge with a given conditions (other predicates).
-func HasUsageMonthsWith(preds ...predicate.UsageMonth) predicate.Account {
+// HasHostedTerminalsWith applies the HasEdge predicate on the "hosted_terminals" edge with a given conditions (other predicates).
+func HasHostedTerminalsWith(preds ...predicate.HostedTerminal) predicate.Account {
 	return predicate.Account(func(s *sql.Selector) {
-		step := newUsageMonthsStep()
+		step := newHostedTerminalsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

@@ -63,14 +63,14 @@ type Run struct {
 type RunEdges struct {
 	// Conversation holds the value of the conversation edge.
 	Conversation *Conversation `json:"conversation,omitempty"`
-	// ClaraMessageReactionCalls holds the value of the clara_message_reaction_calls edge.
-	ClaraMessageReactionCalls []*ClaraMessageReactionCall `json:"clara_message_reaction_calls,omitempty"`
 	// ConversationTitleJobs holds the value of the conversation_title_jobs edge.
 	ConversationTitleJobs []*ConversationTitleJob `json:"conversation_title_jobs,omitempty"`
 	// TurnInputs holds the value of the turn_inputs edge.
 	TurnInputs []*TurnInput `json:"turn_inputs,omitempty"`
 	// ContextUsage holds the value of the context_usage edge.
 	ContextUsage []*AgentContextRunUsage `json:"context_usage,omitempty"`
+	// ClaraMessageReactionCalls holds the value of the clara_message_reaction_calls edge.
+	ClaraMessageReactionCalls []*ClaraMessageReactionCall `json:"clara_message_reaction_calls,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [5]bool
@@ -87,19 +87,10 @@ func (e RunEdges) ConversationOrErr() (*Conversation, error) {
 	return nil, &NotLoadedError{edge: "conversation"}
 }
 
-// ClaraMessageReactionCallsOrErr returns the ClaraMessageReactionCalls value or an error if the edge
-// was not loaded in eager-loading.
-func (e RunEdges) ClaraMessageReactionCallsOrErr() ([]*ClaraMessageReactionCall, error) {
-	if e.loadedTypes[1] {
-		return e.ClaraMessageReactionCalls, nil
-	}
-	return nil, &NotLoadedError{edge: "clara_message_reaction_calls"}
-}
-
 // ConversationTitleJobsOrErr returns the ConversationTitleJobs value or an error if the edge
 // was not loaded in eager-loading.
 func (e RunEdges) ConversationTitleJobsOrErr() ([]*ConversationTitleJob, error) {
-	if e.loadedTypes[2] {
+	if e.loadedTypes[1] {
 		return e.ConversationTitleJobs, nil
 	}
 	return nil, &NotLoadedError{edge: "conversation_title_jobs"}
@@ -108,7 +99,7 @@ func (e RunEdges) ConversationTitleJobsOrErr() ([]*ConversationTitleJob, error) 
 // TurnInputsOrErr returns the TurnInputs value or an error if the edge
 // was not loaded in eager-loading.
 func (e RunEdges) TurnInputsOrErr() ([]*TurnInput, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[2] {
 		return e.TurnInputs, nil
 	}
 	return nil, &NotLoadedError{edge: "turn_inputs"}
@@ -117,10 +108,19 @@ func (e RunEdges) TurnInputsOrErr() ([]*TurnInput, error) {
 // ContextUsageOrErr returns the ContextUsage value or an error if the edge
 // was not loaded in eager-loading.
 func (e RunEdges) ContextUsageOrErr() ([]*AgentContextRunUsage, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[3] {
 		return e.ContextUsage, nil
 	}
 	return nil, &NotLoadedError{edge: "context_usage"}
+}
+
+// ClaraMessageReactionCallsOrErr returns the ClaraMessageReactionCalls value or an error if the edge
+// was not loaded in eager-loading.
+func (e RunEdges) ClaraMessageReactionCallsOrErr() ([]*ClaraMessageReactionCall, error) {
+	if e.loadedTypes[4] {
+		return e.ClaraMessageReactionCalls, nil
+	}
+	return nil, &NotLoadedError{edge: "clara_message_reaction_calls"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -284,11 +284,6 @@ func (_m *Run) QueryConversation() *ConversationQuery {
 	return NewRunClient(_m.config).QueryConversation(_m)
 }
 
-// QueryClaraMessageReactionCalls queries the "clara_message_reaction_calls" edge of the Run entity.
-func (_m *Run) QueryClaraMessageReactionCalls() *ClaraMessageReactionCallQuery {
-	return NewRunClient(_m.config).QueryClaraMessageReactionCalls(_m)
-}
-
 // QueryConversationTitleJobs queries the "conversation_title_jobs" edge of the Run entity.
 func (_m *Run) QueryConversationTitleJobs() *ConversationTitleJobQuery {
 	return NewRunClient(_m.config).QueryConversationTitleJobs(_m)
@@ -302,6 +297,11 @@ func (_m *Run) QueryTurnInputs() *TurnInputQuery {
 // QueryContextUsage queries the "context_usage" edge of the Run entity.
 func (_m *Run) QueryContextUsage() *AgentContextRunUsageQuery {
 	return NewRunClient(_m.config).QueryContextUsage(_m)
+}
+
+// QueryClaraMessageReactionCalls queries the "clara_message_reaction_calls" edge of the Run entity.
+func (_m *Run) QueryClaraMessageReactionCalls() *ClaraMessageReactionCallQuery {
+	return NewRunClient(_m.config).QueryClaraMessageReactionCalls(_m)
 }
 
 // Update returns a builder for updating this Run.

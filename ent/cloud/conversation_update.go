@@ -537,38 +537,53 @@ func (_u *ConversationUpdate) SetAccount(v *Account) *ConversationUpdate {
 	return _u.SetAccountID(v.ID)
 }
 
-// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
-func (_u *ConversationUpdate) AddHostedTerminalIDs(ids ...string) *ConversationUpdate {
-	_u.mutation.AddHostedTerminalIDs(ids...)
+// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
+func (_u *ConversationUpdate) AddMessageIDs(ids ...int64) *ConversationUpdate {
+	_u.mutation.AddMessageIDs(ids...)
 	return _u
 }
 
-// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
-func (_u *ConversationUpdate) AddHostedTerminals(v ...*HostedTerminal) *ConversationUpdate {
+// AddMessages adds the "messages" edges to the Message entity.
+func (_u *ConversationUpdate) AddMessages(v ...*Message) *ConversationUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddMessageIDs(ids...)
+}
+
+// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
+func (_u *ConversationUpdate) AddPlanIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.AddPlanIDs(ids...)
+	return _u
+}
+
+// AddPlans adds the "plans" edges to the ConversationPlan entity.
+func (_u *ConversationUpdate) AddPlans(v ...*ConversationPlan) *ConversationUpdate {
 	ids := make([]string, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.AddHostedTerminalIDs(ids...)
+	return _u.AddPlanIDs(ids...)
 }
 
-// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
-func (_u *ConversationUpdate) SetTerminalSessionID(id string) *ConversationUpdate {
-	_u.mutation.SetTerminalSessionID(id)
+// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
+func (_u *ConversationUpdate) SetResidentAgentsID(id int64) *ConversationUpdate {
+	_u.mutation.SetResidentAgentsID(id)
 	return _u
 }
 
-// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
-func (_u *ConversationUpdate) SetNillableTerminalSessionID(id *string) *ConversationUpdate {
+// SetNillableResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID if the given value is not nil.
+func (_u *ConversationUpdate) SetNillableResidentAgentsID(id *int64) *ConversationUpdate {
 	if id != nil {
-		_u = _u.SetTerminalSessionID(*id)
+		_u = _u.SetResidentAgentsID(*id)
 	}
 	return _u
 }
 
-// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
-func (_u *ConversationUpdate) SetTerminalSession(v *TerminalSession) *ConversationUpdate {
-	return _u.SetTerminalSessionID(v.ID)
+// SetResidentAgents sets the "resident_agents" edge to the ResidentAgent entity.
+func (_u *ConversationUpdate) SetResidentAgents(v *ResidentAgent) *ConversationUpdate {
+	return _u.SetResidentAgentsID(v.ID)
 }
 
 // AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
@@ -684,36 +699,6 @@ func (_u *ConversationUpdate) AddEvents(v ...*Event) *ConversationUpdate {
 	return _u.AddEventIDs(ids...)
 }
 
-// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
-func (_u *ConversationUpdate) AddMessageIDs(ids ...int64) *ConversationUpdate {
-	_u.mutation.AddMessageIDs(ids...)
-	return _u
-}
-
-// AddMessages adds the "messages" edges to the Message entity.
-func (_u *ConversationUpdate) AddMessages(v ...*Message) *ConversationUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddMessageIDs(ids...)
-}
-
-// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
-func (_u *ConversationUpdate) AddPlanIDs(ids ...string) *ConversationUpdate {
-	_u.mutation.AddPlanIDs(ids...)
-	return _u
-}
-
-// AddPlans adds the "plans" edges to the ConversationPlan entity.
-func (_u *ConversationUpdate) AddPlans(v ...*ConversationPlan) *ConversationUpdate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddPlanIDs(ids...)
-}
-
 // AddQuestionWaitIDs adds the "question_waits" edge to the QuestionWait entity by IDs.
 func (_u *ConversationUpdate) AddQuestionWaitIDs(ids ...int64) *ConversationUpdate {
 	_u.mutation.AddQuestionWaitIDs(ids...)
@@ -742,25 +727,6 @@ func (_u *ConversationUpdate) AddQueueOperations(v ...*QueueOperation) *Conversa
 		ids[i] = v[i].ID
 	}
 	return _u.AddQueueOperationIDs(ids...)
-}
-
-// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
-func (_u *ConversationUpdate) SetResidentAgentsID(id int64) *ConversationUpdate {
-	_u.mutation.SetResidentAgentsID(id)
-	return _u
-}
-
-// SetNillableResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID if the given value is not nil.
-func (_u *ConversationUpdate) SetNillableResidentAgentsID(id *int64) *ConversationUpdate {
-	if id != nil {
-		_u = _u.SetResidentAgentsID(*id)
-	}
-	return _u
-}
-
-// SetResidentAgents sets the "resident_agents" edge to the ResidentAgent entity.
-func (_u *ConversationUpdate) SetResidentAgents(v *ResidentAgent) *ConversationUpdate {
-	return _u.SetResidentAgentsID(v.ID)
 }
 
 // AddSubmissionIDs adds the "submissions" edge to the Submission entity by IDs.
@@ -793,6 +759,40 @@ func (_u *ConversationUpdate) AddRuns(v ...*Run) *ConversationUpdate {
 	return _u.AddRunIDs(ids...)
 }
 
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_u *ConversationUpdate) AddHostedTerminalIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.AddHostedTerminalIDs(ids...)
+	return _u
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *ConversationUpdate) AddHostedTerminals(v ...*HostedTerminal) *ConversationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHostedTerminalIDs(ids...)
+}
+
+// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
+func (_u *ConversationUpdate) SetTerminalSessionID(id string) *ConversationUpdate {
+	_u.mutation.SetTerminalSessionID(id)
+	return _u
+}
+
+// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
+func (_u *ConversationUpdate) SetNillableTerminalSessionID(id *string) *ConversationUpdate {
+	if id != nil {
+		_u = _u.SetTerminalSessionID(*id)
+	}
+	return _u
+}
+
+// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
+func (_u *ConversationUpdate) SetTerminalSession(v *TerminalSession) *ConversationUpdate {
+	return _u.SetTerminalSessionID(v.ID)
+}
+
 // Mutation returns the ConversationMutation object of the builder.
 func (_u *ConversationUpdate) Mutation() *ConversationMutation {
 	return _u.mutation
@@ -804,30 +804,51 @@ func (_u *ConversationUpdate) ClearAccount() *ConversationUpdate {
 	return _u
 }
 
-// ClearHostedTerminals clears all "hosted_terminals" edges to the HostedTerminal entity.
-func (_u *ConversationUpdate) ClearHostedTerminals() *ConversationUpdate {
-	_u.mutation.ClearHostedTerminals()
+// ClearMessages clears all "messages" edges to the Message entity.
+func (_u *ConversationUpdate) ClearMessages() *ConversationUpdate {
+	_u.mutation.ClearMessages()
 	return _u
 }
 
-// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to HostedTerminal entities by IDs.
-func (_u *ConversationUpdate) RemoveHostedTerminalIDs(ids ...string) *ConversationUpdate {
-	_u.mutation.RemoveHostedTerminalIDs(ids...)
+// RemoveMessageIDs removes the "messages" edge to Message entities by IDs.
+func (_u *ConversationUpdate) RemoveMessageIDs(ids ...int64) *ConversationUpdate {
+	_u.mutation.RemoveMessageIDs(ids...)
 	return _u
 }
 
-// RemoveHostedTerminals removes "hosted_terminals" edges to HostedTerminal entities.
-func (_u *ConversationUpdate) RemoveHostedTerminals(v ...*HostedTerminal) *ConversationUpdate {
+// RemoveMessages removes "messages" edges to Message entities.
+func (_u *ConversationUpdate) RemoveMessages(v ...*Message) *ConversationUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveMessageIDs(ids...)
+}
+
+// ClearPlans clears all "plans" edges to the ConversationPlan entity.
+func (_u *ConversationUpdate) ClearPlans() *ConversationUpdate {
+	_u.mutation.ClearPlans()
+	return _u
+}
+
+// RemovePlanIDs removes the "plans" edge to ConversationPlan entities by IDs.
+func (_u *ConversationUpdate) RemovePlanIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.RemovePlanIDs(ids...)
+	return _u
+}
+
+// RemovePlans removes "plans" edges to ConversationPlan entities.
+func (_u *ConversationUpdate) RemovePlans(v ...*ConversationPlan) *ConversationUpdate {
 	ids := make([]string, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.RemoveHostedTerminalIDs(ids...)
+	return _u.RemovePlanIDs(ids...)
 }
 
-// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
-func (_u *ConversationUpdate) ClearTerminalSession() *ConversationUpdate {
-	_u.mutation.ClearTerminalSession()
+// ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
+func (_u *ConversationUpdate) ClearResidentAgents() *ConversationUpdate {
+	_u.mutation.ClearResidentAgents()
 	return _u
 }
 
@@ -948,48 +969,6 @@ func (_u *ConversationUpdate) RemoveEvents(v ...*Event) *ConversationUpdate {
 	return _u.RemoveEventIDs(ids...)
 }
 
-// ClearMessages clears all "messages" edges to the Message entity.
-func (_u *ConversationUpdate) ClearMessages() *ConversationUpdate {
-	_u.mutation.ClearMessages()
-	return _u
-}
-
-// RemoveMessageIDs removes the "messages" edge to Message entities by IDs.
-func (_u *ConversationUpdate) RemoveMessageIDs(ids ...int64) *ConversationUpdate {
-	_u.mutation.RemoveMessageIDs(ids...)
-	return _u
-}
-
-// RemoveMessages removes "messages" edges to Message entities.
-func (_u *ConversationUpdate) RemoveMessages(v ...*Message) *ConversationUpdate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveMessageIDs(ids...)
-}
-
-// ClearPlans clears all "plans" edges to the ConversationPlan entity.
-func (_u *ConversationUpdate) ClearPlans() *ConversationUpdate {
-	_u.mutation.ClearPlans()
-	return _u
-}
-
-// RemovePlanIDs removes the "plans" edge to ConversationPlan entities by IDs.
-func (_u *ConversationUpdate) RemovePlanIDs(ids ...string) *ConversationUpdate {
-	_u.mutation.RemovePlanIDs(ids...)
-	return _u
-}
-
-// RemovePlans removes "plans" edges to ConversationPlan entities.
-func (_u *ConversationUpdate) RemovePlans(v ...*ConversationPlan) *ConversationUpdate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemovePlanIDs(ids...)
-}
-
 // ClearQuestionWaits clears all "question_waits" edges to the QuestionWait entity.
 func (_u *ConversationUpdate) ClearQuestionWaits() *ConversationUpdate {
 	_u.mutation.ClearQuestionWaits()
@@ -1032,12 +1011,6 @@ func (_u *ConversationUpdate) RemoveQueueOperations(v ...*QueueOperation) *Conve
 	return _u.RemoveQueueOperationIDs(ids...)
 }
 
-// ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
-func (_u *ConversationUpdate) ClearResidentAgents() *ConversationUpdate {
-	_u.mutation.ClearResidentAgents()
-	return _u
-}
-
 // ClearSubmissions clears all "submissions" edges to the Submission entity.
 func (_u *ConversationUpdate) ClearSubmissions() *ConversationUpdate {
 	_u.mutation.ClearSubmissions()
@@ -1078,6 +1051,33 @@ func (_u *ConversationUpdate) RemoveRuns(v ...*Run) *ConversationUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveRunIDs(ids...)
+}
+
+// ClearHostedTerminals clears all "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *ConversationUpdate) ClearHostedTerminals() *ConversationUpdate {
+	_u.mutation.ClearHostedTerminals()
+	return _u
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to HostedTerminal entities by IDs.
+func (_u *ConversationUpdate) RemoveHostedTerminalIDs(ids ...string) *ConversationUpdate {
+	_u.mutation.RemoveHostedTerminalIDs(ids...)
+	return _u
+}
+
+// RemoveHostedTerminals removes "hosted_terminals" edges to HostedTerminal entities.
+func (_u *ConversationUpdate) RemoveHostedTerminals(v ...*HostedTerminal) *ConversationUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHostedTerminalIDs(ids...)
+}
+
+// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
+func (_u *ConversationUpdate) ClearTerminalSession() *ConversationUpdate {
+	_u.mutation.ClearTerminalSession()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -1292,28 +1292,28 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.HostedTerminalsCleared() {
+	if _u.mutation.MessagesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.HostedTerminalsTable,
-			Columns: []string{conversation.HostedTerminalsColumn},
+			Table:   conversation.MessagesTable,
+			Columns: []string{conversation.MessagesColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.RemovedHostedTerminalsIDs(); len(nodes) > 0 && !_u.mutation.HostedTerminalsCleared() {
+	if nodes := _u.mutation.RemovedMessagesIDs(); len(nodes) > 0 && !_u.mutation.MessagesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.HostedTerminalsTable,
-			Columns: []string{conversation.HostedTerminalsColumn},
+			Table:   conversation.MessagesTable,
+			Columns: []string{conversation.MessagesColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1321,15 +1321,15 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.MessagesIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.HostedTerminalsTable,
-			Columns: []string{conversation.HostedTerminalsColumn},
+			Table:   conversation.MessagesTable,
+			Columns: []string{conversation.MessagesColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1337,28 +1337,73 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.TerminalSessionCleared() {
+	if _u.mutation.PlansCleared() {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
+			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.TerminalSessionTable,
-			Columns: []string{conversation.TerminalSessionColumn},
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.RemovedPlansIDs(); len(nodes) > 0 && !_u.mutation.PlansCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PlansIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ResidentAgentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
 			Inverse: false,
-			Table:   conversation.TerminalSessionTable,
-			Columns: []string{conversation.TerminalSessionColumn},
+			Table:   conversation.ResidentAgentsTable,
+			Columns: []string{conversation.ResidentAgentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ResidentAgentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.ResidentAgentsTable,
+			Columns: []string{conversation.ResidentAgentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1649,96 +1694,6 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.MessagesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.MessagesTable,
-			Columns: []string{conversation.MessagesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedMessagesIDs(); len(nodes) > 0 && !_u.mutation.MessagesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.MessagesTable,
-			Columns: []string{conversation.MessagesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.MessagesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.MessagesTable,
-			Columns: []string{conversation.MessagesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.PlansCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.PlansTable,
-			Columns: []string{conversation.PlansColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedPlansIDs(); len(nodes) > 0 && !_u.mutation.PlansCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.PlansTable,
-			Columns: []string{conversation.PlansColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.PlansIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.PlansTable,
-			Columns: []string{conversation.PlansColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
 	if _u.mutation.QuestionWaitsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1829,35 +1784,6 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.ResidentAgentsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.ResidentAgentsTable,
-			Columns: []string{conversation.ResidentAgentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.ResidentAgentsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.ResidentAgentsTable,
-			Columns: []string{conversation.ResidentAgentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
 	if _u.mutation.SubmissionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1941,6 +1867,80 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(run.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHostedTerminalsIDs(); len(nodes) > 0 && !_u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TerminalSessionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -2460,38 +2460,53 @@ func (_u *ConversationUpdateOne) SetAccount(v *Account) *ConversationUpdateOne {
 	return _u.SetAccountID(v.ID)
 }
 
-// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
-func (_u *ConversationUpdateOne) AddHostedTerminalIDs(ids ...string) *ConversationUpdateOne {
-	_u.mutation.AddHostedTerminalIDs(ids...)
+// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
+func (_u *ConversationUpdateOne) AddMessageIDs(ids ...int64) *ConversationUpdateOne {
+	_u.mutation.AddMessageIDs(ids...)
 	return _u
 }
 
-// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
-func (_u *ConversationUpdateOne) AddHostedTerminals(v ...*HostedTerminal) *ConversationUpdateOne {
+// AddMessages adds the "messages" edges to the Message entity.
+func (_u *ConversationUpdateOne) AddMessages(v ...*Message) *ConversationUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddMessageIDs(ids...)
+}
+
+// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
+func (_u *ConversationUpdateOne) AddPlanIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.AddPlanIDs(ids...)
+	return _u
+}
+
+// AddPlans adds the "plans" edges to the ConversationPlan entity.
+func (_u *ConversationUpdateOne) AddPlans(v ...*ConversationPlan) *ConversationUpdateOne {
 	ids := make([]string, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.AddHostedTerminalIDs(ids...)
+	return _u.AddPlanIDs(ids...)
 }
 
-// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
-func (_u *ConversationUpdateOne) SetTerminalSessionID(id string) *ConversationUpdateOne {
-	_u.mutation.SetTerminalSessionID(id)
+// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
+func (_u *ConversationUpdateOne) SetResidentAgentsID(id int64) *ConversationUpdateOne {
+	_u.mutation.SetResidentAgentsID(id)
 	return _u
 }
 
-// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
-func (_u *ConversationUpdateOne) SetNillableTerminalSessionID(id *string) *ConversationUpdateOne {
+// SetNillableResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillableResidentAgentsID(id *int64) *ConversationUpdateOne {
 	if id != nil {
-		_u = _u.SetTerminalSessionID(*id)
+		_u = _u.SetResidentAgentsID(*id)
 	}
 	return _u
 }
 
-// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
-func (_u *ConversationUpdateOne) SetTerminalSession(v *TerminalSession) *ConversationUpdateOne {
-	return _u.SetTerminalSessionID(v.ID)
+// SetResidentAgents sets the "resident_agents" edge to the ResidentAgent entity.
+func (_u *ConversationUpdateOne) SetResidentAgents(v *ResidentAgent) *ConversationUpdateOne {
+	return _u.SetResidentAgentsID(v.ID)
 }
 
 // AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
@@ -2607,36 +2622,6 @@ func (_u *ConversationUpdateOne) AddEvents(v ...*Event) *ConversationUpdateOne {
 	return _u.AddEventIDs(ids...)
 }
 
-// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
-func (_u *ConversationUpdateOne) AddMessageIDs(ids ...int64) *ConversationUpdateOne {
-	_u.mutation.AddMessageIDs(ids...)
-	return _u
-}
-
-// AddMessages adds the "messages" edges to the Message entity.
-func (_u *ConversationUpdateOne) AddMessages(v ...*Message) *ConversationUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddMessageIDs(ids...)
-}
-
-// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
-func (_u *ConversationUpdateOne) AddPlanIDs(ids ...string) *ConversationUpdateOne {
-	_u.mutation.AddPlanIDs(ids...)
-	return _u
-}
-
-// AddPlans adds the "plans" edges to the ConversationPlan entity.
-func (_u *ConversationUpdateOne) AddPlans(v ...*ConversationPlan) *ConversationUpdateOne {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.AddPlanIDs(ids...)
-}
-
 // AddQuestionWaitIDs adds the "question_waits" edge to the QuestionWait entity by IDs.
 func (_u *ConversationUpdateOne) AddQuestionWaitIDs(ids ...int64) *ConversationUpdateOne {
 	_u.mutation.AddQuestionWaitIDs(ids...)
@@ -2665,25 +2650,6 @@ func (_u *ConversationUpdateOne) AddQueueOperations(v ...*QueueOperation) *Conve
 		ids[i] = v[i].ID
 	}
 	return _u.AddQueueOperationIDs(ids...)
-}
-
-// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
-func (_u *ConversationUpdateOne) SetResidentAgentsID(id int64) *ConversationUpdateOne {
-	_u.mutation.SetResidentAgentsID(id)
-	return _u
-}
-
-// SetNillableResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID if the given value is not nil.
-func (_u *ConversationUpdateOne) SetNillableResidentAgentsID(id *int64) *ConversationUpdateOne {
-	if id != nil {
-		_u = _u.SetResidentAgentsID(*id)
-	}
-	return _u
-}
-
-// SetResidentAgents sets the "resident_agents" edge to the ResidentAgent entity.
-func (_u *ConversationUpdateOne) SetResidentAgents(v *ResidentAgent) *ConversationUpdateOne {
-	return _u.SetResidentAgentsID(v.ID)
 }
 
 // AddSubmissionIDs adds the "submissions" edge to the Submission entity by IDs.
@@ -2716,6 +2682,40 @@ func (_u *ConversationUpdateOne) AddRuns(v ...*Run) *ConversationUpdateOne {
 	return _u.AddRunIDs(ids...)
 }
 
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_u *ConversationUpdateOne) AddHostedTerminalIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.AddHostedTerminalIDs(ids...)
+	return _u
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *ConversationUpdateOne) AddHostedTerminals(v ...*HostedTerminal) *ConversationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHostedTerminalIDs(ids...)
+}
+
+// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
+func (_u *ConversationUpdateOne) SetTerminalSessionID(id string) *ConversationUpdateOne {
+	_u.mutation.SetTerminalSessionID(id)
+	return _u
+}
+
+// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillableTerminalSessionID(id *string) *ConversationUpdateOne {
+	if id != nil {
+		_u = _u.SetTerminalSessionID(*id)
+	}
+	return _u
+}
+
+// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
+func (_u *ConversationUpdateOne) SetTerminalSession(v *TerminalSession) *ConversationUpdateOne {
+	return _u.SetTerminalSessionID(v.ID)
+}
+
 // Mutation returns the ConversationMutation object of the builder.
 func (_u *ConversationUpdateOne) Mutation() *ConversationMutation {
 	return _u.mutation
@@ -2727,30 +2727,51 @@ func (_u *ConversationUpdateOne) ClearAccount() *ConversationUpdateOne {
 	return _u
 }
 
-// ClearHostedTerminals clears all "hosted_terminals" edges to the HostedTerminal entity.
-func (_u *ConversationUpdateOne) ClearHostedTerminals() *ConversationUpdateOne {
-	_u.mutation.ClearHostedTerminals()
+// ClearMessages clears all "messages" edges to the Message entity.
+func (_u *ConversationUpdateOne) ClearMessages() *ConversationUpdateOne {
+	_u.mutation.ClearMessages()
 	return _u
 }
 
-// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to HostedTerminal entities by IDs.
-func (_u *ConversationUpdateOne) RemoveHostedTerminalIDs(ids ...string) *ConversationUpdateOne {
-	_u.mutation.RemoveHostedTerminalIDs(ids...)
+// RemoveMessageIDs removes the "messages" edge to Message entities by IDs.
+func (_u *ConversationUpdateOne) RemoveMessageIDs(ids ...int64) *ConversationUpdateOne {
+	_u.mutation.RemoveMessageIDs(ids...)
 	return _u
 }
 
-// RemoveHostedTerminals removes "hosted_terminals" edges to HostedTerminal entities.
-func (_u *ConversationUpdateOne) RemoveHostedTerminals(v ...*HostedTerminal) *ConversationUpdateOne {
+// RemoveMessages removes "messages" edges to Message entities.
+func (_u *ConversationUpdateOne) RemoveMessages(v ...*Message) *ConversationUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveMessageIDs(ids...)
+}
+
+// ClearPlans clears all "plans" edges to the ConversationPlan entity.
+func (_u *ConversationUpdateOne) ClearPlans() *ConversationUpdateOne {
+	_u.mutation.ClearPlans()
+	return _u
+}
+
+// RemovePlanIDs removes the "plans" edge to ConversationPlan entities by IDs.
+func (_u *ConversationUpdateOne) RemovePlanIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.RemovePlanIDs(ids...)
+	return _u
+}
+
+// RemovePlans removes "plans" edges to ConversationPlan entities.
+func (_u *ConversationUpdateOne) RemovePlans(v ...*ConversationPlan) *ConversationUpdateOne {
 	ids := make([]string, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _u.RemoveHostedTerminalIDs(ids...)
+	return _u.RemovePlanIDs(ids...)
 }
 
-// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
-func (_u *ConversationUpdateOne) ClearTerminalSession() *ConversationUpdateOne {
-	_u.mutation.ClearTerminalSession()
+// ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
+func (_u *ConversationUpdateOne) ClearResidentAgents() *ConversationUpdateOne {
+	_u.mutation.ClearResidentAgents()
 	return _u
 }
 
@@ -2871,48 +2892,6 @@ func (_u *ConversationUpdateOne) RemoveEvents(v ...*Event) *ConversationUpdateOn
 	return _u.RemoveEventIDs(ids...)
 }
 
-// ClearMessages clears all "messages" edges to the Message entity.
-func (_u *ConversationUpdateOne) ClearMessages() *ConversationUpdateOne {
-	_u.mutation.ClearMessages()
-	return _u
-}
-
-// RemoveMessageIDs removes the "messages" edge to Message entities by IDs.
-func (_u *ConversationUpdateOne) RemoveMessageIDs(ids ...int64) *ConversationUpdateOne {
-	_u.mutation.RemoveMessageIDs(ids...)
-	return _u
-}
-
-// RemoveMessages removes "messages" edges to Message entities.
-func (_u *ConversationUpdateOne) RemoveMessages(v ...*Message) *ConversationUpdateOne {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemoveMessageIDs(ids...)
-}
-
-// ClearPlans clears all "plans" edges to the ConversationPlan entity.
-func (_u *ConversationUpdateOne) ClearPlans() *ConversationUpdateOne {
-	_u.mutation.ClearPlans()
-	return _u
-}
-
-// RemovePlanIDs removes the "plans" edge to ConversationPlan entities by IDs.
-func (_u *ConversationUpdateOne) RemovePlanIDs(ids ...string) *ConversationUpdateOne {
-	_u.mutation.RemovePlanIDs(ids...)
-	return _u
-}
-
-// RemovePlans removes "plans" edges to ConversationPlan entities.
-func (_u *ConversationUpdateOne) RemovePlans(v ...*ConversationPlan) *ConversationUpdateOne {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _u.RemovePlanIDs(ids...)
-}
-
 // ClearQuestionWaits clears all "question_waits" edges to the QuestionWait entity.
 func (_u *ConversationUpdateOne) ClearQuestionWaits() *ConversationUpdateOne {
 	_u.mutation.ClearQuestionWaits()
@@ -2955,12 +2934,6 @@ func (_u *ConversationUpdateOne) RemoveQueueOperations(v ...*QueueOperation) *Co
 	return _u.RemoveQueueOperationIDs(ids...)
 }
 
-// ClearResidentAgents clears the "resident_agents" edge to the ResidentAgent entity.
-func (_u *ConversationUpdateOne) ClearResidentAgents() *ConversationUpdateOne {
-	_u.mutation.ClearResidentAgents()
-	return _u
-}
-
 // ClearSubmissions clears all "submissions" edges to the Submission entity.
 func (_u *ConversationUpdateOne) ClearSubmissions() *ConversationUpdateOne {
 	_u.mutation.ClearSubmissions()
@@ -3001,6 +2974,33 @@ func (_u *ConversationUpdateOne) RemoveRuns(v ...*Run) *ConversationUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveRunIDs(ids...)
+}
+
+// ClearHostedTerminals clears all "hosted_terminals" edges to the HostedTerminal entity.
+func (_u *ConversationUpdateOne) ClearHostedTerminals() *ConversationUpdateOne {
+	_u.mutation.ClearHostedTerminals()
+	return _u
+}
+
+// RemoveHostedTerminalIDs removes the "hosted_terminals" edge to HostedTerminal entities by IDs.
+func (_u *ConversationUpdateOne) RemoveHostedTerminalIDs(ids ...string) *ConversationUpdateOne {
+	_u.mutation.RemoveHostedTerminalIDs(ids...)
+	return _u
+}
+
+// RemoveHostedTerminals removes "hosted_terminals" edges to HostedTerminal entities.
+func (_u *ConversationUpdateOne) RemoveHostedTerminals(v ...*HostedTerminal) *ConversationUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHostedTerminalIDs(ids...)
+}
+
+// ClearTerminalSession clears the "terminal_session" edge to the TerminalSession entity.
+func (_u *ConversationUpdateOne) ClearTerminalSession() *ConversationUpdateOne {
+	_u.mutation.ClearTerminalSession()
+	return _u
 }
 
 // Where appends a list predicates to the ConversationUpdate builder.
@@ -3245,28 +3245,28 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.HostedTerminalsCleared() {
+	if _u.mutation.MessagesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.HostedTerminalsTable,
-			Columns: []string{conversation.HostedTerminalsColumn},
+			Table:   conversation.MessagesTable,
+			Columns: []string{conversation.MessagesColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.RemovedHostedTerminalsIDs(); len(nodes) > 0 && !_u.mutation.HostedTerminalsCleared() {
+	if nodes := _u.mutation.RemovedMessagesIDs(); len(nodes) > 0 && !_u.mutation.MessagesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.HostedTerminalsTable,
-			Columns: []string{conversation.HostedTerminalsColumn},
+			Table:   conversation.MessagesTable,
+			Columns: []string{conversation.MessagesColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -3274,15 +3274,15 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.MessagesIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.HostedTerminalsTable,
-			Columns: []string{conversation.HostedTerminalsColumn},
+			Table:   conversation.MessagesTable,
+			Columns: []string{conversation.MessagesColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -3290,28 +3290,73 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.TerminalSessionCleared() {
+	if _u.mutation.PlansCleared() {
 		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
+			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.TerminalSessionTable,
-			Columns: []string{conversation.TerminalSessionColumn},
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
 			},
 		}
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
 	}
-	if nodes := _u.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+	if nodes := _u.mutation.RemovedPlansIDs(); len(nodes) > 0 && !_u.mutation.PlansCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PlansIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ResidentAgentsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
 			Inverse: false,
-			Table:   conversation.TerminalSessionTable,
-			Columns: []string{conversation.TerminalSessionColumn},
+			Table:   conversation.ResidentAgentsTable,
+			Columns: []string{conversation.ResidentAgentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ResidentAgentsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.ResidentAgentsTable,
+			Columns: []string{conversation.ResidentAgentsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -3602,96 +3647,6 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.MessagesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.MessagesTable,
-			Columns: []string{conversation.MessagesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedMessagesIDs(); len(nodes) > 0 && !_u.mutation.MessagesCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.MessagesTable,
-			Columns: []string{conversation.MessagesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.MessagesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.MessagesTable,
-			Columns: []string{conversation.MessagesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
-	if _u.mutation.PlansCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.PlansTable,
-			Columns: []string{conversation.PlansColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.RemovedPlansIDs(); len(nodes) > 0 && !_u.mutation.PlansCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.PlansTable,
-			Columns: []string{conversation.PlansColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.PlansIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.PlansTable,
-			Columns: []string{conversation.PlansColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
 	if _u.mutation.QuestionWaitsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -3782,35 +3737,6 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
-	if _u.mutation.ResidentAgentsCleared() {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.ResidentAgentsTable,
-			Columns: []string{conversation.ResidentAgentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
-			},
-		}
-		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
-	}
-	if nodes := _u.mutation.ResidentAgentsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.ResidentAgentsTable,
-			Columns: []string{conversation.ResidentAgentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges.Add = append(_spec.Edges.Add, edge)
-	}
 	if _u.mutation.SubmissionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -3894,6 +3820,80 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(run.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHostedTerminalsIDs(); len(nodes) > 0 && !_u.mutation.HostedTerminalsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TerminalSessionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

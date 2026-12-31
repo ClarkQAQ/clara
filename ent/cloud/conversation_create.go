@@ -451,38 +451,53 @@ func (_c *ConversationCreate) SetAccount(v *Account) *ConversationCreate {
 	return _c.SetAccountID(v.ID)
 }
 
-// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
-func (_c *ConversationCreate) AddHostedTerminalIDs(ids ...string) *ConversationCreate {
-	_c.mutation.AddHostedTerminalIDs(ids...)
+// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
+func (_c *ConversationCreate) AddMessageIDs(ids ...int64) *ConversationCreate {
+	_c.mutation.AddMessageIDs(ids...)
 	return _c
 }
 
-// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
-func (_c *ConversationCreate) AddHostedTerminals(v ...*HostedTerminal) *ConversationCreate {
+// AddMessages adds the "messages" edges to the Message entity.
+func (_c *ConversationCreate) AddMessages(v ...*Message) *ConversationCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddMessageIDs(ids...)
+}
+
+// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
+func (_c *ConversationCreate) AddPlanIDs(ids ...string) *ConversationCreate {
+	_c.mutation.AddPlanIDs(ids...)
+	return _c
+}
+
+// AddPlans adds the "plans" edges to the ConversationPlan entity.
+func (_c *ConversationCreate) AddPlans(v ...*ConversationPlan) *ConversationCreate {
 	ids := make([]string, len(v))
 	for i := range v {
 		ids[i] = v[i].ID
 	}
-	return _c.AddHostedTerminalIDs(ids...)
+	return _c.AddPlanIDs(ids...)
 }
 
-// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
-func (_c *ConversationCreate) SetTerminalSessionID(id string) *ConversationCreate {
-	_c.mutation.SetTerminalSessionID(id)
+// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
+func (_c *ConversationCreate) SetResidentAgentsID(id int64) *ConversationCreate {
+	_c.mutation.SetResidentAgentsID(id)
 	return _c
 }
 
-// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
-func (_c *ConversationCreate) SetNillableTerminalSessionID(id *string) *ConversationCreate {
+// SetNillableResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID if the given value is not nil.
+func (_c *ConversationCreate) SetNillableResidentAgentsID(id *int64) *ConversationCreate {
 	if id != nil {
-		_c = _c.SetTerminalSessionID(*id)
+		_c = _c.SetResidentAgentsID(*id)
 	}
 	return _c
 }
 
-// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
-func (_c *ConversationCreate) SetTerminalSession(v *TerminalSession) *ConversationCreate {
-	return _c.SetTerminalSessionID(v.ID)
+// SetResidentAgents sets the "resident_agents" edge to the ResidentAgent entity.
+func (_c *ConversationCreate) SetResidentAgents(v *ResidentAgent) *ConversationCreate {
+	return _c.SetResidentAgentsID(v.ID)
 }
 
 // AddToolOutputIDs adds the "tool_outputs" edge to the ToolOutput entity by IDs.
@@ -598,36 +613,6 @@ func (_c *ConversationCreate) AddEvents(v ...*Event) *ConversationCreate {
 	return _c.AddEventIDs(ids...)
 }
 
-// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
-func (_c *ConversationCreate) AddMessageIDs(ids ...int64) *ConversationCreate {
-	_c.mutation.AddMessageIDs(ids...)
-	return _c
-}
-
-// AddMessages adds the "messages" edges to the Message entity.
-func (_c *ConversationCreate) AddMessages(v ...*Message) *ConversationCreate {
-	ids := make([]int64, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddMessageIDs(ids...)
-}
-
-// AddPlanIDs adds the "plans" edge to the ConversationPlan entity by IDs.
-func (_c *ConversationCreate) AddPlanIDs(ids ...string) *ConversationCreate {
-	_c.mutation.AddPlanIDs(ids...)
-	return _c
-}
-
-// AddPlans adds the "plans" edges to the ConversationPlan entity.
-func (_c *ConversationCreate) AddPlans(v ...*ConversationPlan) *ConversationCreate {
-	ids := make([]string, len(v))
-	for i := range v {
-		ids[i] = v[i].ID
-	}
-	return _c.AddPlanIDs(ids...)
-}
-
 // AddQuestionWaitIDs adds the "question_waits" edge to the QuestionWait entity by IDs.
 func (_c *ConversationCreate) AddQuestionWaitIDs(ids ...int64) *ConversationCreate {
 	_c.mutation.AddQuestionWaitIDs(ids...)
@@ -658,25 +643,6 @@ func (_c *ConversationCreate) AddQueueOperations(v ...*QueueOperation) *Conversa
 	return _c.AddQueueOperationIDs(ids...)
 }
 
-// SetResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID.
-func (_c *ConversationCreate) SetResidentAgentsID(id int64) *ConversationCreate {
-	_c.mutation.SetResidentAgentsID(id)
-	return _c
-}
-
-// SetNillableResidentAgentsID sets the "resident_agents" edge to the ResidentAgent entity by ID if the given value is not nil.
-func (_c *ConversationCreate) SetNillableResidentAgentsID(id *int64) *ConversationCreate {
-	if id != nil {
-		_c = _c.SetResidentAgentsID(*id)
-	}
-	return _c
-}
-
-// SetResidentAgents sets the "resident_agents" edge to the ResidentAgent entity.
-func (_c *ConversationCreate) SetResidentAgents(v *ResidentAgent) *ConversationCreate {
-	return _c.SetResidentAgentsID(v.ID)
-}
-
 // AddSubmissionIDs adds the "submissions" edge to the Submission entity by IDs.
 func (_c *ConversationCreate) AddSubmissionIDs(ids ...int64) *ConversationCreate {
 	_c.mutation.AddSubmissionIDs(ids...)
@@ -705,6 +671,40 @@ func (_c *ConversationCreate) AddRuns(v ...*Run) *ConversationCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddRunIDs(ids...)
+}
+
+// AddHostedTerminalIDs adds the "hosted_terminals" edge to the HostedTerminal entity by IDs.
+func (_c *ConversationCreate) AddHostedTerminalIDs(ids ...string) *ConversationCreate {
+	_c.mutation.AddHostedTerminalIDs(ids...)
+	return _c
+}
+
+// AddHostedTerminals adds the "hosted_terminals" edges to the HostedTerminal entity.
+func (_c *ConversationCreate) AddHostedTerminals(v ...*HostedTerminal) *ConversationCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddHostedTerminalIDs(ids...)
+}
+
+// SetTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID.
+func (_c *ConversationCreate) SetTerminalSessionID(id string) *ConversationCreate {
+	_c.mutation.SetTerminalSessionID(id)
+	return _c
+}
+
+// SetNillableTerminalSessionID sets the "terminal_session" edge to the TerminalSession entity by ID if the given value is not nil.
+func (_c *ConversationCreate) SetNillableTerminalSessionID(id *string) *ConversationCreate {
+	if id != nil {
+		_c = _c.SetTerminalSessionID(*id)
+	}
+	return _c
+}
+
+// SetTerminalSession sets the "terminal_session" edge to the TerminalSession entity.
+func (_c *ConversationCreate) SetTerminalSession(v *TerminalSession) *ConversationCreate {
+	return _c.SetTerminalSessionID(v.ID)
 }
 
 // Mutation returns the ConversationMutation object of the builder.
@@ -1127,15 +1127,15 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 		_node.AccountID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.MessagesIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
 			Inverse: false,
-			Table:   conversation.HostedTerminalsTable,
-			Columns: []string{conversation.HostedTerminalsColumn},
+			Table:   conversation.MessagesTable,
+			Columns: []string{conversation.MessagesColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1143,15 +1143,31 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+	if nodes := _c.mutation.PlansIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.PlansTable,
+			Columns: []string{conversation.PlansColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ResidentAgentsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2O,
 			Inverse: false,
-			Table:   conversation.TerminalSessionTable,
-			Columns: []string{conversation.TerminalSessionColumn},
+			Table:   conversation.ResidentAgentsTable,
+			Columns: []string{conversation.ResidentAgentsColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
+				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -1271,38 +1287,6 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.MessagesIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.MessagesTable,
-			Columns: []string{conversation.MessagesColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
-	if nodes := _c.mutation.PlansIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2M,
-			Inverse: false,
-			Table:   conversation.PlansTable,
-			Columns: []string{conversation.PlansColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(conversationplan.FieldID, field.TypeString),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
 	if nodes := _c.mutation.QuestionWaitsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1335,22 +1319,6 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if nodes := _c.mutation.ResidentAgentsIDs(); len(nodes) > 0 {
-		edge := &sqlgraph.EdgeSpec{
-			Rel:     sqlgraph.O2O,
-			Inverse: false,
-			Table:   conversation.ResidentAgentsTable,
-			Columns: []string{conversation.ResidentAgentsColumn},
-			Bidi:    false,
-			Target: &sqlgraph.EdgeTarget{
-				IDSpec: sqlgraph.NewFieldSpec(residentagent.FieldID, field.TypeInt64),
-			},
-		}
-		for _, k := range nodes {
-			edge.Target.Nodes = append(edge.Target.Nodes, k)
-		}
-		_spec.Edges = append(_spec.Edges, edge)
-	}
 	if nodes := _c.mutation.SubmissionsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -1376,6 +1344,38 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(run.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.HostedTerminalsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   conversation.HostedTerminalsTable,
+			Columns: []string{conversation.HostedTerminalsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(hostedterminal.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TerminalSessionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   conversation.TerminalSessionTable,
+			Columns: []string{conversation.TerminalSessionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(terminalsession.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

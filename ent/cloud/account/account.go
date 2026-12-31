@@ -36,6 +36,26 @@ const (
 	EdgeAccountPreferences = "account_preferences"
 	// EdgeAPIKeys holds the string denoting the api_keys edge name in mutations.
 	EdgeAPIKeys = "api_keys"
+	// EdgeLoginGrants holds the string denoting the login_grants edge name in mutations.
+	EdgeLoginGrants = "login_grants"
+	// EdgeOidcIdentities holds the string denoting the oidc_identities edge name in mutations.
+	EdgeOidcIdentities = "oidc_identities"
+	// EdgePasskeys holds the string denoting the passkeys edge name in mutations.
+	EdgePasskeys = "passkeys"
+	// EdgeEmailChanges holds the string denoting the email_changes edge name in mutations.
+	EdgeEmailChanges = "email_changes"
+	// EdgeEmailChangeNotices holds the string denoting the email_change_notices edge name in mutations.
+	EdgeEmailChangeNotices = "email_change_notices"
+	// EdgeMfa holds the string denoting the mfa edge name in mutations.
+	EdgeMfa = "mfa"
+	// EdgeMfaChallenges holds the string denoting the mfa_challenges edge name in mutations.
+	EdgeMfaChallenges = "mfa_challenges"
+	// EdgeSessions holds the string denoting the sessions edge name in mutations.
+	EdgeSessions = "sessions"
+	// EdgeTrustedDevices holds the string denoting the trusted_devices edge name in mutations.
+	EdgeTrustedDevices = "trusted_devices"
+	// EdgeFeedbackEntries holds the string denoting the feedback_entries edge name in mutations.
+	EdgeFeedbackEntries = "feedback_entries"
 	// EdgeAutomationRuns holds the string denoting the automation_runs edge name in mutations.
 	EdgeAutomationRuns = "automation_runs"
 	// EdgeAutomations holds the string denoting the automations edge name in mutations.
@@ -52,6 +72,8 @@ const (
 	EdgeBillingReservations = "billing_reservations"
 	// EdgeBillingSubscriptions holds the string denoting the billing_subscriptions edge name in mutations.
 	EdgeBillingSubscriptions = "billing_subscriptions"
+	// EdgeUsageMonths holds the string denoting the usage_months edge name in mutations.
+	EdgeUsageMonths = "usage_months"
 	// EdgeCalendarEntries holds the string denoting the calendar_entries edge name in mutations.
 	EdgeCalendarEntries = "calendar_entries"
 	// EdgeCalendarOperations holds the string denoting the calendar_operations edge name in mutations.
@@ -64,56 +86,34 @@ const (
 	EdgeConversationCreateRequests = "conversation_create_requests"
 	// EdgeConversations holds the string denoting the conversations edge name in mutations.
 	EdgeConversations = "conversations"
-	// EdgeHostedTerminals holds the string denoting the hosted_terminals edge name in mutations.
-	EdgeHostedTerminals = "hosted_terminals"
-	// EdgeDesktopDevices holds the string denoting the desktop_devices edge name in mutations.
-	EdgeDesktopDevices = "desktop_devices"
-	// EdgeDevices holds the string denoting the devices edge name in mutations.
-	EdgeDevices = "devices"
-	// EdgeFiles holds the string denoting the files edge name in mutations.
-	EdgeFiles = "files"
-	// EdgeLoginGrants holds the string denoting the login_grants edge name in mutations.
-	EdgeLoginGrants = "login_grants"
-	// EdgeFeedbackEntries holds the string denoting the feedback_entries edge name in mutations.
-	EdgeFeedbackEntries = "feedback_entries"
-	// EdgeOidcIdentities holds the string denoting the oidc_identities edge name in mutations.
-	EdgeOidcIdentities = "oidc_identities"
-	// EdgePasskeys holds the string denoting the passkeys edge name in mutations.
-	EdgePasskeys = "passkeys"
-	// EdgeEmailChanges holds the string denoting the email_changes edge name in mutations.
-	EdgeEmailChanges = "email_changes"
-	// EdgeEmailChangeNotices holds the string denoting the email_change_notices edge name in mutations.
-	EdgeEmailChangeNotices = "email_change_notices"
-	// EdgeMfa holds the string denoting the mfa edge name in mutations.
-	EdgeMfa = "mfa"
-	// EdgeMfaChallenges holds the string denoting the mfa_challenges edge name in mutations.
-	EdgeMfaChallenges = "mfa_challenges"
-	// EdgeResidentAgents holds the string denoting the resident_agents edge name in mutations.
-	EdgeResidentAgents = "resident_agents"
-	// EdgeSessions holds the string denoting the sessions edge name in mutations.
-	EdgeSessions = "sessions"
-	// EdgeTrustedDevices holds the string denoting the trusted_devices edge name in mutations.
-	EdgeTrustedDevices = "trusted_devices"
 	// EdgeSidebarGroups holds the string denoting the sidebar_groups edge name in mutations.
 	EdgeSidebarGroups = "sidebar_groups"
 	// EdgeSidebarVersions holds the string denoting the sidebar_versions edge name in mutations.
 	EdgeSidebarVersions = "sidebar_versions"
+	// EdgeDesktopDevices holds the string denoting the desktop_devices edge name in mutations.
+	EdgeDesktopDevices = "desktop_devices"
+	// EdgeDevices holds the string denoting the devices edge name in mutations.
+	EdgeDevices = "devices"
 	// EdgeSSHKeys holds the string denoting the ssh_keys edge name in mutations.
 	EdgeSSHKeys = "ssh_keys"
+	// EdgeResidentAgents holds the string denoting the resident_agents edge name in mutations.
+	EdgeResidentAgents = "resident_agents"
+	// EdgeFiles holds the string denoting the files edge name in mutations.
+	EdgeFiles = "files"
 	// EdgeTrashItems holds the string denoting the trash_items edge name in mutations.
 	EdgeTrashItems = "trash_items"
-	// EdgeUsageMonths holds the string denoting the usage_months edge name in mutations.
-	EdgeUsageMonths = "usage_months"
+	// EdgeHostedTerminals holds the string denoting the hosted_terminals edge name in mutations.
+	EdgeHostedTerminals = "hosted_terminals"
 	// APIKeyFieldID holds the string denoting the ID field of the APIKey.
 	APIKeyFieldID = "digest"
-	// BillingChargeFieldID holds the string denoting the ID field of the BillingCharge.
-	BillingChargeFieldID = "request_sequence"
-	// BillingReservationFieldID holds the string denoting the ID field of the BillingReservation.
-	BillingReservationFieldID = "request_sequence"
 	// LoginGrantFieldID holds the string denoting the ID field of the LoginGrant.
 	LoginGrantFieldID = "digest"
 	// SessionFieldID holds the string denoting the ID field of the Session.
 	SessionFieldID = "digest"
+	// BillingChargeFieldID holds the string denoting the ID field of the BillingCharge.
+	BillingChargeFieldID = "request_sequence"
+	// BillingReservationFieldID holds the string denoting the ID field of the BillingReservation.
+	BillingReservationFieldID = "request_sequence"
 	// Table holds the table name of the account in the database.
 	Table = "accounts"
 	// AccountPreferencesTable is the table that holds the account_preferences relation/edge.
@@ -130,6 +130,76 @@ const (
 	APIKeysInverseTable = "api_keys"
 	// APIKeysColumn is the table column denoting the api_keys relation/edge.
 	APIKeysColumn = "account_id"
+	// LoginGrantsTable is the table that holds the login_grants relation/edge.
+	LoginGrantsTable = "login_grants"
+	// LoginGrantsInverseTable is the table name for the LoginGrant entity.
+	// It exists in this package in order to avoid circular dependency with the "logingrant" package.
+	LoginGrantsInverseTable = "login_grants"
+	// LoginGrantsColumn is the table column denoting the login_grants relation/edge.
+	LoginGrantsColumn = "target_id"
+	// OidcIdentitiesTable is the table that holds the oidc_identities relation/edge.
+	OidcIdentitiesTable = "oidc_identities"
+	// OidcIdentitiesInverseTable is the table name for the OIDCIdentity entity.
+	// It exists in this package in order to avoid circular dependency with the "oidcidentity" package.
+	OidcIdentitiesInverseTable = "oidc_identities"
+	// OidcIdentitiesColumn is the table column denoting the oidc_identities relation/edge.
+	OidcIdentitiesColumn = "account_id"
+	// PasskeysTable is the table that holds the passkeys relation/edge.
+	PasskeysTable = "passkeys"
+	// PasskeysInverseTable is the table name for the Passkey entity.
+	// It exists in this package in order to avoid circular dependency with the "passkey" package.
+	PasskeysInverseTable = "passkeys"
+	// PasskeysColumn is the table column denoting the passkeys relation/edge.
+	PasskeysColumn = "account_id"
+	// EmailChangesTable is the table that holds the email_changes relation/edge.
+	EmailChangesTable = "email_changes"
+	// EmailChangesInverseTable is the table name for the EmailChange entity.
+	// It exists in this package in order to avoid circular dependency with the "emailchange" package.
+	EmailChangesInverseTable = "email_changes"
+	// EmailChangesColumn is the table column denoting the email_changes relation/edge.
+	EmailChangesColumn = "account_id"
+	// EmailChangeNoticesTable is the table that holds the email_change_notices relation/edge.
+	EmailChangeNoticesTable = "email_change_notices"
+	// EmailChangeNoticesInverseTable is the table name for the EmailChangeNotice entity.
+	// It exists in this package in order to avoid circular dependency with the "emailchangenotice" package.
+	EmailChangeNoticesInverseTable = "email_change_notices"
+	// EmailChangeNoticesColumn is the table column denoting the email_change_notices relation/edge.
+	EmailChangeNoticesColumn = "account_id"
+	// MfaTable is the table that holds the mfa relation/edge.
+	MfaTable = "account_mfa"
+	// MfaInverseTable is the table name for the AccountMFA entity.
+	// It exists in this package in order to avoid circular dependency with the "accountmfa" package.
+	MfaInverseTable = "account_mfa"
+	// MfaColumn is the table column denoting the mfa relation/edge.
+	MfaColumn = "account_id"
+	// MfaChallengesTable is the table that holds the mfa_challenges relation/edge.
+	MfaChallengesTable = "mfa_challenges"
+	// MfaChallengesInverseTable is the table name for the MFAChallenge entity.
+	// It exists in this package in order to avoid circular dependency with the "mfachallenge" package.
+	MfaChallengesInverseTable = "mfa_challenges"
+	// MfaChallengesColumn is the table column denoting the mfa_challenges relation/edge.
+	MfaChallengesColumn = "account_id"
+	// SessionsTable is the table that holds the sessions relation/edge.
+	SessionsTable = "sessions"
+	// SessionsInverseTable is the table name for the Session entity.
+	// It exists in this package in order to avoid circular dependency with the "session" package.
+	SessionsInverseTable = "sessions"
+	// SessionsColumn is the table column denoting the sessions relation/edge.
+	SessionsColumn = "account_id"
+	// TrustedDevicesTable is the table that holds the trusted_devices relation/edge.
+	TrustedDevicesTable = "trusted_devices"
+	// TrustedDevicesInverseTable is the table name for the TrustedDevice entity.
+	// It exists in this package in order to avoid circular dependency with the "trusteddevice" package.
+	TrustedDevicesInverseTable = "trusted_devices"
+	// TrustedDevicesColumn is the table column denoting the trusted_devices relation/edge.
+	TrustedDevicesColumn = "account_id"
+	// FeedbackEntriesTable is the table that holds the feedback_entries relation/edge.
+	FeedbackEntriesTable = "message_feedback"
+	// FeedbackEntriesInverseTable is the table name for the MessageFeedback entity.
+	// It exists in this package in order to avoid circular dependency with the "messagefeedback" package.
+	FeedbackEntriesInverseTable = "message_feedback"
+	// FeedbackEntriesColumn is the table column denoting the feedback_entries relation/edge.
+	FeedbackEntriesColumn = "account_id"
 	// AutomationRunsTable is the table that holds the automation_runs relation/edge.
 	AutomationRunsTable = "automation_runs"
 	// AutomationRunsInverseTable is the table name for the AutomationRun entity.
@@ -186,6 +256,13 @@ const (
 	BillingSubscriptionsInverseTable = "billing_subscriptions"
 	// BillingSubscriptionsColumn is the table column denoting the billing_subscriptions relation/edge.
 	BillingSubscriptionsColumn = "account_id"
+	// UsageMonthsTable is the table that holds the usage_months relation/edge.
+	UsageMonthsTable = "usage_months"
+	// UsageMonthsInverseTable is the table name for the UsageMonth entity.
+	// It exists in this package in order to avoid circular dependency with the "usagemonth" package.
+	UsageMonthsInverseTable = "usage_months"
+	// UsageMonthsColumn is the table column denoting the usage_months relation/edge.
+	UsageMonthsColumn = "account_id"
 	// CalendarEntriesTable is the table that holds the calendar_entries relation/edge.
 	CalendarEntriesTable = "calendar_entries"
 	// CalendarEntriesInverseTable is the table name for the CalendarEntry entity.
@@ -228,111 +305,6 @@ const (
 	ConversationsInverseTable = "conversations"
 	// ConversationsColumn is the table column denoting the conversations relation/edge.
 	ConversationsColumn = "account_id"
-	// HostedTerminalsTable is the table that holds the hosted_terminals relation/edge.
-	HostedTerminalsTable = "hosted_terminals"
-	// HostedTerminalsInverseTable is the table name for the HostedTerminal entity.
-	// It exists in this package in order to avoid circular dependency with the "hostedterminal" package.
-	HostedTerminalsInverseTable = "hosted_terminals"
-	// HostedTerminalsColumn is the table column denoting the hosted_terminals relation/edge.
-	HostedTerminalsColumn = "account_id"
-	// DesktopDevicesTable is the table that holds the desktop_devices relation/edge.
-	DesktopDevicesTable = "desktop_devices"
-	// DesktopDevicesInverseTable is the table name for the DesktopDevice entity.
-	// It exists in this package in order to avoid circular dependency with the "desktopdevice" package.
-	DesktopDevicesInverseTable = "desktop_devices"
-	// DesktopDevicesColumn is the table column denoting the desktop_devices relation/edge.
-	DesktopDevicesColumn = "account_id"
-	// DevicesTable is the table that holds the devices relation/edge.
-	DevicesTable = "devices"
-	// DevicesInverseTable is the table name for the Device entity.
-	// It exists in this package in order to avoid circular dependency with the "device" package.
-	DevicesInverseTable = "devices"
-	// DevicesColumn is the table column denoting the devices relation/edge.
-	DevicesColumn = "account_id"
-	// FilesTable is the table that holds the files relation/edge.
-	FilesTable = "files"
-	// FilesInverseTable is the table name for the File entity.
-	// It exists in this package in order to avoid circular dependency with the "file" package.
-	FilesInverseTable = "files"
-	// FilesColumn is the table column denoting the files relation/edge.
-	FilesColumn = "account_id"
-	// LoginGrantsTable is the table that holds the login_grants relation/edge.
-	LoginGrantsTable = "login_grants"
-	// LoginGrantsInverseTable is the table name for the LoginGrant entity.
-	// It exists in this package in order to avoid circular dependency with the "logingrant" package.
-	LoginGrantsInverseTable = "login_grants"
-	// LoginGrantsColumn is the table column denoting the login_grants relation/edge.
-	LoginGrantsColumn = "target_id"
-	// FeedbackEntriesTable is the table that holds the feedback_entries relation/edge.
-	FeedbackEntriesTable = "message_feedback"
-	// FeedbackEntriesInverseTable is the table name for the MessageFeedback entity.
-	// It exists in this package in order to avoid circular dependency with the "messagefeedback" package.
-	FeedbackEntriesInverseTable = "message_feedback"
-	// FeedbackEntriesColumn is the table column denoting the feedback_entries relation/edge.
-	FeedbackEntriesColumn = "account_id"
-	// OidcIdentitiesTable is the table that holds the oidc_identities relation/edge.
-	OidcIdentitiesTable = "oidc_identities"
-	// OidcIdentitiesInverseTable is the table name for the OIDCIdentity entity.
-	// It exists in this package in order to avoid circular dependency with the "oidcidentity" package.
-	OidcIdentitiesInverseTable = "oidc_identities"
-	// OidcIdentitiesColumn is the table column denoting the oidc_identities relation/edge.
-	OidcIdentitiesColumn = "account_id"
-	// PasskeysTable is the table that holds the passkeys relation/edge.
-	PasskeysTable = "passkeys"
-	// PasskeysInverseTable is the table name for the Passkey entity.
-	// It exists in this package in order to avoid circular dependency with the "passkey" package.
-	PasskeysInverseTable = "passkeys"
-	// PasskeysColumn is the table column denoting the passkeys relation/edge.
-	PasskeysColumn = "account_id"
-	// EmailChangesTable is the table that holds the email_changes relation/edge.
-	EmailChangesTable = "email_changes"
-	// EmailChangesInverseTable is the table name for the EmailChange entity.
-	// It exists in this package in order to avoid circular dependency with the "emailchange" package.
-	EmailChangesInverseTable = "email_changes"
-	// EmailChangesColumn is the table column denoting the email_changes relation/edge.
-	EmailChangesColumn = "account_id"
-	// EmailChangeNoticesTable is the table that holds the email_change_notices relation/edge.
-	EmailChangeNoticesTable = "email_change_notices"
-	// EmailChangeNoticesInverseTable is the table name for the EmailChangeNotice entity.
-	// It exists in this package in order to avoid circular dependency with the "emailchangenotice" package.
-	EmailChangeNoticesInverseTable = "email_change_notices"
-	// EmailChangeNoticesColumn is the table column denoting the email_change_notices relation/edge.
-	EmailChangeNoticesColumn = "account_id"
-	// MfaTable is the table that holds the mfa relation/edge.
-	MfaTable = "account_mfa"
-	// MfaInverseTable is the table name for the AccountMFA entity.
-	// It exists in this package in order to avoid circular dependency with the "accountmfa" package.
-	MfaInverseTable = "account_mfa"
-	// MfaColumn is the table column denoting the mfa relation/edge.
-	MfaColumn = "account_id"
-	// MfaChallengesTable is the table that holds the mfa_challenges relation/edge.
-	MfaChallengesTable = "mfa_challenges"
-	// MfaChallengesInverseTable is the table name for the MFAChallenge entity.
-	// It exists in this package in order to avoid circular dependency with the "mfachallenge" package.
-	MfaChallengesInverseTable = "mfa_challenges"
-	// MfaChallengesColumn is the table column denoting the mfa_challenges relation/edge.
-	MfaChallengesColumn = "account_id"
-	// ResidentAgentsTable is the table that holds the resident_agents relation/edge.
-	ResidentAgentsTable = "resident_agents"
-	// ResidentAgentsInverseTable is the table name for the ResidentAgent entity.
-	// It exists in this package in order to avoid circular dependency with the "residentagent" package.
-	ResidentAgentsInverseTable = "resident_agents"
-	// ResidentAgentsColumn is the table column denoting the resident_agents relation/edge.
-	ResidentAgentsColumn = "account_id"
-	// SessionsTable is the table that holds the sessions relation/edge.
-	SessionsTable = "sessions"
-	// SessionsInverseTable is the table name for the Session entity.
-	// It exists in this package in order to avoid circular dependency with the "session" package.
-	SessionsInverseTable = "sessions"
-	// SessionsColumn is the table column denoting the sessions relation/edge.
-	SessionsColumn = "account_id"
-	// TrustedDevicesTable is the table that holds the trusted_devices relation/edge.
-	TrustedDevicesTable = "trusted_devices"
-	// TrustedDevicesInverseTable is the table name for the TrustedDevice entity.
-	// It exists in this package in order to avoid circular dependency with the "trusteddevice" package.
-	TrustedDevicesInverseTable = "trusted_devices"
-	// TrustedDevicesColumn is the table column denoting the trusted_devices relation/edge.
-	TrustedDevicesColumn = "account_id"
 	// SidebarGroupsTable is the table that holds the sidebar_groups relation/edge.
 	SidebarGroupsTable = "sidebar_groups"
 	// SidebarGroupsInverseTable is the table name for the SidebarGroup entity.
@@ -347,6 +319,20 @@ const (
 	SidebarVersionsInverseTable = "sidebar_versions"
 	// SidebarVersionsColumn is the table column denoting the sidebar_versions relation/edge.
 	SidebarVersionsColumn = "account_id"
+	// DesktopDevicesTable is the table that holds the desktop_devices relation/edge.
+	DesktopDevicesTable = "desktop_devices"
+	// DesktopDevicesInverseTable is the table name for the DesktopDevice entity.
+	// It exists in this package in order to avoid circular dependency with the "desktopdevice" package.
+	DesktopDevicesInverseTable = "desktop_devices"
+	// DesktopDevicesColumn is the table column denoting the desktop_devices relation/edge.
+	DesktopDevicesColumn = "account_id"
+	// DevicesTable is the table that holds the devices relation/edge.
+	DevicesTable = "devices"
+	// DevicesInverseTable is the table name for the Device entity.
+	// It exists in this package in order to avoid circular dependency with the "device" package.
+	DevicesInverseTable = "devices"
+	// DevicesColumn is the table column denoting the devices relation/edge.
+	DevicesColumn = "account_id"
 	// SSHKeysTable is the table that holds the ssh_keys relation/edge.
 	SSHKeysTable = "ssh_keys"
 	// SSHKeysInverseTable is the table name for the SSHKey entity.
@@ -354,6 +340,20 @@ const (
 	SSHKeysInverseTable = "ssh_keys"
 	// SSHKeysColumn is the table column denoting the ssh_keys relation/edge.
 	SSHKeysColumn = "account_id"
+	// ResidentAgentsTable is the table that holds the resident_agents relation/edge.
+	ResidentAgentsTable = "resident_agents"
+	// ResidentAgentsInverseTable is the table name for the ResidentAgent entity.
+	// It exists in this package in order to avoid circular dependency with the "residentagent" package.
+	ResidentAgentsInverseTable = "resident_agents"
+	// ResidentAgentsColumn is the table column denoting the resident_agents relation/edge.
+	ResidentAgentsColumn = "account_id"
+	// FilesTable is the table that holds the files relation/edge.
+	FilesTable = "files"
+	// FilesInverseTable is the table name for the File entity.
+	// It exists in this package in order to avoid circular dependency with the "file" package.
+	FilesInverseTable = "files"
+	// FilesColumn is the table column denoting the files relation/edge.
+	FilesColumn = "account_id"
 	// TrashItemsTable is the table that holds the trash_items relation/edge.
 	TrashItemsTable = "trash_items"
 	// TrashItemsInverseTable is the table name for the TrashItem entity.
@@ -361,13 +361,13 @@ const (
 	TrashItemsInverseTable = "trash_items"
 	// TrashItemsColumn is the table column denoting the trash_items relation/edge.
 	TrashItemsColumn = "account_id"
-	// UsageMonthsTable is the table that holds the usage_months relation/edge.
-	UsageMonthsTable = "usage_months"
-	// UsageMonthsInverseTable is the table name for the UsageMonth entity.
-	// It exists in this package in order to avoid circular dependency with the "usagemonth" package.
-	UsageMonthsInverseTable = "usage_months"
-	// UsageMonthsColumn is the table column denoting the usage_months relation/edge.
-	UsageMonthsColumn = "account_id"
+	// HostedTerminalsTable is the table that holds the hosted_terminals relation/edge.
+	HostedTerminalsTable = "hosted_terminals"
+	// HostedTerminalsInverseTable is the table name for the HostedTerminal entity.
+	// It exists in this package in order to avoid circular dependency with the "hostedterminal" package.
+	HostedTerminalsInverseTable = "hosted_terminals"
+	// HostedTerminalsColumn is the table column denoting the hosted_terminals relation/edge.
+	HostedTerminalsColumn = "account_id"
 )
 
 // Columns holds all SQL columns for account fields.
@@ -484,6 +484,139 @@ func ByAPIKeysField(field string, opts ...sql.OrderTermOption) OrderOption {
 	}
 }
 
+// ByLoginGrantsCount orders the results by login_grants count.
+func ByLoginGrantsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newLoginGrantsStep(), opts...)
+	}
+}
+
+// ByLoginGrants orders the results by login_grants terms.
+func ByLoginGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newLoginGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByOidcIdentitiesCount orders the results by oidc_identities count.
+func ByOidcIdentitiesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newOidcIdentitiesStep(), opts...)
+	}
+}
+
+// ByOidcIdentities orders the results by oidc_identities terms.
+func ByOidcIdentities(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newOidcIdentitiesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByPasskeysCount orders the results by passkeys count.
+func ByPasskeysCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPasskeysStep(), opts...)
+	}
+}
+
+// ByPasskeys orders the results by passkeys terms.
+func ByPasskeys(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPasskeysStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByEmailChangesCount orders the results by email_changes count.
+func ByEmailChangesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newEmailChangesStep(), opts...)
+	}
+}
+
+// ByEmailChanges orders the results by email_changes terms.
+func ByEmailChanges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEmailChangesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByEmailChangeNoticesCount orders the results by email_change_notices count.
+func ByEmailChangeNoticesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newEmailChangeNoticesStep(), opts...)
+	}
+}
+
+// ByEmailChangeNotices orders the results by email_change_notices terms.
+func ByEmailChangeNotices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEmailChangeNoticesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByMfaField orders the results by mfa field.
+func ByMfaField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newMfaStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByMfaChallengesCount orders the results by mfa_challenges count.
+func ByMfaChallengesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newMfaChallengesStep(), opts...)
+	}
+}
+
+// ByMfaChallenges orders the results by mfa_challenges terms.
+func ByMfaChallenges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newMfaChallengesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySessionsCount orders the results by sessions count.
+func BySessionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSessionsStep(), opts...)
+	}
+}
+
+// BySessions orders the results by sessions terms.
+func BySessions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSessionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByTrustedDevicesCount orders the results by trusted_devices count.
+func ByTrustedDevicesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTrustedDevicesStep(), opts...)
+	}
+}
+
+// ByTrustedDevices orders the results by trusted_devices terms.
+func ByTrustedDevices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTrustedDevicesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByFeedbackEntriesCount orders the results by feedback_entries count.
+func ByFeedbackEntriesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newFeedbackEntriesStep(), opts...)
+	}
+}
+
+// ByFeedbackEntries orders the results by feedback_entries terms.
+func ByFeedbackEntries(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newFeedbackEntriesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByAutomationRunsCount orders the results by automation_runs count.
 func ByAutomationRunsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -596,6 +729,20 @@ func ByBillingSubscriptions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOpt
 	}
 }
 
+// ByUsageMonthsCount orders the results by usage_months count.
+func ByUsageMonthsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newUsageMonthsStep(), opts...)
+	}
+}
+
+// ByUsageMonths orders the results by usage_months terms.
+func ByUsageMonths(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newUsageMonthsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByCalendarEntriesCount orders the results by calendar_entries count.
 func ByCalendarEntriesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -680,17 +827,24 @@ func ByConversations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
-// ByHostedTerminalsCount orders the results by hosted_terminals count.
-func ByHostedTerminalsCount(opts ...sql.OrderTermOption) OrderOption {
+// BySidebarGroupsCount orders the results by sidebar_groups count.
+func BySidebarGroupsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newHostedTerminalsStep(), opts...)
+		sqlgraph.OrderByNeighborsCount(s, newSidebarGroupsStep(), opts...)
 	}
 }
 
-// ByHostedTerminals orders the results by hosted_terminals terms.
-func ByHostedTerminals(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+// BySidebarGroups orders the results by sidebar_groups terms.
+func BySidebarGroups(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newHostedTerminalsStep(), append([]sql.OrderTerm{term}, terms...)...)
+		sqlgraph.OrderByNeighborTerms(s, newSidebarGroupsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySidebarVersionsField orders the results by sidebar_versions field.
+func BySidebarVersionsField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSidebarVersionsStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -722,181 +876,6 @@ func ByDevices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
-// ByFilesCount orders the results by files count.
-func ByFilesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newFilesStep(), opts...)
-	}
-}
-
-// ByFiles orders the results by files terms.
-func ByFiles(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newFilesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByLoginGrantsCount orders the results by login_grants count.
-func ByLoginGrantsCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newLoginGrantsStep(), opts...)
-	}
-}
-
-// ByLoginGrants orders the results by login_grants terms.
-func ByLoginGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newLoginGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByFeedbackEntriesCount orders the results by feedback_entries count.
-func ByFeedbackEntriesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newFeedbackEntriesStep(), opts...)
-	}
-}
-
-// ByFeedbackEntries orders the results by feedback_entries terms.
-func ByFeedbackEntries(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newFeedbackEntriesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByOidcIdentitiesCount orders the results by oidc_identities count.
-func ByOidcIdentitiesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newOidcIdentitiesStep(), opts...)
-	}
-}
-
-// ByOidcIdentities orders the results by oidc_identities terms.
-func ByOidcIdentities(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newOidcIdentitiesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByPasskeysCount orders the results by passkeys count.
-func ByPasskeysCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newPasskeysStep(), opts...)
-	}
-}
-
-// ByPasskeys orders the results by passkeys terms.
-func ByPasskeys(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newPasskeysStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByEmailChangesCount orders the results by email_changes count.
-func ByEmailChangesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newEmailChangesStep(), opts...)
-	}
-}
-
-// ByEmailChanges orders the results by email_changes terms.
-func ByEmailChanges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newEmailChangesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByEmailChangeNoticesCount orders the results by email_change_notices count.
-func ByEmailChangeNoticesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newEmailChangeNoticesStep(), opts...)
-	}
-}
-
-// ByEmailChangeNotices orders the results by email_change_notices terms.
-func ByEmailChangeNotices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newEmailChangeNoticesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByMfaField orders the results by mfa field.
-func ByMfaField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newMfaStep(), sql.OrderByField(field, opts...))
-	}
-}
-
-// ByMfaChallengesCount orders the results by mfa_challenges count.
-func ByMfaChallengesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newMfaChallengesStep(), opts...)
-	}
-}
-
-// ByMfaChallenges orders the results by mfa_challenges terms.
-func ByMfaChallenges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newMfaChallengesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByResidentAgentsField orders the results by resident_agents field.
-func ByResidentAgentsField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newResidentAgentsStep(), sql.OrderByField(field, opts...))
-	}
-}
-
-// BySessionsCount orders the results by sessions count.
-func BySessionsCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newSessionsStep(), opts...)
-	}
-}
-
-// BySessions orders the results by sessions terms.
-func BySessions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newSessionsStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByTrustedDevicesCount orders the results by trusted_devices count.
-func ByTrustedDevicesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newTrustedDevicesStep(), opts...)
-	}
-}
-
-// ByTrustedDevices orders the results by trusted_devices terms.
-func ByTrustedDevices(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newTrustedDevicesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// BySidebarGroupsCount orders the results by sidebar_groups count.
-func BySidebarGroupsCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newSidebarGroupsStep(), opts...)
-	}
-}
-
-// BySidebarGroups orders the results by sidebar_groups terms.
-func BySidebarGroups(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newSidebarGroupsStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// BySidebarVersionsField orders the results by sidebar_versions field.
-func BySidebarVersionsField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newSidebarVersionsStep(), sql.OrderByField(field, opts...))
-	}
-}
-
 // BySSHKeysCount orders the results by ssh_keys count.
 func BySSHKeysCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -908,6 +887,27 @@ func BySSHKeysCount(opts ...sql.OrderTermOption) OrderOption {
 func BySSHKeys(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newSSHKeysStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByResidentAgentsField orders the results by resident_agents field.
+func ByResidentAgentsField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newResidentAgentsStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByFilesCount orders the results by files count.
+func ByFilesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newFilesStep(), opts...)
+	}
+}
+
+// ByFiles orders the results by files terms.
+func ByFiles(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newFilesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
@@ -925,17 +925,17 @@ func ByTrashItems(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
-// ByUsageMonthsCount orders the results by usage_months count.
-func ByUsageMonthsCount(opts ...sql.OrderTermOption) OrderOption {
+// ByHostedTerminalsCount orders the results by hosted_terminals count.
+func ByHostedTerminalsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newUsageMonthsStep(), opts...)
+		sqlgraph.OrderByNeighborsCount(s, newHostedTerminalsStep(), opts...)
 	}
 }
 
-// ByUsageMonths orders the results by usage_months terms.
-func ByUsageMonths(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+// ByHostedTerminals orders the results by hosted_terminals terms.
+func ByHostedTerminals(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newUsageMonthsStep(), append([]sql.OrderTerm{term}, terms...)...)
+		sqlgraph.OrderByNeighborTerms(s, newHostedTerminalsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 func newAccountPreferencesStep() *sqlgraph.Step {
@@ -950,6 +950,76 @@ func newAPIKeysStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(APIKeysInverseTable, APIKeyFieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, APIKeysTable, APIKeysColumn),
+	)
+}
+func newLoginGrantsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(LoginGrantsInverseTable, LoginGrantFieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, LoginGrantsTable, LoginGrantsColumn),
+	)
+}
+func newOidcIdentitiesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(OidcIdentitiesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, OidcIdentitiesTable, OidcIdentitiesColumn),
+	)
+}
+func newPasskeysStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PasskeysInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PasskeysTable, PasskeysColumn),
+	)
+}
+func newEmailChangesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EmailChangesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, EmailChangesTable, EmailChangesColumn),
+	)
+}
+func newEmailChangeNoticesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EmailChangeNoticesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, EmailChangeNoticesTable, EmailChangeNoticesColumn),
+	)
+}
+func newMfaStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(MfaInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, MfaTable, MfaColumn),
+	)
+}
+func newMfaChallengesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(MfaChallengesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, MfaChallengesTable, MfaChallengesColumn),
+	)
+}
+func newSessionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SessionsInverseTable, SessionFieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SessionsTable, SessionsColumn),
+	)
+}
+func newTrustedDevicesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TrustedDevicesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TrustedDevicesTable, TrustedDevicesColumn),
+	)
+}
+func newFeedbackEntriesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(FeedbackEntriesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, FeedbackEntriesTable, FeedbackEntriesColumn),
 	)
 }
 func newAutomationRunsStep() *sqlgraph.Step {
@@ -1008,6 +1078,13 @@ func newBillingSubscriptionsStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, BillingSubscriptionsTable, BillingSubscriptionsColumn),
 	)
 }
+func newUsageMonthsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(UsageMonthsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, UsageMonthsTable, UsageMonthsColumn),
+	)
+}
 func newCalendarEntriesStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1050,11 +1127,18 @@ func newConversationsStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, ConversationsTable, ConversationsColumn),
 	)
 }
-func newHostedTerminalsStep() *sqlgraph.Step {
+func newSidebarGroupsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(HostedTerminalsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
+		sqlgraph.To(SidebarGroupsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SidebarGroupsTable, SidebarGroupsColumn),
+	)
+}
+func newSidebarVersionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SidebarVersionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, SidebarVersionsTable, SidebarVersionsColumn),
 	)
 }
 func newDesktopDevicesStep() *sqlgraph.Step {
@@ -1071,67 +1155,11 @@ func newDevicesStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, DevicesTable, DevicesColumn),
 	)
 }
-func newFilesStep() *sqlgraph.Step {
+func newSSHKeysStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(FilesInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, FilesTable, FilesColumn),
-	)
-}
-func newLoginGrantsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(LoginGrantsInverseTable, LoginGrantFieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, LoginGrantsTable, LoginGrantsColumn),
-	)
-}
-func newFeedbackEntriesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(FeedbackEntriesInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, FeedbackEntriesTable, FeedbackEntriesColumn),
-	)
-}
-func newOidcIdentitiesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(OidcIdentitiesInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, OidcIdentitiesTable, OidcIdentitiesColumn),
-	)
-}
-func newPasskeysStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(PasskeysInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, PasskeysTable, PasskeysColumn),
-	)
-}
-func newEmailChangesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(EmailChangesInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, EmailChangesTable, EmailChangesColumn),
-	)
-}
-func newEmailChangeNoticesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(EmailChangeNoticesInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, EmailChangeNoticesTable, EmailChangeNoticesColumn),
-	)
-}
-func newMfaStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(MfaInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, MfaTable, MfaColumn),
-	)
-}
-func newMfaChallengesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(MfaChallengesInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, MfaChallengesTable, MfaChallengesColumn),
+		sqlgraph.To(SSHKeysInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SSHKeysTable, SSHKeysColumn),
 	)
 }
 func newResidentAgentsStep() *sqlgraph.Step {
@@ -1141,39 +1169,11 @@ func newResidentAgentsStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2O, false, ResidentAgentsTable, ResidentAgentsColumn),
 	)
 }
-func newSessionsStep() *sqlgraph.Step {
+func newFilesStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(SessionsInverseTable, SessionFieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, SessionsTable, SessionsColumn),
-	)
-}
-func newTrustedDevicesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(TrustedDevicesInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, TrustedDevicesTable, TrustedDevicesColumn),
-	)
-}
-func newSidebarGroupsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(SidebarGroupsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, SidebarGroupsTable, SidebarGroupsColumn),
-	)
-}
-func newSidebarVersionsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(SidebarVersionsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, SidebarVersionsTable, SidebarVersionsColumn),
-	)
-}
-func newSSHKeysStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(SSHKeysInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, SSHKeysTable, SSHKeysColumn),
+		sqlgraph.To(FilesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, FilesTable, FilesColumn),
 	)
 }
 func newTrashItemsStep() *sqlgraph.Step {
@@ -1183,10 +1183,10 @@ func newTrashItemsStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, TrashItemsTable, TrashItemsColumn),
 	)
 }
-func newUsageMonthsStep() *sqlgraph.Step {
+func newHostedTerminalsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(UsageMonthsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, UsageMonthsTable, UsageMonthsColumn),
+		sqlgraph.To(HostedTerminalsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
 	)
 }

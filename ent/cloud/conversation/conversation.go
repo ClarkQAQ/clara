@@ -81,10 +81,12 @@ const (
 	FieldMeta = "meta"
 	// EdgeAccount holds the string denoting the account edge name in mutations.
 	EdgeAccount = "account"
-	// EdgeHostedTerminals holds the string denoting the hosted_terminals edge name in mutations.
-	EdgeHostedTerminals = "hosted_terminals"
-	// EdgeTerminalSession holds the string denoting the terminal_session edge name in mutations.
-	EdgeTerminalSession = "terminal_session"
+	// EdgeMessages holds the string denoting the messages edge name in mutations.
+	EdgeMessages = "messages"
+	// EdgePlans holds the string denoting the plans edge name in mutations.
+	EdgePlans = "plans"
+	// EdgeResidentAgents holds the string denoting the resident_agents edge name in mutations.
+	EdgeResidentAgents = "resident_agents"
 	// EdgeToolOutputs holds the string denoting the tool_outputs edge name in mutations.
 	EdgeToolOutputs = "tool_outputs"
 	// EdgeRunUsage holds the string denoting the run_usage edge name in mutations.
@@ -99,26 +101,24 @@ const (
 	EdgeDelegations = "delegations"
 	// EdgeEvents holds the string denoting the events edge name in mutations.
 	EdgeEvents = "events"
-	// EdgeMessages holds the string denoting the messages edge name in mutations.
-	EdgeMessages = "messages"
-	// EdgePlans holds the string denoting the plans edge name in mutations.
-	EdgePlans = "plans"
 	// EdgeQuestionWaits holds the string denoting the question_waits edge name in mutations.
 	EdgeQuestionWaits = "question_waits"
 	// EdgeQueueOperations holds the string denoting the queue_operations edge name in mutations.
 	EdgeQueueOperations = "queue_operations"
-	// EdgeResidentAgents holds the string denoting the resident_agents edge name in mutations.
-	EdgeResidentAgents = "resident_agents"
 	// EdgeSubmissions holds the string denoting the submissions edge name in mutations.
 	EdgeSubmissions = "submissions"
 	// EdgeRuns holds the string denoting the runs edge name in mutations.
 	EdgeRuns = "runs"
+	// EdgeHostedTerminals holds the string denoting the hosted_terminals edge name in mutations.
+	EdgeHostedTerminals = "hosted_terminals"
+	// EdgeTerminalSession holds the string denoting the terminal_session edge name in mutations.
+	EdgeTerminalSession = "terminal_session"
+	// MessageFieldID holds the string denoting the ID field of the Message.
+	MessageFieldID = "sequence"
 	// ContextOperationFieldID holds the string denoting the ID field of the ContextOperation.
 	ContextOperationFieldID = "sequence"
 	// EventFieldID holds the string denoting the ID field of the Event.
 	EventFieldID = "sequence"
-	// MessageFieldID holds the string denoting the ID field of the Message.
-	MessageFieldID = "sequence"
 	// SubmissionFieldID holds the string denoting the ID field of the Submission.
 	SubmissionFieldID = "sequence"
 	// Table holds the table name of the conversation in the database.
@@ -130,20 +130,27 @@ const (
 	AccountInverseTable = "accounts"
 	// AccountColumn is the table column denoting the account relation/edge.
 	AccountColumn = "account_id"
-	// HostedTerminalsTable is the table that holds the hosted_terminals relation/edge.
-	HostedTerminalsTable = "hosted_terminals"
-	// HostedTerminalsInverseTable is the table name for the HostedTerminal entity.
-	// It exists in this package in order to avoid circular dependency with the "hostedterminal" package.
-	HostedTerminalsInverseTable = "hosted_terminals"
-	// HostedTerminalsColumn is the table column denoting the hosted_terminals relation/edge.
-	HostedTerminalsColumn = "conversation_id"
-	// TerminalSessionTable is the table that holds the terminal_session relation/edge.
-	TerminalSessionTable = "terminal_sessions"
-	// TerminalSessionInverseTable is the table name for the TerminalSession entity.
-	// It exists in this package in order to avoid circular dependency with the "terminalsession" package.
-	TerminalSessionInverseTable = "terminal_sessions"
-	// TerminalSessionColumn is the table column denoting the terminal_session relation/edge.
-	TerminalSessionColumn = "conversation_id"
+	// MessagesTable is the table that holds the messages relation/edge.
+	MessagesTable = "messages"
+	// MessagesInverseTable is the table name for the Message entity.
+	// It exists in this package in order to avoid circular dependency with the "message" package.
+	MessagesInverseTable = "messages"
+	// MessagesColumn is the table column denoting the messages relation/edge.
+	MessagesColumn = "conversation_id"
+	// PlansTable is the table that holds the plans relation/edge.
+	PlansTable = "conversation_plans"
+	// PlansInverseTable is the table name for the ConversationPlan entity.
+	// It exists in this package in order to avoid circular dependency with the "conversationplan" package.
+	PlansInverseTable = "conversation_plans"
+	// PlansColumn is the table column denoting the plans relation/edge.
+	PlansColumn = "conversation_id"
+	// ResidentAgentsTable is the table that holds the resident_agents relation/edge.
+	ResidentAgentsTable = "resident_agents"
+	// ResidentAgentsInverseTable is the table name for the ResidentAgent entity.
+	// It exists in this package in order to avoid circular dependency with the "residentagent" package.
+	ResidentAgentsInverseTable = "resident_agents"
+	// ResidentAgentsColumn is the table column denoting the resident_agents relation/edge.
+	ResidentAgentsColumn = "conversation_id"
 	// ToolOutputsTable is the table that holds the tool_outputs relation/edge.
 	ToolOutputsTable = "tool_outputs"
 	// ToolOutputsInverseTable is the table name for the ToolOutput entity.
@@ -193,20 +200,6 @@ const (
 	EventsInverseTable = "events"
 	// EventsColumn is the table column denoting the events relation/edge.
 	EventsColumn = "conversation_id"
-	// MessagesTable is the table that holds the messages relation/edge.
-	MessagesTable = "messages"
-	// MessagesInverseTable is the table name for the Message entity.
-	// It exists in this package in order to avoid circular dependency with the "message" package.
-	MessagesInverseTable = "messages"
-	// MessagesColumn is the table column denoting the messages relation/edge.
-	MessagesColumn = "conversation_id"
-	// PlansTable is the table that holds the plans relation/edge.
-	PlansTable = "conversation_plans"
-	// PlansInverseTable is the table name for the ConversationPlan entity.
-	// It exists in this package in order to avoid circular dependency with the "conversationplan" package.
-	PlansInverseTable = "conversation_plans"
-	// PlansColumn is the table column denoting the plans relation/edge.
-	PlansColumn = "conversation_id"
 	// QuestionWaitsTable is the table that holds the question_waits relation/edge.
 	QuestionWaitsTable = "question_waits"
 	// QuestionWaitsInverseTable is the table name for the QuestionWait entity.
@@ -221,13 +214,6 @@ const (
 	QueueOperationsInverseTable = "queue_operations"
 	// QueueOperationsColumn is the table column denoting the queue_operations relation/edge.
 	QueueOperationsColumn = "conversation_id"
-	// ResidentAgentsTable is the table that holds the resident_agents relation/edge.
-	ResidentAgentsTable = "resident_agents"
-	// ResidentAgentsInverseTable is the table name for the ResidentAgent entity.
-	// It exists in this package in order to avoid circular dependency with the "residentagent" package.
-	ResidentAgentsInverseTable = "resident_agents"
-	// ResidentAgentsColumn is the table column denoting the resident_agents relation/edge.
-	ResidentAgentsColumn = "conversation_id"
 	// SubmissionsTable is the table that holds the submissions relation/edge.
 	SubmissionsTable = "submissions"
 	// SubmissionsInverseTable is the table name for the Submission entity.
@@ -242,6 +228,20 @@ const (
 	RunsInverseTable = "runs"
 	// RunsColumn is the table column denoting the runs relation/edge.
 	RunsColumn = "conversation_id"
+	// HostedTerminalsTable is the table that holds the hosted_terminals relation/edge.
+	HostedTerminalsTable = "hosted_terminals"
+	// HostedTerminalsInverseTable is the table name for the HostedTerminal entity.
+	// It exists in this package in order to avoid circular dependency with the "hostedterminal" package.
+	HostedTerminalsInverseTable = "hosted_terminals"
+	// HostedTerminalsColumn is the table column denoting the hosted_terminals relation/edge.
+	HostedTerminalsColumn = "conversation_id"
+	// TerminalSessionTable is the table that holds the terminal_session relation/edge.
+	TerminalSessionTable = "terminal_sessions"
+	// TerminalSessionInverseTable is the table name for the TerminalSession entity.
+	// It exists in this package in order to avoid circular dependency with the "terminalsession" package.
+	TerminalSessionInverseTable = "terminal_sessions"
+	// TerminalSessionColumn is the table column denoting the terminal_session relation/edge.
+	TerminalSessionColumn = "conversation_id"
 )
 
 // Columns holds all SQL columns for conversation fields.
@@ -536,24 +536,38 @@ func ByAccountField(field string, opts ...sql.OrderTermOption) OrderOption {
 	}
 }
 
-// ByHostedTerminalsCount orders the results by hosted_terminals count.
-func ByHostedTerminalsCount(opts ...sql.OrderTermOption) OrderOption {
+// ByMessagesCount orders the results by messages count.
+func ByMessagesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newHostedTerminalsStep(), opts...)
+		sqlgraph.OrderByNeighborsCount(s, newMessagesStep(), opts...)
 	}
 }
 
-// ByHostedTerminals orders the results by hosted_terminals terms.
-func ByHostedTerminals(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+// ByMessages orders the results by messages terms.
+func ByMessages(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newHostedTerminalsStep(), append([]sql.OrderTerm{term}, terms...)...)
+		sqlgraph.OrderByNeighborTerms(s, newMessagesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
-// ByTerminalSessionField orders the results by terminal_session field.
-func ByTerminalSessionField(field string, opts ...sql.OrderTermOption) OrderOption {
+// ByPlansCount orders the results by plans count.
+func ByPlansCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newTerminalSessionStep(), sql.OrderByField(field, opts...))
+		sqlgraph.OrderByNeighborsCount(s, newPlansStep(), opts...)
+	}
+}
+
+// ByPlans orders the results by plans terms.
+func ByPlans(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPlansStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByResidentAgentsField orders the results by resident_agents field.
+func ByResidentAgentsField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newResidentAgentsStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -641,34 +655,6 @@ func ByEvents(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
-// ByMessagesCount orders the results by messages count.
-func ByMessagesCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newMessagesStep(), opts...)
-	}
-}
-
-// ByMessages orders the results by messages terms.
-func ByMessages(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newMessagesStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByPlansCount orders the results by plans count.
-func ByPlansCount(opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborsCount(s, newPlansStep(), opts...)
-	}
-}
-
-// ByPlans orders the results by plans terms.
-func ByPlans(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newPlansStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
 // ByQuestionWaitsCount orders the results by question_waits count.
 func ByQuestionWaitsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -694,13 +680,6 @@ func ByQueueOperationsCount(opts ...sql.OrderTermOption) OrderOption {
 func ByQueueOperations(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newQueueOperationsStep(), append([]sql.OrderTerm{term}, terms...)...)
-	}
-}
-
-// ByResidentAgentsField orders the results by resident_agents field.
-func ByResidentAgentsField(field string, opts ...sql.OrderTermOption) OrderOption {
-	return func(s *sql.Selector) {
-		sqlgraph.OrderByNeighborTerms(s, newResidentAgentsStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -731,6 +710,27 @@ func ByRuns(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newRunsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByHostedTerminalsCount orders the results by hosted_terminals count.
+func ByHostedTerminalsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newHostedTerminalsStep(), opts...)
+	}
+}
+
+// ByHostedTerminals orders the results by hosted_terminals terms.
+func ByHostedTerminals(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newHostedTerminalsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByTerminalSessionField orders the results by terminal_session field.
+func ByTerminalSessionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTerminalSessionStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newAccountStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -738,18 +738,25 @@ func newAccountStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.M2O, true, AccountTable, AccountColumn),
 	)
 }
-func newHostedTerminalsStep() *sqlgraph.Step {
+func newMessagesStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(HostedTerminalsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
+		sqlgraph.To(MessagesInverseTable, MessageFieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, MessagesTable, MessagesColumn),
 	)
 }
-func newTerminalSessionStep() *sqlgraph.Step {
+func newPlansStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(TerminalSessionInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, TerminalSessionTable, TerminalSessionColumn),
+		sqlgraph.To(PlansInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PlansTable, PlansColumn),
+	)
+}
+func newResidentAgentsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ResidentAgentsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, ResidentAgentsTable, ResidentAgentsColumn),
 	)
 }
 func newToolOutputsStep() *sqlgraph.Step {
@@ -801,20 +808,6 @@ func newEventsStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, EventsTable, EventsColumn),
 	)
 }
-func newMessagesStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(MessagesInverseTable, MessageFieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, MessagesTable, MessagesColumn),
-	)
-}
-func newPlansStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(PlansInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2M, false, PlansTable, PlansColumn),
-	)
-}
 func newQuestionWaitsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -829,13 +822,6 @@ func newQueueOperationsStep() *sqlgraph.Step {
 		sqlgraph.Edge(sqlgraph.O2M, false, QueueOperationsTable, QueueOperationsColumn),
 	)
 }
-func newResidentAgentsStep() *sqlgraph.Step {
-	return sqlgraph.NewStep(
-		sqlgraph.From(Table, FieldID),
-		sqlgraph.To(ResidentAgentsInverseTable, FieldID),
-		sqlgraph.Edge(sqlgraph.O2O, false, ResidentAgentsTable, ResidentAgentsColumn),
-	)
-}
 func newSubmissionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -848,5 +834,19 @@ func newRunsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(RunsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, RunsTable, RunsColumn),
+	)
+}
+func newHostedTerminalsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(HostedTerminalsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, HostedTerminalsTable, HostedTerminalsColumn),
+	)
+}
+func newTerminalSessionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TerminalSessionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, TerminalSessionTable, TerminalSessionColumn),
 	)
 }
