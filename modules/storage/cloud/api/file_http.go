@@ -3,9 +3,7 @@ package storageapi
 import (
 	"errors"
 	"io/fs"
-	"mime"
 	"net/http"
-	"path"
 	"strings"
 
 	"clara/internal/apperror"
@@ -38,8 +36,7 @@ func (s StorageAPI) files(w http.ResponseWriter, r *http.Request) {
 			apperror.WriteHTTP(w, http.StatusInternalServerError, "file_read_failed", "The file could not be read")
 			return
 		}
-		disposition := mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(name)})
-		s.ServeTransferContent(w, r, content, "application/octet-stream", disposition)
+		s.ServeAttachment(w, r, content, "")
 	case http.MethodPut:
 		var revision string
 		if value := r.Header.Get("If-Match"); value != "" {

@@ -280,32 +280,14 @@ func (w *ScopedWriter) Remove(name string) error {
 // KnowledgeContent resolves an immutable version using the same snapshot as
 // the file authorization and metadata query.
 func (s *Store) KnowledgeContent(ctx context.Context, client *ent.Client, owner, name string) (DownloadContent, error) {
-	store := s.Scope(Space)
-	clean, err := store.clean(name)
-	if err != nil || clean != name || clean == "/" {
-		return DownloadContent{}, fs.ErrInvalid
-	}
-	entry, err := store.findFile(ctx, client, owner, name)
-	if err != nil {
-		return DownloadContent{}, err
-	}
-	if entry.digest == nil {
-		return DownloadContent{}, fs.ErrNotExist
-	}
-	return entry.downloadContent(), nil
+	return s.Scope(Space).DownloadContent(ctx, client, owner, name)
 }
 
 func (w *ScopedWriter) Read(name string) ([]byte, error) {
-	if err := w.validate(name); err != nil {
-		return nil, err
-	}
-	entry, err := w.store.findFile(w.ctx, w.tx.Client(), w.account, name)
+	content, err := w.store.DownloadContent(w.ctx, w.tx.Client(), w.account, name)
 	if err != nil {
 		return nil, err
 	}
-	if entry.digest == nil {
-		return nil, fs.ErrNotExist
-	}
-	body, err := w.store.readVerifiedUncached(w.ctx, *entry.digest, entry.Size, entry.checksum)
+	body, err := w.store.readVerifiedUncached(w.ctx, content.Revision, content.Size, content.checksum)
 	return fileContentResult(name, body, err)
 }

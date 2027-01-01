@@ -240,6 +240,12 @@ func (s StorageAPI) TransferWriter(w http.ResponseWriter, r *http.Request) http.
 	return TransferWriter{w, http.NewResponseController(w), transferidle.Timeout(r.Context(), s.Blobs.Limits().HTTPTimeout)}
 }
 
+// ServeAttachment streams an authorized revision under a sanitized display
+// name. An empty name uses the basename of the stored path.
+func (s StorageAPI) ServeAttachment(w http.ResponseWriter, r *http.Request, content blob.DownloadContent, name string) {
+	s.ServeTransferContent(w, r, content, "application/octet-stream", attachmentDisposition(name, path.Base(content.Path)))
+}
+
 func (s StorageAPI) ServeTransferContent(w http.ResponseWriter, r *http.Request, content blob.DownloadContent, contentType, disposition string) {
 	ctx := r.Context()
 	name := path.Base(content.Path)

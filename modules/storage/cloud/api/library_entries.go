@@ -4,7 +4,6 @@ import (
 	"context"
 	"io/fs"
 	"net/http"
-	"path"
 	"strconv"
 
 	"clara/internal/selected/cloud/cloud/endpoint"
@@ -155,7 +154,7 @@ func (s StorageAPI) libraryBytes(w http.ResponseWriter, r *http.Request, actor s
 		return
 	}
 	if q.Get("download") == "1" {
-		s.ServeTransferContent(w, r, content, "application/octet-stream", attachmentDisposition("", path.Base(content.Path)))
+		s.ServeAttachment(w, r, content, "")
 		return
 	}
 	media, err := s.detectPreviewType(r.Context(), content)

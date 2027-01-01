@@ -26,7 +26,7 @@ func (f *mountedTransfer) WriteStream(ctx context.Context, _ corefs.Path, r io.R
 		return corefs.Entry{}, localFileError(err)
 	}
 	f.revision, f.mode = revision, opts.Mode
-	f.body, err = blob.StageContent(ctx, r, f.Store.MaxUploadBytes())
+	f.body, err = f.Store.StageContent(ctx, r)
 	if err != nil {
 		return corefs.Entry{}, localFileError(err)
 	}

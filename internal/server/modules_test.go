@@ -27,9 +27,12 @@ func TestModuleServicesPerServer(t *testing.T) {
 	first, second := testLibrary(t, 0).app, testLibrary(t, 0).app
 	for _, app := range []*Server{first, second, first} {
 		host := app.endpoints().rpcHost()
+		if got := do.MustInvoke[*Context](host.Services); got != &app.Context {
+			t.Fatal("module routes must share the owning server's endpoint context")
+		}
 		state1 := do.MustInvoke[*state](host.Services)
 		w := httptest.NewRecorder()
-		app.Handler(app.Auth.Config).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/sample", nil))
+		app.Handler(app.Auth.Config).ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/sample", nil))
 		want := "1"
 		if app == second {
 			want = "2"

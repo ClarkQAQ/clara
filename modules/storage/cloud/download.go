@@ -31,6 +31,30 @@ func EmptyDocument(name string) DownloadContent {
 	return DownloadContent{Entry: Entry{Path: name, Mode: 0600}, Revision: emptyDigest, empty: true}
 }
 
+// DownloadContent resolves the exact canonical path using the caller's
+// authorization transaction. Open the immutable revision after the transaction.
+func (s *ScopedStore) DownloadContent(ctx context.Context, client *ent.Client, owner, name string) (DownloadContent, error) {
+	clean, err := s.clean(name)
+	if err != nil {
+		return DownloadContent{}, err
+	}
+	if clean != name || clean == "/" {
+		return DownloadContent{}, fs.ErrInvalid
+	}
+	return s.findDownload(ctx, client, owner, name)
+}
+
+func (s *ScopedStore) findDownload(ctx context.Context, client *ent.Client, owner, name string) (DownloadContent, error) {
+	entry, err := s.findFile(ctx, client, owner, name)
+	if err != nil {
+		return DownloadContent{}, err
+	}
+	if entry.digest == nil {
+		return DownloadContent{}, fs.ErrNotExist
+	}
+	return entry.downloadContent(), nil
+}
+
 func (s *ScopedStore) DownloadMetadata(ctx context.Context, account, name string) (DownloadContent, error) {
 	name, err := s.clean(name)
 	if err != nil {
@@ -41,19 +65,12 @@ func (s *ScopedStore) DownloadMetadata(ctx context.Context, account, name string
 	}
 	var content DownloadContent
 	err = s.db.Read(ctx, func(tx *ent.Tx) error {
-		entry, err := s.findFile(ctx, tx.Client(), account, name)
+		content, err = s.findDownload(ctx, tx.Client(), account, name)
 		if isFileLookupMiss(err) && s.kind.virtualTextFile() {
 			content = EmptyDocument(name)
 			return nil
 		}
-		if err != nil {
-			return err
-		}
-		if entry.digest == nil {
-			return fs.ErrNotExist
-		}
-		content = entry.downloadContent()
-		return nil
+		return err
 	})
 	return content, err
 }

@@ -53,14 +53,30 @@ func StageContent(ctx context.Context, reader io.Reader, limit int64) (*StagedCo
 	return stageContent(ctx, reader, limit, nil)
 }
 
+// StageContent spools an upload before WriteScoped and checks its detected
+// file type against the active store limits. The caller must close the result.
+func (s *ScopedStore) StageContent(ctx context.Context, reader io.Reader) (*StagedContent, error) {
+	staged, err := stageContent(ctx, reader, s.MaxUploadBytes(), s.storage)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkSize(staged.kind, staged.Size); err != nil {
+		return nil, errors.Join(err, staged.Close())
+	}
+	return staged, nil
+}
+
 func stageContent(ctx context.Context, reader io.Reader, limit int64, store *storage) (*StagedContent, error) {
 	file, err := os.CreateTemp("", "clara-transfer-*")
 	if err != nil {
 		return nil, err
 	}
 	meta, err := scanContent(ctx, reader, limit, file)
-	if errors.Is(err, ErrTreeLimit) && store != nil && meta.kind != "zip" {
-		if sizeErr := store.checkSize(meta.kind, meta.Size); sizeErr != nil {
+	if errors.Is(err, ErrTreeLimit) && store != nil {
+		if meta.kind == "zip" {
+			// A truncated ZIP has no directory to distinguish Office from other archives.
+			err = &FileSizeError{Kind: "file", Limit: limit}
+		} else if sizeErr := store.checkSize(meta.kind, meta.Size); sizeErr != nil {
 			err = sizeErr
 		}
 	}

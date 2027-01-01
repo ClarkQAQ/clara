@@ -65,6 +65,7 @@ func (s *endpoints) rpcHost() transport.Host {
 			RegisterModules(i)
 			s.state.services = i
 		}
+		do.ProvideValue(s.state.services, s.Context)
 		do.ProvideValue(s.state.services, &s.state.pagePresence)
 	})
 	return transport.Host{Services: s.state.services, StorageError: s.StorageRPCError, SecretsConfigKey: s.Auth.Config.SecretsConfigKey, DB: s.Auth.DB, Account: s.Account, RPCError: s.RPCError, Error: endpoint.ConnectError, PublicError: endpoint.PublicConnectError}

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"path"
 
 	"clara/internal/apperror"
 	"clara/internal/selected/cloud/cloud/endpoint"
@@ -44,7 +43,7 @@ func (s StorageAPI) SharedStorageFile(c *echo.Context) error {
 				s.LibraryError(w, r, err)
 				return
 			}
-			s.ServeTransferContent(w, r, content, "application/octet-stream", attachmentDisposition("", path.Base(content.Path)))
+			s.ServeAttachment(w, r, content, "")
 			return
 		case http.MethodPut:
 			var revision string
