@@ -247,7 +247,11 @@ func (s *Store) receivePart(ctx context.Context, key string, size int64, body io
 			}
 		}()
 	}
-	_, err = io.CopyN(file, contextReader{ctx, body}, size)
+	// CopyN discards a read error delivered with the last requested byte.
+	n, err := io.Copy(file, io.LimitReader(contextReader{ctx, body}, size))
+	if err == nil && n != size {
+		err = io.EOF
+	}
 	if ctx.Err() != nil {
 		err = ctx.Err()
 	}

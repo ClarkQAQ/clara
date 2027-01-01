@@ -13,6 +13,11 @@ import (
 	"clara/pkg/util/httputil"
 )
 
+type uploadDuration = time.Duration
+
+// UploadIdleDefault returns the module default, or zero for HTTP inheritance.
+func UploadIdleDefault() time.Duration { return uploadIdleDefault }
+
 // Keep overrides comparable so snapshots and transactions stay isolated.
 // Token counts distinguish an explicit zero from an inherited value.
 type Limits struct {
@@ -198,7 +203,7 @@ func (v Values) Limits() Limits {
 	tool := cmp.Or(l.ToolTimeout, 10*time.Minute)
 
 	return Limits{
-		UploadIdleTimeout: cmp.Or(l.UploadIdleTimeout, httpTimeout),
+		UploadIdleTimeout: cmp.Or(l.UploadIdleTimeout, UploadIdleDefault(), httpTimeout),
 		HTTPTimeout:       httpTimeout, ModelRequestBytes: cmp.Or(l.ModelRequestBytes, 32<<20),
 		PersistTimeout:         cmp.Or(l.PersistTimeout, 5*time.Second),
 		SQLiteBusyTimeout:      cmp.Or(l.SQLiteBusyTimeout, store.DefaultSQLiteBusyTimeout),

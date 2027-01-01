@@ -29,7 +29,7 @@ Cloud counts file sizes and UTF-8 text in bytes. KiB and MiB use powers of two. 
 | `quote_chars`, `history_bytes` | 8,192 characters, 4 MiB | Quote summary and recent history supplied to the model |
 | `search_bytes` | 8 KiB | Search query text |
 | `http_timeout` | 1 min | Ordinary HTTP requests and idle time between bytes on independent downloads. |
-| `upload_idle_timeout` | Current `http_timeout` | Time waiting for new upload bytes per file or archive part. Set under **System → Processing limits → File uploads**. |
+| `upload_idle_timeout` | Module default or current `http_timeout` | Time waiting for new upload bytes per file or archive part. Set under **System → Processing limits → File uploads**. |
 | `model_request_bytes` | 32 MiB | Each incoming decoded and outgoing serialized model request, including history, tools and encoded images |
 | `responses_socket_timeout` | 1 h | Idle time between requests on a Responses WebSocket |
 | `reserve_tokens` | 16,384 tokens | Headroom for a model response. When the remaining window drops below this count, compaction blocks the next request. |
@@ -133,9 +133,9 @@ Each account uses its assigned channels. Each child task resolves the limits of 
 
 The planner initially knows only the declared size and checks the largest eligible file size. Before publication Cloud checks the actual content against current limits, identifying OOXML from the archive directory. Unknown types inherit the common value. Renaming preserves the type. A lower limit leaves existing objects stored. Pages, memories and skill manifests count the complete file.
 
-**File uploads** inherit the current HTTP timeout until an administrator supplies an explicit duration. A value equal to the current HTTP timeout still counts as an override. Clear the field to restore inheritance. The runtime settings API takes nanoseconds and accepts zero to reset. Cloud sends effective milliseconds to the browser, rounding up fractional milliseconds. Long browser timers recheck the remaining time in multiple intervals.
+**File uploads** use the administrator's explicit duration, then the [module default](../modules.md#transfer-compatibility), then the current HTTP timeout. A value equal to the current default still counts as an override. Clear the field to restore inheritance. The runtime settings API takes nanoseconds and accepts zero to reset. A zero in `default_limits.upload_idle_timeout` indicates live HTTP inheritance. Read `effective_limits` for the resolved interval. Cloud sends effective milliseconds to the browser, rounding up fractional milliseconds. Long browser timers recheck the remaining time in multiple intervals.
 
-The upload clock applies to files, shared files, documents, conversation attachments, backup imports and previews, ZIP parts and container uploads. It also applies when Cloud forwards those bytes to S3 or a container node. Only new bytes count as progress. An upload can last hours while data keeps moving. The clock stops after the body is sent or received so verification and commit can finish. Cancellation and earlier parent deadlines still apply.
+The upload clock applies to files, shared files, documents, skill file edits, conversation attachments, backup imports and previews, ZIP parts and container uploads. It also applies when Cloud forwards those bytes to S3 or a container node. Only new bytes count as progress. An upload can last hours while data keeps moving. The clock stops after the body is sent or received so verification and commit can finish. Cancellation and earlier parent deadlines still apply.
 
 **Other operations** keep their own budgets. Ordinary API requests and independent downloads use the HTTP interval. File access inside a tool shares its execution deadline. Browser-managed downloads and storage redirects leave Clara's control once handed off.
 

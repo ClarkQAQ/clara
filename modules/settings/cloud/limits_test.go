@@ -17,6 +17,9 @@ import (
 )
 
 func TestUploadIdleTimeout(t *testing.T) {
+	previous := uploadIdleDefault
+	t.Cleanup(func() { uploadIdleDefault = previous })
+	uploadIdleDefault = 0
 	v := Defaults()
 	for _, step := range []struct {
 		key         string
@@ -49,6 +52,29 @@ func TestUploadIdleTimeout(t *testing.T) {
 	}
 	if v.Overrides.UploadIdleTimeout != 0 {
 		t.Fatal("reset stored an override")
+	}
+}
+
+func TestUploadIdleModuleDefault(t *testing.T) {
+	previous := uploadIdleDefault
+	t.Cleanup(func() { uploadIdleDefault = previous })
+	v := Defaults()
+	uploadIdleDefault = time.Minute
+	v.Overrides.HTTPTimeout = 7 * time.Second
+	if v.Limits().UploadIdleTimeout != time.Minute || v.Overrides.UploadIdleTimeout != 0 {
+		t.Fatal("fixed default was lost when HTTP changed")
+	}
+	v.Overrides.UploadIdleTimeout = time.Minute
+	uploadIdleDefault = 2 * time.Hour
+	if v.Limits().UploadIdleTimeout != time.Minute {
+		t.Fatal("explicit override was lost when the module changed")
+	}
+	if err := v.Overrides.Apply(map[string]int64{"upload_idle_timeout": 0}); err != nil || v.Limits().UploadIdleTimeout != 2*time.Hour {
+		t.Fatal("reset did not restore the module default", err)
+	}
+	uploadIdleDefault = 0
+	if v.Limits().UploadIdleTimeout != v.Overrides.HTTPTimeout {
+		t.Fatal("removing module did not restore HTTP inheritance")
 	}
 }
 

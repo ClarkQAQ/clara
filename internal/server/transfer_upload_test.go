@@ -44,7 +44,7 @@ func TestTransferUploadRelayPlan(t *testing.T) {
 	}
 	endpoint, err := url.Parse(plan.URL)
 	if err != nil || endpoint.IsAbs() || endpoint.Path != "/api/files" || endpoint.Query().Get("path") != name ||
-		plan.Mode != "relay" || plan.Method != http.MethodPut || plan.UploadID != "" || plan.IdleTimeoutMS != 60000 {
+		plan.Mode != "relay" || plan.Method != http.MethodPut || plan.UploadID != "" || plan.IdleTimeoutMS != fixture.app.Auth.Settings.Limits().UploadIdleMilliseconds() {
 		t.Fatalf("unexpected relay plan: %+v (%v)", plan, err)
 	}
 	fixture.request(t, "one", plan.Method, plan.URL, []byte("fixture"), http.StatusNoContent)
@@ -288,7 +288,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if plan.Mode != "presigned" || plan.IdleTimeoutMS != 60000 || plan.Method != http.MethodPut || plan.UploadID == "" || plan.ExpiresAt <= time.Now().UnixMilli() ||
+		if plan.Mode != "presigned" || plan.IdleTimeoutMS != fixture.app.Auth.Settings.Limits().UploadIdleMilliseconds() || plan.Method != http.MethodPut || plan.UploadID == "" || plan.ExpiresAt <= time.Now().UnixMilli() ||
 			address.Path != "/fixture/private/.transfers/upload/"+plan.UploadID ||
 			address.Query().Get("X-Amz-SignedHeaders") != "content-length;host;if-none-match" ||
 			plan.Headers["Content-Length"] != "" || plan.Headers["If-None-Match"] != "*" {
@@ -353,7 +353,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 	if err != nil || string(content) != "fixture" {
 		t.Fatalf("saved content = %q, %v", content, err)
 	}
-	if err := fixture.app.Blobs.CleanTransfers(ctx, time.Now().Add(time.Hour)); err != nil {
+	if err := fixture.app.Blobs.CleanTransfers(ctx, time.Now().Add(time.Hour).Add(fixture.app.Blobs.Limits().UploadIdleTimeout)); err != nil {
 		t.Fatal(err)
 	}
 	fixture.request(t, "one", http.MethodPost, complete, nil, http.StatusNotFound)
@@ -385,7 +385,7 @@ func TestTransferUploadPresignedCompletion(t *testing.T) {
 			}
 			fixture.request(t, "one", http.MethodPost, route+"/"+grant.ID+"/complete", nil, http.StatusNotFound)
 		}
-		if err := fixture.app.Blobs.CleanTransfers(ctx, time.Now().Add(time.Hour)); err != nil {
+		if err := fixture.app.Blobs.CleanTransfers(ctx, time.Now().Add(time.Hour).Add(fixture.app.Blobs.Limits().UploadIdleTimeout)); err != nil {
 			t.Fatal(err)
 		}
 		mu.Lock()

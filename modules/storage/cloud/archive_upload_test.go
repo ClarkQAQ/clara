@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	ent "clara/ent/cloud"
@@ -42,6 +43,9 @@ func TestArchiveSlowPartDoesNotHoldTransferLock(t *testing.T) {
 		return writer, done
 	}
 	key, other := create(), create()
+	if err := s.RenewArchiveUpload(ctx, "one", key); !errors.Is(err, ErrVersionConflict) {
+		t.Fatal("renewed relay archive", err)
+	}
 	writer, pending := start(key)
 	if !s.archives.transfer.TryLock() {
 		t.Fatal("reading upload with transfer lock held")
@@ -61,6 +65,10 @@ func TestArchiveSlowPartDoesNotHoldTransferLock(t *testing.T) {
 	}
 	if _, err := s.AppendArchive(ctx, "one", key, 2, 2, strings.NewReader("c")); !errors.Is(err, io.EOF) {
 		t.Fatalf("short part: %v", err)
+	}
+	failed := iotest.DataErrReader(io.MultiReader(strings.NewReader("zz"), iotest.ErrReader(io.ErrUnexpectedEOF)))
+	if _, err := s.AppendArchive(ctx, "one", key, 2, 2, failed); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("terminal error: %v", err)
 	}
 	if _, err := s.AppendArchive(ctx, "one", key, 2, 2, strings.NewReader("cd")); err != nil {
 		t.Fatal(err)
@@ -125,6 +133,9 @@ func TestDirectArchiveProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := job.ID
+	if err := s.RenewArchiveUpload(ctx, "one", id); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal("renewed without a multipart upload", err)
+	}
 	if err := s.saveParts(id, archiveUpload{ID: "fixture"}); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +174,22 @@ func TestDirectArchiveProgress(t *testing.T) {
 			t.Fatal("stale progress", n, err)
 		}
 	}
+	if err := s.RenewArchiveUpload(ctx, "two", id); !errors.Is(err, fs.ErrNotExist) || get().ExpiresAt != before {
+		t.Fatal("renewed another user's upload", err)
+	}
+	if err := s.RenewArchiveUpload(ctx, "one", id); err != nil {
+		t.Fatal(err)
+	}
+	if current := get(); current.Processed != 0 || current.ExpiresAt <= before {
+		t.Fatal("unexpected heartbeat", current)
+	}
+	if state, err := s.loadParts(id); err != nil || state.Progress != 4 || state.ID != "fixture" {
+		t.Fatalf("heartbeat changed part state: %+v %v", state, err)
+	}
 	setExpiry(time.Now().Add(-time.Second))
+	if err := s.RenewArchiveUpload(ctx, "one", id); !errors.Is(err, ErrVersionConflict) {
+		t.Fatal("heartbeat revived expired job", err)
+	}
 	if err := s.ReportArchiveProgress(ctx, "one", id, 0, 6); !errors.Is(err, ErrVersionConflict) {
 		t.Fatal("revived expired job", err)
 	}
@@ -173,6 +199,9 @@ func TestDirectArchiveProgress(t *testing.T) {
 	setExpiry(time.Now().Add(time.Minute))
 	if _, err := s.ConfirmArchivePart(ctx, "one", id, 0, "etag"); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.RenewArchiveUpload(ctx, "one", id); !errors.Is(err, ErrVersionConflict) {
+		t.Fatal("heartbeat renewed queued job", err)
 	}
 	if err := s.ReportArchiveProgress(ctx, "one", id, 0, 8); !errors.Is(err, ErrVersionConflict) {
 		t.Fatal("renewed queued job", err)

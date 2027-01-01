@@ -203,12 +203,13 @@ func (s StorageAPI) librarySkill(w http.ResponseWriter, r *http.Request, actor s
 	case http.MethodGet:
 		res, err = s.Blobs.GetLibrarySkill(ctx, actor, id)
 	case http.MethodPut:
+		r = s.UploadRequest(w, r)
 		var edit blob.SkillEdit
 		if err := decodeTransferJSON(r, &edit, false); err != nil {
 			s.LibraryError(w, r, err)
 			return
 		}
-		res, err = s.Blobs.SaveLibrarySkill(ctx, actor, id, edit)
+		res, err = s.Blobs.SaveLibrarySkill(r.Context(), actor, id, edit)
 	case http.MethodPost:
 		var input struct {
 			Name string `json:"name"`

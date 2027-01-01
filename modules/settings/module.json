@@ -33,6 +33,13 @@
   "dependencies": {
     "qrcode.react": "^4.2.0"
   },
+  "points": {
+    "settings.uploadIdleDefault": {
+      "go": "cloud",
+      "name": "uploadIdleDefault",
+      "type": "uploadDuration"
+    }
+  },
   "provides": [
     {
       "point": "cloud.methods",

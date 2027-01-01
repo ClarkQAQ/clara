@@ -62,7 +62,7 @@ async function upload(job: Job, file: File) {
       if (url) {
         const progress = reportUploadProgress(data.size, signal, (bytes, timer) =>
           libraryJSON('archives', {id, action: 'progress'}, {...mutation('POST', {offset, bytes}), signal: timer}), idleTimeoutMs)
-        const response = checkHttpResponse(await uploadRequest(new URL(url, location.origin), request, undefined, progress))
+        const response = checkHttpResponse(await uploadRequest(new URL(url, location.origin), {...request, redirect: 'error'}, undefined, progress))
         const etag = response.headers.get('ETag')
         if (!etag) throw new DisplayError(() => t('library.archive.parts'))
         query.action = 'confirm'

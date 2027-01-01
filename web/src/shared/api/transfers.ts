@@ -24,6 +24,7 @@ export function workspaceFileRequest(path: string, options: RequestInit = {}) {
 export function libraryRequest(resource: string, query?: URLSearchParams | Record<string, string>, options: RequestInit = {}) {
   const url = apiURL('/library/' + resource)
   url.search = new URLSearchParams(query).toString()
+  if (resource === 'skill' && options.method === 'PUT') return authorizedUploadRequest(url, options)
   if (resource === 'content' || resource === 'skill/file' || resource === 'thumbnail') return fileTransferRequest(url, options)
   return authorizedRequest(url, options)
 }
@@ -135,15 +136,13 @@ export async function uploadResource(target: TransferTarget, body: Blob | string
   const id = plan.uploadId
   const expiresAt = plan.expiresAt
   const result = await uploadRequest(new URL(plan.url), {
-    method: plan.method, headers: plan.headers, body, signal, idleTimeoutMs: plan.idleTimeoutMs,
-  }, value => {
-    if (value === 'processing') onDirectUpload?.(id, expiresAt)
-    onProgress?.(value)
-  }, reportUploadProgress(size, signal, (bytes, timer) =>
+    method: plan.method, headers: plan.headers, body, signal, idleTimeoutMs: plan.idleTimeoutMs, redirect: 'error',
+  }, onProgress, reportUploadProgress(size, signal, (bytes, timer) =>
     transferRequest('uploads/' + encodeURIComponent(id) + '/progress', {bytes}, timer), plan.idleTimeoutMs))
   if (result.headers.has('Clara-Error-Code')) checkHttpResponse(result)
   if (!result.ok) throw new DisplayError(() => t('shared.storageWrite'))
-  return completeResourceUpload(plan.uploadId, undefined, signal)
+  onDirectUpload?.(id, expiresAt)
+  return completeResourceUpload(id, undefined, signal)
 }
 
 export async function uploadChatFile(file: File, signal?: AbortSignal) {

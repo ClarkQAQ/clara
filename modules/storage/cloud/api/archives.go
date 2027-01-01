@@ -59,11 +59,13 @@ func (s StorageAPI) libraryArchives(w http.ResponseWriter, r *http.Request, acto
 				Offset *int64 `json:"offset"`
 				Bytes  int64  `json:"bytes"`
 			}
-			if decodeTransferJSON(r, &progress, false) != nil || progress.Offset == nil {
+			if legacyHeartbeat.accepts(r) {
+				err = s.Blobs.RenewArchiveUpload(ctx, actor, id)
+			} else if decodeTransferJSON(r, &progress, false) != nil || progress.Offset == nil {
 				err = fs.ErrInvalid
-				break
+			} else {
+				err = s.Blobs.ReportArchiveProgress(ctx, actor, id, *progress.Offset, progress.Bytes)
 			}
-			err = s.Blobs.ReportArchiveProgress(ctx, actor, id, *progress.Offset, progress.Bytes)
 			if err == nil {
 				w.WriteHeader(http.StatusNoContent)
 				return

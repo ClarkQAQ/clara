@@ -170,6 +170,9 @@ func (s SettingsAPI) AsRuntimeSettings(value runtimesettings.Values) *v1.Runtime
 		},
 		NostrAuthzenConfigured: s.Auth.Config.NostrAuthZENConfigured(),
 	}
+	// The editor needs to distinguish a fixed default from live inheritance,
+	// even when both currently equal the HTTP timeout.
+	result.DefaultLimits["upload_idle_timeout"] = int64(runtimesettings.UploadIdleDefault())
 	return result
 }
 func runtimeSettingsUnavailable() error {

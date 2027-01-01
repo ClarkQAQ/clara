@@ -206,17 +206,31 @@ func (s *Store) ArchivePart(ctx context.Context, actor, id string) (ArchivePartU
 
 // ReportArchiveProgress only renews the job. Confirmation owns the offset.
 func (s *Store) ReportArchiveProgress(ctx context.Context, actor, id string, offset, received int64) error {
+	return s.updateArchiveProgress(ctx, actor, id, offset, received, false)
+}
+
+// RenewArchiveUpload keeps a legacy multipart upload alive without reporting bytes.
+func (s *Store) RenewArchiveUpload(ctx context.Context, actor, id string) error {
+	return s.updateArchiveProgress(ctx, actor, id, 0, 0, true)
+}
+
+func (s *Store) updateArchiveProgress(ctx context.Context, actor, id string, offset, received int64, heartbeat bool) error {
 	s.archives.transfer.Lock()
 	defer s.archives.transfer.Unlock()
 	job, err := s.Archive(ctx, actor, id)
 	if err != nil {
 		return err
 	}
-	if s.UploadMode() != "presigned" || job.State != "uploading" || offset != job.Processed || job.ExpiresAt <= time.Now().UnixMilli() {
+	if s.UploadMode() != "presigned" || job.State != "uploading" || job.ExpiresAt <= time.Now().UnixMilli() {
 		return ErrVersionConflict
 	}
-	if received <= 0 || received > min(archivePartSize(job.Bytes), job.Bytes-offset) {
-		return fs.ErrInvalid
+	if !heartbeat {
+		if offset != job.Processed {
+			return ErrVersionConflict
+		}
+		if received <= 0 || received > min(archivePartSize(job.Bytes), job.Bytes-offset) {
+			return fs.ErrInvalid
+		}
 	}
 	state, err := s.loadParts(id)
 	if err != nil {
@@ -225,11 +239,12 @@ func (s *Store) ReportArchiveProgress(ctx context.Context, actor, id string, off
 	if state.Completing || state.ID == "" {
 		return ErrVersionConflict
 	}
-	if offset+received <= state.Progress {
+	if !heartbeat && offset+received <= state.Progress {
 		return nil
 	}
 	now := time.Now()
-	if err = s.extendArchivePart(ctx, job, max(now.Add(s.archiveTTL()).UnixMilli(), s.uploadCleanup(now))); err != nil {
+	err = s.extendArchivePart(ctx, job, max(now.Add(s.archiveTTL()).UnixMilli(), s.uploadCleanup(now)))
+	if err != nil || heartbeat {
 		return err
 	}
 	state.Progress = offset + received

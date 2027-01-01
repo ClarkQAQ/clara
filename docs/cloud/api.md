@@ -145,6 +145,8 @@ Use the returned `libfile_` ID for files and folders in selectors, URLs and tran
 
 The [upload idle timeout](limits.md#uploads-and-attachments) counts only time waiting for new bytes. Older plans without `idleTimeoutMs` use the client upload setting, falling back to the HTTP interval. An idle request body returns HTTP 408 with `Clara-Error-Code: upload_idle_timeout`. An incomplete or disconnected body returns `transfer_interrupted` when the connection can still carry a response. Cloud logs the request ID, reason and declared and received byte counts. A declared length of −1 means unknown.
 
+Configure presigned PUTs with the final storage URL. The browser checks the response URL before confirming a direct file or ZIP part upload. An HTTP redirect can reach its destination before the browser reports the mismatch. Clara skips confirmation on mismatch.
+
 After losing a completion response, query the same upload ID. HTTP 202 means confirmation is still pending. A failed status request or missing session can leave the result uncertain. Check the destination before retrying a write. Empty progress bodies and `{}` carry no byte count and are rejected by default.
 
 Use OKF `title` and `description` when present. Entry lists and details return `creatorId` and `creatorName` alongside `ownerId` and `ownerName`. With no creator ID use the owner's name. With a creator ID and no name show an unresolved account. Access still depends on ownership and grants. Folder `sharing` is `outgoing` for owners with a member or active link, `incoming` for direct recipients and absent for inherited access alone. Check `role` and `shareId` for actual access.
@@ -160,7 +162,7 @@ Authenticate requests to `/api/library/archives` with the requesting account's s
 | POST | None | Send `operation`, `name` and either `ids` for `export` or `target` and byte `size` for `import` or `skill`. Use `root` for the library root. |
 | POST | None | Send `{"operation":"extract","ids":["<entry-id>"]}` to queue extraction of one stored `.zip` file. The server derives the name, size and target from the entry. |
 | POST | `id`, `action=part` | Request the next part size, `idleTimeoutMs` and any presigned PUT URL. |
-| POST | `id`, `action=progress` | For a presigned part send `{"offset":0,"bytes":65536}` with its confirmed start offset and cumulative bytes sent within this part. A larger count within the part extends retention for the active owner’s upload. Only confirmation advances the offset. |
+| POST | `id`, `action=progress` | For a presigned part send `{"offset":0,"bytes":65536}` with its confirmed start offset and cumulative bytes sent within this part. A larger count within the part extends retention for the active owner’s upload. Only confirmation advances the offset. An optional [legacy heartbeat](../modules.md#transfer-compatibility) accepts an empty body for an active presigned upload without reporting bytes. |
 | PUT | `id`, `offset` | Stream a relay part at the confirmed byte offset. For a direct upload send `action=confirm` and `etag` after the storage service accepts the part. |
 | GET | `id` or `cursor` | Read one job or list recent jobs. The last displayed ID continues a list. |
 | GET | `id`, `action=conflicts`, `cursor` | Read conflicting paths. The last displayed path continues the list. |

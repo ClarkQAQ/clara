@@ -83,6 +83,10 @@ async function send(url: URL, options: RequestInit, idle: ReturnType<typeof tran
     request.addEventListener('abort', () => reject(signal.reason ?? new DOMException('The operation was aborted', 'AbortError')))
     request.addEventListener('load', () => {
       try {
+        // XHR follows redirects before load. Only confirm the signed destination.
+        if (options.redirect === 'error' && request.responseURL !== url.href.split('#')[0]) {
+          throw new DisplayError(() => t('shared.storageWrite'))
+        }
         const responseHeaders = new Headers()
         for (const line of request.getAllResponseHeaders().split('\r\n')) {
           const separator = line.indexOf(':')

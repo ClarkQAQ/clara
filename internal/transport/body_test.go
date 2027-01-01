@@ -112,12 +112,18 @@ func TestUploadReadError(t *testing.T) {
 		t.Run(tc.reason, func(t *testing.T) {
 			var logs bytes.Buffer
 			ctx := logging.WithRequestID(t.Context(), "sample")
-			r := httptest.NewRequestWithContext(ctx, "PUT", "/", io.MultiReader(strings.NewReader("abc"), iotest.ErrReader(tc.err)))
+			// Deliver the error with the last bytes, then only EOF.
+			end := iotest.DataErrReader(io.MultiReader(strings.NewReader("abc"), iotest.ErrReader(tc.err)))
+			r := httptest.NewRequestWithContext(ctx, "PUT", "/", io.LimitReader(end, 3))
 			r.ContentLength = 5
 			w := httptest.NewRecorder()
 			r = UploadRequest(w, r, time.Minute, slog.New(slog.NewTextHandler(&logs, nil)))
-			if _, err := io.ReadAll(r.Body); err == nil {
-				t.Fatal("partial read succeeded")
+			first, err := io.ReadAll(r.Body)
+			if err == nil || string(first) != "abc" {
+				t.Fatalf("first read = %q, %v", first, err)
+			}
+			if n, next := r.Body.Read(make([]byte, 1)); n != 0 || !errors.Is(next, err) || strings.Count(logs.String(), "upload read failed") != 1 {
+				t.Fatalf("lost first read failure: %d, %v after %v (%s)", n, next, err, logs.String())
 			}
 			if WriteUploadError(w, r) != (tc.status != 0) || tc.status != 0 && w.Code != tc.status || w.Header().Get(apperror.HTTPCodeHeader) != tc.code {
 				t.Fatal(w.Code, w.Header())

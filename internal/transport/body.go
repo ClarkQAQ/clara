@@ -32,6 +32,7 @@ type uploadRead struct {
 	log                *slog.Logger
 	declared, received int64
 	failure            string
+	readErr            error
 }
 
 func LimitBody(w http.ResponseWriter, r *http.Request, timeout time.Duration, policy func(*http.Request, time.Duration) time.Duration) {
@@ -87,6 +88,12 @@ func (b *idleBody) Read(p []byte) (int, error) {
 	u := b.upload
 	if u != nil {
 		u.mu.Lock()
+		// A prefix probe may accept a short read or consume an error with
+		// the last byte. Never let a later EOF turn that failure into success.
+		if err := u.readErr; err != nil {
+			u.mu.Unlock()
+			return 0, err
+		}
 		if u.closed {
 			u.mu.Unlock()
 			return 0, net.ErrClosed
@@ -112,7 +119,8 @@ func (b *idleBody) Read(p []byte) (int, error) {
 		if err == io.EOF && u.received < u.declared {
 			err = io.ErrUnexpectedEOF
 		}
-		if err != nil && err != io.EOF && u.failure == "" {
+		if err != nil && err != io.EOF {
+			u.readErr = err
 			u.failed(err)
 		}
 	}

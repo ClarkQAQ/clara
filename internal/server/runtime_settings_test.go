@@ -61,8 +61,13 @@ func TestRuntimeSettingsAuthorizeAndApply(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		initial := beforeSave.Msg.Settings
+		if value, ok := initial.DefaultLimits["upload_idle_timeout"]; !ok || value != int64(runtimesettings.UploadIdleDefault()) ||
+			initial.EffectiveLimits["upload_idle_timeout"] != int64(settings.Limits().UploadIdleTimeout) {
+			t.Fatal("upload defaults and effective limits must be reported separately")
+		}
 		change := &v1.UpdateRuntimeSettingsRequest{
-			Revision: beforeSave.Msg.Settings.Revision,
+			Revision: initial.Revision,
 			Group:    &v1.UpdateRuntimeSettingsRequest_Account{Account: &v1.RuntimeAccountSettings{Registration: false}},
 		}
 		if _, err := app.endpoints().GetRuntimeSettings(ctx, connect.NewRequest(get)); connect.CodeOf(err) != connect.CodeUnauthenticated {

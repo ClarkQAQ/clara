@@ -29,4 +29,7 @@ type Speech = impl.Speech
 type Storage = impl.Storage
 type Store = impl.Store
 type ToolLimits = impl.ToolLimits
+
+var UploadIdleDefault = impl.UploadIdleDefault
+
 type Values = impl.Values

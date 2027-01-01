@@ -88,7 +88,7 @@ func TestS3DirectUploadPublishesAndCleansUp(t *testing.T) {
 	if _, ok := fixture.get(stagingPath); !ok {
 		t.Fatal("staging object was deleted before the signed PUT expired")
 	}
-	if err := store.CleanTransfers(ctx, grant.ExpiresAt.Add(time.Hour)); err != nil {
+	if err := store.CleanTransfers(ctx, time.UnixMilli(store.db.BlobTransfer.GetX(ctx, grant.ID).CleanupAt)); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := fixture.get(stagingPath); ok {

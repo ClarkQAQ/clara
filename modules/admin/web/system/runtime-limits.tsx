@@ -88,6 +88,8 @@ export function RuntimeLimits({settings, disabled}: RuntimeFieldProps) {
   const defaultHTTP = settings.defaultLimits.http_timeout
   const [httpTimeout, setHttpTimeout] = useState(settings.limitOverrides.http_timeout ?? defaultHTTP)
 
+  const uploadDefault = settings.defaultLimits.upload_idle_timeout || httpTimeout
+
   function updateHTTP(form: FormData, item: Limit) {
     try {
       setHttpTimeout(readLimit(form, item) || defaultHTTP)
@@ -123,7 +125,7 @@ export function RuntimeLimits({settings, disabled}: RuntimeFieldProps) {
       </>}
       {group.fields.map(item => {
         const [name, , kind] = item
-        const inherited = kind === 'file' ? fileLimit : name === 'upload_idle_timeout' ? httpTimeout : settings.defaultLimits[name]
+        const inherited = kind === 'file' ? fileLimit : name === 'upload_idle_timeout' ? uploadDefault : settings.defaultLimits[name]
         return <LimitRow key={name} item={item} inherited={inherited} override={settings.limitOverrides[name]}
           onMeasure={name === 'http_timeout' ? form => updateHTTP(form, item) : undefined} />
       })}

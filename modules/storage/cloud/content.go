@@ -74,6 +74,18 @@ func stageContent(ctx context.Context, reader io.Reader, limit int64, store *sto
 	return &StagedContent{contentMeta: meta, path: file.Name()}, nil
 }
 
+// Sniff the first 512 bytes while copying. io.ReadFull would hide a failure
+// delivered with the last byte or turn a short clean EOF into ErrUnexpectedEOF.
+type contentPrefix struct {
+	data [512]byte
+	n    int
+}
+
+func (p *contentPrefix) Write(data []byte) (int, error) {
+	p.n += copy(p.data[p.n:], data)
+	return len(data), nil
+}
+
 func scanContent(ctx context.Context, reader io.Reader, limit int64, dst io.Writer) (contentMeta, error) {
 	if limit < 0 {
 		return contentMeta{}, ErrTreeLimit
@@ -82,14 +94,8 @@ func scanContent(ctx context.Context, reader io.Reader, limit int64, dst io.Writ
 	if limit < math.MaxInt64 {
 		reader = io.LimitReader(reader, limit+1)
 	}
-	var prefix [512]byte
-	n, err := io.ReadFull(contextReader{ctx, reader}, prefix[:])
-	//nolint:errorlint // ReadFull reports short prefixes directly. A wrapped error can also carry a read failure.
-	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
-		return contentMeta{}, err
-	}
-	reader = io.MultiReader(bytes.NewReader(prefix[:n]), reader)
-	writers := []io.Writer{sha256Hash, sha512Hash, crc, dst}
+	var prefix contentPrefix
+	writers := []io.Writer{&prefix, sha256Hash, sha512Hash, crc, dst}
 	md5Hash := md5.New()
 	_, md5Err := md5Hash.Write(nil)
 	if md5Err == nil {
@@ -99,13 +105,13 @@ func scanContent(ctx context.Context, reader io.Reader, limit int64, dst io.Writ
 	if err != nil {
 		return contentMeta{}, err
 	}
+	meta := contentMeta{Size: size, kind: prefixKind(prefix.data[:prefix.n])}
 	if size > limit {
-		return contentMeta{Size: size, kind: prefixKind(prefix[:n])}, ErrTreeLimit
+		return meta, ErrTreeLimit
 	}
-	meta := contentMeta{kind: prefixKind(prefix[:n]),
-		Size: size, SHA256: hex.EncodeToString(sha256Hash.Sum(nil)),
-		SHA512: hex.EncodeToString(sha512Hash.Sum(nil)), crc: crc.Sum32(),
-	}
+	meta.SHA256 = hex.EncodeToString(sha256Hash.Sum(nil))
+	meta.SHA512 = hex.EncodeToString(sha512Hash.Sum(nil))
+	meta.crc = crc.Sum32()
 	if md5Err == nil {
 		meta.md5 = base64.StdEncoding.EncodeToString(md5Hash.Sum(nil))
 	}
