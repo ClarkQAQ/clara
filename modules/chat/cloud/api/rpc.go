@@ -212,7 +212,7 @@ func (s ChatAPI) ListConversations(ctx context.Context, req *connect.Request[v1.
 				if err != nil {
 					return err
 				}
-				items, err = recordConversations(ctx, tx.Client(), accountID, fields)
+				items, err = recordConversations(ctx, tx.Client(), accountID, fields, chatlog.RecordHooks(fields))
 				return err
 			})
 		} else {

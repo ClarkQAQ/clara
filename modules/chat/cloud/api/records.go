@@ -6,25 +6,22 @@ import (
 	ent "clara/ent/cloud"
 	"clara/ent/cloud/conversation"
 	"clara/ent/cloud/message"
+	"clara/ent/cloud/predicate"
 	"clara/ent/cloud/submission"
-	"entgo.io/ent/dialect/sql"
-	"entgo.io/ent/dialect/sql/sqljson"
+	"clara/internal/selected/chat/cloud/records"
 )
 
-func recordConversations(ctx context.Context, client *ent.Client, account string, fields map[string]string) ([]*ent.Conversation, error) {
-	matches := func(column string, path ...string) func(*sql.Selector) {
-		return func(s *sql.Selector) {
-			var criteria []*sql.Predicate
-			for field, value := range fields {
-				criteria = append(criteria, sqljson.ValueEQ(s.C(column), value, sqljson.Path(append(path, field)...)))
-			}
-			s.Where(sql.And(criteria...))
+func recordConversations(ctx context.Context, client *ent.Client, account string, fields map[string]string, hooks records.Hooks) ([]*ent.Conversation, error) {
+	matches := []predicate.Conversation{
+		records.Match(conversation.FieldMeta, fields, "context", "reference"),
+		conversation.HasMessagesWith(records.Match(message.FieldKnowledgeContext, fields)),
+		conversation.HasSubmissionsWith(submission.StatusIn(submission.StatusQueued, submission.StatusSteering), records.Match(submission.FieldKnowledgeContext, fields)),
+	}
+	if hooks.Match != nil {
+		if extra := hooks.Match(account, fields); extra != nil {
+			matches = append(matches, extra)
 		}
 	}
 	return client.Conversation.Query().Where(inConversationWorkspace(account), conversation.KindEQ(conversation.KindOrdinary), conversation.Archived(false),
-		conversation.Or(
-			matches(conversation.FieldMeta, "context", "reference"),
-			conversation.HasMessagesWith(matches(message.FieldKnowledgeContext)),
-			conversation.HasSubmissionsWith(submission.StatusIn(submission.StatusQueued, submission.StatusSteering), matches(submission.FieldKnowledgeContext)),
-		)).Order(ent.Desc(conversation.FieldUpdatedAt), ent.Asc(conversation.FieldID)).All(ctx)
+		conversation.Or(matches...)).Order(ent.Desc(conversation.FieldUpdatedAt), ent.Asc(conversation.FieldID)).All(ctx)
 }

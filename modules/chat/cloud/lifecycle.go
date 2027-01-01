@@ -479,6 +479,9 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if (!approve && existing.Body != text) || existing.ReplyTo != reply || !sameInputFiles(stored, incoming) {
 				return host.ErrInvalid
 			}
+			if err := authorizeFrozenRecord(ctx, tx.Client(), account, existing.KnowledgeContext); err != nil {
+				return err
+			}
 			turn = existing.TurnID
 			return nil
 		}
@@ -625,9 +628,17 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 		if err != nil {
 			return err
 		}
+		recordFields, err := authorizeRecord(ctx, tx.Client(), account, knowledgeContext)
+		if err != nil {
+			return err
+		}
+		frozen, err := encodeKnowledgeContext(knowledgeContext)
+		if err != nil {
+			return err
+		}
 		createdAt := host.Now()
 		create := tx.Message.Create().SetKey(messageID).SetConversationID(conversation).SetTurnID(turn).
-			SetRole(role).SetReplyTo(reply).SetKnowledgeContext(encodeKnowledgeContext(knowledgeContext)).SetCreatedAt(createdAt)
+			SetRole(role).SetReplyTo(reply).SetKnowledgeContext(frozen).SetCreatedAt(createdAt)
 		if role == "user" {
 			sent := composer.ModelSelection{Alias: alias, Effort: value.ReasoningEffort, RuntimeMode: value.RuntimeMode}
 			if err := s.prepareUserMessage(ctx, tx, create, conversation, sent); err != nil {
@@ -646,10 +657,14 @@ func (s *Service) send(ctx context.Context, account, conversation, text, reply, 
 			if role == "channel" || pendingEdit {
 				mode = submission.ModeQueue
 			}
-			err = tx.Submission.Create().SetKey(messageID).SetConversationID(conversation).SetRole(role).
+			item, saveErr := tx.Submission.Create().SetKey(messageID).SetConversationID(conversation).SetRole(role).
 				SetBody(text).SetDraft(text).SetReplyTo(reply).SetAttachments(attachments).SetKnowledgeContext(incoming.KnowledgeContext).
 				SetMode(mode).SetStatus(submission.StatusQueued).SetCreatedAt(createdAt).
-				SetModelAlias(alias).SetReasoningEffort(value.ReasoningEffort).SetRuntimeMode(value.RuntimeMode).SetPlanMode(value.PlanMode).Exec(ctx)
+				SetModelAlias(alias).SetReasoningEffort(value.ReasoningEffort).SetRuntimeMode(value.RuntimeMode).SetPlanMode(value.PlanMode).Save(ctx)
+			if saveErr != nil {
+				return saveErr
+			}
+			err = linkRecord(ctx, tx, value, item, recordFields)
 		} else if deferredInput {
 			err = addResidentInput(ctx, tx, incoming, "")
 		} else {

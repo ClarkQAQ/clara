@@ -107,7 +107,7 @@ func TestKnowledgeContextFreezesAcrossQueueAndRetry(t *testing.T) {
 	if err != nil || withdrawn.Withdrawn == nil || withdrawn.Withdrawn.KnowledgeContext.PageID != page.ID {
 		t.Fatalf("withdrawal lost context: %+v, %v", withdrawn, err)
 	}
-	if _, err := s.Conversations.Submit(ctx, "one", chat.ID, chats.SubmitInput{Text: "\u91cd\u65b0\u6392\u961f", RequestID: "resend-context", Mode: "queue", WithdrawnMessageID: queued.MessageID}); err != nil {
+	if _, err := s.Conversations.Submit(ctx, "one", chat.ID, chats.SubmitInput{Text: "\u91cd\u65b0\u6392\u961f", RequestID: "resend-context", Mode: "queue", WithdrawnMessageID: queued.MessageID, KnowledgeContext: &chatlog.KnowledgeReference{PageID: "different"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Conversations.Submit(ctx, "one", chat.ID, chats.SubmitInput{Text: "\u4e0d\u7528\u9ed8\u8ba4\u8d44\u6599", RequestID: "empty-context", Mode: "queue", KnowledgeContext: &chatlog.KnowledgeReference{}}); err != nil {

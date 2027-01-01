@@ -163,7 +163,7 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 				return host.ErrInvalid
 			}
 			replacement = prior.EditResultTurnID
-			return nil
+			return authorizeFrozenRecord(ctx, tx.Client(), account, prior.KnowledgeContext)
 		}
 		if !ent.IsNotFound(err) {
 			return err
@@ -190,6 +190,9 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 			return err
 		}
 		original := input.Input[0]
+		if err := authorizeFrozenRecord(ctx, tx.Client(), account, original.KnowledgeContext); err != nil {
+			return err
+		}
 		create := tx.Submission.Create().SetKey(key).SetConversationID(conversation).SetEditSourceTurnID(turnID).
 			SetRole("user").SetDraft(edit.Text).SetReplyTo(original.Key).SetAttachments(files).
 			SetKnowledgeContext(original.KnowledgeContext).
@@ -205,9 +208,13 @@ func (s *Service) editLatestTurn(ctx context.Context, account, conversation, tur
 			if err := s.References.ValidateKnowledgeReferences(ctx, tx.Client(), account, composed.References); err != nil {
 				return err
 			}
+			references := chatlog.EncodeKnowledgeReferences(composed.References)
+			if references == nil {
+				return host.ErrInvalid
+			}
 			skills, _ := json.Marshal(composed.Skills)
 			create.SetBody(composed.Body).SetComposerContent(edit.ComposerContent).SetSkills(skills).
-				SetKnowledgeReferences(chatlog.EncodeKnowledgeReferences(composed.References))
+				SetKnowledgeReferences(references)
 		} else {
 			body, err := editedInputBody(input, edit.Text)
 			if err != nil {
@@ -338,6 +345,9 @@ func (s *Service) applyPendingTurnEdit(ctx context.Context, tx *ent.Tx, chat *en
 		return "", err
 	}
 	if correction || current.State == run.StateInterrupted {
+		if err := authorizeFrozenRecord(ctx, tx.Client(), chat.AccountID, pending.KnowledgeContext); err != nil {
+			return "", err
+		}
 		if err := tx.Submission.UpdateOneID(pending.ID).SetStatus(submission.StatusQueued).Exec(ctx); err != nil {
 			return "", err
 		}

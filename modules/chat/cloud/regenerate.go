@@ -312,6 +312,11 @@ func (s *Service) retryModel(ctx context.Context, tx *ent.Tx, chat *ent.Conversa
 
 func (s *Service) replaceReply(ctx context.Context, tx *ent.Tx, chat *ent.Conversation, target Regeneration, selection composer.ModelSelection, plan bool) (string, error) {
 	conversation := chat.ID
+	for _, input := range target.Input {
+		if err := authorizeFrozenRecord(ctx, tx.Client(), chat.AccountID, input.KnowledgeContext); err != nil {
+			return "", err
+		}
+	}
 	source, err := s.RetryHistory(ctx, tx, chat, target)
 	if err != nil {
 		return "", err

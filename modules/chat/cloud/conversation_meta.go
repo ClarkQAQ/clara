@@ -83,12 +83,15 @@ func EqualConversationMeta(a, b json.RawMessage) bool {
 	return bytes.Equal(canonical[0], canonical[1])
 }
 
-func encodeKnowledgeContext(ref *chatlog.KnowledgeReference) json.RawMessage {
-	if ref == nil || *ref == (chatlog.KnowledgeReference{}) {
-		return json.RawMessage("{}")
+func encodeKnowledgeContext(ref *chatlog.KnowledgeReference) (json.RawMessage, error) {
+	if ref == nil {
+		return json.RawMessage("{}"), nil
 	}
-	raw, _ := json.Marshal(ref)
-	return raw
+	frozen, err := ref.FreezeRecord()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(frozen)
 }
 
 func (s *Service) validateConversationMeta(ctx context.Context, client *ent.Client, chat *ent.Conversation) error {

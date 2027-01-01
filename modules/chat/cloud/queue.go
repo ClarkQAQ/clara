@@ -86,6 +86,14 @@ type SubmitInput struct {
 	questionReplies                             questiontool.Replies
 }
 
+func (in SubmitInput) fingerprint() (string, error) {
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(raw)), nil
+}
+
 type SubmissionResult struct {
 	TurnID, MessageID, Status string
 	Dispatch                  *DispatchReceipt `json:"-"`
@@ -245,8 +253,7 @@ func (s *Service) EnqueueSubmission(ctx context.Context, account, conversation s
 	if err != nil {
 		return result, err
 	}
-	fingerprint := fmt.Sprintf("%x", sha256.Sum256(raw))
-	originalFingerprint := fingerprint
+	originalFingerprint := fmt.Sprintf("%x", sha256.Sum256(raw))
 	files := make([]chatlog.MessageAttachment, 0, len(in.Paths))
 	for _, name := range in.Paths {
 		clean, err := blob.Clean(name)
@@ -352,16 +359,19 @@ func (s *Service) EnqueueSubmission(ctx context.Context, account, conversation s
 				result.MessageID = prior.Key
 			}
 		}
-		if in.KnowledgeContext == nil {
+		var withdrawn *ent.Submission
+		if in.WithdrawnMessageID != "" && existing == nil {
+			withdrawn, err = tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyEQ(in.WithdrawnMessageID),
+				sub.StatusEQ(sub.StatusRemoved)).Only(ctx)
+			if err != nil {
+				return err
+			}
+		}
+		if in.KnowledgeContext == nil || in.WithdrawnMessageID != "" {
 			switch {
 			case existing != nil:
 				in.KnowledgeContext, err = chatlog.DecodeKnowledgeContext(existing.KnowledgeContext)
-			case in.WithdrawnMessageID != "":
-				withdrawn, readErr := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyEQ(in.WithdrawnMessageID),
-					sub.StatusEQ(sub.StatusRemoved)).Only(ctx)
-				if readErr != nil {
-					return readErr
-				}
+			case withdrawn != nil:
 				in.KnowledgeContext, err = chatlog.DecodeKnowledgeContext(withdrawn.KnowledgeContext)
 			case prior != nil:
 				in.KnowledgeContext, err = chatlog.DecodeKnowledgeContext(prior.KnowledgeContext)
@@ -375,18 +385,38 @@ func (s *Service) EnqueueSubmission(ctx context.Context, account, conversation s
 				in.KnowledgeContext = &chatlog.KnowledgeReference{}
 			}
 		}
-		resolved, err := json.Marshal(in)
+		recordFields, err := authorizeRecord(ctx, tx.Client(), account, in.KnowledgeContext)
 		if err != nil {
 			return err
 		}
-		fingerprint = fmt.Sprintf("%x", sha256.Sum256(resolved))
+		fingerprint, err := in.fingerprint()
+		if err != nil {
+			return err
+		}
 		if existing != nil {
 			previous := existing.Fingerprint
 			result.TurnID, result.Status = existing.TurnID, string(existing.Status)
 			if previous == "" {
 				return checkExistingSubmission(ctx, tx, prior, in, files)
 			}
-			if previous != fingerprint && previous != originalFingerprint {
+			if previous == fingerprint || previous == originalFingerprint {
+				return nil
+			}
+			// Older forks hashed a struct with a different record field order.
+			// Compare the entire input again, including its text and attachments.
+			frozen, err := in.KnowledgeContext.FreezeRecord()
+			if err != nil {
+				return err
+			}
+			if frozen == in.KnowledgeContext {
+				return host.ErrInvalid
+			}
+			in.KnowledgeContext = frozen
+			legacy, err := in.fingerprint()
+			if err != nil {
+				return err
+			}
+			if previous != legacy {
 				return host.ErrInvalid
 			}
 			return nil
@@ -466,12 +496,7 @@ func (s *Service) EnqueueSubmission(ctx context.Context, account, conversation s
 				return err
 			}
 		}
-		if in.WithdrawnMessageID != "" {
-			withdrawn, err := tx.Submission.Query().Where(sub.ConversationIDEQ(conversation), sub.KeyEQ(in.WithdrawnMessageID),
-				sub.StatusEQ(sub.StatusRemoved)).Only(ctx)
-			if err != nil {
-				return err
-			}
+		if withdrawn != nil {
 			quote = withdrawn.QuestionQuote
 			in.questionTurnID = withdrawn.QuestionTurnID
 			if withdrawn.Body == in.Text {
@@ -552,13 +577,24 @@ func (s *Service) EnqueueSubmission(ctx context.Context, account, conversation s
 		if err != nil {
 			return err
 		}
+		references := chatlog.EncodeKnowledgeReferences(in.KnowledgeReferences)
+		if references == nil {
+			return host.ErrInvalid
+		}
+		knowledgeContext, err := encodeKnowledgeContext(in.KnowledgeContext)
+		if err != nil {
+			return err
+		}
 		item, err := tx.Submission.Create().SetKey(result.MessageID).SetConversationID(conversation).SetRole(role).
 			SetSourceAgentID(owner).SetSourceName(name).SetBody(in.Text).SetReplyTo(reply).SetQuestionQuote(quote).SetQuestionReplies(in.questionReplies).SetQuestionTurnID(in.questionTurnID).
-			SetAttachments(attachments).SetDraft(draft).SetComposerContent(in.ComposerContent).SetSkills(skills).SetKnowledgeReferences(chatlog.EncodeKnowledgeReferences(in.KnowledgeReferences)).
-			SetKnowledgeContext(encodeKnowledgeContext(in.KnowledgeContext)).
+			SetAttachments(attachments).SetDraft(draft).SetComposerContent(in.ComposerContent).SetSkills(skills).SetKnowledgeReferences(references).
+			SetKnowledgeContext(knowledgeContext).
 			SetMode(sub.Mode(mode)).SetStatus(sub.StatusQueued).
 			SetFingerprint(fingerprint).SetModelAlias(alias).SetReasoningEffort(effort).SetRuntimeMode(runtimeMode).SetPlanMode(c.PlanMode && !approval).SetCreatedAt(created).Save(ctx)
 		if err != nil {
+			return err
+		}
+		if err := linkRecord(ctx, tx, c, item, recordFields); err != nil {
 			return err
 		}
 		if c.Kind == conv.KindClara {
@@ -659,8 +695,16 @@ func checkExistingSubmission(ctx context.Context, tx *ent.Tx, existing *ent.Mess
 	if err != nil {
 		return err
 	}
+	frozen, err := encodeKnowledgeContext(knowledgeContext)
+	if err != nil {
+		return err
+	}
+	requested, err := encodeKnowledgeContext(in.KnowledgeContext)
+	if err != nil {
+		return err
+	}
 	if existing.Body != in.Text || existing.ReplyTo != in.ReplyTo || !sameInputFiles(attachments[existing.Key], files) || in.Mode != "steer" || in.QueueAction != "" || len(in.KnowledgeReferences) != 0 ||
-		!bytes.Equal(encodeKnowledgeContext(knowledgeContext), encodeKnowledgeContext(in.KnowledgeContext)) {
+		!bytes.Equal(frozen, requested) {
 		return host.ErrInvalid
 	}
 	return nil
@@ -1000,9 +1044,15 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 					result.Queue.Messages[i].restoreComposerContent()
 				}
 				if result.Withdrawn != nil {
+					if _, err := authorizeRecord(ctx, tx.Client(), account, result.Withdrawn.KnowledgeContext); err != nil {
+						return err
+					}
 					result.Withdrawn.restoreComposerContent()
 				}
 				for i := range result.Returned {
+					if _, err := authorizeRecord(ctx, tx.Client(), account, result.Returned[i].KnowledgeContext); err != nil {
+						return err
+					}
 					result.Returned[i].restoreComposerContent()
 				}
 				return nil
@@ -1080,6 +1130,9 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 				if err != nil {
 					return err
 				}
+				if _, err := authorizeRecord(ctx, tx.Client(), account, item.KnowledgeContext); err != nil {
+					return err
+				}
 				if _, err := tx.ConversationFileReference.Delete().Where(ref.ConversationIDEQ(conversation), ref.SubmissionKeyEQ(row.Key)).Exec(ctx); err != nil {
 					return err
 				}
@@ -1104,8 +1157,8 @@ func (s *Service) ChangeQueue(ctx context.Context, account, conversation, messag
 			if item == nil {
 				return ErrQueueChanged
 			}
-			if action != "remove" && item.KnowledgeContext != nil && item.KnowledgeContext.Record != "" {
-				if _, _, err := item.KnowledgeContext.ResolveRecord(ctx, tx.Client(), account); err != nil {
+			if action != "remove" {
+				if _, err := authorizeRecord(ctx, tx.Client(), account, item.KnowledgeContext); err != nil {
 					return err
 				}
 			}

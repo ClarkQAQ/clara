@@ -3,3 +3,4 @@
 package history
 
 var recordContexts = map[string]contextResolver{}
+var recordLinks = map[string]recordHooks{}

@@ -27,6 +27,12 @@
       "type": "contextResolver",
       "many": true
     },
+    "chat.recordLinks": {
+      "go": "cloud/history",
+      "name": "recordLinks",
+      "type": "recordHooks",
+      "many": true
+    },
     "agent.category": {
       "go": "cloud/activity",
       "name": "categories",

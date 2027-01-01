@@ -54,7 +54,7 @@ func ConversationKnowledgeContext(chat *ent.Conversation) (*KnowledgeReference, 
 		return &record.Reference, nil
 	}
 	if value.Kind != "knowledge" {
-		return nil, nil
+		return legacyRecordContext(value.Kind, object.Context)
 	}
 	var page struct {
 		PageID string `json:"pageId"`
@@ -67,4 +67,31 @@ func ConversationKnowledgeContext(chat *ent.Conversation) (*KnowledgeReference, 
 		return nil, host.ErrInvalid
 	}
 	return &ref, nil
+}
+
+func legacyRecordContext(kind string, raw json.RawMessage) (*KnowledgeReference, error) {
+	var ref *KnowledgeReference
+	for key, hooks := range recordLinks {
+		if hooks.Decode == nil || recordContexts[key] == nil {
+			continue
+		}
+		fields, err := hooks.Decode(kind, raw)
+		if err != nil {
+			return nil, err
+		}
+		if fields == nil {
+			continue
+		}
+		owner, err := recordKey(fields)
+		_, page := fields["pageId"]
+		if err != nil || owner != key || page || ref != nil {
+			return nil, host.ErrInvalid
+		}
+		identity, err := json.Marshal(fields)
+		if err != nil {
+			return nil, err
+		}
+		ref = &KnowledgeReference{Record: string(identity)}
+	}
+	return ref, nil
 }

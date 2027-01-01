@@ -80,6 +80,7 @@ var ParseMessageHeader = impl.ParseMessageHeader
 type PendingRunInput = impl.PendingRunInput
 
 var ReadHistory = impl.ReadHistory
+var RecordHooks = impl.RecordHooks
 var RemoveLegacyPrompt = impl.RemoveLegacyPrompt
 var ReplaceAgentHistory = impl.ReplaceAgentHistory
 var ReplyMessage = impl.ReplyMessage
