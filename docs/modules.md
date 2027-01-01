@@ -252,7 +252,11 @@ return files.WriteScoped(ctx, actor, []string{source, owner}, func(tx *ent.Tx, b
 })
 ```
 
-The module checks permissions, versions and any existing operation receipt before writing. A retry with an unknown outcome must check the receipt first. Use `tx.Client()` for reads and the supplied writers for changes. Clara commits or rolls back after the callback and rechecks failed uploads for live references before deleting objects. `CloneFrom` creates an independent reference charged to the destination. `WriteStaged` streams pre-staged content. The caller closes the staged file. The knowledge service uses this same boundary through `WriteKnowledge`.
+The module checks permissions, versions and any existing operation receipt before writing. A retry with an unknown outcome must check the receipt first. Use `tx.Client()` for reads and the supplied writers for changes. Clara commits or rolls back after the callback and rechecks failed uploads for live references before deleting objects. `CloneFrom` creates an independent reference charged to the destination. The knowledge service uses this same boundary through `WriteKnowledge`.
+
+For an HTTP upload, [select the upload clock](#transfer-compatibility) and call `staged, err := files.StageContent(r.Context(), r.Body)` before acquiring the write locks. This applies the store's file-type limits, including Office documents inside ZIP containers. After a successful stage, `defer staged.Close()` and call `dst.WriteStaged(to, staged)` in the authorized transaction. Check `transport.WriteUploadError(w, r)` on a failed read.
+
+For downloads, check access and call `files.Scope("records").DownloadContent(ctx, tx.Client(), owner, canonicalPath)` in the same transaction. After it succeeds, serve that immutable revision with `storageapi.StorageAPI{Context: endpointContext}.ServeAttachment(w, r, content, displayName)`. An empty name uses the stored basename. This shares filename encoding, ranges, validators and transfer timeouts with the built-in file endpoints.
 
 ### Share a stored resource
 
@@ -266,12 +270,39 @@ Use `useRecordChat(params.id ? {recordId: params.id} : undefined)` from `@clara/
 
 Bind `chat.contexts` by the primary JSON field, such as `recordId`. The provider has signature `func(context.Context, *ent.Client, string, map[string]string) (string, error)`. It receives the authenticated account and the string identity fields. Validate the entire identity, ownership and current permissions using that client. Return fresh record context for the Agent. Keep this lookup read-only. It runs when opening the picker, submitting, and preparing model steps. Each message freezes its own identity independently of the conversation default. An empty object clears the default for that input. A missing provider or lost permission stops resolution and leaves the stored reference available for retry.
 
+A module that needs existing record links or historical JSON can add `chat.recordLinks` under the same key. Keep these providers in a package that does not import chat history or the server. Import `records` from `clara/internal/selected/chat/cloud/records`.
+
+```json
+{
+  "id": "cards",
+  "requires": ["chat"],
+  "protoFields": {
+    "cloud.v1.KnowledgeReference": [{"name": "record_id", "number": 3, "type": "string"}]
+  },
+  "provides": [
+    {"point": "chat.contexts", "key": "recordId", "from": "cloud", "symbol": "Resolve"},
+    {"point": "chat.recordLinks", "key": "recordId", "from": "cloud", "symbol": "Links"}
+  ]
+}
+```
+
+Declare every string field in the frozen identity on [`cloud.v1.KnowledgeReference`](#extend-shared-contracts) so the picker, queue and restored composer can round-trip it. Keep deployed field numbers. If `kind` only selects the legacy decoder, leave it out of the returned identity. If it forms part of the identity, declare it too.
+
+Declare `var Links = records.Hooks{Decode: decode, Encode: encode, Link: link, Match: match}`. Each [callback](../modules/chat/cloud/records/records.go) is optional.
+
+- `Decode` reads the original `meta.context` for a legacy kind. Return `nil, nil` for other kinds. Return the full identity, including the registered primary field. Clara still reads `{"kind":"record","reference":{"recordId":"…"}}` directly.
+- `Encode` can marshal a struct in the historical field order when retry receipts depend on the original JSON. Preserve all names and values. New receipts use canonical field order. On retry Clara also accepts the complete input in the historical order. Test with a receipt written before the upgrade.
+- `Link` saves the association for a new, authorized submission to a non-temporary ordinary chat. Use the supplied transaction. A failure rolls back the submission and link together. Keep external effects out of this callback.
+- `Match` adds a conversation predicate for a link table or an older JSON layout. For a flat legacy context use `records.Match(conversation.FieldMeta, fields, "context")`. All identity fields must match on the same object. Clara also checks native references, messages and pending queued or steering submissions. The account and ordinary-chat filters apply to all alternatives.
+
+Withdrawn inputs keep their original record when resubmitted. Check that revoking access blocks retries and restoring the module and access allows old inputs to resolve again.
+
 ## Extend Cloud and Web assembly
 
 | Point | Provider and behavior |
 | --- | --- |
 | `cloud.services` | `func(do.Injector)` registers dependencies on the Cloud instance. Use lazy service factories when they depend on startup services. |
-| `cloud.http` | `func(transport.Host, *echo.Group)` registers HTTP or WebSocket handlers in the existing API group. Resolve the same instance as `cloud.rpc` through `host.Services`. |
+| `cloud.http` | `func(transport.Host, *echo.Group)` registers HTTP or WebSocket handlers in the existing API group. Resolve the same instance as `cloud.rpc` through `host.Services`. Use `do.MustInvoke[*endpoint.Context](host.Services)` for the server’s existing endpoint context. |
 | `cloud.maintenance` | `func(context.Context, do.Injector, time.Time) error` runs in the hourly maintenance pass. Use its start time for expiry checks and honor cancellation. |
 | `agent.storageTools` | `func(*store.Store, *blob.Store) extension.Group` adds tools with storage. Use `agent.tools` for database-only tools. Declare names in `tools`. |
 | `chat.toolActivity` | Key by exact tool name and provide a Web `label` function and optional existing timeline `category`. Module `chat.actionName.*` and `error.reason.*` translations also participate in the combined catalog. |
@@ -283,9 +314,11 @@ Bind `chat.contexts` by the primary JSON field, such as `recordId`. The provider
 
 Use `r = s.UploadRequest(w, r)` on the Cloud endpoint context immediately before reading a file body and pass `r.Context()` to the writer. This selects the [upload idle timeout](cloud/limits.md#uploads-and-attachments) for that operation, including forwarded writes. Leave metadata, confirmation and status requests on the HTTP interval. Use `transport.WriteUploadError(w, r)` before translating a parser or storage error to preserve an underlying read failure.
 
+To specify a deployment default, provide `{"point":"settings.uploadIdleDefault","from":"defaults","symbol":"UploadIdle"}` with a positive Go duration such as `const UploadIdle = 24 * time.Hour`. Keep the defaults package independent of the settings runtime. An explicit administrator value takes priority. Clearing it restores the module value or, without a provider, the current HTTP timeout.
+
 A `cloud.bodyTimeout` provider receives the selected default before the first read via `func(*http.Request, time.Duration) time.Duration`. A `web.uploadTimeout` provider receives the URL and effective milliseconds from the plan or client settings and returns milliseconds. Return the supplied value for unrelated URLs. Keep provider-owned request deadlines intact.
 
-By default a presigned upload needs increasing byte counts for progress renewal. To support an older client, provide `storage.legacyHeartbeat` as `func(*http.Request) bool` for its empty progress requests. This only renews the cleanup window. It leaves measured progress, signature expiry and completed uploads unchanged. If completion is uncertain, query `GET /api/transfers/uploads/{id}/status` for the same upload before retrying. The Web client already checks this endpoint after a dropped response or server failure.
+By default a presigned upload needs increasing byte counts for progress renewal. To support an older client, provide `storage.legacyHeartbeat` as `func(*http.Request) bool` for its empty progress requests on direct uploads and presigned ZIP parts. This only renews the cleanup window for active uploads owned by the caller. It leaves measured progress, signature expiry and completed uploads unchanged. If completion is uncertain, query `GET /api/transfers/uploads/{id}/status` for the same upload before retrying. The Web client already checks this endpoint after a dropped response or server failure.
 
 ## Rebuild conflicted outputs
 
